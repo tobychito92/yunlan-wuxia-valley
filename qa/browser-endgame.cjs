@@ -125,7 +125,7 @@ async function vaultRun() {
   await page.until("document.getElementById('interactPrompt').textContent.includes('廢藥庫')");
   await click(page,'interactPrompt');
   await choose(page,'沿搬運暗道');
-  await page.until("document.getElementById('place').textContent==='廢藥庫'");
+  await page.until("document.getElementById('place').textContent==='廢藥庫' && document.getElementById('compassHint').textContent.includes('搬運道')");
   assert.match(await read(page,'compassHint'),/搬運道/);
   if(process.env.YUNLAN_SHOTS){
     const shot=await page.send('Page.captureScreenshot',{format:'png'});
