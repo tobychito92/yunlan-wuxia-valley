@@ -104,7 +104,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 .primary-btn{padding:11px 30px;font:700 15px/1.2 "Noto Serif CJK TC","Songti TC",serif;letter-spacing:.22em;background:linear-gradient(180deg,#395b4e,#253e37);border:1px solid #e8c791;color:#fff4da}
 .primary-btn:hover{background:linear-gradient(180deg,#487061,#2d4c43)}
 
-.touch{display:none}
+.touch{display:none;touch-action:none;-webkit-touch-callout:none}
 .touchmode .touch{display:block}
 .inspecting .touch,.inspecting .keys{display:none}
 .touchmode .keys{display:none}
@@ -4051,8 +4051,7 @@ function start(gl) {
 
   // Track the stick finger independently from touches on the action buttons.
   const stick = byId('stick'), thumb = byId('thumb');
-  const cancelTouchDefaults = { passive: false };
-  let stickTouch = null, stickPointer = null;
+  let stickPointer = null;
 
   function readStick(point) {
     const rect = stick.getBoundingClientRect();
@@ -4064,7 +4063,6 @@ function start(gl) {
 
   function releaseStick() {
     const pointer = stickPointer;
-    stickTouch = null;
     stickPointer = null;
     controls.dx = 0;
     controls.dy = 0;
@@ -4072,31 +4070,8 @@ function start(gl) {
     if (pointer !== null && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer);
   }
 
-  function movedStickTouch(event) {
-    return Array.from(event.changedTouches).find(touch => touch.identifier === stickTouch);
-  }
-
-  stick.addEventListener('touchstart', event => {
-    event.preventDefault();
-    if (stickTouch !== null || stickPointer !== null) return;
-    const touch = event.changedTouches[0];
-    stickTouch = touch.identifier;
-    sfx.unlock();
-    readStick(touch);
-  }, cancelTouchDefaults);
-  stick.addEventListener('touchmove', event => {
-    event.preventDefault();
-    const touch = movedStickTouch(event);
-    if (touch) readStick(touch);
-  }, cancelTouchDefaults);
-  for (const type of ['touchend', 'touchcancel']) {
-    stick.addEventListener(type, event => {
-      if (movedStickTouch(event)) releaseStick();
-    });
-  }
-
   stick.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch' || event.button !== 0 || stickTouch !== null || stickPointer !== null) return;
+    if (event.button !== 0 || stickPointer !== null) return;
     event.preventDefault();
     sfx.unlock();
     stickPointer = event.pointerId;
@@ -4123,12 +4098,9 @@ function start(gl) {
       sfx.unlock();
       action();
     };
-    button.addEventListener('touchstart', event => {
-      event.preventDefault();
-      activate();
-    }, cancelTouchDefaults);
     button.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'touch' || event.button !== 0) return;
+      // A second finger can activate a button while the stick owns the first.
+      if (event.button !== 0) return;
       event.preventDefault();
       activate();
     });
