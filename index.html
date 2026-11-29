@@ -4049,26 +4049,54 @@ function start(gl) {
     orbit.distance = inspectView.active ? clamp(orbit.distance + event.deltaY * .004, 1.12, 3.1) : clamp(orbit.distance + event.deltaY * .012, 4.0, 15.5);
   }, { passive: false });
 
-  // Touch controls
+  // Track the stick finger independently from touches on the action buttons.
   const stick = byId('stick'), thumb = byId('thumb');
-  let stickPointer = null;
-  function readStick(event) {
+  const cancelTouchDefaults = { passive: false };
+  let stickTouch = null, stickPointer = null;
+
+  function readStick(point) {
     const rect = stick.getBoundingClientRect();
-    const x = (event.clientX - rect.left - rect.width * .5) / 36, y = (event.clientY - rect.top - rect.height * .5) / 36;
+    const x = (point.clientX - rect.left - rect.width * .5) / 36, y = (point.clientY - rect.top - rect.height * .5) / 36;
     const length = Math.max(1, Math.hypot(x, y));
     controls.dx = x / length; controls.dy = y / length;
     thumb.style.transform = 'translate(' + controls.dx * 34 + 'px,' + controls.dy * 34 + 'px)';
   }
+
   function releaseStick() {
     const pointer = stickPointer;
+    stickTouch = null;
     stickPointer = null;
-    controls.dx = 0; controls.dy = 0;
+    controls.dx = 0;
+    controls.dy = 0;
     thumb.style.transform = '';
     if (pointer !== null && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer);
   }
 
+  function movedStickTouch(event) {
+    return Array.from(event.changedTouches).find(touch => touch.identifier === stickTouch);
+  }
+
+  stick.addEventListener('touchstart', event => {
+    event.preventDefault();
+    if (stickTouch !== null || stickPointer !== null) return;
+    const touch = event.changedTouches[0];
+    stickTouch = touch.identifier;
+    sfx.unlock();
+    readStick(touch);
+  }, cancelTouchDefaults);
+  stick.addEventListener('touchmove', event => {
+    event.preventDefault();
+    const touch = movedStickTouch(event);
+    if (touch) readStick(touch);
+  }, cancelTouchDefaults);
+  for (const type of ['touchend', 'touchcancel']) {
+    stick.addEventListener(type, event => {
+      if (movedStickTouch(event)) releaseStick();
+    });
+  }
+
   stick.addEventListener('pointerdown', event => {
-    if (stickPointer !== null || event.button !== 0) return;
+    if (event.pointerType === 'touch' || event.button !== 0 || stickTouch !== null || stickPointer !== null) return;
     event.preventDefault();
     sfx.unlock();
     stickPointer = event.pointerId;
@@ -4076,9 +4104,11 @@ function start(gl) {
     readStick(event);
   });
   stick.addEventListener('pointermove', event => { if (stickPointer === event.pointerId) readStick(event); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ev, event => {
-    if (event.pointerId === stickPointer) releaseStick();
-  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    stick.addEventListener(type, event => {
+      if (event.pointerId === stickPointer) releaseStick();
+    });
+  }
 
   const touchActions = {
     jump: () => { controls.jump = true; },
@@ -4087,19 +4117,23 @@ function start(gl) {
     tDodge: triggerDodge,
     tHeal: triggerMeditate
   };
-  for (const [id, act] of Object.entries(touchActions)) {
+  for (const [id, action] of Object.entries(touchActions)) {
     const button = byId(id);
-    button.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
+    const activate = () => {
+      sfx.unlock();
+      action();
+    };
+    button.addEventListener('touchstart', event => {
       event.preventDefault();
-      sfx.unlock();
-      act();
+      activate();
+    }, cancelTouchDefaults);
+    button.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' || event.button !== 0) return;
+      event.preventDefault();
+      activate();
     });
-    // Keyboard and assistive activation still use click.
     button.addEventListener('click', event => {
-      if (event.detail !== 0) return;
-      sfx.unlock();
-      act();
+      if (event.detail === 0) activate(); // Keyboard and assistive activation.
     });
   }
 
