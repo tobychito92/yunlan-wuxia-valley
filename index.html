@@ -269,6 +269,23 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
   #compass{top:max(131px,calc(env(safe-area-inset-top) + 120px))}
   #enemyBar{top:max(169px,calc(env(safe-area-inset-top) + 158px))}
 }
+
+#playHint{position:absolute;top:max(208px,calc(env(safe-area-inset-top) + 204px));left:50%;transform:translateX(-50%);max-width:min(92vw,540px);padding:7px 14px;margin:0;background:#112320eb;border:1px solid #bb995c;color:#fff1ca;text-align:center;font-size:13px;border-radius:5px;pointer-events:none}
+.settings-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.guide-settings{background:#0d211e;border:1px solid #b49e6642;padding:11px;margin-top:9px}
+.guide-settings label{display:block;margin:8px 0}
+.guide-settings select,.guide-settings textarea{color:#fff4dc;background:#112523;border:1px solid #b49e6690;font:inherit;padding:6px}
+.guide-settings textarea{width:100%;min-height:52px;box-sizing:border-box}
+.touch-actions button{touch-action:none}
+.touchmode .touch-actions{--control:44px;grid-template-columns:repeat(4,var(--control))}
+.touchmode .touch-actions button{width:var(--control);height:var(--control)}
+.touchmode.large-controls .touch-actions{--control:52px}
+.touchmode.large-controls #stick{width:104px;height:104px}
+@media(orientation:landscape) and (max-height:460px){
+  .touchmode #playHint{top:52px;max-width:52vw}
+  .touchmode .touch-actions{bottom:max(9px,env(safe-area-inset-bottom))}
+  .touchmode #interactPrompt{bottom:max(10px,env(safe-area-inset-bottom));max-width:39vw}
+}
 </style>
 </head>
 <body>
@@ -353,6 +370,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
   </div>
 
   <div id="banner" role="status"></div>
+  <p id="playHint" role="status" hidden></p>
   <div id="interactPrompt" role="button" tabindex="0"></div>
   <div id="toast" role="status"></div>
 
@@ -402,6 +420,23 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     <div id="guideSkills"></div><h3>劍譜心得</h3><ul id="guideTechniques"></ul>
   </section>
   <button id="saveGuide" type="button">儲存進度</button>
+  <div class="settings-actions"><button id="openSaves" type="button">存檔管理</button><button id="openOptions" type="button">設定及操作</button></div>
+  <section id="savePanel" class="guide-settings" hidden>
+    <label>選擇存檔 <select id="saveTarget"></select></label>
+    <div class="settings-actions"><button id="copySlot" type="button">另存</button><button id="loadSlot" type="button">切換</button>
+      <button id="exportSlot" type="button">匯出存檔碼</button><button id="importSlot" type="button">匯入空白槽</button></div>
+    <label>存檔碼 <textarea id="saveCode" rows="2" spellcheck="false" autocomplete="off"></textarea></label>
+    <p id="saveStatus" role="status"></p>
+  </section>
+  <section id="optionsPanel" class="guide-settings" hidden>
+    <label>畫質 <select id="graphicsMode"><option value="auto">自動</option><option value="low">流暢</option><option value="high">細緻</option></select></label>
+    <label><input id="bigButtons" type="checkbox"> 放大觸控按鈕</label>
+    <label><input id="cameraShake" type="checkbox"> 戰鬥鏡頭晃動</label>
+    <label><input id="showHints" type="checkbox"> 顯示玩法提示</label>
+    <button id="replayHints" type="button">重播提示</button>
+    <p id="optionsFeedback" role="status"></p>
+    <p>輕、輕、重（J、J、U）破架。點按擋（B）接反斬（J），再接武技（Q／X）。向側移動時閃（L），避開長刺再撳斬突刺。</p>
+  </section>
   <p id="guideMessage" role="status"></p>
 </dialog>
 <dialog id="jobDialog" aria-labelledby="jobTitle">
@@ -607,7 +642,7 @@ function start(gl) {
   uniform sampler2D uShadow,uReflection,uLeafAtlas,uSignAtlas,uFinish;
   uniform vec3 uRobeTint;
   uniform vec2 uViewport;
-  uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady;
+  uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy;
   out vec4 outColor;
   float hash(vec2 p){
     vec3 q=fract(vec3(p.xyx)*.1031);
@@ -709,6 +744,22 @@ function start(gl) {
       float a=clamp(band*endTaper*(.36+.64*smoothstep(.24,.78,brush))*fade*uAlpha,0.,1.);
       if(a<.004)discard;
       outColor=vec4(vColor,a);
+      return;
+    }
+    if(uEconomy>.5 && (uMode==0. || uMode==1. || uMode==3. || uMode==6. || uMode==8. || uMode==20. || uMode==21.)){
+      vec3 base=vColor;
+      if(uMode==1. || uMode==21.){
+        float ripple=sin(dot(at,vec2(4.6,3.1))-uTime*2.)*.5+.5;
+        base=mix(vec3(.14,.32,.28),vec3(.30,.46,.43),ripple*.29+pow(1.-abs(dot(n,view)),3.)*.71);
+      } else if(uMode==3.){
+        base=mix(vec3(.30,.53,.47),vec3(.89,.94,.88),.75+.22*sin(vPos.y*4.5+uTime*8.));
+      } else {
+        float lambert=max(0.,dot(n,uSun));
+        base*=.76+lambert*.41*shadow(n,lambert)+noise(at*.36)*.14;
+      }
+      base*=mix(vec3(1.),vec3(.45,.60,.82),uNight);
+      vec3 fog=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight);
+      outColor=vec4(mix(base,fog,1.-exp(-dist*.0025)),uAlpha);
       return;
     }
     float closeDetail=1.-smoothstep(21.,49.,dist);
@@ -938,7 +989,7 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
   const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
@@ -3350,6 +3401,8 @@ function start(gl) {
   addTownNpc(119.5, 30.5, .25, 'imperial', '紅楓劍師 · 陸衡');
   addTownNpc(-40, 489, -.7, 'official', '城巡 · 蘇荷');
 
+  addTownNpc(-8, 447, Math.PI, 'merchant', '藥貨腳夫 · 阿樹');
+  addTownNpc(-13, 415, .1, 'citizen', '舟人 · 梁伯');
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -3541,7 +3594,7 @@ function start(gl) {
       { name: '玄煞護衛', x: 127, z: -104, hp: 160, atk: 22, speed: 4.7, range: 2.6, aggro: 22, group: 7, boss: false },
       { name: '魔教大長老 · 墨無涯', x: 132, z: -106, hp: 380, atk: 28, speed: 5.0, range: 3.3, aggro: 24, group: 7, boss: true },
       { id: 'roadCaptain', style: 'elite', name: '玄煞巡山頭領', x: -24, z: -23, hp: 150, atk: 17, speed: 3.8, range: 2.6, aggro: 10, group: 8, boss: true },
-      { id: 'duelist', style: 'fast', name: '紅楓劍師 · 陸衡', x: 117, z: 32, hp: 176, atk: 20, speed: 5.4, range: 2.6, aggro: 12, group: 9, boss: false },
+      { id: 'duelist', style: 'fast', name: '紅楓劍師 · 陸衡', x: 117, z: 32, hp: 292, atk: 20, speed: 4.75, range: 3.5, aggro: 18, poise: 92, group: 9, boss: false },
       { ...palaceArena, id: 'palaceBoss', style: 'elite', name: '玄煞門主 · 韓無咎', hp: 460, atk: 30, speed: 5.1, range: 3.1, aggro: 24, group: 10, boss: true }
     ];
     for (const [id,x,z,style,name,loot] of wildEncounters) {
@@ -3656,7 +3709,8 @@ function start(gl) {
       byId('enemyName').textContent = focus.name;
       byId('enemyFill').style.width = clamp(focus.hp / focus.maxHp * 100, 0, 100) + '%';
       byId('poiseFill').style.width=(focus.poise/focus.maxPoise*100)+'%';
-      const label = focus.poise===0?'架勢擊破！':focus.stunTimer > 0 ? '破招失衡' : focus.state === 'windup' ? ({nova:'震擊 · 閃避！',arrow:'引弓瞄準',thrust:'長槍蓄勢'}[focus.telegraphType]||'出招將至！') : focus.state === 'strike' ? '收招破綻' : focus.style === 'guard' ? '持盾戒備' : '交鋒中';
+      const stage = focus.id === duelId ? (focus.duelStage === 2 ? '斷楓 · ' : '試劍 · ') : '';
+      const label = stage + (focus.poise===0?'架勢擊破！':focus.stunTimer > 0 ? '破招失衡' : focus.state === 'windup' ? ({nova:'震擊 · 閃避！',arrow:'引弓瞄準',thrust:'長槍蓄勢'}[focus.telegraphType]||'出招將至！') : focus.state === 'strike' ? '收招破綻' : focus.style === 'guard' ? '持盾戒備' : '交鋒中');
       byId('enemyState').textContent = label;
     } else {
       bar.classList.remove('show');
@@ -3664,6 +3718,8 @@ function start(gl) {
   }
 
   function spawnParticles(x, y, z, color, count, speed = 3.5, life = 0.55, kind = 'spark') {
+    if (playOptions.graphics === 'low') count = Math.max(1, Math.ceil(count * .42));
+    count = Math.min(count, Math.max(0, 190 - particles.length));
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU, u = (Math.random() - 0.32) * 2;
       const spd = speed * (0.35 + Math.random() * 0.95);
@@ -3685,13 +3741,22 @@ function start(gl) {
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
         || tpDialog.open || townDialog.open || player.dead || combat.guard || combat.broken > 0 || combat.cast || player.dodgeTimer > 0) return;
     if (player.attackTimer > .09) {
-      if (!heavy && player.attackStyle==='sword' && player.attackTimer<.22) combat.queued=true;
+      if (['sword','heavy','lunge'].includes(player.attackStyle) && player.attackTimer < .25) {
+        queuedAttack = { heavy, until: worldTime + .31 };
+      }
       return;
     }
     if (heavy && !spendStamina(21)) return;
     combat.queued=false;
     player.heavyCut=heavy;
     player.counterCut = counterTime > 0;
+    player.lunge = !heavy && !player.counterCut && evasion > 0;
+    player.breakLink = heavy && lightLinks >= 2 && player.comboReset > 0;
+    if (player.lunge) {
+      evasion = 0;
+      combatNote('側閃 · 回身突刺');
+    }
+    if (player.counterCut) combatNote('完美格擋 · 回龍反斬');
     player.airCut = !player.grounded && learnt(2);
     if (player.counterCut) {
       counterTime = 0;
@@ -3705,18 +3770,24 @@ function start(gl) {
     player.meditating = false;
     player.combo = heavy ? 3 : player.comboReset > 0 ? (player.combo % 3) + 1 : 1;
     player.comboReset = 1.05;
-    player.attackStyle=heavy?'heavy':'sword';
+    player.attackStyle=player.lunge?'lunge':heavy?'heavy':'sword';
     const weapon=itemCatalog[adventure.rpg.equipped.weapon];
-    player.attackDur=heavy?.74*(weapon.heavyTempo??1):(player.combo===3?.38:.28)*(weapon.lightTempo??1);
+    player.attackDur=player.lunge?.34:heavy?.74*(weapon.heavyTempo??1):(player.combo===3?.38:.28)*(weapon.lightTempo??1);
     player.attackTimer = player.attackDur;
     player.attackHitDone = false;
     player.swordDrawn = 4.2;
 
-    faceTarget(7.5, -.38);
+    faceTarget(7.5, player.lunge ? -1 : -.38);
     const fx = -Math.sin(player.facing), fz = -Math.cos(player.facing);
-    player.vx += fx * (player.combo === 3 ? 5.6 : 3.4);
-    player.vz += fz * (player.combo === 3 ? 5.6 : 3.4);
+    const advance = player.lunge ? 14 : player.combo === 3 ? 5.6 : 3.4;
+    player.vx += fx * advance;
+    player.vz += fz * advance;
 
+    if (player.lunge) {
+      techniqueFx('dragon',player.x,player.y+1.1,player.z,player.facing,rgb('b4e7f7'),6.8,.35);
+      sfx.slash(2);
+      return;
+    }
     if (heavy) {
       techniqueFx('rise',player.x,player.y+.1,player.z,player.facing,rgb('dabe87'),1.3,.34);
       return;
@@ -3782,8 +3853,12 @@ function start(gl) {
     player.dodgeTimer = 0.26;
     player.dodgeCd=derived.dodgeCd;
     player.invuln = 0.34;
-    player.parryWindow = 0.24;
-    const fx = -Math.sin(player.facing), fz = -Math.cos(player.facing);
+    const direction = movementDirection();
+    player.parryWindow = direction === null ? .24 : 0;
+    const fx = -Math.sin(direction ?? player.facing), fz = -Math.cos(direction ?? player.facing);
+    player.sideDodge = Math.abs(fx * Math.cos(player.facing) - fz * Math.sin(player.facing)) > .55;
+    queuedAttack = null;
+    lightLinks = 0;
     player.vx = fx * 16.5;
     player.vz = fz * 16.5;
     spawnParticles(player.x, player.y + 0.95, player.z, rgb('f5d790'), 14, 3.8, 0.42, 'spark');
@@ -3803,20 +3878,27 @@ function start(gl) {
     }
   }
 
-  function damageEnemy(enemy,dmg,knock=4.5,heavy=false,posture=(heavy?26:13),pierce=false) {
+  function damageEnemy(enemy,dmg,knock=4.5,heavy=false,posture=(heavy?26:13),pierce=false,linked=false) {
     if (!enemyPresent(enemy)) return;
-    if (enemy.style === 'guard' && enemy.poise>0 && enemy.stunTimer <= 0 && ['idle', 'chase'].includes(enemy.state)
+    if ((enemy.style === 'guard' || enemy.id === duelId && enemy.duelStage === 1) && enemy.poise>0 && enemy.stunTimer <= 0 && ['idle', 'chase'].includes(enemy.state)
         && !pierce && !(heavy && learnt(5))
         && ((player.x - enemy.x) * -Math.sin(enemy.facing) + (player.z - enemy.z) * -Math.cos(enemy.facing)) > .1) {
       spawnFlare(enemy.x, enemy.y + 1.25, enemy.z, rgb('ffd782'), .8, .18);
       sfx.parry();
-      pressure(enemy,(posture+derived.break)*(heavy?.70:.43));
-      if (near(enemy, 5)) toast('盾衛格擋 · 繞到側面或待佢出招');
-      return;
+      pressure(enemy, linked ? enemy.maxPoise : (posture+derived.break)*(heavy?.84:.5));
+      if (enemy.poise > 0) {
+        if (near(enemy, 5)) combatNote('對手格擋 · 兩輕接重／繞側');
+        return;
+      }
     }
     const stagger=enemy.poise===0;
     pressure(enemy,posture+derived.break);
-    enemy.hp-=stagger ? Math.round(dmg*1.25) : dmg;
+    if (linked) {
+      combatNote('連斬壓架 · 重斬破勢');
+      if (enemy.poise > 0) pressure(enemy, 25);
+    }
+    enemy.hp = duelPhaseChange(enemy, enemy.hp - (stagger ? Math.round(dmg * 1.25) : dmg));
+    if (heavy || linked || player.lunge) hitPause = Math.max(hitPause, linked ? .065 : .038);
     enemy.hitFlash = 0.22;
     const dx = enemy.x - player.x, dz = enemy.z - player.z;
     const len = Math.hypot(dx, dz) || 1;
@@ -3874,7 +3956,7 @@ function start(gl) {
     if (player.dead || gameOver) return;
     const guardFaces = attacker && ((attacker.x-player.x)*-Math.sin(player.facing)+(attacker.z-player.z)*-Math.cos(player.facing))>=-.15;
     const guarding=combat.guard&&guardFaces&&!unblockable;
-    if (attacker && (player.parryWindow>0 || guarding && combat.window>0)) {
+    if (attacker && !unblockable && (player.parryWindow>0 || guarding && combat.window>0)) {
       combat.window=0;
       combat.stamina=Math.min(combat.maxStamina,combat.stamina+12);
       // Perfect Counter!
@@ -3887,6 +3969,7 @@ function start(gl) {
         attacker.state='chase';
       }
       slowMo = 0.26;
+      combatNote(learnt(1) ? '完美格擋 · 立即反斬' : '完美格擋 · 對方失衡');
       screenShake = 0.22;
       const pf = byId('parryFlash');
       pf.style.opacity = '1';
@@ -3922,6 +4005,8 @@ function start(gl) {
     const mitigated=Math.max(1,dmg-derived.defense);
     player.hp=Math.max(0,player.hp-(guarded?Math.ceil(mitigated*.76):mitigated));
     combat.queued=false;
+    queuedAttack = null;
+    lightLinks = 0;
     if (combat.cast && combat.cast.hit===0) combat.cast=null;
     player.invuln = 0.55;
     player.meditating = false;
@@ -3933,6 +4018,7 @@ function start(gl) {
     spawnParticles(player.x, player.y + 1.2, player.z, rgb('d6433a'), 12, 4.0, 0.45);
     sfx.hurt();
     if (player.hp <= 0) {
+      if (adventure.duel === 'active') { endSparring(); return; }
       player.dead = true;
       gameOver = true;
       clearControls();
@@ -3966,7 +4052,13 @@ function start(gl) {
     controls.jump = false;
     releaseStick();
     releaseGuard();
+    if (orbitPointer !== null) {
+      const pointer = orbitPointer;
+      orbitPointer = null;
+      if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+    }
     combat.queued=false;
+    queuedAttack = null;
   }
 
   function setInspect(active) {
@@ -4297,8 +4389,10 @@ function start(gl) {
   }
 
   function releaseGuard() {
+    const pointer = combat.pointer;
     combat.pointer=null;
     combat.keyboard=false;
+    if (pointer !== null && byId('tGuard').hasPointerCapture(pointer)) byId('tGuard').releasePointerCapture(pointer);
     setGuard(false);
   }
 
@@ -4362,12 +4456,18 @@ function start(gl) {
   function activateSkill(index) {
     if (!started || gameOver || guideDialog.open || jobDialog.open || atlas.open || tpDialog.open || townDialog.open
         || inspectView.active || player.dead || combat.guard || combat.broken > 0 || player.dodgeTimer > 0
-        || player.attackTimer > .12 || combat.cast) return;
+        || player.attackTimer > (reversalLink > 0 ? .22 : .12) || combat.cast) return;
     const key=adventure.rpg.skills[index], skill=skillCatalog[key];
     if (!skillUnlocked(key)) return;
     if (!skillReady(index)) { toast(player.qi < skill.qi ? '內力不足' : '武技回氣中'); return; }
     const rank=skillRank(key);
-    combat.cooldowns[key]=skill.cd-(rank-1)*.55;
+
+    if (reversalLink > 0) {
+      combatNote('回龍反斬 · 接 ' + skill.name);
+      reversalLink = 0;
+    }
+    lightLinks = 0;
+    queuedAttack = null;    combat.cooldowns[key]=skill.cd-(rank-1)*.55;
     combat.cast={ key, t:0, hit:0, rank, facing:player.facing, x:player.x, y:player.y, z:player.z };
     player.qi-=skill.qi;
     if (key !== 'falls') faceTarget(key === 'mist' ? 20 : 7,.18);
@@ -4459,6 +4559,7 @@ function start(gl) {
   }
 
   function resetCombat() {
+    resetLinks();
     releaseGuard();
     combat.stamina=combat.maxStamina;
     combat.broken=0;
@@ -4753,6 +4854,336 @@ function start(gl) {
   }
 
   const saveKey = 'yunlan-wuxia-adventure-v1';
+  const journalKey = 'yunlan-wuxia-journal-v3';
+  const slotCount = 3;
+  const blankJournal = () => ({ version: 3, active: 0, slots: [null, null, null], backups: [null, null, null] });
+  let saveJournal = blankJournal();
+  let journalDamaged = false;
+  let switchingSlot = false;
+  let journalRevision = null;
+
+  function validSnapshot(data) {
+    const a = data?.adventure;
+    const numbers = (list, length) => Array.isArray(list) && list.length === length && list.every(Number.isFinite);
+    const count = n => Number.isSafeInteger(n) && n >= 0;
+    return [1, 2, 3].includes(data?.version) && chapterPhases.includes(a?.phase)
+      && count(a.level) && a.level >= 1 && a.level <= 100000 && count(a.xp) && count(a.points)
+      && Object.keys(supplies).every(key => count(a.bag?.[key]))
+      && ['picked', 'explored', 'defeated', 'caseClues'].every(key => Array.isArray(a[key]))
+      && ['waiting', 'active', 'done'].includes(a.duel) && ['waiting', 'active', 'done'].includes(a.palace)
+      && ['waiting', 'following', 'done'].includes(a.merchant) && ['', 'seized', 'protected'].includes(a.verdict)
+      && count(a.escortStep) && count(a.merchantStep)
+      && (a.phase !== 'escort' || a.escortStep < escortPaths[a.treated ? 'treated' : 'road'].length)
+      && (a.merchant !== 'following' || a.merchantStep < escortPaths.merchant.length)
+      && Array.isArray(data.visited) && numbers(data.position, 3) && numbers(data.health, 2)
+      && Math.abs(data.position[0]) < 1000 && Math.abs(data.position[1]) < 1200
+      && Object.hasOwn(robeTints, data.wallet?.robe) && count(data.wallet.silver) && count(data.wallet.stored)
+      && Array.isArray(data.pages) && data.pages.length === scrolls.length
+      && data.pages.every(page => page && typeof page.collected === 'boolean' && typeof page.unlocked === 'boolean'
+        && Number.isFinite(page.x) && Number.isFinite(page.z))
+      && (!a.medicine || validMedicine(a.medicine));
+  }
+
+  function readJournal() {
+    try {
+      const raw = localStorage.getItem(journalKey);
+      journalRevision = raw ?? null;
+      if (raw !== null && raw !== undefined) {
+        const saved = JSON.parse(raw);
+        if (saved?.version !== 3 || !Number.isInteger(saved.active) || saved.active < 0 || saved.active >= slotCount
+            || saved.slots?.length !== slotCount || saved.backups?.length !== slotCount
+            || !Array.isArray(saved.slots) || !Array.isArray(saved.backups)) throw Error('Invalid journal');
+        saveJournal = saved;
+        for (let index = 0; index < slotCount; index++) {
+          if (saved.slots[index] === null || validSnapshot(saved.slots[index])) continue;
+          if (validSnapshot(saved.backups[index])) {
+            saved.slots[index] = saved.backups[index];
+            saveNotice = '已由上一份副本恢復存檔。';
+          } else if (index === 0 && validSnapshot(legacySnapshot())) {
+            saved.slots[index] = legacySnapshot();
+            saveNotice = '已由舊版存檔恢復進度。';
+          } else {
+            saved.slots[index] = null;
+            journalDamaged = true;
+            saveNotice = '有存檔損壞，已暫停自動寫入。可匯出其他讀得到嘅存檔。';
+          }
+        }
+        return;
+      }
+      saveJournal.slots[0] = legacySnapshot();
+    } catch {
+      journalDamaged = true;
+      saveNotice = '存檔資料暫時讀取失敗，已暫停自動寫入。';
+      saveJournal.slots[0] = legacySnapshot();
+    }
+  }
+
+  function legacySnapshot() {
+    try {
+      const data = JSON.parse(localStorage.getItem(saveKey) || 'null');
+      return validSnapshot(data) ? data : null;
+    } catch { return null; }
+  }
+
+  function writeJournal(next) {
+    try {
+      if ((localStorage.getItem(journalKey) ?? null) !== journalRevision) {
+        saveNotice = '另一個分頁已更新存檔。重新載入後再繼續。';
+        storageUnavailable = true;
+        return false;
+      }
+      const encoded = JSON.stringify(next);
+      localStorage.setItem(journalKey, encoded);
+      journalRevision = encoded;
+      saveJournal = next;
+      storageUnavailable = false;
+      return true;
+    } catch {
+      storageUnavailable = true;
+      return false;
+    }
+  }
+
+  function putSnapshot(index, data, active = saveJournal.active) {
+    const next = { ...saveJournal, active, slots: [...saveJournal.slots], backups: [...saveJournal.backups] };
+    if (next.slots[index]) next.backups[index] = next.slots[index];
+    next.slots[index] = data;
+    return writeJournal(next);
+  }
+
+  function encodeSnapshot(data) {
+    return 'YL3.' + btoa(encodeURIComponent(JSON.stringify(data)));
+  }
+
+  function decodeSnapshot(text) {
+    if (!text.startsWith('YL3.') || text.length > 250000) return null;
+    try {
+      const data = JSON.parse(decodeURIComponent(atob(text.slice(4))));
+      return validSnapshot(data) ? data : null;
+    } catch { return null; }
+  }
+
+  function renderSaveSlots(message = '') {
+    const active = saveJournal.active;
+    const label = (data, index) => '存檔 ' + (index + 1) + ' · ' + (index === active ? '目前 · ' : '')
+      + (data ? 'Lv.' + data.adventure.level + ' · ' + (data.adventure.verdict === 'seized' ? '公開查封'
+        : data.adventure.verdict === 'protected' ? '保護線人' : data.adventure.phase === 'done' ? '首案完成' : '回龍橋失蹤案') : '空白');
+    const index = Number(byId('saveTarget').value || active);
+    byId('saveTarget').replaceChildren(...saveJournal.slots.map((data, i) => {
+      const option = document.createElement('option');
+      option.value = String(i);
+      option.textContent = label(data, i);
+      return option;
+    }));
+    byId('saveTarget').value = String(index);
+    byId('saveStatus').textContent = message || saveNotice;
+  }
+
+  function bindSaveSlots() {
+    const field = byId('saveCode');
+    const target = () => Number(byId('saveTarget').value);
+    const status = text => renderSaveSlots(text);
+    byId('openSaves').addEventListener('click', () => {
+      closeSettingsPanel();
+      byId('savePanel').hidden = false;
+      renderSaveSlots();
+    });
+    byId('copySlot').addEventListener('click', () => {
+      if (target() === saveJournal.active || saveJournal.slots[target()]) return status('請選擇空白存檔。');
+      if (journalDamaged || !safeToSave()) return status('目前無法另存，請先離開戰鬥。');
+      status(putSnapshot(target(), adventureSnapshot()) ? '已另存，可用另一槽走不同路線。' : '寫入失敗，原有存檔已保留。');
+    });
+    byId('loadSlot').addEventListener('click', () => {
+      if (target() === saveJournal.active) return status('正使用呢個存檔。');
+      if (journalDamaged || !safeToSave() || !saveAdventure()) return status('目前無法切換存檔。');
+      if (!writeJournal({ ...saveJournal, active: target() })) return status('切換失敗。');
+      switchingSlot = true;
+      location.reload();
+    });
+    byId('exportSlot').addEventListener('click', () => {
+      const data = target() === saveJournal.active && safeToSave() ? adventureSnapshot() : saveJournal.slots[target()];
+      if (!data) return status('呢個存檔未有進度。');
+      field.value = encodeSnapshot(data);
+      field.select();
+      status('已選取存檔碼，可以複製保留。');
+    });
+    byId('importSlot').addEventListener('click', () => {
+      if (target() === saveJournal.active || saveJournal.slots[target()]) return status('請先選擇空白存檔。');
+      const data = decodeSnapshot(field.value.trim());
+      if (!data) return status('存檔碼無效或版本不相容，請檢查是否完整。');
+      if (journalDamaged) return status('目前無法安全寫入存檔。');
+      status(putSnapshot(target(), data) ? '已匯入。選擇「切換」開始玩。' : '匯入失敗，原有存檔已保留。');
+    });
+  }
+
+  const optionsKey = 'yunlan-wuxia-options-v1';
+  let playOptions = { graphics: 'auto', largeButtons: false, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true };
+  try {
+    const record = JSON.parse(localStorage.getItem(optionsKey) || 'null');
+    if (record && ['auto', 'low', 'high'].includes(record.graphics)) {
+      playOptions = { graphics: record.graphics, largeButtons: record.largeButtons === true, shake: record.shake === true, hints: record.hints !== false };
+    }
+  } catch {}
+  let saveNotice = '';
+  let hint = '';
+  let hintUntil = 0;
+  const seenHints = new Set();
+
+  function showHint(key, message, duration = 8) {
+    if (seenHints.has(key)) return;
+    seenHints.add(key);
+    hint = message;
+    hintUntil = worldTime + duration;
+  }
+
+  function applyOptions() {
+    document.body.classList.toggle('large-controls', playOptions.largeButtons);
+    byId('graphicsMode').value = playOptions.graphics;
+    byId('bigButtons').checked = playOptions.largeButtons;
+    byId('cameraShake').checked = playOptions.shake;
+    byId('showHints').checked = playOptions.hints;
+  }
+
+  function closeSettingsPanel() {
+    byId('optionsPanel').hidden = true;
+    byId('savePanel').hidden = true;
+  }
+
+  function openOptions() {
+    if (!guideDialog.open) toggleGuide();
+    closeSettingsPanel();
+    byId('optionsPanel').hidden = false;
+    applyOptions();
+  }
+
+  function bindOptions() {
+    byId('openOptions').addEventListener('click', openOptions);
+    byId('replayHints').addEventListener('click', () => {
+      seenHints.clear();
+      showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
+      byId('optionsFeedback').textContent = '提示已重設。完整招式操作見下方。';
+    });
+    for (const id of ['graphicsMode', 'bigButtons', 'cameraShake', 'showHints']) {
+      byId(id).addEventListener('change', () => {
+        playOptions = { graphics: byId('graphicsMode').value, largeButtons: byId('bigButtons').checked,
+          shake: byId('cameraShake').checked, hints: byId('showHints').checked };
+        applyOptions();
+        try { localStorage.setItem(optionsKey, JSON.stringify(playOptions)); } catch {}
+      });
+    }
+    applyOptions();
+  }
+
+  function renderHint() {
+    const line = byId('playHint');
+    const lesson = playOptions.hints && worldTime < hintUntil ? hint : '';
+    const information = worldTime < timingNoteUntil ? timingNote : lesson;
+    line.hidden = !information;
+    if (line.textContent !== information) line.textContent = information;
+  }
+
+  const duelId = 'duelist';
+  let timingNote = '';
+  let timingNoteUntil = 0;
+  let hitPause = 0;
+  let lightLinks = 0;
+  let lastLightTarget = null;
+  let evasion = 0;
+  let reversalLink = 0;
+  let queuedAttack = null;
+
+  function combatNote(message, seconds = 1.12) {
+    timingNote = message;
+    timingNoteUntil = worldTime + seconds;
+  }
+
+  function movementDirection() {
+    const pressed = (a, b) => Number(keys.has(a) || keys.has(b));
+    const x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft') + controls.dx;
+    const z = pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp') + controls.dy;
+    if (Math.hypot(x, z) < .18) return null;
+    const c = Math.cos(camera.yaw), s = Math.sin(camera.yaw);
+    return Math.atan2(-(x * c + z * s), -(-x * s + z * c));
+  }
+
+  function resetLinks() {
+    queuedAttack = null;
+    lightLinks = 0;
+    lastLightTarget = null;
+    evasion = reversalLink = hitPause = 0;
+    timingNote = '';
+  }
+
+  function openDuel() {
+    openJob('紅楓演武 · 陸衡', '白光斬擊可以擋，紅圈震步要閃。輕斬兩下接重斬可以破架。捉到格擋時機就反斬接武技，向側面閃過長刺就接突刺。', [
+      ['開始切磋', beginDuel],
+      ['練習招式 · 唔開始對決', () => { openOptions(); }]
+    ]);
+  }
+
+  function resetDuelEnemy(enemy) {
+    Object.assign(enemy, safeSpawn(enemy.homeX, enemy.homeZ, regularBody), {
+      hp: enemy.maxHp, poise: enemy.maxPoise, state: 'idle', attackCd: .9, stateTimer: 0,
+      stunTimer: 0, poisedAfter: 0, frost: 0, hitFlash: 0, vx: 0, vy: 0, vz: 0, grounded: true,
+      duelStage: 1, duelTurn: 0
+    });
+  }
+
+  function beginDuel() {
+    if (adventure.duel !== 'waiting') return;
+    const enemy = enemies.find(e => e.id === duelId);
+    resetDuelEnemy(enemy);
+    const start = safeSpawn(enemy.homeX + 4.6, enemy.homeZ - 1.5);
+    Object.assign(player, start, { grounded: true, vx: 0, vy: 0, vz: 0, attackTimer: 0, dodgeCd: 0,
+      invuln: 0, parryWindow: 0, comboReset: 0, meditating: false,
+      facing: Math.atan2(start.x - enemy.x, start.z - enemy.z) });
+    Object.assign(camera, { tx: start.x, ty: start.y + 2.17, tz: start.z, yaw: player.facing });
+    projectiles.length = 0;
+    resetCombat();
+    recalculateStats(true);
+    adventure.duel = 'active';
+    announce('紅楓切磋 · 第一式「試劍」');
+    saveAdventure();
+  }
+
+  function endSparring() {
+    adventure.duel = 'waiting';
+    resetDuelEnemy(enemies.find(e => e.id === duelId));
+    player.hp = player.maxHp;
+    player.qi = player.maxQi;
+    player.attackTimer = player.dodgeTimer = player.dodgeCd = player.comboReset = player.parryWindow = 0;
+    counterTime = 0;
+    resetCombat();
+    projectiles.length = 0;
+    clearControls();
+    saveAdventure();
+    openJob('紅楓切磋 · 再試一式', '陸衡收劍停手。可以即刻再試，或者離開演武場。', [['即刻再試', beginDuel]]);
+  }
+
+  function duelPhaseChange(enemy, nextHp) {
+    const midpoint = Math.ceil(enemy.maxHp * .5);
+    if (enemy.id !== duelId || enemy.duelStage === 2 || nextHp > midpoint) return nextHp;
+    enemy.duelStage = 2;
+    enemy.duelTurn = 0;
+    enemy.state = 'strike';
+    enemy.stateTimer = .75;
+    enemy.attackCd = 1.05;
+    enemy.poise = enemy.maxPoise;
+    enemy.stunTimer = 0;
+    enemy.vx = enemy.vz = 0;
+    combatNote('第二式 · 斷楓');
+    announce('陸衡換步 · 留神長刺同紅圈震步');
+    return midpoint;
+  }
+
+  function sparringMove(enemy) {
+    const phase = enemy.duelStage ?? 1;
+    const moves = phase === 1 ? ['slash', 'thrust', 'slash'] : ['thrust', 'nova', 'slash'];
+    const move = moves[(enemy.duelTurn ?? 0) % moves.length];
+    enemy.duelTurn = (enemy.duelTurn ?? 0) + 1;
+    return move;
+  }
+
   const firstQuest = '回龍橋失蹤案';
   const chapterPhases = ['offer', 'bridge', 'search', 'escort', 'return', 'done'];
   const supplies = {
@@ -4773,13 +5204,15 @@ function start(gl) {
     ['雲隱踏虛', '可以使出第四段輕功']
   ];
 
+  function freshMedicine() { return { accepted: false, trail: 0, sample: false, ledger: false, evidence: '', clinicOrder: false, passage: false }; }
+
   const createAdventure = () => ({
     phase: 'offer', route: '', treated: false, xp: 0, level: 1, points: 0,
     rpg: defaultRpg(),
     bag: { herb: 0, frost: 0, ore: 0, bandage: 0, tonic: 0 },
     picked: new Set(), explored: new Set(), defeated: new Set(),
     escortStep: 0, merchant: 'waiting', duel: 'waiting', caseClues: [], verdict: '',
-    palace: 'waiting', steel: false, merchantStep: 0, followUp: false
+    palace: 'waiting', steel: false, merchantStep: 0, followUp: false, medicine: freshMedicine()
   });
   let adventure = createAdventure();
   let counterTime = 0;
@@ -4811,6 +5244,235 @@ function start(gl) {
   };
   const forge = { name: '神兵鍛造坊', ...safeSpawn(cityForgePos.x, cityForgePos.z + 4) };
   const pharmacy = townServices.find(service => service.id === 'clinic');
+  function validMedicine(value) {
+    return value && ['accepted', 'sample', 'ledger', 'clinicOrder', 'passage'].every(key => typeof value[key] === 'boolean')
+      && Number.isInteger(value.trail) && value.trail >= 0 && value.trail <= tailRoute.length
+      && ['', 'tail', 'test', 'legacy'].includes(value.evidence);
+  }
+
+  function restoreMedicine(state) {
+    if (validMedicine(state.medicine)) return state.medicine;
+    return { ...freshMedicine(), accepted: state.caseClues.length > 0 || !!state.verdict,
+      evidence: state.caseClues.includes('witness') || state.verdict ? 'legacy' : '',
+      clinicOrder: state.verdict === 'seized' && !!state.followUp,
+      passage: state.verdict === 'protected' && !!state.followUp };
+  }
+
+  const teaHouse = townServices.find(service => service.id === 'tea');
+  const placeAt = (name, x, z) => ({ name, ...safeSpawn(x, z) });
+  const serviceDoors = new Map([teaHouse, pharmacy].map(service =>
+    [service, placeAt(service.name, service.useX, service.useZ)]));
+  const serviceEntrance = service => serviceDoors.get(service);
+  const tailRoute = [
+    placeAt('石路轉角', -8, 459), placeAt('柳巷貨路', -8, 473), placeAt('西市寄貨處', -8, 483)
+  ];
+  const cargoDesk = placeAt('西市寄貨處 · 貨簿', -8, 483);
+  const herbBasket = placeAt('東市藥攤 · 封條樣本', 38, 452);
+  const clinicStock = placeAt('城南備藥車', 16, 485);
+  const ferries = [placeAt('南岸暗渡', -13, 415), placeAt('北岸繫舟處', -13, 401)];
+  const porter = cityNpcs.find(npc => npc.name === '藥貨腳夫 · 阿樹');
+  let tailing = false;
+  let tailExposure = 0;
+  let tailMissing = 0;
+  let tailHold = 0;
+
+  function preparePorter() {
+    const index = adventure.medicine.trail;
+    const start = index ? tailRoute[index - 1] : safeSpawn(porter.homeX, porter.homeZ, regularBody);
+    Object.assign(porter, start, { vx: 0, vy: 0, vz: 0, grounded: true });
+    tailing = false;
+    tailExposure = tailMissing = tailHold = 0;
+  }
+
+  function startTailing() {
+    if (adventure.medicine.evidence || adventure.medicine.trail === tailRoute.length) return;
+    tailing = true;
+    tailExposure = tailMissing = tailHold = 0;
+    announce('保持距離 · 約 4 至 13 步 · 留意佢回頭');
+  }
+
+  function stepMedicine(dt) {
+    if (!tailing) return;
+    const medicine = adventure.medicine;
+    const goal = tailRoute[medicine.trail];
+    if (!goal || medicine.evidence || adventure.verdict) { tailing = false; return; }
+    const dx = goal.x - porter.x, dz = goal.z - porter.z;
+    const remaining = Math.hypot(dx, dz);
+    const px = player.x - porter.x, pz = player.z - porter.z;
+    const dist = Math.hypot(px, pz);
+    const alert = dist < 3.5 || remaining < .55 && dist < 5.2;
+    tailExposure = alert ? tailExposure + dt : Math.max(0, tailExposure - dt * 2);
+    tailMissing = dist > 18 ? tailMissing + dt : 0;
+    if (tailExposure > .9 || tailMissing > 3.5) {
+      announce(tailExposure > .9 ? '腳夫發現你 · 回上一個路口再跟' : '跟丟腳夫 · 回上一個路口再跟');
+      preparePorter();
+      return;
+    }
+    if (remaining > .42) {
+      const pace = Math.min(2.8, remaining / Math.max(dt, .001));
+      porter.facing = Math.atan2(-dx, -dz);
+      porter.vx = dx / remaining * pace;
+      porter.vz = dz / remaining * pace;
+      moveActor(porter, dt, regularBody);
+      porter.stride += pace * dt * 3.8;
+      return;
+    }
+    porter.vx = porter.vz = 0;
+    if (dist < 5.2) porter.facing = Math.atan2(-px, -pz);
+    tailHold = dist >= 4 && dist <= 13 && Math.abs(player.y - porter.y) < 3 ? tailHold + dt : 0;
+    if (tailHold < .62) return;
+    medicine.trail++;
+    tailHold = 0;
+    if (medicine.trail === tailRoute.length) {
+      tailing = false;
+      announce('腳夫放低貨箱 · 去查封條同貨單');
+    }
+    saveAdventure();
+  }
+
+  function acceptMedicine() {
+    if (adventure.medicine.accepted) return;
+    adventure.medicine.accepted = true;
+    adventure.caseClues = ['receipt'];
+    earnXp(12);
+    announce('已接案 · 西市跟腳夫，或者去東市採樣');
+    saveAdventure();
+  }
+
+  function medicineEvidence(route) {
+    const medicine = adventure.medicine;
+    if (medicine.evidence || adventure.verdict) return;
+    medicine.evidence = route;
+    tailing = false;
+    adventure.caseClues.push(route === 'tail' ? 'delivery-mark' : 'tested-sample');
+    earnXp(18);
+    announce('證據已記入案簿 · 去搵城巡蘇荷');
+    saveAdventure();
+  }
+
+  function investigateMedicine() {
+    const medicine = adventure.medicine;
+    if (adventure.verdict) {
+      return openJob('城巡 · 蘇荷', adventure.verdict === 'seized'
+        ? '西市已經封貨。趙大夫等緊後備真藥，唔好耽誤醫館用藥。'
+        : '林嫂個名我收起咗。水路嘅事，你可以私下同佢商量。');
+    }
+    if (!medicine.accepted) return openJob('滄瀾假藥案', '聽雨茶樓嘅莫叔聽到有人用雙魚印換貨。你可以去茶樓問，或者喺度接案。', [
+      ['接案 · 查看送貨單', acceptMedicine]
+    ]);
+    if (!medicine.evidence) return openJob('滄瀾假藥案', '我需要對得上貨倉嘅證據。去西市跟腳夫抄封條，或者由東市藥攤取樣，再查簿同驗藥。兩條路揀一條做就得。');
+    function closeCase(verdict, silver) {
+      if (adventure.verdict) return;
+      adventure.verdict = verdict;
+      townState.silver += silver;
+      earnXp(48);
+      announce(verdict === 'seized' ? '假藥已查封 · 返市內睇醫館缺藥告示' : '證人受保護 · 返柳巷同林嫂講');
+      saveAdventure();
+    }
+    const evidence = { tail: '你抄低嘅雙魚封條同交貨記號對得上。', test: '趙大夫驗出石粉，批次亦同帳簿一致。', legacy: '舊案簿嘅口供及送貨單已核對。' }[medicine.evidence];
+    openJob('滄瀾假藥案 · 判決', evidence + ' 即刻公開封貨，醫館嘅補給亦會被截停。保護線人，舟人可以繼續暗查。判決前可喺江湖錄另存。', [
+      ['公開查封 · 賞銀 42', () => closeCase('seized', 42)],
+      ['保護線人 · 賞銀 28', () => closeCase('protected', 28)]
+    ]);
+  }
+
+  function medicinePrompt() {
+    const m = adventure.medicine;
+    const clinic = serviceEntrance(pharmacy);
+    if (reachable(contacts.magistrate, 3)) return ['滄瀾假藥案 · 蘇荷', investigateMedicine];
+    if (!m.accepted && !adventure.verdict && reachable(serviceEntrance(teaHouse), 3)) {
+      return ['聽雨茶樓 · 假藥傳聞', () => openJob('茶博士 · 莫叔', '阿樹一陣由西市石路送貨。你可以留幾步跟住佢；東市藥攤有同批次藥包，攞樣本去對寄貨處本簿亦得。', [
+        ['記下傳聞 · 接案', acceptMedicine], ['照常飲茶', () => openTownDialog(teaHouse)]
+      ])];
+    }
+    if (m.accepted && !m.evidence && !adventure.verdict) {
+      if (!tailing && m.trail < tailRoute.length && reachable(porter, 8)) return ['尾隨送貨人 · 阿樹', startTailing];
+      if (!m.sample && reachable(herbBasket, 2.8)) return ['東市藥攤 · 比對封條', () => openJob(herbBasket.name,
+        '三包樣本嘅封條分別係青竹、雙魚、單雁。送貨單寫明要搵雙魚印。', [
+          ['取青竹樣本', () => announce('呢包係本地竹葉茶 · 再對送貨單')],
+          ['取雙魚樣本', () => { m.sample = true; announce('取得雙魚樣本 · 查西市寄貨簿'); saveAdventure(); }],
+          ['取單雁樣本', () => announce('呢包係驛站咳藥 · 再對送貨單')]
+        ])];
+      if (reachable(cargoDesk, 2.8) && (m.trail === tailRoute.length || m.sample && !m.ledger)) {
+        return ['西市寄貨處 · 查貨單', () => openJob(cargoDesk.name, '箱角有雙魚封條。帳簿記住第七批白粉以止血散名義入城。', [
+          ...(m.trail === tailRoute.length ? [['抄下交貨記號', () => medicineEvidence('tail')]] : []),
+          ...(m.sample && !m.ledger ? [['抄下批次 · 去藥鋪驗藥', () => { m.ledger = true; saveAdventure(); }]] : [])
+        ])];
+      }
+      if (m.ledger && reachable(clinic, 3)) return ['趙大夫 · 驗雙魚藥樣', () => openJob('回春藥鋪 · 驗藥',
+        '真止血散遇醋會染紅試紙。雙魚藥粉遇醋起泡，未見紅色。', [
+          ['係真藥', () => announce('再核對試紙 · 真藥應該見到紅色')],
+          ['有石粉 · 記下驗藥結果', () => medicineEvidence('test')]
+        ])];
+    }
+    if (adventure.verdict === 'seized' && !adventure.followUp) {
+      if (!m.clinicOrder && reachable(clinic, 3)) return ['回春藥鋪 · 醫館缺藥', () => openJob('回春藥鋪 · 醫館缺藥',
+        '封貨之後藥架空咗。城南大街東邊有架備藥車，請帶有趙家印嘅備用真藥返來。', [
+          ['接下醫館補藥', () => { m.clinicOrder = true; saveAdventure(); }]
+        ])];
+      if (m.clinicOrder && !adventure.caseClues.includes('reserve') && reachable(clinicStock, 3)) {
+        return ['備藥車 · 取趙家真藥', () => {
+          adventure.caseClues.push('reserve');
+          announce('已查趙家印 · 帶備藥返回春藥鋪');
+          saveAdventure();
+        }];
+      }
+      if (adventure.caseClues.includes('reserve') && reachable(clinic, 3)) return ['回春藥鋪 · 補交真藥', () => openJob('回春藥鋪 · 藥櫃重開',
+        '醫館可以繼續派藥。架上呢包止血散係留畀你嘅。', [['補交藥箱', () => finishMedicineSupply()]])];
+    }
+    if (adventure.verdict === 'protected') {
+      if (!m.passage && reachable(contacts.witness, 3)) return ['柳巷 · 和林嫂商量暗渡', () => openJob('柳巷 · 林嫂',
+        '你守得住秘密，我叫梁伯喺運河南岸等你。見到橋邊繫舟處，講暗號「魚歸柳」。', [
+          ['記住暗號 · 開通暗渡', () => { m.passage = true; saveAdventure(); }]
+        ])];
+      const side = ferries.findIndex(landing => reachable(landing, 3.1));
+      if (m.passage && side >= 0 && !inBattle()) return ['舟人 · 搭暗渡過河', () => openJob('暗渡 · 梁伯',
+        '魚歸柳。上船，我送你去對岸。', [['上船', () => takeFerry(side)]])];
+    }
+    return null;
+  }
+
+  function finishMedicineSupply() {
+    if (adventure.followUp || !adventure.caseClues.includes('reserve')) return;
+    adventure.followUp = true;
+    adventure.bag.bandage++;
+    earnXp(18);
+    announce('醫館補給恢復 · 趙大夫送你止血散');
+    saveAdventure();
+  }
+
+  function takeFerry(side) {
+    if (adventure.verdict !== 'protected' || !adventure.medicine.passage || !canTravel() || inBattle()) return;
+    const dest = ferries[1 - side];
+    clearControls();
+    Object.assign(player, { x: dest.x, y: dest.y, z: dest.z, grounded: true, vx: 0, vy: 0, vz: 0 });
+    Object.assign(camera, { tx: dest.x, ty: dest.y + 2.17, tz: dest.z });
+    if (!adventure.followUp) {
+      adventure.followUp = true;
+      adventure.bag.frost += 2;
+      earnXp(18);
+    }
+    announce('暗渡 · ' + dest.name);
+    saveAdventure();
+  }
+
+  function medicineObjective() {
+    const m = adventure.medicine;
+    if (adventure.verdict === 'seized' && !adventure.followUp) {
+      if (m.clinicOrder && !adventure.caseClues.includes('reserve')) return { ...clinicStock, task: '公開查封 · 到備藥車取趙家真藥' };
+      return { ...serviceEntrance(pharmacy), task: m.clinicOrder ? '將真藥送返藥鋪' : '公開查封 · 去回春藥鋪睇缺藥告示' };
+    }
+    if (adventure.verdict === 'protected' && !adventure.followUp) return m.passage
+      ? { ...ferries[0], task: '帶暗號到運河南岸搭暗渡' }
+      : { ...contacts.witness, task: '保護線人 · 返柳巷同林嫂講' };
+    if (!m.accepted || adventure.verdict) return null;
+    if (m.evidence) return { ...contacts.magistrate, task: '向蘇荷呈交' + ({ tail: '跟蹤得來嘅封條', test: '驗藥結果', legacy: '舊案口供' }[m.evidence]) };
+    if (tailing) return { ...porter, task: tailExposure > .3 ? '腳夫起疑 · 退後幾步' : tailMissing > .8 ? '就快跟丟 · 追返石路' : '尾隨腳夫 · 保持約 4 至 13 步' };
+    if (m.trail === tailRoute.length || m.sample && !m.ledger) return { ...cargoDesk, task: '去西市寄貨處查看貨簿' };
+    if (m.ledger) return { ...serviceEntrance(pharmacy), task: '帶樣本及批次到回春藥鋪驗藥' };
+    return { ...(m.trail ? porter : herbBasket), task: '揀一條線 · 西市尾隨腳夫，或者東市藥攤採樣' };
+  }
+
   const materialNodes = [
     ['herb', -20, 19], ['herb', -27, 24], ['herb', -17, 24],
     ['herb', -31, -14.5], ['herb', -26.7, -22.4], ['herb', 31.5, 145],
@@ -4867,6 +5529,7 @@ function start(gl) {
     if (!enemy.alive) return false;
     if (enemy.id === 'roadCaptain') return adventure.phase === 'escort' && !adventure.treated;
     if (enemy.id === 'duelist') return adventure.duel === 'active';
+    if (adventure.duel === 'active' && Math.hypot(enemy.homeX-117, enemy.homeZ-32)<34) return false;
     if (enemy.id === 'palaceBoss') return adventure.palace === 'active';
     return true;
   }
@@ -4904,38 +5567,34 @@ function start(gl) {
     }
   }
 
-  function saveAdventure() {
-    if (!started || player.dead || storageUnavailable) return false;
+  const safeToSave = () => started && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
+
+  function adventureSnapshot() {
     const safe = player.grounded ? player : safeSpawn(player.x, player.z);
-    const data = {
-      version: 2,
+    return {
+      version: 3,
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       position: [safe.x, safe.z, player.facing], health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     };
-    try {
-      localStorage.setItem(saveKey, JSON.stringify(data));
-      return true;
-    } catch {
-      storageUnavailable = true;
-      return false;
-    }
+  }
+
+  function saveAdventure() {
+    return started && !switchingSlot && !player.dead && !journalDamaged
+      && putSnapshot(saveJournal.active, adventureSnapshot());
   }
 
   function loadAdventure() {
     try {
-      const data = JSON.parse(localStorage.getItem(saveKey) || 'null');
-      if (![1,2].includes(data?.version) || !chapterPhases.includes(data.adventure?.phase)
-          || data.pages.length !== scrolls.length
-          || data.position.length !== 3 || !data.position.every(Number.isFinite)
-          || !data.health.every(Number.isFinite) || !Object.hasOwn(robeTints, data.wallet.robe)
-          || !Number.isFinite(data.adventure.xp) || !Number.isSafeInteger(data.adventure.level)
-          || data.adventure.level < 1 || !Array.isArray(data.adventure.defeated)) return false;
+      const data = saveJournal.slots[saveJournal.active];
+      if (!validSnapshot(data)) return false;
       const { picked, explored, defeated, ...persisted } = data.adventure;
       const restored = { ...createAdventure(), ...persisted, picked: new Set(picked), explored: new Set(explored), defeated: new Set(defeated) };
       restored.rpg=restoreRpg(data.adventure);
       delete restored.training;
+      restored.medicine = restoreMedicine(restored);
+      if (restored.duel === 'active') restored.duel = 'waiting';
       data.pages.forEach(({ collected, unlocked, x, y, z }, index) => {
         if (Number.isFinite(x) && Number.isFinite(z)) {
           Object.assign(scrolls[index], { collected: Boolean(collected), unlocked: Boolean(unlocked), x, y: Number.isFinite(y) ? y : walkY(x, z), z });
@@ -4956,7 +5615,8 @@ function start(gl) {
       const [x, z, facing] = data.position;
       Object.assign(player, safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
-      if (data.night === 1) toggleNight();
+      if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
+      preparePorter();
       if (isEscorting()) positionCompanion();
       return true;
     } catch {
@@ -4975,6 +5635,7 @@ function start(gl) {
   function currentObjective() {
     const phase = adventure.phase;
     if (adventure.merchant === 'following') return { ...northBank, task: '護送余叔過橋，抵達北岸' };
+    if (phase === 'offer' && adventure.medicine.accepted && !adventure.followUp) return medicineObjective();
     if (phase === 'offer') return { ...contacts.inn, name: '清風客棧 · 何掌櫃', task: '到清風客棧向何掌櫃打聽藥童' };
     if (phase === 'bridge') return { ...bridgeEntrance, task: '回龍橋 · 擊退守衛或由橋側石徑繞行' };
     if (phase === 'search') return { ...contacts.apprentice, name: '飛泉崖 · 藥童阿禾', task: '到飛泉崖找受傷的阿禾' };
@@ -4984,6 +5645,8 @@ function start(gl) {
     }
     if (phase === 'return') return { ...contacts.inn, name: '清風客棧 · 何掌櫃', task: '返清風客棧交代案情' };
     if (adventure.duel === 'active') return { ...contacts.dojo, task: '紅楓演武場 · 完成切磋' };
+    const medicine = medicineObjective();
+    if (medicine) return medicine;
     if (adventure.palace === 'active') return { ...palaceArena, task: '承天宮 · 擊敗玄煞門主' };
     if (adventure.palace !== 'done' && scrolls.every(page => page.collected)) {
       return { ...contacts.palace, name: '承天宮 · 裴文正', task: '劍譜齊集 · 到承天宮開啟終章' };
@@ -5086,6 +5749,7 @@ function start(gl) {
     if (adventure.phase === 'return') {
       openJob(firstQuest, '阿禾已經平安返到山下。呢張藥方同《回龍》係佢師父留低嘅，多謝你救咗佢。', [
         ['領取藥方同劍譜', () => {
+          if (adventure.phase !== 'return') return;
           adventure.phase = 'done';
           townState.silver += 36;
           grantGear('bridgeBlade');
@@ -5194,35 +5858,10 @@ function start(gl) {
       ])];
     }
     if (phase === 'done' && adventure.duel === 'waiting' && !isEscorting() && reachable(contacts.dojo, 3.4)) {
-      return ['紅楓演武 · 陸劍師', () => openJob('紅楓演武', '接我一式快刀，睇吓你捉唔捉到破綻。練手輸咗可以再來。', [
-        ['開始切磋', () => { adventure.duel = 'active'; announce('紅楓切磋開始'); saveAdventure(); }]
-      ])];
+      return ['紅楓演武 · 陸劍師', openDuel];
     }
-    if (adventure.verdict && !adventure.followUp) {
-      const contact = adventure.verdict === 'protected'
-        ? contacts.witness
-        : { name: pharmacy.name, x: pharmacy.useX, z: pharmacy.useZ, y: walkY(pharmacy.useX, pharmacy.useZ) };
-      if (contact && reachable(contact, 3)) return [adventure.verdict === 'protected' ? '柳巷 · 接應暗查線人' : '藥鋪 · 交還追回藥材', () => {
-        const clue = adventure.verdict === 'protected'
-          ? '林嫂收到船工留低嘅貨單。上面指向承天宮後苑嘅一筆採購，佢用兩株寒泉草多謝你掩護。'
-          : '趙大夫核對過封貨清單，認出一批失竊嘅真藥。佢送你一包止血散，答謝你查清來路。';
-        openJob(contact.name, clue, [['收下答謝', () => {
-          adventure.followUp = true;
-          if (adventure.verdict === 'protected') adventure.bag.frost += 2;
-          else adventure.bag.bandage++;
-          earnXp(18);
-          saveAdventure();
-        }]]);
-      }];
-    }
-    if (!adventure.verdict && (reachable(contacts.magistrate, 3) || adventure.caseClues.length && contacts.witness && reachable(contacts.witness, 3))) {
-      if (contacts.witness && reachable(contacts.witness, 3) && adventure.caseClues.length === 1) {
-        return ['問街坊假藥來源', () => openJob('滄瀾假藥案', '我見過有人喺柳巷分裝藥粉。貨主打算天亮前走水路，請你唔好講我個名。', [
-          ['記下口供', () => { adventure.caseClues.push('witness'); earnXp(18); toast('取得口供 · 可回報蘇荷'); saveAdventure(); }]
-        ])];
-      }
-      if (reachable(contacts.magistrate, 3)) return ['滄瀾假藥案 · 蘇荷', investigateMedicine];
-    }
+    const caseAction = medicinePrompt();
+    if (caseAction) return caseAction;
     if (reachable(contacts.palace, 3.5) && adventure.palace === 'waiting' && scrolls.every(page => page.collected)) {
       return ['承天宮 · 開啟終章', () => openJob('承天宮問劍', '八頁劍譜終於齊集。玄煞門主已踏進宮前廣場，請少俠前往迎戰。', [
         ['前往朝會廣場', () => { adventure.palace = 'active'; announce('承天宮終章 · 玄煞門主現身'); saveAdventure(); }]
@@ -5246,28 +5885,6 @@ function start(gl) {
     return null;
   }
 
-  function investigateMedicine() {
-    if (!adventure.caseClues.length) {
-      openJob('滄瀾假藥案', '有人將假藥混入市集貨箱。呢張送貨單寫住柳巷，街坊林嫂可能見過送貨人。', [
-        ['接案·查看送貨單', () => { adventure.caseClues.push('receipt'); earnXp(12); saveAdventure(); }]
-      ]);
-    } else if (adventure.caseClues.length === 1) {
-      openJob('滄瀾假藥案', '沿街去柳巷民居搵林嫂，問下送貨單上面嘅貨喺邊度分裝。');
-    } else {
-      const closeCase = (verdict, silver, note) => {
-        adventure.verdict = verdict;
-        townState.silver += silver;
-        earnXp(48);
-        announce(note);
-        saveAdventure();
-      };
-      openJob('滄瀾假藥案', '蘇荷可以即刻攔截貨主。你亦可以交出抄本，請佢暗中跟蹤船隊，保護街坊嘅身份。', [
-        ['即刻封貨 · 賞銀 42', () => closeCase('seized', 42, '假藥已扣押 · 城巡加派人手查驗危險貨物')],
-        ['保護證人 · 跟蹤船隊 · 賞銀 28', () => closeCase('protected', 28, '證人受保護 · 蘇荷派人追查水路貨源')]
-      ]);
-    }
-  }
-
   function renderGuide(message = '') {
     const objective = currentObjective();
     byId('guideQuest').textContent = objective?.task ?? (adventure.palace === 'done' ? '終章已完成 · 可以繼續遊歷江湖' : '探索各地，集齊八頁劍譜');
@@ -5275,11 +5892,11 @@ function start(gl) {
     const sideNotes = [
       adventure.merchant === 'done' ? '護送余叔已完成' : '清除橋哨後可護送余叔',
       adventure.duel === 'done' ? '紅楓切磋已完成' : '首章後可到紅楓演武場切磋',
-      adventure.followUp ? '假藥案已結案' : adventure.verdict === 'protected' ? '假藥案 · 回柳巷接應暗查線人' : adventure.verdict === 'seized' ? '假藥案 · 到回春藥鋪交還藥材'
-        : adventure.caseClues.length ? '假藥案 · 查訪柳巷' : '滄瀾古城 · 可向城巡蘇荷查問假藥'
+      medicineObjective()?.task ?? (adventure.followUp ? '假藥案後續已完成' : '滄瀾古城 · 到聽雨茶樓打聽假藥')
     ];
     byId('guideNotes').textContent = [chapterNote, ...sideNotes].join('｜');
     renderRpgPanels(message);
+    if (!byId('savePanel').hidden) renderSaveSlots();
   }
 
   function toggleGuide() {
@@ -5295,6 +5912,15 @@ function start(gl) {
     for (const node of materialNodes) {
       if (!near(node, 38) || adventure.picked.has(node.id)) continue;
       draw(suppliesMesh[node.kind], 0, model(node.x, node.y, node.z, node.id));
+    }
+    if (adventure.medicine.accepted) {
+      if (near(cargoDesk, 28)) draw(fieldKit, 0, model(cargoDesk.x + 1.4, cargoDesk.y, cargoDesk.z, .25));
+      if (!adventure.medicine.sample && near(herbBasket, 28)) {
+        draw(suppliesMesh.frost, 0, model(herbBasket.x, herbBasket.y, herbBasket.z, .25));
+      }
+      if (adventure.verdict === 'seized' && !adventure.followUp && near(clinicStock, 28)) {
+        draw(fieldKit, 0, model(clinicStock.x + 1.4, clinicStock.y, clinicStock.z, .25));
+      }
     }
     if (near(fieldBench, 38)) draw(fieldKit, 0, model(fieldBench.x, fieldBench.y, fieldBench.z, .25));
   }
@@ -5344,7 +5970,8 @@ function start(gl) {
   function renderTownDialog(service,message=''){
     byId('townTitle').textContent=service.name;
     byId('townKeeper').textContent=service.keeper??service.name;
-    byId('townIntro').textContent=service.intro??service.line;
+    const shortage = service.id === 'clinic' && adventure.verdict === 'seized' && !adventure.followUp;
+    byId('townIntro').textContent=shortage ? '封貨中。趙大夫暫停收費包紮，等後備真藥送到。' : service.intro??service.line;
     byId('townWallet').textContent=walletText();
     byId('townMessage').textContent=message;
     const choices=byId('townChoices');
@@ -5360,6 +5987,7 @@ function start(gl) {
     for(const [label,value] of lists[service.id]??[]){
       const btn=document.createElement('button');
       btn.type='button';btn.textContent=label;
+      if (shortage && value === undefined) btn.disabled = true;
       btn.addEventListener('click',()=>{
         if(value==='route'){townDialog.close();toggleTp();return;}
         const message = Object.hasOwn(recipes, value) ? craftSupply(value) : buyTownService(service.id,value);
@@ -5460,11 +6088,13 @@ function start(gl) {
   byId('closeGuide').addEventListener('click', toggleGuide);
   for (const tab of Object.keys(panelNames)) byId('guideTab-'+tab).addEventListener('click',()=>changeGuideTab(tab));
   bindGuardButton();
+  bindSaveSlots();
+  bindOptions();
   byId('closeJob').addEventListener('click', () => jobDialog.close());
   byId('saveGuide').addEventListener('click', () => {
     renderGuide(saveAdventure() ? '已儲存進度。' : '無法儲存進度，請檢查瀏覽器設定。');
   });
-  window.addEventListener('pagehide', () => { if (started && !inBattle()) saveAdventure(); });
+  window.addEventListener('pagehide', () => { if (safeToSave()) saveAdventure(); });
 
   byId('closeTp').addEventListener('click', toggleTp);
   byId('closeTown').addEventListener('click',()=>townDialog.close());
@@ -5555,6 +6185,7 @@ function start(gl) {
     }
   });
   window.addEventListener('blur', clearControls);
+  window.addEventListener('orientationchange', clearControls);
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls(); });
 
   let orbitPointer = null, orbitX = 0, orbitY = 0, downX = 0, downY = 0, downTime = 0;
@@ -5630,7 +6261,7 @@ function start(gl) {
 
   const touchActions = {
     jump: () => { controls.jump = true; },
-    tAttack: triggerAttack,
+    tAttack: () => triggerAttack(),
     tHeavy: () => triggerAttack(true),
     tSkill1: () => activateSkill(0),
     tSkill2: () => activateSkill(1),
@@ -5663,10 +6294,14 @@ function start(gl) {
     counterTime = Math.max(0, counterTime - dt);
     const wasGrounded = player.grounded;
     if (player.comboReset > 0) player.comboReset -= dt;
+    if (player.comboReset <= 0) { lightLinks = 0; lastLightTarget = null; }
+    evasion = Math.max(0, evasion - dt);
+    reversalLink = Math.max(0, reversalLink - dt);
     if (player.attackTimer > 0) player.attackTimer = Math.max(0, player.attackTimer - dt);
-    if (combat.queued && player.attackTimer<=.07) {
-      combat.queued=false;
-      triggerAttack();
+    if (queuedAttack && player.attackTimer <= .09) {
+      const next = queuedAttack;
+      queuedAttack = null;
+      if (worldTime <= next.until) triggerAttack(next.heavy);
     }
     if (player.swordDrawn > 0) player.swordDrawn = Math.max(0, player.swordDrawn - dt);
     if (player.dodgeTimer > 0) player.dodgeTimer = Math.max(0, player.dodgeTimer - dt);
@@ -5698,13 +6333,13 @@ function start(gl) {
       const fx = -Math.sin(player.facing), fz = -Math.cos(player.facing);
       const third = player.combo === 3;
       const mapleCut = third && learnt(4);
-      const reach=player.heavyCut?4.8:player.counterCut||mapleCut?4.4:third?3.55:2.95;
+      const reach=player.lunge?5.8:player.heavyCut?4.8:player.counterCut||mapleCut?4.4:third?3.55:2.95;
       if (player.heavyCut) {
         techniqueFx('sweep',player.x,player.y+.96,player.z,player.facing,rgb('f2cd85'),reach,.57,1);
         spawnRing(player.x,player.y+.19,player.z,.65,reach,rgb('e5b970'),.49,.49,true);
         sfx.slash(3);
       }
-      const power = player.heavyCut ? 1.94*(itemCatalog[adventure.rpg.equipped.weapon].heavyPower??1) : player.counterCut ? 1.88 : player.airCut ? 1.45 : mapleCut ? 1.62 : third ? 1.4 : player.combo === 2 ? 1.12 : 1;
+      const power = player.lunge ? 1.58 : player.heavyCut ? 1.94*(itemCatalog[adventure.rpg.equipped.weapon].heavyPower??1) : player.counterCut ? 1.88 : player.airCut ? 1.45 : mapleCut ? 1.62 : third ? 1.4 : player.combo === 2 ? 1.12 : 1;
       const dmg = Math.round(player.atk * power);
       for (const e of enemies) {
         if (!enemyPresent(e)) continue;
@@ -5713,14 +6348,22 @@ function start(gl) {
         if (d <= reach && heightGap > -1.6 && heightGap < (player.airCut ? 5 : 1.6) &&
             clearAttackLine(player.x,player.y+1.18,player.z,e.x,e.y+1.18,e.z)) {
           const facingDot = (dx * fx + dz * fz) / (d || 1);
-          if (facingDot > .15 || d < 1.65 || third || player.counterCut) {
-            const heavy = third || player.counterCut || player.airCut;
-            damageEnemy(e,dmg,heavy?7.2:4.2,heavy,
-              player.heavyCut?49:player.counterCut?38:heavy?26:13);
+          if (facingDot > (player.lunge ? .64 : .15) || d < 1.4 || !player.lunge && (third || player.counterCut)) {
+            const heavy = player.heavyCut || third || player.counterCut || player.airCut;
+            const linked = player.breakLink && e === lastLightTarget;
+            damageEnemy(e, dmg, heavy ? 5.4 : 2.6, heavy,
+              linked ? 92 : player.heavyCut ? 54 : player.counterCut ? 40 : heavy ? 22 : 14, player.lunge || player.counterCut, linked);
+            if (!player.heavyCut && !player.counterCut && !player.lunge && !player.airCut && player.combo < 3 && e.alive) {
+              lightLinks = player.combo === 2 && lastLightTarget === e ? 2 : 1;
+              lastLightTarget = e;
+            }
+            if (player.counterCut) reversalLink = .65;
           }
         }
       }
     }
+
+    if (player.heavyCut && player.attackHitDone) lightLinks = 0;
 
     const pressed = (a, b) => Number(keys.has(a) || keys.has(b));
     const locked = !started || gameOver || inspectView.active;
@@ -5786,6 +6429,12 @@ function start(gl) {
       announce(atTavern ? '醉仙樓飲茶歇息 · 氣血全滿' : '清風客棧歇腳 · 氣血全滿');
     }
     // Interactive Prompt (Waystones & Blacksmith Forge)
+    if (started && reachable(contacts.inn, 7) && adventure.phase === 'offer') {
+      showHint('inn', touchMode ? '撳畫面上嘅委託，向何掌櫃打聽' : '按 F 同何掌櫃講嘢');
+    }
+    if (started && adventure.phase === 'bridge' && near(bridgeEntrance, 18)) {
+      showHint('bridge', '正橋可以破盾過關 · 橋西亦有輕功石徑');
+    }
     const promptEl = byId('interactPrompt');
     const localTown = started&&!gameOver&&!inspectView.active ? nearbyTownInteraction() : null;
     const nearWaystone = waystones.some(w => Math.hypot(player.x - w.x, player.z - w.z) < 4.5);
@@ -5849,7 +6498,8 @@ function start(gl) {
       }
     }
 
-    stepEscort(dt);
+    stepEscort(dt);    stepMedicine(dt);
+
     const ride = 1 - Math.exp(-dt * 8.8);
     camera.tx = mix(camera.tx, player.x, ride);
     camera.tz = mix(camera.tz, player.z, ride);
@@ -5858,6 +6508,10 @@ function start(gl) {
 
   function stepEnemies(dt) {
     if (!started || gameOver) return;
+    if (adventure.duel === 'active' && !near(contacts.dojo, 24)) {
+      endSparring();
+      return;
+    }
     for (const n of cityNpcs) {
       if (!n.walk || Math.hypot(player.x - n.x, player.z - n.z) > 118) continue;
       const stroll = Math.sin(worldTime * .48 + n.phase) * 4.1;
@@ -5899,8 +6553,8 @@ function start(gl) {
           e.facing += diff * (1 - Math.exp(-dt * 9));
           if (dist<=e.range && e.attackCd<=0 && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
             e.state = 'windup';
-            e.telegraphType=e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&Math.random()<.44?'nova':'slash';
-            e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.style==='fast'?.43:e.style==='guard'?.77:.62));
+            e.telegraphType=e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&Math.random()<.44?'nova':'slash';
+            e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62));
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
@@ -5934,7 +6588,7 @@ function start(gl) {
         }
         if (e.stateTimer <= 0) {
           e.state = 'strike';
-          e.stateTimer = e.style === 'fast' ? .53 : .3;
+          e.stateTimer = e.id === duelId ? .74 : e.style === 'fast' ? .53 : .3;
           e.attackCd = e.style==='archer'?1.9:e.boss?1.25:1.55;
           const strikeRange = e.telegraphType === 'nova' ? 4.4 : e.range + 0.75;
           if (e.telegraphType==='arrow') shootArrow(e);
@@ -5948,6 +6602,11 @@ function start(gl) {
           const bearing=(-dx*Math.sin(e.facing)-dz*Math.cos(e.facing))/(dist||1);
           const nova=e.telegraphType==='nova';
           const angle=e.telegraphType==='thrust'?.82:.35;
+          if (player.sideDodge && player.dodgeTimer > 0 && dist < strikeRange + 1.4
+              && Math.abs(player.y - e.y) < 2.1 && ['thrust','nova','slash'].includes(e.telegraphType)) {
+            evasion = .68;
+            combatNote('側閃成功 · 接斬突刺');
+          }
           if(e.telegraphType!=='arrow' && dist<=strikeRange && Math.abs(player.y-e.y)<2.2
               && (nova || dist<1.1 || bearing>=angle)
               && clearAttackLine(e.x,e.y+1.18,e.z,player.x,player.y+1.18,player.z)) {
@@ -6070,7 +6729,7 @@ function start(gl) {
 
   function storeEffects(buffer, data) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.vertices), gl.DYNAMIC_DRAW);
+    if (data.vertices.length) gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.vertices), gl.DYNAMIC_DRAW);
     buffer.count = data.vertices.length / 9;
   }
 
@@ -6550,6 +7209,7 @@ function start(gl) {
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection);
     gl.uniform4fv(lanternUniform, lanternLocations);
     gl.uniform1f(wu.Time, worldTime); gl.uniform1f(wu.Night, night); gl.uniform1f(wu.Clip, Number(mirrored));
+    gl.uniform1f(wu.Economy, Number(playOptions.graphics === 'low'));
     const mirrorReady = Boolean(mirror && mirrorDrawn && !mirrored);
     bindTexture(0, lighting.target?.texture ?? emptyTexture);
     bindTexture(1, mirrorReady ? mirror.texture : emptyTexture);
@@ -6735,12 +7395,18 @@ function start(gl) {
   }
   makeEnemies();
   recalculateStats(true);
+  readJournal();
   const resumed = loadAdventure();
+  if (!resumed) preparePorter();
   updateHud();
 
+  let lastQuality = '', nextHudFrame = 0;
   function frame(now) {
     const frameSeconds = (now - last) * .001;
     let dt = clamp(frameSeconds, 0, .043); last = now;
+    if (document.hidden) { requestAnimationFrame(frame); return; }
+    if (hitPause > 0) { hitPause = Math.max(0, hitPause - dt); dt *= .25; }
+    renderHint();
     if (slowMo > 0) { slowMo = Math.max(0, slowMo - dt); dt *= 0.35; }
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 1.4);
 
@@ -6749,7 +7415,10 @@ function start(gl) {
       stepEnemies(dt);
       stepCombat(dt);
       stepProjectilesAndVfx(dt);
-      updateHud();
+      if (now >= nextHudFrame) {
+        nextHudFrame = now + 65;
+        updateHud();
+      }
     }
     if (night > 0.02 && lanterns.length > 12) {
       const nearest = lanterns
@@ -6765,13 +7434,19 @@ function start(gl) {
       renderScale = Math.max(.72, renderScale * .87);
       slowFrames = 0;
     }
-    const dpr = Math.min(devicePixelRatio || 1, touchMode ? 1.30 : 1.58, Math.sqrt(2400000 / (canvas.clientWidth * canvas.clientHeight || 1))) * renderScale;
+    const quality = playOptions.graphics;
+    const resolution = quality === 'low' ? .76 : quality === 'high' ? 1 : renderScale;
+    const dpr = Math.min(devicePixelRatio || 1, touchMode ? 1.30 : 1.58, Math.sqrt(2400000 / (canvas.clientWidth * canvas.clientHeight || 1))) * resolution;
     const newWidth = Math.max(1, Math.round(canvas.clientWidth * dpr)), newHeight = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (quality !== lastQuality) {
+      lastQuality = quality;
+      width = 0;
+    }
     if (width !== newWidth || heightPixels !== newHeight) {
       canvas.width = width = newWidth; canvas.height = heightPixels = newHeight;
       releaseTarget(mirror);
       const ratio = touchMode ? .44 : .55;
-      mirror = renderTarget(Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(heightPixels * ratio)), false);
+      mirror = quality === 'low' ? null : renderTarget(Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(heightPixels * ratio)), false);
       mirrorDrawn = false;
     }
 
@@ -6784,8 +7459,8 @@ function start(gl) {
     const turn = inspectView.yaw - camera.yaw;
     const yaw = camera.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
     const pitch = mix(camera.pitch, inspectView.pitch, t), cp = Math.cos(pitch);
-    const shakeX = screenShake > 0 ? (Math.random() - .5) * screenShake * 0.7 : 0;
-    const shakeY = screenShake > 0 ? (Math.random() - .5) * screenShake * 0.7 : 0;
+    const shakeX = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
+    const shakeY = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
     const target = [mix(camera.tx, player.x, t) + shakeX, mix(camera.ty, player.y + 1.58, t) + shakeY, mix(camera.tz, player.z, t)];
     const dir = [Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp];
     const eye = cameraEye(target, target.map((v, i) => v + dir[i] * mix(camera.distance, inspectView.distance, t)));
@@ -6813,7 +7488,7 @@ function start(gl) {
     }
 
     const projection = new Float32Array([1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
-    if (mirror && (!mirrorDrawn || worldTime - mirrorChanged > (touchMode ? .032 : .016)) && Math.abs(eye[2] - river(eye[0])) < 88) {
+    if (mirror && (!mirrorDrawn || worldTime - mirrorChanged > (touchMode || renderScale < .88 ? .09 : .033)) && Math.abs(eye[2] - river(eye[0])) < 88) {
       drawMirroredView(eye, forward, right, up, projection, tx, ty);
       mirrorChanged = worldTime;
     }
@@ -6825,7 +7500,7 @@ function start(gl) {
     const floor = walkY(player.x, player.z), offset = clamp(player.y - floor, 0, 5);
     if (floor > waterLevel) draw(buffers.shadow, 7, model(player.x, floor + .048, player.z, 0, 0, 0, .87 + offset * .06), .61 - offset * .083);
     for (const e of enemies) {
-      if (!enemyPresent(e) || e.y <= waterLevel) continue;
+      if (!enemyPresent(e) || e.y <= waterLevel || Math.hypot(player.x - e.x, player.z - e.z) > 72) continue;
       draw(buffers.shadow, 7, model(e.x, e.y + .048, e.z, 0, 0, 0, e.boss ? 1.15 : .88), .55);
     }
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -6833,7 +7508,14 @@ function start(gl) {
     drawHero();
     drawEnemies();
     drawAdventureProps();
+    if (adventure.medicine.accepted && adventure.medicine.passage) {
+      for (const landing of ferries) {
+        if (Math.hypot(player.x - landing.x, player.z - landing.z) < 52) draw(buffers.shadow, 7, model(landing.x, landing.y + .06, landing.z, 0, 0, 0, 1.3), .58);
+      }
+    }
     for (const [i,n] of cityNpcs.entries()) {
+      if (n === contacts.dojo && adventure.duel === 'active' || n === porter && !adventure.medicine.accepted
+          || n.name === '舟人 · 梁伯' && !adventure.medicine.passage) continue;
       if (Math.hypot(n.x - player.x, n.z - player.z) > 86) continue;
       const look=townAppearances[i];
       const speed = Math.hypot(n.vx, n.vz);
@@ -6862,7 +7544,8 @@ function start(gl) {
     if (!landing.hidden) {
       landing.hidden = true;
       byId('hud').inert = false;
-      announce(resumed ? '接續江湖旅程' : '望川渡 · 由清風客棧開始');
+      announce(saveNotice || (resumed ? '接續江湖旅程' : '望川渡 · 由清風客棧開始'));
+      if (!resumed) showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
       saveAdventure();
     }
     requestAnimationFrame(frame);

@@ -1,0 +1,106 @@
+const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const chrome = spawn(process.env.YUNLAN_CHROME || 'chrome-headless-shell', [
+  '--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+  '--remote-debugging-pipe','--disable-background-networking','--allow-file-access-from-files'
+], { stdio: ['ignore','ignore','ignore','pipe','pipe'] });
+let buffer = '';
+let sequence = 0;
+const pending = new Map();
+const errors = [];
+chrome.stdio[4].on('data', chunk => {
+  buffer += chunk;
+  let end;
+  while ((end = buffer.indexOf('\0')) >= 0) {
+    const message = JSON.parse(buffer.slice(0,end));
+    buffer = buffer.slice(end+1);
+    const fn = pending.get(message.id);
+    if (fn) { pending.delete(message.id); fn(message); }
+    else if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text + ' ' + message.params.exceptionDetails.exception?.description);
+  }
+});
+function run(method, params = {}, sessionId) {
+  const id = ++sequence;
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(Error('Timeout ' + method)); },100000);
+    pending.set(id, m => { clearTimeout(timer); m.error ? reject(Error(JSON.stringify(m.error))) : resolve(m.result); });
+    chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
+  });
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+async function check(file, mobile) {
+  const {targetId} = await run('Target.createTarget',{url:'about:blank'});
+  const {sessionId} = await run('Target.attachToTarget',{targetId,flatten:true});
+  const send = (m,p) => run(m,p,sessionId);
+  await send('Runtime.enable');
+  const evaluate = async expression => {
+    const {result,exceptionDetails} = await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+    if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
+    return result.value;
+  };
+  await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:960,height:mobile?844:620,deviceScaleFactor:mobile?2:1,mobile});
+  if (mobile) await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await send('Page.navigate',{url:pathToFileURL(path.resolve(file)).href});
+  for (let i=0;i<80;i++) {
+    if (await evaluate("document.querySelector('#startBtn')?.disabled === false")) break;
+    await wait(250);
+  }
+  const initial = await evaluate("({failure:document.querySelector('#failure')?.textContent,disabled:document.querySelector('#startBtn')?.disabled})");
+  assert.deepEqual(initial,{failure:'',disabled:false}, JSON.stringify(errors));
+  await evaluate("document.querySelector('#startBtn').click()");
+  for (let i=0;i<20 && !await evaluate("document.querySelector('#startOverlay').hidden");i++) await wait(400);
+  assert.equal(await evaluate("document.querySelector('#startOverlay').hidden"),true);
+  const gfx = await evaluate("({width:document.querySelector('canvas').width, height:document.querySelector('canvas').height,touch:document.body.classList.contains('touchmode')})");
+  assert.equal(gfx.touch,mobile);
+  assert.ok(gfx.width > 0 && gfx.height > 0);
+  const measure = await evaluate(`new Promise(resolve => {
+    const frames=[]; let last;
+    function frame(now) {
+      if(last) frames.push(now-last); last=now;
+      if(frames.length < 9) requestAnimationFrame(frame);
+      else { frames.sort((a,b)=>a-b); resolve({p50:frames[4],p95:frames[8]}); }
+    }
+    requestAnimationFrame(frame);
+  })`);
+  console.log(file,mobile ? 'simulated touch portrait' : 'desktop','WebGL2',gfx,measure);
+  if (mobile) {
+    const hit = await evaluate(`Object.fromEntries(['stick','jump','tAttack','tGuard'].map(id=>{
+      const {x,y,width,height}=document.getElementById(id).getBoundingClientRect(); return [id,{x:Math.round(x+width/2),y:Math.round(y+height/2)}];
+    }))`);
+    await evaluate("window.touches=[]; for (const id of ['stick','jump','tAttack','tGuard']) for (const type of ['pointerdown','pointerup','pointercancel']) document.getElementById(id).addEventListener(type,e=>touches.push([id,type,e.pointerId]));");
+    const touch = (type, points) => send('Input.dispatchTouchEvent',{type,touchPoints:points});
+    const left = { ...hit.stick, x:hit.stick.x+24, id:1 };
+    await touch('touchStart',[left]);
+    await touch('touchStart',[left,{...hit.jump,id:2}]);
+    await touch('touchStart',[left,{...hit.jump,id:2},{...hit.tAttack,id:3}]);
+    await touch('touchEnd',[]);
+    const events=await evaluate('window.touches');
+    assert.equal(events.filter(e=>e[1]==='pointerdown').length,3,JSON.stringify(events));
+    assert.equal(new Set(events.filter(e=>e[1]==='pointerdown').map(e=>e[2])).size,3);
+    console.log('PASS: browser delivered three concurrent touch pointer IDs across move, jump and attack');
+    if (await evaluate("!!document.querySelector('#openOptions')")) {
+      const options = await evaluate(`(() => {
+        document.getElementById('guideBtn').click(); document.getElementById('openOptions').click();
+        const field=document.getElementById('graphicsMode'); field.value='low'; field.dispatchEvent(new Event('change'));
+        document.getElementById('closeGuide').click();
+        return JSON.parse(localStorage.getItem('yunlan-wuxia-options-v1')).graphics;
+      })()`);
+      assert.equal(options,'low');
+      await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:2,mobile:true});
+      const safe = await evaluate(`['stick','tAttack','tGuard'].every(id=>{
+        const rect=document.getElementById(id).getBoundingClientRect();
+        return rect.left>=0 && rect.top>=0 && rect.right<=innerWidth && rect.bottom<=innerHeight;
+      })`);
+      assert.equal(safe,true);
+      console.log('PASS: touch controls remain inside viewport after landscape rotation');
+
+    }
+  }
+  assert.deepEqual(errors,[]);
+  await run('Target.closeTarget',{targetId});
+}
+(async()=>{
+  for(const file of process.argv.slice(2)) { await check(file,false); await check(file,true); }
+})().catch(e=>{console.error(e); process.exitCode=1;}).finally(()=>chrome.kill('SIGKILL'));
