@@ -1,0 +1,145 @@
+const { spawn } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const chrome = spawn(process.env.YUNLAN_CHROME || 'chrome-headless-shell', [
+  '--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+  '--remote-debugging-pipe','--disable-background-networking','--allow-file-access-from-files'
+], { stdio: ['ignore','ignore','ignore','pipe','pipe'] });
+let buffer = '';
+let sequence = 0;
+const pending = new Map();
+const errors = [];
+chrome.stdio[4].on('data', chunk => {
+  buffer += chunk;
+  let end;
+  while ((end = buffer.indexOf('\0')) >= 0) {
+    const message = JSON.parse(buffer.slice(0,end));
+    buffer = buffer.slice(end+1);
+    const fn = pending.get(message.id);
+    if (fn) { pending.delete(message.id); fn(message); }
+    else if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text + ' ' + message.params.exceptionDetails.exception?.description);
+  }
+});
+function run(method, params = {}, sessionId) {
+  const id = ++sequence;
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(Error('Timeout ' + method)); },90000);
+    pending.set(id, m => { clearTimeout(timer); m.error ? reject(Error(JSON.stringify(m.error))) : resolve(m.result); });
+    chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
+  });
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+
+const fs = require('node:fs');
+const site = pathToFileURL(path.resolve(process.argv[2] || 'index.html')).href;
+const saveKey = 'yunlan-wuxia-journal-v3';
+const code=(()=> {
+  const payload='YL1-CGP-00OCOV9';
+  let hash=2166136261;
+  for(const ch of payload)hash=Math.imul(hash^ch.charCodeAt(0),16777619);
+  return payload+'-'+(hash>>>0).toString(36).toUpperCase().slice(-5).padStart(5,'0');
+})();
+
+async function openPage(mobile=false) {
+  const {browserContextId}=await run('Target.createBrowserContext');
+  const {targetId}=await run('Target.createTarget',{url:'about:blank',browserContextId});
+  const {sessionId}=await run('Target.attachToTarget',{targetId,flatten:true});
+  const send=(m,p)=>run(m,p,sessionId);
+  const evaluate=async expression=>{
+    const {result,exceptionDetails}=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:false});
+    if(exceptionDetails) throw Error(exceptionDetails.exception?.description||exceptionDetails.text);
+    return result.value;
+  };
+  const until=async expression=>{
+    for(let n=0;n<100;n++) {
+      if(await evaluate(expression))return;
+      await wait(200);
+    }
+    throw Error(expression+' '+await evaluate("document.getElementById('failure')?.textContent+' '+document.getElementById('interactPrompt')?.textContent"));
+  };
+  await send('Runtime.enable');
+  await send('Network.enable');
+  await send('Network.setBlockedURLs',{urls:['http://*','https://*']});
+  await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:800,height:mobile?780:540,deviceScaleFactor:1,mobile});
+  if(mobile)await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+  await send('Page.navigate',{url:site});
+  await until("document.getElementById('startBtn')?.disabled===false");
+  assert.equal(await evaluate("document.getElementById('failure').textContent"),'');
+  return {send,evaluate,until,browserContextId};
+}
+
+const click=(p,id)=>p.evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
+const read=(p,id)=>p.evaluate(`document.getElementById(${JSON.stringify(id)}).textContent`);
+const choose=(p,label)=>p.evaluate(`[...document.querySelectorAll('#jobChoices button')].find(b=>b.textContent.includes(${JSON.stringify(label)})).click()`);
+const storage=p=>p.evaluate(`localStorage.getItem(${JSON.stringify(saveKey)})`);
+const setCode=(p,value)=>p.evaluate(`document.getElementById('trialCode').value=${JSON.stringify(value)}`);
+async function start(page) {
+  await click(page,'startBtn');
+  await page.until("document.getElementById('startOverlay').hidden");
+}
+
+async function guestRun(mobile, includeFail) {
+  const page=await openPage(mobile);
+  const previous=await storage(page);
+  await click(page,'landingTrials');
+  assert.equal(await page.evaluate("document.getElementById('trialDialog').open"),true);
+  if(includeFail){
+    await setCode(page,'壞碼');
+    await click(page,'startTrial');
+    assert.match(await read(page,'trialStatus'),/格式/);
+  }
+  await setCode(page,code);
+  await click(page,'startTrial');
+  await page.until("document.getElementById('startOverlay').hidden && document.getElementById('place').textContent==='南道鏢場'");
+  assert.match(await read(page,'compassHint'),/鏢場/);
+  assert.equal(await storage(page),previous);
+  assert.equal(await page.evaluate("document.getElementById('tAttack').textContent"),'刺');
+  const opening=await read(page,'compassHint');
+  if(process.env.YUNLAN_SHOTS) {
+    const shot=await page.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.YUNLAN_SHOTS,mobile?'trial-mobile.png':'trial-desktop.png'),Buffer.from(shot.data,'base64'));
+  }
+  await click(page,'trialExitBar');
+  await choose(page,'離開試煉');
+  await page.until("!document.getElementById('startOverlay').hidden");
+  assert.equal(await storage(page),previous);
+  await run('Target.disposeBrowserContext',{browserContextId:page.browserContextId});
+  return opening.replace(/sd+丈$/,'');
+}
+
+async function vaultRun() {
+  const page=await openPage();
+  await start(page);
+  const old=JSON.parse(await storage(page));
+  old.slots[0].adventure.verdict='protected';
+  old.slots[0].adventure.followUp=true;
+  old.slots[0].adventure.phase='done';
+  old.slots[0].adventure.palace='done';
+  old.slots[0].position=[-26,462,0];
+  await page.evaluate(`localStorage.setItem(${JSON.stringify(saveKey)},${JSON.stringify(JSON.stringify(old))})`);
+  await page.send('Page.reload');
+  await wait(950);
+  await page.until("document.getElementById('startBtn')?.disabled===false");
+  await start(page);
+  await page.until("document.getElementById('interactPrompt').textContent.includes('廢藥庫')");
+  await click(page,'interactPrompt');
+  await choose(page,'沿搬運暗道');
+  await page.until("document.getElementById('place').textContent==='廢藥庫'");
+  assert.match(await read(page,'compassHint'),/搬運道/);
+  if(process.env.YUNLAN_SHOTS){
+    const shot=await page.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.YUNLAN_SHOTS,'vault.png'),Buffer.from(shot.data,'base64'));
+  }
+  await run('Target.disposeBrowserContext',{browserContextId:page.browserContextId});
+}
+
+(async()=>{
+  const desktop=await guestRun(false,true);
+  const phone=await guestRun(true,false);
+  assert.equal(desktop,phone);
+  console.log('PASS WebGL2: same challenge from two fresh isolated offline browser contexts, one with phone viewport; no main save changed');
+  await vaultRun();
+  assert.deepEqual(errors,[]);
+  console.log('PASS WebGL2: a prior v3 save opened the western-city vault and entered the side route normally');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>chrome.kill('SIGKILL'));

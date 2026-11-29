@@ -295,6 +295,18 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
   body:not(.touchmode) #compass{top:max(66px,calc(env(safe-area-inset-top) + 50px))}
   body:not(.touchmode) #enemyBar{top:max(104px,calc(env(safe-area-inset-top) + 88px))}
 }
+
+#landingTrials{display:block;margin:10px auto 0;color:#f2dfb5;background:#132422c9;font-size:13px}
+#landingTrials[disabled]{cursor:wait}
+#trialDialog{padding:18px 20px;max-width:min(86vw,510px)}
+#trialDialog label,.trial-meta{display:block;margin:9px 0;font-size:14px}
+#trialDialog select,#trialCode,#difficultyChoice{font:inherit;color:#fff3d3;background:#122720;border:1px solid #b39a67;padding:7px}
+#trialCode{width:100%;font-family:monospace;margin:5px 0 9px}
+#trialStatus{min-height:2.6em;color:#dfdbc4;font-size:14px;line-height:1.45}
+#trialStatus:empty{display:none}
+#trialExitBar[hidden]{display:none}
+.trial-mode .top #home,.trial-mode .top #light,.trial-mode .top #tpBtn,.trial-mode .top #mapBtn{display:none}
+.trial-mode #compassDir{display:none}
 </style>
 </head>
 <body>
@@ -304,6 +316,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
   <div class="landing-content">
     <h1 id="landingTitle">雲嵐江湖</h1>
     <button id="startBtn" type="button" disabled>踏入江湖</button>
+    <button type="button" id="landingTrials" disabled>輸入挑戰碼</button>
   </div>
 </main>
 <canvas id="world" aria-label="雲嵐江湖三維武俠動作場景"></canvas>
@@ -350,6 +363,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     <button id="light" aria-pressed="false" title="切換晝夜 (N)">入夜</button>
     <button id="home" title="回到望川渡 (R)">歸途</button>
     <button id="inspect" aria-pressed="false" title="人物近看 (C)">近看</button>
+    <button type="button" id="trialExitBar" hidden>離開試煉</button>
   </nav>
 
   <div id="comboHud">
@@ -418,7 +432,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     <button id="guideTab-bag" type="button" aria-pressed="false">背包</button>
     <button id="guideTab-skills" type="button" aria-pressed="false">武學</button>
   </nav>
-  <section id="guidePane-quest"><p id="guideQuest"></p><p id="guideNotes"></p><div id="worldJournal"></div></section>
+  <section id="guidePane-quest"><p id="guideQuest"></p><p id="guideNotes"></p><button type="button" id="openTrials">鏢路試煉</button><div id="worldJournal"></div></section>
   <section id="guidePane-person" hidden><p id="guideProgress"></p><div id="guideStats"></div><div id="guideTraining"></div></section>
   <section id="guidePane-gear" hidden><div id="guideEquipment"></div><div id="loadouts"></div></section>
   <section id="guidePane-bag" hidden><p id="guideWallet"></p><div id="guideFilter" class="guide-choices"></div>
@@ -444,9 +458,27 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     <label><input id="showHints" type="checkbox"> 顯示玩法提示</label>
     <button id="replayHints" type="button">重播提示</button>
     <p id="optionsFeedback" role="status"></p>
+    <label>戰鬥難度 <select id="difficultyChoice" aria-describedby="difficultyHelp"><option value="standard">標準</option><option value="gentle">寬容</option></select></label>
+    <p id="difficultyHelp">寬容延長敵方預兆同完美格擋窗口，同一時間最多一名敵人出招。</p>
     <p>輕、輕、重（J、J、U）破架。點按擋（B）接反斬（J），再接武技（Q／X）。向側移動時閃（L），避開長刺再撳斬突刺。</p>
   </section>
   <p id="guideMessage" role="status"></p>
+</dialog>
+<dialog id="trialDialog" aria-labelledby="trialTitle">
+  <div class="maphead"><h2 id="trialTitle">南道鏢路試煉</h2><button id="closeTrials" type="button">關閉</button></div>
+  <div id="localTrialControls" hidden>
+    <label>規則 <select id="trialRule"><option value="supply">限藥鏢路</option><option value="cargo">護住鏢箱</option></select></label>
+    <label>難度 <select id="trialDifficulty"><option value="standard">標準</option><option value="gentle">寬容</option></select></label>
+    <label>裝備 <select id="trialKit"><option value="sword">回龍劍</option><option value="spear">走川槍</option></select></label>
+    <button type="button" id="makeTrialCode">產生挑戰碼</button>
+  </div>
+  <label for="trialCode">挑戰碼</label>
+  <input id="trialCode" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <p id="trialStatus" role="status"></p>
+  <div class="guide-choices">
+    <button type="button" id="startTrial">進入試煉</button>
+    <button type="button" id="copyTrialCode">複製挑戰碼</button>
+  </div>
 </dialog>
 <dialog id="jobDialog" aria-labelledby="jobTitle">
   <div class="maphead"><h2 id="jobTitle"></h2><button id="closeJob" type="button">關閉</button></div>
@@ -1318,6 +1350,7 @@ function start(gl) {
   }
 
   function sectionAt(s, x, z, radius, foot, head) {
+    if (s.disabled) return null;
     if (s.kind === 'trunk') {
       if (head < s.bottom || foot > s.top) return null;
       const dy = s.b[1] - s.a[1], dx = s.b[0] - s.a[0], dz = s.b[2] - s.a[2];
@@ -3404,6 +3437,89 @@ function start(gl) {
     return { kind: 'frost', x, z, y: base + rise };
   });
   const chapterTerrain = trailMesh.upload();
+  function encounterGround(x,z,w,d) {
+    let top = 0;
+    for (let i=-w/2;i<=w/2;i+=2) {
+      for (let j=-d/2;j<=d/2;j+=2) top = Math.max(top,terrainHeight(x+i,z+j));
+    }
+    return top+1.4;
+  }
+
+  const vaultX=-116,vaultZ=546;
+  const vaultY=encounterGround(vaultX,vaultZ,28,44);
+  const trialX=-115,trialZ=234;
+  const trialY=encounterGround(trialX,trialZ,40,40);
+  const encounterMesh=new MeshData();
+  const stone=rgb('525348'), slate=rgb('777467'), cedar=rgb('74533c'), iron=rgb('454742');
+  const vaultFloor=(x,z,w,d,c)=>footing(encounterMesh,vaultX+x,vaultY-.72,vaultZ+z,w,.72,d,c);
+  const vaultWall=(x,z,w,h,d,c)=>structure(encounterMesh,vaultX+x,vaultY,vaultZ+z,w,h,d,c);
+
+  vaultFloor(0,0,27.5,43,slate);
+  for (const x of [-13,13]) {
+    vaultWall(x,0,.8,5.8,42,stone);
+    for (const z of [-17,-8,1,10,19]) vaultWall(x,z,1.3,6.25,1.3,cedar);
+  }
+  for (const z of [-20.5,20.5]) vaultWall(0,z,26,5.8,.9,stone);
+  // Long divider creates a narrow side passage and a front patrol court.
+  vaultWall(-5,5,1,5.8,23,stone);
+  for (const z of [-5,5,14]) {
+    vaultWall(-5,z,1.5,6,1.4,cedar);
+    vaultWall(12,z,1.6,4.3,1.4,cedar);
+  }
+  for (const [x,z] of [[-11,2],[-11,-6.5],[9,7],[9,-12],[-1,-17],[11,-17]]) {
+    vaultWall(x,z,1.35,1.3,1.2,cedar);
+    bevelBox(encounterMesh,vaultX+x,vaultY+.73,vaultZ+z,1.37,.14,1.22,iron);
+  }
+  for (const z of [-3,5,13]) {
+    bevelBox(encounterMesh,vaultX-5.62,vaultY+1.5,vaultZ+z,.14,.18,.45,cedar);
+    bevelBox(encounterMesh,vaultX-5.82,vaultY+1.25,vaultZ+z,.38,.52,.36,rgb('c78d53'));
+    for (const y of [1.25,1.71]) bevelBox(encounterMesh,vaultX-5.80,vaultY+y,vaultZ+z,.46,.06,.43,iron);
+  }
+  for (let z=-6;z<=16;z+=2) {
+    bevelBox(encounterMesh,vaultX-9,vaultY-.015,vaultZ+z,2.1,.045,1.8,rgb(z%4?'7e7562':'89816b'));
+  }
+  // Storehouse door frame with an unbroken wall on either side.
+  vaultWall(-5.75,-9,14.1,5.2,.65,stone);
+  vaultWall(4,-9,5.4,5.2,.65,stone);
+  vaultWall(11,-9,3.5,5.2,.65,stone);
+  structure(encounterMesh,vaultX+7.56,vaultY+3.35,vaultZ-9,2.2,1.9,.72,cedar);
+  for (const x of [6.6,8.55]) {
+    vaultWall(x,-9,.18,3.34,.84,cedar);
+    bevelBox(encounterMesh,vaultX+x,vaultY+2.4,vaultZ-8.45,.26,.33,.16,rgb('d29a54'));
+  }
+  for (const z of [16,7,-3,-14]) {
+    structure(encounterMesh,vaultX+10,vaultY,vaultZ+z,.32,1.6,.32,cedar);
+    bevelBox(encounterMesh,vaultX+10,vaultY+1.58,vaultZ+z,.58,.52,.58,rgb('e7aa59'));
+  }
+
+  footing(encounterMesh,trialX,trialY-.72,trialZ,39,.72,38,slate);
+  for (const x of [-19,19]) structure(encounterMesh,trialX+x,trialY,trialZ,.65,2.35,38,stone);
+  for (const z of [-18.6,18.6]) structure(encounterMesh,trialX,trialY,trialZ+z,39,2.35,.65,stone);
+  for (let z=-15;z<=15;z+=3) {
+    for (let x=-6;x<=6;x+=3) {
+      const tint = ((x/3+z/3)%3===0)?rgb('a19d86'):rgb('92937c');
+      bevelBox(encounterMesh,trialX+x,trialY-.015,trialZ+z,2.86,.047,2.84,tint,.015*(z%5));
+    }
+  }
+  for (const [x,z] of [[-16,-15],[16,-15],[-16,15],[16,15]]) {
+    bevelBox(encounterMesh,trialX+x,trialY,trialZ+z,2.6,.86,1.9,cedar);
+    tube(encounterMesh,[trialX+x,trialY+.75,trialZ+z],[trialX+x,trialY+1.4,trialZ+z],.38,.32,rgb('966a4d'),10);
+    bevelBox(encounterMesh,trialX+x,trialY+1.33,trialZ+z,.68,.14,.68,iron);
+  }
+  for (const [x,z] of [[-13,-12],[13,-12],[-13,12],[13,12]]) {
+    structure(encounterMesh,trialX+x,trialY,trialZ+z,.38,3.4,.38,cedar);
+    bevelBox(encounterMesh,trialX+x-.48,trialY+2.4,trialZ+z,1.0,.72,.14,rgb('863e2a'));
+  }
+  const endgameTerrain=encounterMesh.uploadTiles(20);
+  const vaultPoint=(name,x,z)=>({name,x:vaultX+x,y:vaultY,z:vaultZ+z});
+  const trialPoint=(name,x,z)=>({name,x:trialX+x,y:trialY,z:trialZ+z});
+  const gateLeafData=new MeshData();
+  for (let i=0;i<7;i++) bevelBox(gateLeafData,(i-3)*.245,0,0,.24,3.35,.26,rgb(i%2?'634836':'72503a'));
+  for (const y of [.7,2.4]) bevelBox(gateLeafData,0,y,.15,1.76,.16,.14,iron);
+  bevelBox(gateLeafData,.32,1.26,.21,.23,.29,.15,rgb('dca45f'));
+  const gateLeaf=gateLeafData.upload();
+  const gateCollider=colliderBox(vaultX+7.58,vaultY,vaultZ-9,1.9,3.45,.53);
+
   const palaceArena = { name: '承天宮 · 朝會廣場', ...safeSpawn(145, 524) };
   addTownNpc(-33, -20, .26, 'attendant', '藥童 · 阿禾');
   addTownNpc(3, bridgeZ + 15.4, 1.7, 'merchant', '行商 · 余叔');
@@ -3573,6 +3689,7 @@ function start(gl) {
   let bladeTempered = false;
   let activePromptAction = null;
   let started = false;
+  let storyStarted = false;
   let gameOver = false;
   let totalDefeated = 0;
   let slowMo = 0;
@@ -3670,14 +3787,17 @@ function start(gl) {
 
     const gotCount = scrolls.filter(s => s.collected).length;
     const objective = trackedObjective();
+    document.body.classList.toggle('trial-mode',Boolean(trial));
+    byId('trialExitBar').hidden=!trial;
+    byId('openTrials').hidden=Boolean(trial)||adventure.vault.inside;
     byId('objectiveText').textContent = adventure.phase !== 'done' ? firstQuest
       : gotCount < 8 ? `尋回劍譜殘篇 ${gotCount} / 8` : adventure.palace === 'done' ? '承天宮問劍告捷' : '劍譜重圓 · 承天宮終章';
     for (let i = 0; i < 8; i++) {
       const pip = byId('pip' + i);
-      if (pip) pip.classList.toggle('got', Boolean(scrolls[i]?.collected));
+      if (pip) pip.classList.toggle('got', learnt(i));
     }
     const ranks = ['初入江湖', '初露鋒芒', '小有所成', '劍氣初成', '名動一方', '登堂入室', '爐火純青', '一代宗師', '武林至尊'];
-    byId('rankText').textContent = `Lv.${adventure.level} · ${ranks[gotCount]} · 修為 ${adventure.xp}/${levelCost()}`;
+    byId('rankText').textContent = trial ? trialRules[trial.rules.rule].name+' · '+trialKits[trial.rules.kit] : `Lv.${adventure.level} · ${ranks[gotCount]} · 修為 ${adventure.xp}/${levelCost()}`;
 
     // Compass direction & nearest uncollected scroll tracker
     const camYaw = ((camera.yaw % TAU) + TAU) % TAU;
@@ -3711,7 +3831,7 @@ function start(gl) {
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
       const d = Math.hypot(e.x - player.x, e.z - player.z);
-      if (d < bestD && (e.state !== 'idle' || d < 13 || e.boss && d < 20)) {
+      if (d < bestD && (!adventure.vault.inside||clearAttackLine(player.x,player.y+1.5,player.z,e.x,e.y+1.4,e.z)) && (e.state !== 'idle' || d < 13 || e.boss && d < 20)) {
         bestD = d; focus = e;
       }
     }
@@ -3724,6 +3844,10 @@ function start(gl) {
       const stage = focus.id === duelId ? (focus.duelStage === 2 ? '斷楓 · ' : '試劍 · ') : '';
       const label = stage + (focus.poise===0?'架勢擊破！':focus.stunTimer > 0 ? '破招失衡' : focus.state === 'windup' ? ({nova:'震擊 · 閃避！',arrow:'引弓瞄準',thrust:'長槍蓄勢'}[focus.telegraphType]||'出招將至！') : focus.state === 'strike' ? '收招破綻' : focus.style === 'guard' ? '持盾戒備' : '交鋒中');
       byId('enemyState').textContent = label;
+      if (!trial && !adventure.vault.inside && focus.state==='windup' && adventure.phase!=='done') {
+        showHint('firstTell',focus.telegraphType==='nova'?'紅圈震擊 · 會越過格擋，向側面閃開':
+          touchMode?'敵人正起手 · 白光出現時點按「擋」，亦可側閃':'敵人正起手 · 出招前撳 B 精準格擋，亦可用 L 側閃',7);
+      }
     } else {
       bar.classList.remove('show');
     }
@@ -3873,7 +3997,7 @@ function start(gl) {
     player.dodgeCd=derived.dodgeCd;
     player.invuln = 0.34;
     const direction = movementDirection();
-    player.parryWindow = direction === null ? .24 : 0;
+    player.parryWindow = direction === null ? chosenDifficulty().guard+.04 : 0;
     const fx = -Math.sin(direction ?? player.facing), fz = -Math.cos(direction ?? player.facing);
     player.sideDodge = Math.abs(fx * Math.cos(player.facing) - fz * Math.sin(player.facing)) > .55;
     queuedAttack = null;
@@ -3886,6 +4010,7 @@ function start(gl) {
   }
 
   function triggerMeditate() {
+    if (trial) return toast('鏢場限補給 · 可以用已有丹藥。');
     if (!started || gameOver || inspectView.active || atlas.open || player.dead) return;
     if (combat.guard || combat.broken>0 || combat.cast || player.attackTimer>.12 || guideDialog.open || jobDialog.open || tpDialog.open || townDialog.open) return;
     const danger = inBattle();
@@ -3935,6 +4060,14 @@ function start(gl) {
     if (enemy.hp <= 0) {
       enemy.alive = false;
       enemy.hp = 0;
+      if (enemy.kind==='trial') { updateHud(); return; }
+      if (enemy.kind==='vault') {
+        if (!adventure.vault.defeated.includes(enemy.id)) adventure.vault.defeated.push(enemy.id);
+        if (enemy.id==='vault-keeper') announce('封門使已敗 · 到庫門用鑰匙');
+        saveAdventure();
+        updateHud();
+        return;
+      }
       totalDefeated++;
       townState.silver += enemy.boss ? 18 : 8;
       adventure.defeated.add(enemy.id);
@@ -3952,6 +4085,7 @@ function start(gl) {
         townState.silver += 90;
         sfx.victory();
         announce('承天宮問劍告捷 · 江湖仍可繼續遊歷');
+        openEpilogue();
       }
       spawnParticles(enemy.x, enemy.y + 1.2, enemy.z, rgb('f5cf7a'), 26, 6.0, 0.85);
       // Check if group cleared
@@ -4037,6 +4171,8 @@ function start(gl) {
     spawnParticles(player.x, player.y + 1.2, player.z, rgb('d6433a'), 12, 4.0, 0.45);
     sfx.hurt();
     if (player.hp <= 0) {
+      if (trial) { endTrial(false,'defeated'); return; }
+      if (adventure.vault.inside) { failVault(); return; }
       if (adventure.duel === 'active') { endSparring(); return; }
       player.dead = true;
       gameOver = true;
@@ -4095,6 +4231,7 @@ function start(gl) {
     inspectView.blend = 0;
     let destination = safeSpawn(1, 26);
     if (respawn) {
+      if (jobDialog.open) jobDialog.close();
       if (adventure.duel === 'active') adventure.duel = 'waiting';
       if (adventure.palace === 'active') adventure.palace = 'waiting';
       for (const enemy of enemies) {
@@ -4221,6 +4358,8 @@ function start(gl) {
   };
   const slots = { weapon: '兵器', armor: '衣甲', charm: '飾物' };
   const itemCatalog = {
+    vaultPendant:{name:'荷紋繫佩',slot:'charm',rarity:2,stats:{hp:18,qi:12,def:2},origin:'滄瀾西市 · 廢藥庫首通'},
+
     trainingSpear: { name:'紅楓梣木槍', slot:'weapon', style:'spear', rarity:1, stats:{ atk:9, break:6 }, trait:'前兩槍穿線 · 重槍先回撤再刺', origin:'紅楓古道試招木靶' },
     convoySpear: { name:'走川鏢槍', slot:'weapon', style:'spear', rarity:2, stats:{ atk:11, break:8, stamina:5 }, trait:'較快收槍 · 可先退再反攻', heavyTempo:.91, origin:'望川渡 · 方青護運交票' },
     clinicSash: { name:'回春藥織腰帶', slot:'charm', rarity:1, stats:{ hp:10, flow:1.3 }, origin:'回春藥鋪 · 捐贈止血散' },
@@ -4406,7 +4545,7 @@ function start(gl) {
     if (!active) { combat.guard=false; combat.window=0; return; }
     if (!started || gameOver || combat.guard || combat.broken > 0 || combat.stamina < 5 || player.dodgeTimer > 0 || player.attackTimer > .10) return;
     combat.guard=true;
-    combat.window=.20;
+    combat.window=chosenDifficulty().guard;
     combat.queued=false;
     player.meditating=false;
     player.swordDrawn=Math.max(player.swordDrawn,1);
@@ -4826,6 +4965,7 @@ function start(gl) {
         [adventure.medicine.ledger && !adventure.verdict,'第七批貨簿抄本'],
         [adventure.caseClues.includes('reserve') && !adventure.followUp,'趙家備藥箱'],
         [jobStage('freight')==='return','護運交貨票'],
+        [adventure.vault.recovered&&!adventure.vault.claimed,'廢藥庫原始貨冊'],
         [jobStage('missing')==='return','船伕阿水口信']
       ].filter(([present])=>present);
       for (const [,name] of objects) contents.push(rpgElement('div',name+' · 任務保管','rpg-row'));
@@ -5104,6 +5244,8 @@ function start(gl) {
     byId('bigButtons').checked = playOptions.largeButtons;
     byId('cameraShake').checked = playOptions.shake;
     byId('showHints').checked = playOptions.hints;
+    byId('difficultyChoice').value=trial?.rules.difficulty??adventure.difficulty;
+    byId('difficultyChoice').disabled=Boolean(trial);
   }
 
   function closeSettingsPanel() {
@@ -5120,6 +5262,8 @@ function start(gl) {
 
   function bindOptions() {
     byId('openOptions').addEventListener('click', openOptions);
+
+    byId('difficultyChoice').addEventListener('change',()=>{setDifficulty(byId('difficultyChoice').value); applyOptions();});
     byId('replayHints').addEventListener('click', () => {
       seenHints.clear();
       showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
@@ -5274,7 +5418,7 @@ function start(gl) {
     bag: { herb: 0, frost: 0, ore: 0, bandage: 0, tonic: 0 },
     picked: new Set(), explored: new Set(), defeated: new Set(),
     escortStep: 0, merchant: 'waiting', duel: 'waiting', caseClues: [], verdict: '',
-    palace: 'waiting', steel: false, merchantStep: 0, followUp: false, medicine: freshMedicine(), world: freshWorld()
+    palace: 'waiting', steel: false, merchantStep: 0, followUp: false, medicine: freshMedicine(), world: freshWorld(), vault: freshVault(), difficulty:'standard'
   });
   let adventure = createAdventure();
   let counterTime = 0;
@@ -5643,7 +5787,7 @@ function start(gl) {
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','case','off',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','case','vault','off',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
     state.freightStep = Number.isInteger(raw.freightStep) ? clamp(raw.freightStep,0,3) : 0;
     state.proofSeen = Array.isArray(raw.proofSeen) ? [...new Set(raw.proofSeen.filter(id => id === 0 || id === 1))] : [];
@@ -5854,9 +5998,11 @@ function start(gl) {
   }
 
   function trackedObjective() {
+    if (trial||adventure.vault.inside) return trialObjective()??vaultObjective();
     const key = district().tracking;
     if (key === 'off') return null;
     if (key === 'case') return medicineObjective();
+    if (key === 'vault') return vaultObjective() ?? (vaultAvailable()?{...vault.city,task:'到滄瀾西市入口查廢藥庫'}:null);
     if (key === 'main') return currentObjective();
     return worldObjective(key);
   }
@@ -5995,6 +6141,7 @@ function start(gl) {
   }
 
   function stepTravelCompanion(dt) {
+    if (trial||adventure.vault.inside) return;
     if (adventure.phase !== 'done' || !district().companion) return;
     const partner = contacts.apprentice;
     const dist = Math.hypot(partner.x-player.x,partner.z-player.z);
@@ -6102,6 +6249,7 @@ function start(gl) {
   }
 
   function changePeriod(night,advanceDate=false) {
+    if (trial||adventure.vault.inside) return toast('離開當前關卡先可以轉時段。');
     if (Boolean(night)===Boolean(targetNight)) return;
     const dawn = targetNight && !night;
     toggleNight();
@@ -6316,12 +6464,522 @@ function start(gl) {
     if (hits) combatNote('木靶命中 '+hits+'／2');
   }
 
+  const combatDifficulties = {
+    standard: { title:'標準', wind:1, guard:.20, turnLock:.23, attacks:3 },
+    gentle: { title:'寬容', wind:1.34, guard:.33, turnLock:.37, attacks:1 }
+  };
+  const chosenDifficulty = () => combatDifficulties[trial?.rules.difficulty ?? adventure.difficulty] ?? combatDifficulties.standard;
+
+  function setDifficulty(mode) {
+    if (!Object.hasOwn(combatDifficulties,mode)) return;
+    if (trial) return announce('呢場試煉沿用挑戰碼嘅難度。');
+    adventure.difficulty=mode;
+    saveAdventure();
+  }
+
+  const vault = {
+    city: placeAt('滄瀾西市 · 廢藥庫接引',-26,462),
+    patrol: vaultPoint('廢藥庫 · 正門',2,18.5),
+    passage: vaultPoint('廢藥庫 · 搬運暗道',-9,15.5),
+    shelf: vaultPoint('搬運道 · 荷印藥牌',-9.7,4),
+    tally: vaultPoint('暗道盡頭 · 二更更簿',-8,-5.65),
+    gate: vaultPoint('庫門 · 校對門簿',7.58,-7.15),
+    chest: vaultPoint('庫房 · 追回原始貨冊',5.3,-15.35),
+    exit: vaultPoint('後門 · 返回滄瀾',8.45,-18.6)
+  };
+  const vaultDefs=[
+    {id:'vault-watch',style:'spearman',name:'藥庫巡槍手',point:vaultPoint('',8.5,13),hp:96,atk:17,poise:62},
+    {id:'vault-keeper',style:'elite',name:'藥庫封門使 · 杜闕',point:vaultPoint('',5.5,2),hp:232,atk:23,poise:107,boss:true}
+  ];
+
+  function freshVault() {
+    return { route:'', inside:false, seal:false, alarm:false, clues:[], recovered:false, claimed:false, defeated:[] };
+  }
+
+  function restoreVault(raw) {
+    if (!raw || typeof raw!=='object') return freshVault();
+    const route=['patrol','passage'].includes(raw.route)?raw.route:'';
+    const claimed=raw.claimed===true;
+    const recovered=claimed||raw.recovered===true;
+    return {route,claimed,recovered,inside:Boolean(route)&&raw.inside===true&&!claimed,
+      seal:recovered||raw.seal===true,alarm:raw.alarm===true,
+      clues: Array.isArray(raw.clues)?[...new Set(raw.clues.filter(value=>['lotus','watch'].includes(value)))]:[],
+      defeated:Array.isArray(raw.defeated)?[...new Set(raw.defeated.filter(value=>vaultDefs.some(def=>def.id===value)))]:[]};
+  }
+
+  function makeEncounterEnemy(def, kind) {
+    const style=def.style;
+    const base=encounterTypes[style] ?? encounterTypes.raider;
+    const {point,...stats}=def;
+    return {...base,...stats,x:point.x,y:point.y,z:point.z,kind,homeX:point.x,homeZ:point.z,
+      maxHp:def.hp??base.hp, maxPoise:def.poise??base.poise, alive:true, grounded:true, facing:0,
+      vx:0,vy:0,vz:0,pace:0,stride:0,state:'idle',stateTimer:0,attackCd:.55,
+      hitFlash:0,poisedAfter:0,stunTimer:0,frost:0,telegraphType:'slash',strikeNumber:0};
+  }
+
+  function restoreVaultEnemies() {
+    const state=adventure.vault;
+    gateCollider.disabled=state.seal||!state.inside;
+    enemies=enemies.filter(enemy=>enemy.kind!=='vault');
+    for (const def of vaultDefs) {
+      const enemy=makeEncounterEnemy(def,'vault');
+      if (state.defeated.includes(enemy.id)) Object.assign(enemy,{alive:false,hp:0});
+      enemies.push(enemy);
+    }
+  }
+
+  function moveEncounter(point, facing=0) {
+    clearControls();
+    counterTime=0;
+    resetCombat();
+    for (const array of [wake,projectiles,particles,slashes,rings,flares]) array.length=0;
+    Object.assign(player,{x:point.x,y:point.y,z:point.z,facing,vx:0,vy:0,vz:0,grounded:true,jumpsLeft:maxJumps(),
+      combo:0,comboReset:0,attackTimer:0,dodgeTimer:0,dodgeCd:0,invuln:0,parryWindow:0,
+      meditating:false,hitCount:0,hitComboTimer:0});
+    Object.assign(camera,{yaw:facing,pitch:.16,tx:point.x,ty:point.y+2.17,tz:point.z});
+    displayedSpot=-2;
+    activePromptAction=null;
+  }
+
+  function vaultCheckpoint() {
+    const state=adventure.vault;
+    if (state.recovered) return vault.chest;
+    if (state.seal) return vault.gate;
+    return vault[state.route] ?? vault.patrol;
+  }
+
+  function enterVault(route) {
+    if (!['patrol','passage'].includes(route)||!canTravel()||inBattle()) return;
+    const state=adventure.vault;
+    state.route=route;
+    state.inside=true;
+    state.alarm=false;
+    restoreVaultEnemies();
+    moveEncounter(vaultCheckpoint());
+    syncTravelCompanion();
+    combatNote(route==='patrol'?'廢藥庫 · 正門巡守道':'廢藥庫 · 搬運暗道',2.4);
+    saveAdventure();
+  }
+
+  function exitVault() {
+    if (!adventure.vault.inside) return;
+    adventure.vault.inside=false;
+    gateCollider.disabled=true;
+    moveEncounter(vault.city);
+    syncTravelCompanion();
+    announce(adventure.vault.recovered?'已返滄瀾 · 向蘇荷交原始貨冊':'已返滄瀾 · 庫內進度已保留');
+    saveAdventure();
+  }
+
+  function failVault() {
+    const resume=()=>{
+      player.hp=player.maxHp;
+      player.qi=player.maxQi;
+      adventure.vault.alarm=false;
+      restoreVaultEnemies();
+      moveEncounter(vaultCheckpoint());
+      player.invuln=1.2;
+      announce('廢藥庫 · 由最近檢查點重試');
+      saveAdventure();
+    };
+    resume();
+    openJob('廢藥庫 · 重整旗鼓','封門使迫你退返檢查點。已找到嘅線索同貨冊會保留。',[
+      ['重試本段',()=>announce('整頓完畢 · 繼續搜庫')],['返回滄瀾',exitVault]
+    ]);
+  }
+
+  function recordVaultClue(key) {
+    const state=adventure.vault;
+    if (state.clues.includes(key)) return;
+    state.clues.push(key);
+    announce(key==='lotus'?'藥牌刻住荷花 · 找埋接貨更次':'更簿寫二更 · 可以去庫門對口令');
+    saveAdventure();
+  }
+
+  function unlockVault() {
+    if (adventure.vault.seal) return;
+    adventure.vault.seal=true;
+    gateCollider.disabled=true;
+    announce('庫房門已開 · 入內追回貨冊');
+    saveAdventure();
+  }
+
+  function openVaultGate() {
+    const state=adventure.vault;
+    if (state.defeated.includes('vault-keeper')) {
+      openJob('庫門 · 封門使鑰匙','杜闕跌低一條封門匙，正好可以打開庫門。',[['用鑰匙開門',unlockVault]]);
+    } else if (state.clues.length===2) {
+      openJob('庫門 · 核對門簿','銅鎖要對藥牌紋樣同更次。答錯可重新核對。',[
+        ['松紋 · 三更',()=>announce('鎖未開 · 再對照藥牌、更簿')],
+        ['荷紋 · 二更',unlockVault]
+      ]);
+    } else openJob('庫門未開','要攞到封門使鑰匙，或者喺西側搬運道找到藥牌同更簿。');
+  }
+
+  function claimVault() {
+    const state=adventure.vault;
+    if (!state.recovered||state.claimed) return;
+    state.claimed=true;
+    if (district().tracking==='vault') district().tracking='main';
+    townState.silver+=72;
+    earnXp(60);
+    grantGear('vaultPendant');
+    announce('首通廢藥庫 · 取得荷紋繫佩及 72 銀');
+    saveAdventure();
+  }
+
+
+  function vaultAvailable() {
+    return !adventure.vault.claimed && Boolean(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done');
+  }
+  function vaultPrompt() {
+    const state=adventure.vault;
+    if (state.inside) {
+      if (!state.clues.includes('lotus')&&reachable(vault.shelf,2.4)) return ['搬運藥牌 · 看紋樣',()=>recordVaultClue('lotus')];
+      if (!state.clues.includes('watch')&&reachable(vault.tally,2.4)) return ['交接更簿 · 看更次',()=>recordVaultClue('watch')];
+      if (!state.seal&&reachable(vault.gate,2.8)) return ['庫門 · 核對門簿',openVaultGate];
+      if (state.seal&&!state.recovered&&reachable(vault.chest,2.7)) return ['庫房 · 拾回原始貨冊',()=>{
+        if (state.recovered) return;
+        state.recovered=true;
+        announce('貨冊已入行囊 · 從後門返滄瀾');
+        saveAdventure();
+      }];
+      if (reachable(vault.exit,2.6)&&state.seal || reachable(vault[state.route],2.6)) return ['返回滄瀾 · 保留秘境進度',exitVault];
+      return null;
+    }
+    if (vaultAvailable()&&reachable(vault.city,3.1)) {
+      if (state.recovered) return ['蘇荷 · 交回廢藥庫貨冊',()=>openJob('蘇荷 · 原始貨冊',
+        '貨冊可以追返假藥源頭。收下呢份賞酬，改日再接江湖試煉。',[['交付貨冊 · 領取首通賞',claimVault]])];
+      return ['滄瀾西市 · 廢藥庫',()=>openJob('廢藥庫',
+        '由正門可擊倒封門使攞匙。沿西側暗道可以查藥牌同更簿，悄悄入庫。兩條路都可以追回一份原始貨冊。',[
+          ['由正門應戰',()=>enterVault('patrol')],['沿搬運暗道潛入',()=>enterVault('passage')]
+        ])];
+    }
+    return null;
+  }
+
+  function vaultObjective() {
+    const state=adventure.vault;
+    if (!state.inside) return state.recovered&&!state.claimed?{...vault.city,task:'將廢藥庫原始貨冊交畀蘇荷'}:null;
+    if (state.recovered) return {...vault.exit,task:'原始貨冊已取 · 由後門返滄瀾'};
+    if (state.seal) return {...vault.chest,task:'庫門已開 · 追回原始貨冊'};
+    if (state.route==='passage'&&state.clues.length<2) return state.clues.includes('lotus')
+      ? {...vault.tally,task:'沿西側暗道查交接更簿'}:{...vault.shelf,task:'沿西側暗道查藥牌紋樣'};
+    if (!state.defeated.includes('vault-keeper')&&state.route==='patrol') return {...vaultDefs[1].point,name:'封門使 · 杜闕',task:'擊倒封門使取得鑰匙'};
+    return {...vault.gate,task:'到庫門對門簿'};
+  }
+
+  function vaultWatch(enemy,dt) {
+    const state=adventure.vault;
+    if (enemy.kind!=='vault'||state.route!=='passage'||state.alarm) return false;
+    if (!state.seal&&near(enemy,4.5)&&clearAttackLine(enemy.x,enemy.y+1.2,enemy.z,player.x,player.y+1.2,player.z)) {
+      state.alarm=true;
+      announce('巡守發現你 · 可以攞匙，亦可以繼續查線索');
+      saveAdventure();
+      return false;
+    }
+    const z=enemy.homeZ+Math.sin(worldTime*.54+enemy.homeX)*2.6;
+    walkNpcTo(enemy,{x:enemy.homeX,z},2.2,dt);
+    return true;
+  }
+
+  function drawVaultProps() {
+    if (near(vault.city,27)&&!adventure.vault.claimed) draw(fieldKit,0,model(vault.city.x,vault.city.y,vault.city.z,.3));
+    if (!adventure.vault.inside) return;
+    if (!adventure.vault.seal) draw(gateLeaf,0,model(vaultX+7.58,vaultY,vaultZ-9));
+    for (const point of [vault.shelf,vault.tally,vault.chest]) {
+      if (near(point,33)) draw(fieldKit,0,model(point.x,point.y,point.z,.2,0,0,1.22));
+    }
+  }
+
+  function openEpilogue() {
+    if (adventure.palace!=='done') return;
+    const caseClose=adventure.verdict==='seized'
+      ? '滄瀾追查過嘅假藥封條亦有同款印記，蘇荷會憑貨冊繼續查清來源。'
+      : adventure.verdict==='protected'
+        ? '蘇荷同獲保護嘅線人可以用貨冊補齊證詞，逐批追查水路。'
+        : '蘇荷會接手清點貨冊，查清之前運入城嘅藥貨。';
+    openJob('承天宮問劍 · 終章','韓無咎落敗。裴文正收起玄煞門主令，發還谷民嘅送貨文書，橋案嘅封鎖令亦留作證據。'+caseClose+
+      '數日後，清風客棧收到鏢局新帖，邀你去南道試護鏢。',[
+      ['繼續遊歷',()=>announce('承天宮問劍告捷 · 往後可繼續遊歷江湖')],
+      ['前往鏢路試煉',()=>openTrials()]
+    ]);
+  }
+
+  const trialVersion=1;
+  const trialsKey='yunlan-wuxia-trial-records-v1';
+  const trialRules = {
+    supply:{name:'限藥鏢路',code:'S',copy:'三輪共用一包止血散。調息暫停，三輪之間仍可回少量內力。'},
+    cargo:{name:'護住鏢箱',code:'C',copy:'要清三輪伏兵。敵人貼住中央鏢箱會逐段損貨，箱毀即告失敗。'}
+  };
+  const trialKits={sword:'回龍劍',spear:'走川槍'};
+  const trialOrigin=trialPoint('南道鏢場',0,8);
+  const cargoPoint=trialPoint('鏢箱',0,0);
+  let trial=null;
+
+  function trialHash(value) {
+    let hash=2166136261;
+    for (const ch of value) hash=Math.imul(hash^ch.charCodeAt(0),16777619);
+    return (hash>>>0).toString(36).toUpperCase().slice(-5).padStart(5,'0');
+  }
+
+  function encodeTrial({seed,rule,difficulty,kit}) {
+    const payload=`YL${trialVersion}-${trialRules[rule].code}${difficulty==='gentle'?'G':'N'}${kit==='spear'?'P':'S'}-${seed.toString(36).toUpperCase().padStart(7,'0')}`;
+    return payload+'-'+trialHash(payload);
+  }
+
+  function decodeTrial(code) {
+    const value=String(code).trim().toUpperCase();
+    const match=/^YL([0-9]{1,3})-([SC])([GN])([PS])-([A-Z0-9]{7})-([A-Z0-9]{5})$/.exec(value);
+    if (!match) return {error:'挑戰碼格式唔正確，請貼上完整一行。'};
+    if (Number(match[1])!==trialVersion) return {error:'呢個挑戰碼屬於另一個版本。'};
+    if (trialHash(value.slice(0,-6))!==match[6]) return {error:'挑戰碼有錯字，請重新複製。'};
+    const seed=parseInt(match[5],36);
+    if (seed>0xffffffff) return {error:'挑戰碼嘅場景序號超出範圍。'};
+    return {rules:{seed,rule:match[2]==='S'?'supply':'cargo',difficulty:match[3]==='G'?'gentle':'standard',kit:match[4]==='P'?'spear':'sword'}};
+  }
+
+  function trialLayout({seed,rule,difficulty}) {
+    let state=seed>>>0;
+    const next=()=>{
+      state=(Math.imul(state,1664525)+1013904223)>>>0;
+      return state/4294967296;
+    };
+    const waveStyles=[
+      ['raider','spearman'],
+      ['guard','archer','raider'],
+      ['elite','spearman',difficulty==='standard'?'archer':'raider']
+    ];
+    const names={raider:'山道伏刀',spearman:'鏢路截槍',guard:'攔路盾衛',elite:'鏢道首領',archer:'遠坡弓手'};
+    return waveStyles.map((wave,index)=>{
+      const offset=next()*TAU;
+      return wave.map((style,i)=>{
+        const bearing=offset+i*TAU/wave.length+(next()-.5)*.24;
+        const ring=8.3+next()*3.2;
+        const x=Math.round(Math.sin(bearing)*ring*10)/10;
+        const z=Math.round(Math.cos(bearing)*ring*10)/10;
+        const point=trialPoint('',x,z);
+        const boss=style==='elite';
+        return { id:`trial-${index}-${i}`, style, name:names[style], point,
+          hp:Math.round(encounterTypes[style].hp*(index===0?.80:1)), boss, courier:rule==='cargo'&&!boss&&style!=='archer',
+          attackPattern: Math.floor(next()*3) };
+      });
+    });
+  }
+
+  function readTrialRecords() {
+    try {
+      const records=JSON.parse(localStorage.getItem(trialsKey)||'{}');
+      return records && typeof records==='object' && !Array.isArray(records)?records:{};
+    } catch { return {}; }
+  }
+
+  function prizeTrialRecord(run,won) {
+    if (!won) return null;
+    const code=encodeTrial(run.rules);
+    const result={ score:Math.max(100,Math.round(6000-run.elapsed*17+player.hp*3+run.cargo*2)),
+      time:Math.round(run.elapsed*10)/10, cargo:run.cargo };
+    const previous=readTrialRecords();
+    if (!previous[code]||result.score>previous[code].score) previous[code]=result;
+    const limited=Object.fromEntries(Object.entries(previous).sort(([,a],[,b])=>b.score-a.score).slice(0,48));
+    try { localStorage.setItem(trialsKey,JSON.stringify(limited)); } catch {}
+    return result;
+  }
+
+  function spawnTrialWave() {
+    const wave=trial.layout[trial.wave];
+    enemies=enemies.filter(enemy=>enemy.kind!=='trial');
+    for (const def of wave) enemies.push(makeEncounterEnemy(def,'trial'));
+    combatNote(`南道鏢場 · 第 ${trial.wave+1}／${trial.layout.length} 輪`,2.5);
+    sfx.scroll();
+  }
+
+  function launchTrial(rules) {
+    if (trial||!canTravel()||inBattle()||failure.textContent) return false;
+    const pinned=decodeTrial(encodeTrial(rules));
+    if (!pinned.rules) return false;
+    const saved={adventure,fromLanding:!storyStarted,player:{...player},camera:{...camera},bladeTempered,
+      wallet:{...townState}, stamina:combat.stamina, cooldowns:{...combat.cooldowns}};
+    trial={rules:pinned.rules,layout:trialLayout(pinned.rules),wave:0,elapsed:0,cargo:100,wait:0,cargoTick:0,saved};
+    adventure=createAdventure();
+    adventure.phase='done';
+    adventure.level=8;
+    adventure.bag.bandage=trial.rules.rule==='supply'?1:0;
+    adventure.rpg.attributes={power:2,vitality:3,spirit:1,agility:1};
+    adventure.rpg.equipped.weapon=trial.rules.kit==='spear'?'convoySpear':'bridgeBlade';
+    adventure.rpg.equipped.armor='padded';
+    adventure.rpg.owned.push(adventure.rpg.equipped.weapon,'padded');
+    bladeTempered=false;
+    townState.robe='original';
+    townState.roadTime=0;
+    setInspect(false);
+    moveEncounter(trialOrigin);
+    recalculateStats(true);
+    combat.cooldowns={};
+    spawnTrialWave();
+    updateHud();
+    if (!started) startButton.click();
+    return true;
+  }
+
+  function endTrial(won, reason) {
+    if (!trial) return;
+    const finished=trial;
+    const result=prizeTrialRecord(finished,won);
+    const saved=finished.saved;
+    trial=null;
+    adventure=saved.adventure;
+    bladeTempered=saved.bladeTempered;
+    Object.assign(townState,saved.wallet);
+    enemies=enemies.filter(enemy=>enemy.kind!=='trial');
+    moveEncounter(saved.player,saved.player.facing);
+    recalculateStats();
+    combat.cooldowns=saved.cooldowns;
+    combat.stamina=saved.stamina;
+    Object.assign(player,saved.player,{attackTimer:0,comboReset:0,dodgeTimer:0,parryWindow:0,vx:0,vy:0,vz:0,meditating:false});
+    Object.assign(camera,saved.camera);
+    updateHud();
+    if (saved.fromLanding) {
+      started=false;
+      landing.hidden=false;
+      byId('hud').inert=true;
+    }
+    if (reason==='left') {
+      announce('已離開鏢路試煉');
+      return;
+    }
+    const code=encodeTrial(finished.rules);
+    const best=readTrialRecords()[code];
+    const body=won ? '完成三輪 · '+result.time+' 秒 · '+result.score+' 分'+(best?' · 本機最佳 '+best.score+' 分':'')
+      : (reason==='cargo'?'鏢箱已毀。可用同一挑戰碼重新開始。':'氣血耗盡。可用同一挑戰碼重新開始。');
+    openJob(won?'鏢路試煉 · 完成':'鏢路試煉 · 失敗', body,[
+      ['用原挑戰碼重試',()=>launchTrial(finished.rules)],
+      ['查看挑戰碼／成績',()=>openTrials(code)]
+    ]);
+  }
+
+  function stepTrial(dt,activeSeconds=dt) {
+    if (!trial) return;
+    trial.elapsed+=activeSeconds;
+    if (!near(trialOrigin,35)||player.y<trialY-.6||Math.abs(player.x-trialX)>18.4||Math.abs(player.z-trialZ)>18.05) {
+      moveEncounter(trialOrigin);
+      announce('已返回鏢場範圍');
+    }
+    const foes=enemies.filter(enemy=>enemy.kind==='trial'&&enemy.alive);
+    if (trial.rules.rule==='cargo'&&foes.length) {
+      trial.cargoTick+=dt;
+      if (trial.cargoTick>=1) {
+        trial.cargoTick-=1;
+        const count=foes.filter(enemy=>enemy.courier&&Math.hypot(enemy.x-cargoPoint.x,enemy.z-cargoPoint.z)<2.6).length;
+        if (count) {
+          trial.cargo=Math.max(0,trial.cargo-count*(trial.rules.difficulty==='gentle'?8:12));
+          spawnFlare(cargoPoint.x,cargoPoint.y+1,cargoPoint.z,rgb('f28553'),1.1,.35);
+          combatNote('鏢箱受損 · 剩餘 '+trial.cargo+'%');
+          if (!trial.cargo) { endTrial(false,'cargo'); return; }
+        }
+      }
+    }
+    if (foes.length) return;
+    trial.wait+=dt;
+    if (trial.wait<1.25) return;
+    if (trial.wave+1===trial.layout.length) { endTrial(true,'cleared'); return; }
+    trial.wave++;
+    trial.wait=0;
+    player.qi=Math.min(player.maxQi,player.qi+18);
+    spawnTrialWave();
+  }
+
+  function rushCargo(enemy,dt) {
+    if (!trial||!enemy.courier||enemy.state==='windup'||enemy.state==='strike'||near(enemy,5.3)) return false;
+    walkNpcTo(enemy,cargoPoint,enemy.speed*.8,dt);
+    return true;
+  }
+
+  function trialObjective() {
+    if (!trial) return null;
+    const left=enemies.filter(enemy=>enemy.kind==='trial'&&enemy.alive).length;
+    const resource=trial.rules.rule==='cargo'?'鏢箱 '+trial.cargo+'%':'止血散 '+adventure.bag.bandage;
+    return {...cargoPoint,task:`第 ${trial.wave+1}／3 輪 · 餘敵 ${left} · ${resource}`,
+      name:`鏢場 ${trial.wave+1}／3 · ${resource}`};
+  }
+
+  function trialBriefing(code) {
+    const checked=decodeTrial(code);
+    if (!checked.rules) return byId('trialStatus').textContent=checked.error;
+    const rules=checked.rules;
+    const record=readTrialRecords()[encodeTrial(rules)];
+    byId('trialStatus').textContent=trialRules[rules.rule].name+' · '+combatDifficulties[rules.difficulty].title+' · '+trialKits[rules.kit]+'。'+
+      trialRules[rules.rule].copy+(record?' 本機最佳 '+record.score+' 分／'+record.time+' 秒。':'');
+  }
+
+  const trialDialog=byId('trialDialog');
+  function openTrials(code='') {
+    if (trial||started&&(adventure.vault.inside||!canTravel()||inBattle())) return announce('先離開戰鬥或委託，再開試煉。');
+    if (guideDialog.open) guideDialog.close();
+    byId('trialCode').value=code;
+    byId('trialKit').value='sword';
+    byId('trialRule').value='supply';
+    byId('trialDifficulty').value=adventure.difficulty;
+    byId('makeTrialCode').hidden=adventure.palace!=='done';
+    byId('localTrialControls').hidden=adventure.palace!=='done';
+    byId('trialStatus').textContent=adventure.palace==='done'
+      ? '自訂一場，或者輸入朋友分享嘅挑戰碼。各自使用同一套試煉裝備。'
+      : '輸入朋友分享嘅挑戰碼，即可用指定裝備離線試玩。通關承天宮後可建立挑戰。';
+    if (code) trialBriefing(code);
+    clearControls();
+    if (!trialDialog.open) trialDialog.showModal();
+  }
+
+  function bindTrials() {
+    byId('landingTrials').addEventListener('click',()=>openTrials());
+    byId('openTrials').addEventListener('click',()=>openTrials());
+    byId('trialExitBar').addEventListener('click',()=>{
+      if (!trial) return;
+      openJob('離開鏢路試煉？','當前一輪會結束，之前嘅最佳成績同主線存檔保留。',[
+        ['離開試煉',()=>endTrial(false,'left')]
+      ]);
+    });
+    byId('closeTrials').addEventListener('click',()=>trialDialog.close());
+    byId('trialCode').addEventListener('input',()=>trialBriefing(byId('trialCode').value));
+    byId('makeTrialCode').addEventListener('click',()=>{
+      if (adventure.palace!=='done') return;
+      const rules={seed:Math.floor(Math.random()*0x100000000),rule:byId('trialRule').value,
+        difficulty:byId('trialDifficulty').value,kit:byId('trialKit').value};
+      if (!trialRules[rules.rule]||!trialKits[rules.kit]||!combatDifficulties[rules.difficulty]) return;
+      const code=encodeTrial(rules);
+      byId('trialCode').value=code;
+      trialBriefing(code);
+    });
+    byId('copyTrialCode').addEventListener('click',async()=>{
+      const input=byId('trialCode');
+      const checked=decodeTrial(input.value);
+      if (!checked.rules) return trialBriefing(input.value);
+      input.value=encodeTrial(checked.rules);
+      input.focus();
+      input.select();
+      try {
+        await navigator.clipboard.writeText(input.value);
+        byId('trialStatus').textContent='挑戰碼已複製。';
+      } catch { byId('trialStatus').textContent='已選取挑戰碼，可以用裝置嘅複製功能。'; }
+    });
+    byId('startTrial').addEventListener('click',()=>{
+      const checked=decodeTrial(byId('trialCode').value);
+      if (!checked.rules) return trialBriefing(byId('trialCode').value);
+      if (!launchTrial(checked.rules)) {
+        byId('trialStatus').textContent='目前未能進場，請先離開戰鬥或委託。';
+        return;
+      }
+      trialDialog.close();
+    });
+  }
+
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [['main','主線'],['off','關閉追蹤']];
+    if (vaultAvailable()) choices.push(['vault','廢藥庫']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
     if (!choices.some(([id])=>id===world.tracking)) world.tracking='main';
@@ -6344,8 +7002,13 @@ function start(gl) {
     const openJobs = Object.keys(worldJobs).filter(key=>hasJob(key)).map(key=>
       makeChoice('暫放「'+worldJobs[key].title+'」',()=>{abandonSide(key); renderGuide('可返原委託人重接。');}));
     const reputation = Object.entries(trustReasons).filter(([key])=>world.trust[key]).map(([,value])=>value[2]);
+
+    const vaultLead=!adventure.vault.claimed&&(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done')
+      ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
+      : null;
     section.replaceChildren(rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
+      ...(vaultLead?[vaultLead]:[]),
       ...openJobs,
       rpgElement('h3','見聞'),
       found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
@@ -6379,7 +7042,7 @@ function start(gl) {
 
 
   const levelCost = () => 55 + (adventure.level - 1) * 33;
-  const learnt = index => Boolean(scrolls[index]?.collected);
+  const learnt = index => trial ? index < 6 : Boolean(scrolls[index]?.collected);
   const maxJumps = () => learnt(7) ? 4 : 3;
   const near = (point, range = 3) => Math.hypot(player.x - point.x, player.z - point.z) < range;
   const reachable = (point, range = 3) => near(point, range)
@@ -6388,13 +7051,15 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
+  const canTravel = () => !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
 
   function enemyPresent(enemy) {
     if (!enemy.alive) return false;
+    if (enemy.kind==='trial'||trial) return Boolean(trial)&&enemy.kind==='trial';
+    if (enemy.kind==='vault'||adventure.vault.inside) return adventure.vault.inside&&enemy.kind==='vault';
     if (enemy.id === 'roadCaptain') return adventure.phase === 'escort' && !adventure.treated;
     if (enemy.id === 'duelist') return adventure.duel === 'active';
     if (adventure.duel === 'active' && Math.hypot(enemy.homeX-117, enemy.homeZ-32)<34) return false;
@@ -6403,7 +7068,7 @@ function start(gl) {
   }
 
   function readBuild({power,vitality,spirit,agility}) {
-    const pages = scrolls.filter(page=>page.collected).length;
+    const pages = trial ? 6 : scrolls.filter(page=>page.collected).length;
     const gear = gearStatTotals();
     const smith = district().smith[adventure.rpg.equipped.weapon];
     return { hp:120+(adventure.level-1)*7+pages*8+vitality*12+gear.hp,
@@ -6441,7 +7106,7 @@ function start(gl) {
     }
   }
 
-  const safeToSave = () => started && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
+  const safeToSave = () => started && !trial && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
 
   function adventureSnapshot() {
     const safe = player.grounded ? player : safeSpawn(player.x, player.z);
@@ -6455,7 +7120,7 @@ function start(gl) {
   }
 
   function saveAdventure() {
-    return started && !switchingSlot && !player.dead && !journalDamaged
+    return started && !trial && !switchingSlot && !player.dead && !journalDamaged
       && putSnapshot(saveJournal.active, adventureSnapshot());
   }
 
@@ -6469,6 +7134,8 @@ function start(gl) {
       delete restored.training;
       restored.medicine = restoreMedicine(restored);
       restored.world = restoreWorld(restored.world);
+      restored.vault=restoreVault(restored.vault);
+      restored.difficulty=Object.hasOwn(combatDifficulties,restored.difficulty)?restored.difficulty:'standard';
       restored.world.craftedBandage = Math.min(restored.world.craftedBandage,restored.bag.bandage);
       if (restored.followUp && restored.verdict==='seized') restored.world.trust.clinicSupply=true;
       if (restored.followUp && restored.verdict==='protected') restored.world.trust.discreet=true;
@@ -6479,10 +7146,12 @@ function start(gl) {
         }
       });
       adventure = restored;
+      restoreVaultEnemies();
       for (const enemy of enemies) {
         if (restored.defeated.has(enemy.id)) Object.assign(enemy, { alive: false, hp: 0 });
       }
       totalDefeated = enemies.filter(enemy => !enemy.alive).length;
+      totalDefeated = enemies.filter(enemy=>!enemy.kind&&!enemy.alive).length;
       visited.clear();
       data.visited.filter(idx => Number.isInteger(idx) && spots[idx]).forEach(idx => visited.add(idx));
       bladeTempered = Boolean(data.bladeTempered);
@@ -6491,7 +7160,7 @@ function start(gl) {
       player.hp = clamp(data.health[0], 1, player.maxHp);
       player.qi = clamp(data.health[1], 0, player.maxQi);
       const [x, z, facing] = data.position;
-      Object.assign(player, safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       snapFreight(true);
@@ -6513,7 +7182,9 @@ function start(gl) {
     saveAdventure();
   }
 
-  function currentObjective() {
+  function currentObjective() { 
+    const endgame=trialObjective()??vaultObjective();
+    if (endgame) return endgame;
     const phase = adventure.phase;
     if (adventure.merchant === 'following') return { ...northBank, task: '護送余叔過橋，抵達北岸' };
     if (phase === 'offer' && adventure.medicine.accepted && !adventure.followUp) return medicineObjective();
@@ -6712,6 +7383,10 @@ function start(gl) {
   }
 
   function questPrompt() {
+    if (trial) return null;
+    const secret=vaultPrompt();
+    if (secret||adventure.vault.inside) return secret;
+    if (adventure.palace==='done'&&reachable(contacts.palace,3.1)) return ['裴文正 · 重看終章',openEpilogue];
     const { phase } = adventure;
     if ((phase === 'offer' || phase === 'return') && reachable(contacts.inn, 3.6)) {
       return [phase === 'offer' ? firstQuest + ' · 何掌櫃' : '交還委託 · 何掌櫃', advanceInn];
@@ -6967,6 +7642,7 @@ function start(gl) {
   // UI Listeners
   startButton.addEventListener('click', () => {
     if (started || failure.textContent) return;
+    if (!trial) storyStarted=true;
     sfx.unlock();
     started = true;
     last = performance.now();
@@ -6984,6 +7660,7 @@ function start(gl) {
   bindGuardButton();
   bindSaveSlots();
   bindOptions();
+  bindTrials();
   byId('closeJob').addEventListener('click', () => jobDialog.close());
   byId('saveGuide').addEventListener('click', () => {
     renderGuide(saveAdventure() ? '已儲存進度。' : '無法儲存進度，請檢查瀏覽器設定。');
@@ -7031,7 +7708,7 @@ function start(gl) {
       }
       return;
     }
-    if (jobDialog.open || townDialog.open) return;
+    if (jobDialog.open || townDialog.open || trialDialog.open) return;
     if (guideDialog.open) {
       if (event.code === 'KeyG' && !event.repeat) { event.preventDefault(); toggleGuide(); }
       return;
@@ -7381,6 +8058,18 @@ function start(gl) {
       promptEl.classList.remove('show');
       activePromptAction = null;
     }
+    if (trial||adventure.vault.inside) {
+      if (!trial && (Math.abs(player.x-vaultX)>12.6||Math.abs(player.z-vaultZ)>20.1||player.y<vaultY-.55)) {
+        moveEncounter(vaultCheckpoint());
+        announce('已返回廢藥庫檢查點');
+      }
+      byId('place').textContent=trial?'南道鏢場':'廢藥庫';
+      const ride=1-Math.exp(-dt*8.8);
+      camera.tx=mix(camera.tx,player.x,ride);
+      camera.tz=mix(camera.tz,player.z,ride);
+      camera.ty=mix(camera.ty,player.y+2.17,ride);
+      return;
+    }
     const found = spots.findIndex(p => Math.hypot(player.x - p.x, player.z - p.z) < p.r);
     if (found !== displayedSpot) {
       displayedSpot = found;
@@ -7436,6 +8125,8 @@ function start(gl) {
       moveActor(n, dt, regularBody);
       n.stride += Math.hypot(n.vx, n.vz) * 3.8 * dt;
     }
+    const difficulty=chosenDifficulty();
+    let attackSlots=enemies.filter(enemy=>enemyPresent(enemy)&&['windup','strike'].includes(enemy.state)).length;
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
@@ -7454,6 +8145,7 @@ function start(gl) {
       const dx = player.x - e.x, dz = player.z - e.z;
       const dist = Math.hypot(dx, dz);
       const homeDist = Math.hypot(e.x - e.homeX, e.z - e.homeZ);
+      if (vaultWatch(e,dt)||rushCargo(e,dt)) continue;
       if (e.state==='idle' && dist>Math.max(26,e.aggro+8) && homeDist<1.5) continue;
 
       if (e.state === 'idle') {
@@ -7466,10 +8158,11 @@ function start(gl) {
           const desiredFacing = Math.atan2(-dx, -dz);
           const diff = Math.atan2(Math.sin(desiredFacing - e.facing), Math.cos(desiredFacing - e.facing));
           e.facing += diff * (1 - Math.exp(-dt * 9));
-          if (dist<=e.range && e.attackCd<=0 && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
+          if (dist<=e.range && e.attackCd<=0 && attackSlots<difficulty.attacks && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
             e.state = 'windup';
-            e.telegraphType=e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&Math.random()<.44?'nova':'slash';
-            e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62));
+            attackSlots++;
+            e.telegraphType=e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash';
+            e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind;
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
@@ -7496,14 +8189,14 @@ function start(gl) {
         e.vx *= Math.exp(-dt * 9); e.vz *= Math.exp(-dt * 9);
         const desiredFacing = Math.atan2(-dx, -dz);
         const diff = Math.atan2(Math.sin(desiredFacing - e.facing), Math.cos(desiredFacing - e.facing));
-        if(e.stateTimer>.23){
+        if(e.stateTimer>difficulty.turnLock){
           e.facing+=diff*(1-Math.exp(-dt*10));
           e.aimY=player.y+1.12;
           e.aimDistance=dist;
         }
         if (e.stateTimer <= 0) {
           e.state = 'strike';
-          e.stateTimer = e.id === duelId ? .74 : e.style === 'fast' ? .53 : .3;
+          e.stateTimer = (e.id === duelId ? .74 : e.style === 'fast' ? .53 : .3)*(difficulty.wind>1?1.18:1);
           e.attackCd = e.style==='archer'?1.9:e.boss?1.25:1.55;
           const strikeRange = e.telegraphType === 'nova' ? 4.4 : e.range + 0.75;
           if (e.telegraphType==='arrow') shootArrow(e);
@@ -8145,6 +8838,7 @@ function start(gl) {
     draw(signage.mesh,22);
     draw(buffers.deck, 8);
     draw(chapterTerrain);
+    draw(endgameTerrain);
     draw(buffers.leaves, 12);
     if (!mirrored) {
       draw(buffers.water, 1);
@@ -8331,12 +9025,13 @@ function start(gl) {
   recalculateStats(true);
   readJournal();
   const resumed = loadAdventure();
-  if (!resumed) preparePorter();
+  if (!resumed) { preparePorter(); restoreVaultEnemies(); }
   syncSchedule();
   updateHud();
 
   let lastQuality = '', nextHudFrame = 0;
   function frame(now) {
+    if (!started) return;
     const frameSeconds = (now - last) * .001;
     let dt = clamp(frameSeconds, 0, .043); last = now;
     if (document.hidden) { requestAnimationFrame(frame); return; }
@@ -8345,16 +9040,18 @@ function start(gl) {
     if (slowMo > 0) { slowMo = Math.max(0, slowMo - dt); dt *= 0.35; }
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 1.4);
 
-    if (!atlas.open && !tpDialog.open && !townDialog.open && !guideDialog.open && !jobDialog.open && !gameOver) {
+    if (!atlas.open && !tpDialog.open && !townDialog.open && !guideDialog.open && !jobDialog.open && !trialDialog.open && !gameOver) {
       stepPlayer(dt);
       stepEnemies(dt);
       stepCombat(dt);
-      stepProjectilesAndVfx(dt);
+      stepProjectilesAndVfx(dt);      stepTrial(dt,Math.min(.25,Math.max(dt,frameSeconds)));
+
       if (now >= nextHudFrame) {
         nextHudFrame = now + 65;
         updateHud();
       }
     }
+    if (!started) return;
     if (night > 0.02 && lanterns.length > 12) {
       const nearest = lanterns
         .map(l => ({ l, d: (l[0] - player.x) ** 2 + (l[2] - player.z) ** 2 }))
@@ -8407,7 +9104,7 @@ function start(gl) {
     const objectivePin = byId('questPin');
     const tracked = trackedObjective();
     objectivePin.hidden = true;
-    if (tracked && landing.hidden && !inspectView.active && !gameOver) {
+    if (tracked && !trial && landing.hidden && !inspectView.active && !gameOver) {
       const delta = [tracked.x - eye[0], (tracked.y ?? walkY(tracked.x, tracked.z)) + 2.7 - eye[1], tracked.z - eye[2]];
       const depth = dot(delta, forward);
       if (depth > .5 && depth < 110) {
@@ -8443,6 +9140,9 @@ function start(gl) {
     drawHero();
     drawEnemies();
     drawAdventureProps();
+    drawVaultProps();
+    if (trial?.rules.rule==='cargo') draw(fieldKit,0,model(cargoPoint.x,cargoPoint.y,cargoPoint.z,0,0,0,2));
+
     if (adventure.medicine.accepted && adventure.medicine.passage) {
       for (const landing of ferries) {
         if (Math.hypot(player.x - landing.x, player.z - landing.z) < 52) draw(buffers.shadow, 7, model(landing.x, landing.y + .06, landing.z, 0, 0, 0, 1.3), .58);
@@ -8478,12 +9178,13 @@ function start(gl) {
     if (!landing.hidden) {
       landing.hidden = true;
       byId('hud').inert = false;
-      announce(saveNotice || (resumed ? '接續江湖旅程' : '望川渡 · 由清風客棧開始'));
-      if (!resumed) showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
+      if (!trial) announce(saveNotice || (resumed ? '接續江湖旅程' : '望川渡 · 由清風客棧開始'));
+      if (!resumed&&!trial) showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
       saveAdventure();
     }
     requestAnimationFrame(frame);
   }
+  byId('landingTrials').disabled = false;
   startButton.disabled = false;
 }
 </script>
