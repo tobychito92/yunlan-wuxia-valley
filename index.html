@@ -111,13 +111,18 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 .touchmode .bottom{bottom:max(14px,env(safe-area-inset-bottom))}
 #stick{pointer-events:auto;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 68px);width:104px;height:104px;border:1px solid #f5dca87a;border-radius:50%;background:#15302b65;touch-action:none;display:grid;place-items:center}
 #thumb{width:38px;height:38px;border:1px solid #efcd98;border-radius:50%;background:#d4ad644f;pointer-events:none}
-.touch-actions{pointer-events:auto;position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);display:grid;grid-template-columns:56px 56px 56px;gap:8px;align-items:center;justify-items:center}
-.touch-actions button{width:54px;height:54px;border-radius:50%;font-size:14px;font-weight:700;letter-spacing:.05em;background:#1c352ec4;border-color:#efcd9894}
+.touch-actions{pointer-events:none;touch-action:none;position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);display:grid;grid-template-columns:56px 56px 56px;gap:8px;align-items:center;justify-items:center}
+.touch-actions button{pointer-events:auto;width:54px;height:54px;border-radius:50%;font-size:14px;font-weight:700;letter-spacing:.05em;background:#1c352ec4;border-color:#efcd9894}
 #tAttack{width:64px;height:64px;background:#5e2a26cc;border-color:#f2c98e;grid-column:3;grid-row:2}
 #tQi{background:#234c42cc;grid-column:2;grid-row:2}
 #tDodge{grid-column:1;grid-row:2}
 #jump{grid-column:3;grid-row:1}
 #tHeal{grid-column:2;grid-row:1}
+@media(max-width:360px){
+  .touch-actions{grid-template-columns:48px 48px 48px;gap:5px}
+  .touch-actions button{width:46px;height:46px}
+  #tAttack{width:54px;height:54px}
+}
 
 #failure{position:absolute;z-index:6;inset:0;display:grid;place-items:center;text-align:center;padding:30px;background:#203631;color:var(--paper)}
 #failure[hidden]{display:none}
@@ -3675,8 +3680,9 @@ function start(gl) {
   }
 
   function clearControls() {
-    keys.clear(); controls.dx = 0; controls.dy = 0; controls.jump = false;
-    byId('thumb').style.transform = '';
+    keys.clear();
+    controls.jump = false;
+    releaseStick();
   }
 
   function setInspect(active) {
@@ -4053,20 +4059,49 @@ function start(gl) {
     controls.dx = x / length; controls.dy = y / length;
     thumb.style.transform = 'translate(' + controls.dx * 34 + 'px,' + controls.dy * 34 + 'px)';
   }
+  function releaseStick() {
+    const pointer = stickPointer;
+    stickPointer = null;
+    controls.dx = 0; controls.dy = 0;
+    thumb.style.transform = '';
+    if (pointer !== null && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer);
+  }
+
   stick.addEventListener('pointerdown', event => {
+    if (stickPointer !== null || event.button !== 0) return;
+    event.preventDefault();
     sfx.unlock();
-    if (stickPointer !== null) return;
-    stickPointer = event.pointerId; stick.setPointerCapture(event.pointerId); readStick(event);
+    stickPointer = event.pointerId;
+    stick.setPointerCapture(event.pointerId);
+    readStick(event);
   });
   stick.addEventListener('pointermove', event => { if (stickPointer === event.pointerId) readStick(event); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ev, e => {
-    if (e.pointerId === stickPointer) { stickPointer = null; controls.dx = 0; controls.dy = 0; thumb.style.transform = ''; }
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(ev, event => {
+    if (event.pointerId === stickPointer) releaseStick();
   });
-  byId('jump').addEventListener('click', () => { sfx.unlock(); controls.jump = true; });
-  byId('tAttack').addEventListener('click', () => { sfx.unlock(); triggerAttack(); });
-  byId('tQi').addEventListener('click', () => { sfx.unlock(); triggerQiWave(); });
-  byId('tDodge').addEventListener('click', () => { sfx.unlock(); triggerDodge(); });
-  byId('tHeal').addEventListener('click', () => { sfx.unlock(); triggerMeditate(); });
+
+  const touchActions = {
+    jump: () => { controls.jump = true; },
+    tAttack: triggerAttack,
+    tQi: triggerQiWave,
+    tDodge: triggerDodge,
+    tHeal: triggerMeditate
+  };
+  for (const [id, act] of Object.entries(touchActions)) {
+    const button = byId(id);
+    button.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      sfx.unlock();
+      act();
+    });
+    // Keyboard and assistive activation still use click.
+    button.addEventListener('click', event => {
+      if (event.detail !== 0) return;
+      sfx.unlock();
+      act();
+    });
+  }
 
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fail('圖像處理器暫時中斷。請重新載入頁面。'); });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
