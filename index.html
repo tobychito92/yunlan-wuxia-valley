@@ -2461,17 +2461,25 @@ function start(gl) {
     [[[-2, -22], [-10, -64], [-15, -112], [-18, -155]], 1.35]
   ];
 
+  const roadSegments=branches.flatMap(([points,width])=>points.slice(1).map(([bx,bz],index)=>{
+    const [ax,az]=points[index],reach=width+1.15;
+    const vx=bx-ax,vz=bz-az;
+    return {ax,az,vx,vz,lengthSquared:vx*vx+vz*vz,core:width*.6,reach,
+      minX:Math.min(ax,bx)-reach,maxX:Math.max(ax,bx)+reach,
+      minZ:Math.min(az,bz)-reach,maxZ:Math.max(az,bz)+reach};
+  }));
   function roadAmount(x, z) {
     let amount = 0;
-    for (const [points, width] of branches) for (let i = 1; i < points.length; i++) {
-      const [ax, az] = points[i - 1], [bx, bz] = points[i];
-      const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
-      amount = Math.max(amount, 1 - smooth(width * .6, width + 1.15, Math.hypot(x - ax - vx * t, z - az - vz * t)));
+    for(const segment of roadSegments) {
+      if(x<segment.minX||x>segment.maxX||z<segment.minZ||z>segment.maxZ) continue;
+      const {ax,az,vx,vz,lengthSquared,core,reach}=segment;
+      const t=clamp(((x-ax)*vx+(z-az)*vz)/lengthSquared,0,1);
+      amount=Math.max(amount,1-smooth(core,reach,Math.hypot(x-ax-vx*t,z-az-vz*t)));
     }
     return amount;
   }
 
-  function landColor(x, z, y) {
+  function landColor(x, z, y, slope) {
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     let col = colorMix(palette.grass, palette.jade, .50 + .30 * Math.sin(x * .115 + z * .1));
     // East Autumn Maple Biome
@@ -2485,7 +2493,6 @@ function start(gl) {
     col = colorMix(col, rgb('69804c'), south);
 
     col = colorMix(col, palette.bank, 1 - smooth(w + 1.4, w + 5., d));
-    const slope = Math.hypot(height(x + .52, z) - height(x - .52, z), height(x, z + .52) - height(x, z - .52));
     col = colorMix(col, palette.rock, smooth(.4, 2.4, slope) * .92);
     col = colorMix(col, palette.darkRock, smooth(18, 55, y) * .45);
     // North Snow-Capped Peaks (蒼雪絕頂)
@@ -2530,8 +2537,8 @@ function start(gl) {
       const row = [];
       for (const x of xs) {
         const y = height(x, z);
-        const n = norm([height(x - .75, z) - height(x + .75, z), 1.5, height(x, z - .75) - height(x, z + .75)]);
-        row.push({ p: [x, y, z], n, c: landColor(x, z, y) });
+        const dx=height(x-.75,z)-height(x+.75,z),dz=height(x,z-.75)-height(x,z+.75);
+        row.push({p:[x,y,z],n:norm([dx,1.5,dz]),c:landColor(x,z,y,Math.hypot(dx,dz)*(.52/.75))});
       }
       rows.push(row);
     }
@@ -3460,6 +3467,8 @@ function start(gl) {
 
   function buildTideLandscape() {
     const scene=new MeshData(true), waterway=new MeshData(), boat=new MeshData(true);
+    const beacon=new MeshData();
+    tube(beacon,[0,0,0],[0,.34,0],.088,.013,rgb('f9bd59'),10);
     const wood=rgb('654438'), blackwood=rgb('332e2c'), ochre=rgb('a17a4e');
     const stone=rgb('626c66'), ink=rgb('34474a'), bronze=rgb('b28952');
     const reeds=rgb('82734a'), cloth=rgb('36676a');
@@ -3494,6 +3503,13 @@ function start(gl) {
     signboard('斷潮峽',-217,height(-217,533)+3.4,533,4,.68);
     signboard('十二塢 · 潮閘',-302,height(-302,537)+4.4,537,5,.78);
     for (const x of [-313,-302,-291]) lamp(x,532,7);
+    const colors=[rgb('72b89a'),rgb('c9dce3'),rgb('c56e50')];
+    for(const [i,x] of [-313,-291,-302].entries()) {
+      const y=height(x,533.45);
+      bevelBox(scene,x,y+.25,533.45,.71,.48,.63,stone);
+      tube(scene,[x,y+.48,533.45],[x,y+1.06,533.45],.11,.09,bronze,8);
+      bevelBox(scene,x,y+1.15,533.45,.39,.35,.37,colors[i]);
+    }
     for (const [x,z] of [[-79,451],[-96,470],[-129,466],[-134,483],[-154,497],[-173,504],[-199,514],
       [-220,518],[-244,529],[-268,543],[-281,548],[-302,568],[-321,551]]) lamp(x,z);
     for (const [x,z] of [[-137,474],[-149,494],[-228,519],[-283,545],[-307,541]]) {
@@ -3586,7 +3602,85 @@ function start(gl) {
     colliderBox(-129,1.38,448.7,6.4,.23,3.35,0,true);
     for (const side of [-1,1]) colliderBox(-129+side*4.2,.15,456,.22,1.0,18.2);
     colliderBox(-131.65,.65,451.1,.22,2.5,.22);
-    return { scene:scene.uploadTiles(24),water:waterway.uploadTiles(32),boat:boat.upload() };
+    return {scene:scene.uploadTiles(24),water:waterway.uploadTiles(32),boat:boat.upload(),beacon:beacon.upload()};
+  }
+
+  function buildLegacyDressing() {
+    const masonry=new MeshData(), joinery=new MeshData();
+    const granite=rgb('737d76'), slate=rgb('4c6266'), wood=rgb('624238');
+    const brass=rgb('b2945c'), vermilion=rgb('9c4b3d'), silk=rgb('395c67');
+    function stand(x,z) {
+      const y=walkY(x,z);
+      bevelBox(masonry,x,y+.11,z,1.23,.22,.98,granite);
+      box(joinery,x,y+.20,z,.15,2.75,.16,wood);
+      box(joinery,x,y+2.71,z,1.42,.125,.24,wood);
+      lantern(x-.53,y+2.18,z,.73);
+      return y;
+    }
+    function banner(x,z,color) {
+      const y=walkY(x,z);
+      box(joinery,x,y,z,.12,3.76,.13,wood);
+      box(joinery,x+.36,y+3.59,z,1,.12,.12,brass);
+      for(let i=0;i<9;i++) {
+        const a=i/9,b=(i+1)/9;
+        const point=(v,height)=>[x+.88*v,y+height,z+Math.sin(v*7)*.085];
+        joinery.quad(point(a,2.1+.16*a),point(b,2.1+.16*b),
+          point(b,3.58),point(a,3.58),i===0||i===8?brass:color,[0,0,1]);
+        joinery.quad(point(a,2.1+.16*a),point(a,3.58),point(b,3.58),
+          point(b,2.1+.16*b),i===0||i===8?brass:color,[0,0,-1]);
+      }
+    }
+    function tiles(cx,cz,cols,rows,w,d,palette) {
+      for(let i=0;i<cols;i++) for(let j=0;j<rows;j++) {
+        const x=cx+(i-(cols-1)/2)*w,z=cz+(j-(rows-1)/2)*d;
+        const y=terrainHeight(x,z);
+        const tint=palette[(i*7+j*11)%palette.length];
+        bevelBox(masonry,x,y+.014,z,w*.94,.072,d*.94,tint);
+      }
+    }
+
+    // Qinfeng courtyard. Teal dye cloth and stone tables carry the inn's warm window spill.
+    for(const [x,z] of [[25,144],[40,146],[41,136]]) {
+      const y=stand(x,z);
+      const tabletop=x+1.4;
+      bevelBox(joinery,tabletop,y+.75,z,1.48,.16,.92,wood);
+      colliderBox(tabletop,y,z,1.42,.83,.88);
+      for(const dx of [-.52,.52]) for(const dz of [-.31,.31]) box(joinery,tabletop+dx,y,z+dz,.14,.72,.14,wood);
+      for(let cup=0;cup<3;cup++) tube(joinery,[tabletop+cup*.25-.23,y+.82,z-.16],
+        [tabletop+cup*.25-.23,y+.96,z-.16],.085,.10,slate,9);
+      box(joinery,tabletop,y+.84,z+.16,1.38,.021,.31,silk);
+    }
+    tiles(30,142,8,5,1.02,.90,[slate,granite,rgb('7b8071')]);
+    banner(24,140,silk);
+    banner(39,142,silk);
+
+    // Bridge shoulders. Copper fasteners and paired lanterns keep the deck readable at dusk.
+    for(const side of [-1,1]) {
+      for(let z=bridgeZ-bridgeHalf+.4;z<bridgeZ+bridgeHalf;z+=1.25) {
+        const x=bridgeX+side*2.42,y=bridgeY(z);
+        bevelBox(joinery,x,y+.26,z,.13,.53,.14,wood);
+        bevelBox(joinery,x,y+.60,z,.19,.13,.19,brass);
+      }
+      for(const shore of [-1,1]) {
+        const z=bridgeZ+shore*(bridgeHalf+2.9),x=bridgeX+side*3.8;
+        stand(x,z);
+        const y=walkY(x,z);
+        bevelBox(masonry,x+side*.47,y+.42,z-.60,.93,.78,.69,granite);
+      }
+    }
+
+    // Red Maple stone court. Cinnabar pennants distinguish the practice side from the approach.
+    tiles(116,32,12,7,.99,.93,[rgb('9b8974'),rgb('816f60'),rgb('8e7e6b')]);
+    for(const [x,z] of [[110,28],[122,28],[110,37],[122,37]]) banner(x,z,vermilion);
+    for(const [x,z] of [[107,30],[125,34],[126,23]]) {
+      const y=stand(x,z);
+      const rim=x+1.2;
+      colliderBox(rim,y,z,.82,.93,.82);
+      tube(joinery,[rim,y+.12,z],[rim,y+.87,z],.30,.43,wood,12);
+      tube(joinery,[rim,y+.65,z],[rim,y+.73,z],.43,.44,brass,12);
+      tube(joinery,[rim,y+.87,z],[rim,y+.93,z],.43,.39,rgb('c9a977'),12);
+    }
+    return {masonry:masonry.uploadTiles(18),joinery:joinery.uploadTiles(18)};
   }
 
   const scarlet = rgb('bd5235'), orange = rgb('cf8d44');
@@ -3599,6 +3693,7 @@ function start(gl) {
   const expansionSeed=seed;
   buildPalace(); extendCanglan(); extendQinfeng(); dressTravelRoad(); dressBlenderLandscape();
   seed=expansionSeed;
+  const legacyDressing=buildLegacyDressing();
   for (const s of spots) { if (s.waypoint) buildWaystone(s.x + (s.name.includes('北門') ? 6.5 : 3.5), s.z - 2.5); }
   for (const [x, z, h, c] of [[-11, 17, 7.5, scarlet], [12, 14, 6.1, scarlet], [16, 24, 8.2, orange], [26, -23, 8.0, scarlet], [6, -22, 5.6, orange], [22, -32, 7.8, scarlet], [-29, -18, 6.1, orange], [-43, -16, 6.4, scarlet], [34, 11, 7.1, orange], [-17, 37, 8.9, scarlet], [7, -12, 4.4, scarlet]]) maple(x, z, h, c);
   for (const [x, z, h] of [[-12, 28, 8.1], [16, 18, 8.9], [-16, -12, 8.6], [-25, -4, 7.7], [27, -17, 7.9], [30, -31, 11.5], [-33, 24, 8], [-36, -22, 8.7], [35, 14, 7.9], [-8, 7.6, 6.7]]) { pine(x, z, h); }
@@ -9086,6 +9181,17 @@ function start(gl) {
     lift:placeAt('蘆灣 · 吊橋索輪',-159,498),
     gate:placeAt('十二塢 · 潮閘',-302,541),
     training:placeAt('紅楓 · 十二塢試招',129,23),
+    prisoner:placeAt('內寨 · 被扣押鏢人',-299,562),
+    evidence:[
+      placeAt('北岸纜樁 · 斷纜痕',-129,478),
+      placeAt('染坊 · 藥箱染布',-151,496),
+      placeAt('上峽路棚 · 更夫口供',-170,502)
+    ],
+    signal:[
+      placeAt('西燈 · 青竹紋',-313,534),
+      placeAt('東燈 · 白浪紋',-291,534),
+      placeAt('中燈 · 朱印紋',-302,534)
+    ],
     leads:{
       trade:placeAt('蘆灣 · 驗舊鏢旗',-151,486),
       infiltrate:placeAt('蘆灣 · 夜染坊後棚',-144,503),
@@ -9096,7 +9202,7 @@ function start(gl) {
       placeAt('十二塢 · 外港水手箱',-311,543)
     ]
   };
-  const tideStages=['offer','quay','lead','boat','village','gorge','gate','fight','verdict','done'];
+  const tideStages=['offer','quay','lead','boat','village','evidence','gorge','ambush','signals','gate','fight','rescue','verdict','done'];
   const tideRoutes=['trade','escort','infiltrate'];
   const tideOutfits={
     traveler:['遊俠短打',[.96,1.09,1.17],.58],
@@ -9113,6 +9219,11 @@ function start(gl) {
     boat:[
       ['tide-deck-hook','斷纜手','raider',-127,449,95],
       ['tide-deck-oar','踏浪槍手','spearman',-130,451,100]
+    ],
+    ambush:[
+      ['tide-ridge-chief','封峽刀客','guard',-220,515,172],
+      ['tide-ridge-bow','崖哨弓手','archer',-227,518,108],
+      ['tide-ridge-spear','截道槍手','spearman',-211,520,120]
     ],
     fight:[
       ['tide-gate-archer','燈塔弓手','archer',-291,551,88],
@@ -9132,7 +9243,7 @@ function start(gl) {
   let tideSparring=false, tideThreat=0;
 
   function freshTide() {
-    return {stage:'offer',route:'',outcome:'',sailor:100,caches:[],outfits:[],outfit:'',
+    return {stage:'offer',route:'',outcome:'',sailor:100,caches:[],evidence:[],signals:0,outfits:[],outfit:'',
       looks:{face:0,skin:0,hair:0,brow:0,dye:0,mantle:0}};
   }
 
@@ -9145,6 +9256,8 @@ function start(gl) {
     state.outcome=state.stage==='done'&&raw.outcome==='guild'?'guild':state.stage==='done'?'village':'';
     state.sailor=state.stage==='boat'?100:Number.isFinite(raw.sailor)?clamp(raw.sailor,0,100):100;
     state.caches=Array.isArray(raw.caches)?[...new Set(raw.caches.filter(i=>[0,1,2].includes(i)))]:[];
+    state.evidence=Array.isArray(raw.evidence)?[...new Set(raw.evidence.filter(i=>[0,1,2].includes(i)))]:[];
+    state.signals=Number.isInteger(raw.signals)?clamp(raw.signals,0,state.stage==='signals'?2:3):0;
     state.outfits=Array.isArray(raw.outfits)?[...new Set(raw.outfits.filter(key=>Object.hasOwn(tideOutfits,key)))]:[];
     state.outfit=state.outfits.includes(raw.outfit)?raw.outfit:'';
     for(const [key,entries] of Object.entries(tideLookOptions)) {
@@ -9158,7 +9271,7 @@ function start(gl) {
   }
 
   function tideCheckpoint() {
-    return ({boat:tide.boat,fight:tide.gate})[adventure.tide.stage]??null;
+    return ({boat:tide.boat,ambush:tide.gorge,fight:tide.gate})[adventure.tide.stage]??null;
   }
 
   function restoreTideEnemies() {
@@ -9240,11 +9353,19 @@ function start(gl) {
       setTideStage('gate','已退出潮閘戰 · 可再次入寨');
       return;
     }
-    if(!['boat','fight'].includes(stage)||enemies.some(e=>e.kind==='tide'&&e.alive)) return;
+    if(stage==='ambush'&&!near(tide.gorge,43)) {
+      setTideStage('gorge','已撤出崖哨範圍 · 可返石閣再戰');
+      return;
+    }
+    if(!['boat','ambush','fight'].includes(stage)||enemies.some(e=>e.kind==='tide'&&e.alive)) return;
     if(stage==='boat') {
       completeTideLead(tide.village);
+    } else if(stage==='ambush') {
+      grantGear('tideCrossspear');
+      earnXp(65);
+      setTideStage('signals','取得引航次序 · 青竹、白浪、朱印');
     } else {
-      setTideStage('verdict','段潮生已敗 · 潮閘前處理鏢貨同航權');
+      setTideStage('rescue','段潮生已敗 · 去內寨解開押鏢人嘅繩');
     }
   }
 
@@ -9326,12 +9447,49 @@ function start(gl) {
         completeTideLead();
       }
     ];
-    if(stage==='village'&&reachable(tide.village,3)) return ['蘆灣船行 · 沈蘆',()=>openJob('失鏢入峽','呢面旗係冒用鏢局嘅落貨信號。沿燈柱上山，石閣師父見過嗰批貨同護旗手。',[
-      ['沿棧道上峽',()=>setTideStage('gorge','沿途石燈去斷潮峽，向石閣師父查驗')]
-    ])];
-    if(stage==='gorge'&&reachable(tide.gorge,3.3)) return ['斷潮峽 · 查驗貨冊',()=>openJob('石閣貨冊','押鏢人仲困喺水寨。照你入灣嘅方法，已經有人肯喺潮閘接應。師父另留一式槍訣，想研習就開江湖錄。',[
-      ['查驗潮閘圖及槍訣',()=>{grantGear('tideCrossspear');setTideStage('gate','前往三燈塔之後嘅潮閘');}]
-    ])];
+    if(stage==='village'&&reachable(tide.village,3)) return ['蘆灣船行 · 沈蘆',()=>openJob('失鏢入峽',
+      '旗係真、入寨時辰係假。船家畀人換咗更貼。先沿北岸纜樁、染坊同上峽路棚查清楚，先知道石閣手上嘅貨冊信唔信得過。',[
+        ['追查三處線索',()=>setTideStage('evidence','查北岸斷纜、染布同更夫口供')]
+      ])];
+    if(stage==='evidence') {
+      const found=tide.evidence.findIndex((point,i)=>!state.evidence.includes(i)&&reachable(point,2.7));
+      if(found>=0) return [tide.evidence[found].name,()=>{
+        if(state.stage!=='evidence'||state.evidence.includes(found)) return;
+        state.evidence.push(found);
+        announce([
+          '斷纜由船內割斷 · 有人早知船會入灣',
+          '藥箱上有靛青貨號 · 同捲走嘅空箱完全一樣',
+          '更夫見到兩批人 · 崖哨先走，運藥船後至'
+        ][found]);
+        saveAdventure();
+      }];
+      if(state.evidence.length===3&&reachable(tide.village,3)) return ['蘆灣 · 對讀證詞',()=>openJob('對讀證詞',
+        '貨係由崖哨劫走，再用舊旗將空船送回。真正押鏢人仲喺寨入面。沈蘆替你捎信上石閣，請師父帶埋潮閘圖。',[
+          ['沿棧道上峽',()=>setTideStage('gorge','沿石燈上斷潮峽')]
+        ])];
+    }
+    if(stage==='gorge'&&reachable(tide.gorge,3.3)) return ['斷潮峽 · 查驗貨冊',()=>openJob('截住封峽隊',
+      '崖哨要燒貨冊同封住出峽棧道。守住石閣前嘅路，打退封峽隊，先有時間同師父對引航記號。',[
+        ['查驗貨冊，迎擊崖哨',()=>setTideStage('ambush','守住石閣前路 · 擊退封峽三人',tide.gorge)]
+      ])];
+    if(stage==='signals') {
+      const lamp=tide.signal.findIndex(point=>reachable(point,2.6));
+      if(lamp>=0) return [tide.signal[lamp].name,()=>{
+        if(state.stage!=='signals'||lamp<state.signals) return;
+        if(lamp!==state.signals) {
+          state.signals=0;
+          announce('更鼓響錯 · 睇清青竹、白浪、朱印嘅次序再試');
+        } else {
+          state.signals++;
+          const point=tide.signal[lamp];
+          spawnFlare(point.x,point.y+1.25,point.z-.55,rgb('f1cb83'),1.6,.5);
+          sfx.parry();
+          if(state.signals===3) return setTideStage('gate','三燈已亮 · 到潮閘入寨');
+          announce('引航燈已亮 '+state.signals+'／3');
+        }
+        saveAdventure();
+      }];
+    }
     if(stage==='gate'&&reachable(tide.gate,3.3)) return ['十二塢 · 入寨救人',()=>openJob('潮閘前','三盞燈齊亮先至開潮閘。'+({
       trade:'旗商已勸走守閘人，你可以由內側入。',
       escort:'船伕會守住撤離水路，守閘人同弓手要你自己應付。',
@@ -9339,6 +9497,9 @@ function start(gl) {
     })[route],[
       ['入寨救人',()=>setTideStage('fight','救押鏢人 · 擊退段潮生',route==='trade'?placeAt('內寨側門',-298,549):route==='infiltrate'?placeAt('潮閘西棧',-313,549):tide.gate)]
     ])];
+    if(stage==='rescue'&&reachable(tide.prisoner,2.9)) return ['內寨 · 解救押鏢人',()=>{
+      setTideStage('verdict','押鏢人已鬆綁 · 帶同供詞返潮閘處理航權');
+    }];
     if(stage==='verdict'&&reachable(tide.gate,3.3)) return ['潮閘 · 決定航權',()=>openJob('潮閘判決','鏢局願恢復定期護運，漁戶願用舊排更制度接回渡線。兩邊都要先解放扣留船伕。',[
       ['交鏢局接管',()=>finishTide('guild')],
       ['還漁戶航權',()=>finishTide('village')]
@@ -9352,11 +9513,11 @@ function start(gl) {
       ['搭船去潮閘',()=>moveByRoute(tide.gate,'蘆灣渡線 · 潮閘')],
       ['打開鏡台',openTideMirror]
     ])];
-    if(['gate','verdict','done'].includes(stage)&&!inBattle()) {
+    if(['signals','gate','rescue','verdict','done'].includes(stage)&&!inBattle()) {
       if(reachable(tide.gorge,3.2)) return ['斷潮峽 · 放低吊橋',()=>moveByRoute(tide.lift,'吊橋捷徑 · 蘆灣')];
       if(reachable(tide.lift,2.7)) return ['蘆灣 · 過吊橋去石閣',()=>moveByRoute(tide.gorge,'吊橋捷徑 · 斷潮峽')];
     }
-    if(stage!=='offer'&&!['boat','fight'].includes(stage)&&!inBattle()&&reachable(tide.training,2.1)) return [
+    if(stage!=='offer'&&!tideCheckpoint()&&!inBattle()&&reachable(tide.training,2.1)) return [
       '紅楓 · 十二塢陪練',()=>{tideSparring=true;restoreTideEnemies();announce('試招 · 可反覆約戰，走出石坪結束');}
     ];
     if(stage==='offer'||inBattle()) return null;
@@ -9373,15 +9534,19 @@ function start(gl) {
 
   function tideObjective() {
     if(!tideReady()) return null;
-    const {stage,route,sailor}=adventure.tide;
+    const {stage,route,sailor,evidence,signals}=adventure.tide;
     const objectives={
       quay:[tide.quay,'往滄瀾西水門，揀入灣方法'],
       lead:[tide.leads[route],'查失鏢記號'],
       boat:[tide.boat,'護住船伕 · 氣血 '+sailor+'%'],
       village:[tide.village,'向蘆灣船行交代'],
+      evidence:evidence.length===3?[tide.village,'返蘆灣船行對讀證詞']:[tide.evidence.find((_,i)=>!evidence.includes(i)),'查三處線索 · '+evidence.length+'／3'],
       gorge:[tide.gorge,'循棧道上斷潮峽'],
+      ambush:[tide.gorge,'石閣 · 擊退封峽隊'],
+      signals:[tide.signal[signals],'依序點青竹、白浪、朱印 · '+signals+'／3'],
       gate:[tide.gate,'跟三燈入寨'],
       fight:[tide.gate,'潮閘 · 擊敗寨主同守衛'],
+      rescue:[tide.prisoner,'去內寨解救押鏢人'],
       verdict:[tide.gate,'到潮閘決定航權']
     };
     const objective=objectives[stage];
@@ -11051,7 +11216,7 @@ function start(gl) {
     bindTexture(4,finishAtlas);
     gl.uniform1i(wu.Shadow, 0); gl.uniform1i(wu.Reflection, 1); gl.uniform1i(wu.LeafAtlas, 2);
     gl.uniform1i(wu.SignAtlas,3);gl.uniform1i(wu.Finish,4);gl.uniform3fv(wu.RobeTint,[1,1,1]);
-    gl.uniform1f(wu.ShadowReady, Number(Boolean(lighting.target)));
+    gl.uniform1f(wu.ShadowReady,Number(Boolean(lighting.target)&&playOptions.graphics!=='low'));
     gl.uniform1f(wu.ReflectionReady, Number(mirrorReady)); gl.uniform2f(wu.Viewport, w, h);
   }
 
@@ -11063,10 +11228,15 @@ function start(gl) {
     draw(buffers.dressedStone, 20);
     draw(signage.mesh,22);
     draw(buffers.deck, 8);
+    draw(legacyDressing.masonry,20,identity,1,low?52:115);
+    draw(legacyDressing.joinery,8,identity,1,low?53:115);
     draw(chapterTerrain);
     draw(endgameTerrain);
     if (player.x<-32&&player.z>350) {
       draw(tideArt.scene);
+      if(near(tide.gate,80)) for(const point of tide.signal.slice(0,adventure.tide.signals)) {
+        draw(tideArt.beacon,4,model(point.x,point.y+1.46,point.z-.55));
+      }
       if(near(tide.boat,125)) draw(tideArt.boat,0,model(-129,0,456));
       const flag=tideFlags[adventure.tide.outcome];
       if(flag) for(const point of [tide.gate,tide.village]) draw(flag,0,model(point.x-3.3,point.y,point.z-2.8));
@@ -11337,7 +11507,7 @@ function start(gl) {
   const signage = buildSignAtlas();
   const finishAtlas=makeFinishAtlas();
   const shadowSize=Math.min(touchMode?1280:2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
-  let lighting=bakeShadow([0,7,-9],renderTarget(shadowSize,shadowSize,true));
+  let lighting=bakeShadow([0,7,-9],null);
 
   function cameraEye(anchor, wanted) {
     const delta = sub(wanted, anchor), count = Math.max(2, Math.ceil(Math.hypot(...delta) / .16));
@@ -11423,7 +11593,8 @@ function start(gl) {
     const resolution = quality === 'auto' ? Math.min(profile.scale, renderScale) : profile.scale;
     const dpr = Math.min(devicePixelRatio || 1, touchMode ? 1.30 : 1.58, Math.sqrt(2400000 / (canvas.clientWidth * canvas.clientHeight || 1))) * resolution;
     const newWidth = Math.max(1, Math.round(canvas.clientWidth * dpr)), newHeight = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (quality !== lastQuality) {
+    const qualityChanged=quality!==lastQuality;
+    if(qualityChanged) {
       lastQuality = quality;
       width = 0;
     }
@@ -11436,9 +11607,14 @@ function start(gl) {
       rebuildPost(width,heightPixels);
     }
 
-    if(lighting.target&&Math.hypot(player.x-lighting.focus[0],player.z-lighting.focus[2])>47){
+    if(quality==='low'&&lighting.target) {
+      releaseTarget(lighting.target);
+      lighting.target=null;
+    }
+    if(quality!=='low'&&(qualityChanged||lighting.target&&Math.hypot(player.x-lighting.focus[0],player.z-lighting.focus[2])>47)){
       const x=Math.round(player.x/32)*32,z=Math.round(player.z/32)*32;
-      lighting=bakeShadow([x,Math.max(7,terrainHeight(x,z)+3),z],lighting.target);
+      const target=lighting.target??renderTarget(shadowSize,shadowSize,true);
+      lighting=bakeShadow([x,Math.max(7,terrainHeight(x,z)+3),z],target);
     }
 
     const t = inspectView.blend = mix(inspectView.blend, Number(inspectView.active), 1 - Math.exp(-dt * 8.8));
@@ -11495,6 +11671,11 @@ function start(gl) {
 
     drawHero();
     drawEnemies();
+    if(adventure.tide.stage==='rescue'&&!trial&&!adventure.vault.inside&&near(tide.prisoner,45)) {
+      const captive=model(tide.prisoner.x+.65,tide.prisoner.y,tide.prisoner.z,Math.PI,0,.09,.9);
+      draw(buffers.foeBody,10,captive);
+      draw(buffers.foeHat,10,captive);
+    }
     if(adventure.tide.stage==='boat'&&!trial&&!adventure.vault.inside&&near(tide.sailor,30)) {
       draw(buffers.foeBody,10,model(tide.sailor.x,tide.sailor.y,tide.sailor.z,Math.PI));
       draw(buffers.foeHat,10,model(tide.sailor.x,tide.sailor.y,tide.sailor.z,Math.PI));

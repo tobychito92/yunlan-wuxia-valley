@@ -180,10 +180,42 @@ for(const route of ['trade','escort','infiltrate']) {
     defeat();
   }
   else interact(g.tide.leads[route]);
+  interact(g.tide.village,'追查');
+  assert.equal(g.state.tide.stage,'evidence');
+  for(const [index,point] of g.tide.evidence.entries()) {
+    if(index===0&&route==='trade') {
+      moveTo(g,point);
+      const [,readEvidence]=g.questPrompt();
+      readEvidence();
+      readEvidence();
+      assert.deepEqual(g.state.tide.evidence,[0]);
+      g=boot(g.store);
+      assert.deepEqual(g.state.tide.evidence,[0]);
+    } else interact(point);
+  }
   interact(g.tide.village,'上峽');
   interact(g.tide.gorge,'查驗');
+  assert.equal(g.state.tide.stage,'ambush');
+  defeat();
+  assert.equal(g.state.tide.stage,'signals');
+  interact(g.tide.signal[1]);
+  assert.equal(g.state.tide.signals,0);
+  for(const [index,point] of g.tide.signal.entries()) {
+    if(index===0&&route==='trade') {
+      moveTo(g,point);
+      const [,lightSignal]=g.questPrompt();
+      lightSignal();
+      lightSignal();
+      assert.equal(g.state.tide.signals,1);
+      g=boot(g.store);
+      assert.equal(g.state.tide.signals,1);
+    } else interact(point);
+  }
+  assert.equal(g.state.tide.stage,'gate');
   interact(g.tide.gate,'入寨');
   defeat();
+  assert.equal(g.state.tide.stage,'rescue');
+  interact(g.tide.prisoner);
   interact(g.tide.gate, route==='escort'?'交鏢局':'還漁戶');
   assert.equal(g.state.tide.stage,'done');
   assert.equal(g.state.tide.route,route);
