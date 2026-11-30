@@ -3633,7 +3633,7 @@ function start(gl) {
     function tiles(cx,cz,cols,rows,w,d,palette) {
       for(let i=0;i<cols;i++) for(let j=0;j<rows;j++) {
         const x=cx+(i-(cols-1)/2)*w,z=cz+(j-(rows-1)/2)*d;
-        const y=terrainHeight(x,z);
+        const y=walkY(x,z);
         const tint=palette[(i*7+j*11)%palette.length];
         bevelBox(masonry,x,y+.014,z,w*.94,.072,d*.94,tint);
       }
@@ -3670,7 +3670,7 @@ function start(gl) {
     }
 
     // Red Maple stone court. Cinnabar pennants distinguish the practice side from the approach.
-    tiles(116,32,12,7,.99,.93,[rgb('9b8974'),rgb('816f60'),rgb('8e7e6b')]);
+    tiles(115,38,12,9,.99,.93,[rgb('9b8974'),rgb('816f60'),rgb('8e7e6b')]);
     for(const [x,z] of [[110,28],[122,28],[110,37],[122,37]]) banner(x,z,vermilion);
     for(const [x,z] of [[107,30],[125,34],[126,23]]) {
       const y=stand(x,z);
