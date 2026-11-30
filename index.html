@@ -1226,7 +1226,8 @@ function start(gl) {
   function stepWeather(dt) {
     const inSnow=Math.hypot(player.x+18,player.z+153)<62;
     const inMaple=Math.hypot(player.x-115,player.z-38)<59;
-    const rain=Math.sin(worldTime*.014+1.7)>.43 && player.z>75 && !trial && !adventure.vault.inside;
+    const quayStorm=targetNight&&player.x<-82&&player.x>-174&&player.z>426&&player.z<519;
+    const rain=(quayStorm||Math.sin(worldTime*.014+1.7)>.43) && player.z>75 && !trial && !adventure.vault.inside;
     const kind=inSnow?2:inMaple?3:rain?1:0;
     if (kind!==weatherKind) { oldWeatherKind=weatherKind; weatherKind=kind; weatherMix=0; }
     weatherMix=Math.min(1,weatherMix+dt*.7);
@@ -1521,6 +1522,36 @@ function start(gl) {
     [0, 440, 94, 145, 3.2],
     [palaceX, palaceZ, 96, 133, 3.2]  // 承天宮及東郊官道
   ];
+  const tideRegions = [
+    {name:'蘆灣古渡', x:-137, z:489, r:29, y:3.2, tide:true, waypoint:true, desc:'水鄉船行 · 失鏢案第一站'},
+    {name:'斷潮峽', x:-220, z:521, r:25, y:11, tide:true, waypoint:true, desc:'絕壁棧道 · 吊橋返古渡'},
+    {name:'十二塢水寨', x:-302, z:548, r:37, y:5.2, tide:true, waypoint:true, desc:'三燈引航 · 潮閘及內寨'}
+  ];
+  const tideRoad = [[-70,450,3.2],[-98,473,3.2],[-137,489,3.2],[-175,504,5],
+    [-220,521,11],[-257,539,7],[-302,548,5.2]];
+  function tideHeight(x,z,y) {
+    if (x > -70 || x < -350 || z < 414 || z > 610) return y;
+    const channel = 457 + Math.max(0,-x-145)*.46;
+    const estuary = (1-smooth(13,30,Math.abs(z-channel)))
+      * smooth(70,102,-x) * (1-smooth(320,350,-x));
+    y = mix(y,-1.8,estuary);
+    for (let i=1;i<tideRoad.length;i++) {
+      const [ax,az,ay]=tideRoad[i-1], [bx,bz,by]=tideRoad[i];
+      const dx=bx-ax,dz=bz-az;
+      const t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+      const distance=Math.hypot(x-ax-dx*t,z-az-dz*t);
+      if (distance<15) y=mix(y,mix(ay,by,t),1-smooth(4,15,distance));
+    }
+    for (const region of tideRegions) {
+      const d=Math.hypot(x-region.x,z-region.z);
+      if(d<region.r+10) y=mix(y,region.y,1-smooth(region.r*.66,region.r+10,d));
+    }
+    if (x<-177 && x>-255 && z>522) {
+      y+=19*Math.exp(-((x+218)**2/1020+(z-550)**2/170))*smooth(520,538,z);
+    }
+    return y;
+  }
+
   function height(x, z) {
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
@@ -1541,7 +1572,7 @@ function start(gl) {
       }
     }
     const canal=(1-smooth(3.20,4.4,Math.abs(z-408)))*(1-smooth(65,69,Math.abs(x)));
-    return y-.93*canal;
+    return tideHeight(x,z,y-.93*canal);
   }
   const bridgeX = -2, bridgeZ = river(bridgeX), bridgeHalf = 14.4, bridgeHalfWidth = 2.65;
   function bridgeY(z) {
@@ -2398,7 +2429,8 @@ function start(gl) {
     {name:'竹影茶棚',x:23,z:77,r:11,safeZone:true},
     {name:'南道歇馬棚',x:16,z:195,r:11,safeZone:true},
     {name:'北門巡哨亭',x:.8,z:308,r:11,safeZone:true},
-    {name:'東郊歇腳亭',x:100,z:466,r:11,safeZone:true}
+    {name:'東郊歇腳亭',x:100,z:466,r:11,safeZone:true},
+    ...tideRegions
   ];
 
   const groundData = new MeshData(), worldData = new MeshData(true), foliage = new MeshData(), lamps = new MeshData(true), bridgeDeck = new MeshData(), leafMesh = new MeshData(true);
@@ -2461,6 +2493,7 @@ function start(gl) {
     col = colorMix(col, rgb('d7e4e8'), snow * 0.92);
     if (d > w + .7) col = colorMix(col, palette.road, roadAmount(x, z) * .90);
     if (inPalace(x,z)) col=colorMix(col,rgb('889176'),.67);
+    if(x<-76&&z>419&&z<574) col=colorMix(col,rgb(y>9?'686e68':'687757'),smooth(76,104,-x)*.62);
     const court = 1 - smooth(6, 10, Math.hypot((x - 16) * .85, z + 24));
     col = colorMix(col, palette.bank, court * .86);
     if (Math.abs(x) < 72 && z > 370 && z < 512) {
@@ -2485,7 +2518,12 @@ function start(gl) {
     return coords;
   }
   function terrain() {
-    const xs = buildAxis(-840, 840, [[-175, 206, 2.15]]);
+    const baseXs=buildAxis(-840,840,[[-175,206,2.15]]);
+    const xs=baseXs.flatMap((x,i)=>{
+      if(x< -344||x>=-184) return [x];
+      const spacing=(baseXs[i+1]-x)/4;
+      return [x,x+spacing,x+2*spacing,x+3*spacing];
+    });
     const zs = buildAxis(-820, 840, [[-75, 70, 2.15], [-190, 175, 4.4], [340, 625, 3.1], [403, 413, .80]]);
     const rows = [];
     for (const z of zs) {
@@ -3188,7 +3226,12 @@ function start(gl) {
     structure(dressedStone, cx, y + 4.8, northZ, 13.5, 2.4, wallT + 0.6, wallStone);
     // South, West, East Walls
     structure(dressedStone, cx, y - 0.8, southZ, halfW * 2 + 4, wallH + 0.8, wallT, wallStone);
-    structure(dressedStone, westX, y - 0.8, cz, wallT, wallH + 0.8, halfD * 2, wallStone);
+    const westGateZ=450;
+    for(const [a,b] of [[northZ,westGateZ-5],[westGateZ+5,southZ]]) {
+      structure(dressedStone,westX,y-.8,(a+b)*.5,wallT,wallH+.8,b-a,wallStone);
+    }
+    structure(dressedStone,westX,y+4.55,westGateZ,wallT+.65,2.28,11.3,wallStone);
+    roof(westX,y+7,westGateZ,4.1,6.8,1.55,rgb('405653'));
     const eastGateZ=474, gap=6.2;
     for(const [a,b] of [[northZ,eastGateZ-gap],[eastGateZ+gap,southZ]])
       structure(dressedStone,eastX,y-.8,(a+b)*.5,wallT,wallH+.8,b-a,wallStone);
@@ -3415,12 +3458,144 @@ function start(gl) {
     }
   }
 
+  function buildTideLandscape() {
+    const scene=new MeshData(true), waterway=new MeshData(), boat=new MeshData(true);
+    const wood=rgb('654438'), blackwood=rgb('332e2c'), ochre=rgb('a17a4e');
+    const stone=rgb('626c66'), ink=rgb('34474a'), bronze=rgb('b28952');
+    const reeds=rgb('82734a'), cloth=rgb('36676a');
+    function wall(x,y,z,w,h,d,color=wood) {
+      box(scene,x,y,z,w,h,d,color);
+      colliderBox(x,y,z,w,h,d);
+    }
+    function house(x,z,w,d,tint) {
+      const y=height(x,z);
+      wall(x-w*.5,y,z,.35,3.6,d);
+      wall(x+w*.5,y,z,.35,3.6,d);
+      wall(x,y,z-d*.5,w,3.6,.35);
+      for (const side of [-1,1]) {
+        wall(x+side*w*.32,y,z+d*.5,w*.35,3.6,.30);
+        box(scene,x+side*w*.32,y+2.25,z+d*.5+.16,1.35,.65,.05,ochre);
+      }
+      roof(x,y+3.6,z,w*.57,d*.59,1.35,tint);
+    }
+    function lamp(x,z,h=3) {
+      const y=height(x,z);
+      box(scene,x,y,z,.24,h,.24,blackwood);
+      box(scene,x,y+h,z,.68,.71,.63,rgb('e99c56'));
+      box(scene,x,y+h+.41,z,.92,.15,.85,blackwood);
+      lantern(x,y+h,z,1);
+    }
+    for (const [x,z,w,d] of [[-80,455,10,7],[-119,487,8,6],[-147,481,10,7],
+      [-142,500,9,6],[-157,492,8,7],[-217,529,12,7],[-289,557,9,6],[-315,557,10,9]]) {
+      house(x,z,w,d,x<-180?ink:cloth);
+    }
+    signboard('滄瀾 · 出水門',-79,height(-79,447)+3.4,447,4,.7);
+    signboard('蘆灣船行',-147,height(-147,485)+3.1,485,4,.65);
+    signboard('斷潮峽',-217,height(-217,533)+3.4,533,4,.68);
+    signboard('十二塢 · 潮閘',-302,height(-302,537)+4.4,537,5,.78);
+    for (const x of [-313,-302,-291]) lamp(x,532,7);
+    for (const [x,z] of [[-79,451],[-96,470],[-129,466],[-134,483],[-154,497],[-173,504],[-199,514],
+      [-220,518],[-244,529],[-268,543],[-281,548],[-302,568],[-321,551]]) lamp(x,z);
+    for (const [x,z] of [[-137,474],[-149,494],[-228,519],[-283,545],[-307,541]]) {
+      const y=height(x,z);
+      for (let i=0;i<3;i++) for (let j=0;j<2;j++) {
+        const px=x+i*.72,pz=z+j*.77;
+        bevelBox(scene,px,y+.34,pz,.62,.69,.62,wood);
+        box(scene,px,y+.51,pz,.64,.06,.64,ochre);
+      }
+    }
+    for (const x of [-319,-286]) {
+      for(let z=536;z<=563;z+=2) wall(x,height(x,z),z,.9,3.5,2.02,blackwood);
+      wall(x,height(x,535),535,8,5,2,stone);
+    }
+    for (const side of [-1,1]) {
+      const x=-302+side*5,z=538,y=height(x,z);
+      wall(x,y,z,2.5,6.2,2.5,blackwood);
+      box(scene,x,y+5,z,2.87,.26,2.87,bronze);
+    }
+    wall(-302,height(-302,538)+4.7,538,11,1.1,1.7,wood);
+    for(let i=0;i<32;i++) {
+      const x=-106-i*6.6,z=466+Math.max(0,-x-145)*.46+Math.sin(i*2)*3;
+      const y=height(x,z);
+      if(y<.32||y>5) continue;
+      for(let stalk=0;stalk<5;stalk++) {
+        const px=x+Math.sin(stalk*2.1)*.8,pz=z+Math.cos(stalk*2.1)*.65;
+        box(scene,px,y+.48,pz,.045,.96,.045,reeds);
+      }
+    }
+    for (let i=0;i<6;i++) {
+      const x=-151+i*1.1,z=503,y=height(x,z);
+      wall(x,y,z,.12,2.65,.12,blackwood);
+      box(scene,x+.48,y+1.06,z,.94,1.18,.035,i%2?rgb('734e3d'):cloth);
+    }
+    for(const [x,z] of [[-151,470],[-169,476],[-290,523]]) {
+      const y=Math.max(.34,height(x,z));
+      bevelBox(scene,x,y,z,4.1,.68,9.3,wood);
+      tube(scene,[x,y,z],[x,y+5,z],.11,.065,blackwood);
+      box(scene,x-.97,y+2.8,z,1.90,1.86,.04,rgb('ac9979'));
+    }
+    for(const [x,z] of [[-112,473],[-177,505],[-196,522],[-239,541],[-253,539]]) {
+      const y=height(x,z);
+      for(let i=0;i<5;i++){
+        const px=x-1.8*i,pz=z+Math.sin(i*2)*2.7;
+        const size=.6+.43*i;
+        bevelBox(scene,px,height(px,pz)+.34,pz,size*1.9,size,1.4*size,stone,i*.71);
+      }
+    }
+    for(let i=0;i<14;i++) {
+      const x=-210-i*.82,z=517.1-i*.41,y=height(x,z);
+      box(scene,x,y+.055,z,1.03,.10,2.8,wood,.44);
+      if(i%2===0) tube(scene,[x,y-1,z-1.3],[x,y+.84,z-1.3],.09,.06,blackwood,6);
+    }
+    for(const [x,z] of [[-159,498],[-220,523]]) {
+      const y=height(x,z);
+      tube(scene,[x,y,z],[x,y+3,z],.27,.20,wood,8);
+      tube(scene,[x-1,y+1.68,z],[x+1,y+1.68,z],.43,.43,blackwood,12);
+      tube(scene,[x-.63,y+1.71,z],[x+.62,y+1.71,z],.465,.465,reeds,12);
+    }
+    addTownNpc(-52,457,Math.PI,'merchant','船行 · 梁青');
+    addTownNpc(-144,487,1.58,'merchant','船行 · 沈蘆');
+    addTownNpc(-218,525,Math.PI,'scholar','石閣 · 師父');
+    for (let x=-100;x> -337;x-=3) {
+      const z=457+Math.max(0,-x-145)*.46;
+      const next=457+Math.max(0,-(x-3)-145)*.46;
+      waterway.quad([x,waterLevel,z-29],[x-3,waterLevel,next-29],
+        [x-3,waterLevel,next+29],[x,waterLevel,z+29],rgb('427678'),[0,1,0]);
+    }
+    for (let z=-9;z<=9;z+=.63) box(boat,0,.46,z,8.3,.23,.60,Math.round(z*10)%2?wood:rgb('795644'));
+    for (const side of [-1,1]) {
+      box(boat,side*4.2,.22,0,.5,.50,18.8,blackwood);
+      box(boat,side*4.2,1.0,0,.22,.30,18.2,wood);
+      for(let z=-8;z<=8;z+=2) box(boat,side*4.2,.80,z,.20,.84,.19,wood);
+    }
+    box(boat,-2.65,.65,-4.9,.22,4.4,.22,blackwood);
+    box(boat,-1.30,3.7,-4.9,3.8,.16,.14,wood);
+    box(boat,-1.40,2.82,-4.9,3.6,1.06,.055,cloth);
+    for(const [x,z] of [[3.1,6.7],[-3.0,-1.2],[3.25,-3.7]]) {
+      bevelBox(boat,x,.96,z,1,.52,.9,wood);
+      box(boat,x,1.15,z,1.07,.071,.96,ochre);
+    }
+    box(boat,0,.15,-9.4,5.2,.66,1.5,blackwood);
+    colliderBox(-129,.15,456,8.3,.54,18.5,0,true);
+    for(let i=0;i<4;i++) {
+      const z=-4.3-i*.55,y=.69+i*.23;
+      box(boat,0,y,z,3,.23,.56,wood);
+      colliderBox(-129,y,456+z,3,.23,.56,0,true);
+    }
+    box(boat,0,1.38,-7.3,6.4,.23,3.35,ochre);
+    colliderBox(-129,1.38,448.7,6.4,.23,3.35,0,true);
+    for (const side of [-1,1]) colliderBox(-129+side*4.2,.15,456,.22,1.0,18.2);
+    colliderBox(-131.65,.65,451.1,.22,2.5,.22);
+    return { scene:scene.uploadTiles(24),water:waterway.uploadTiles(32),boat:boat.upload() };
+  }
+
   const scarlet = rgb('bd5235'), orange = rgb('cf8d44');
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
   buildWaysidePavilion(14, 265);
   buildCanglanCity(0, 440);
   buildCityServices();
+  const tideArt = buildTideLandscape();
   const expansionSeed=seed;
   buildPalace(); extendCanglan(); extendQinfeng(); dressTravelRoad(); dressBlenderLandscape();
   seed=expansionSeed;
@@ -4191,6 +4366,7 @@ function start(gl) {
     combat.queued=false;
     player.heavyCut=heavy;
     player.polearm=spearEquipped();
+    player.sabre=sabreEquipped();
     player.counterCut = counterTime > 0;
     player.lunge = !heavy && !player.counterCut && evasion > 0;
     player.breakLink = heavy && lightLinks >= 2 && player.comboReset > 0;
@@ -4221,6 +4397,8 @@ function start(gl) {
     if (player.polearm && !player.lunge) player.attackDur = heavy ? .83*(weapon.heavyTempo??1) : player.combo===3?.46:.39;
 
     if (!player.polearm) player.attackDur*=school.tempo;
+    if(player.sabre) player.attackDur*=heavy?1.08:.92;
+    if(player.polearm&&!heavy) player.attackDur*=weapon.lightTempo??1;
     player.attackTimer = player.attackDur;
     if (!heavy) tutorialAction('sword');
     player.attackHitDone = false;
@@ -4228,7 +4406,7 @@ function start(gl) {
 
     faceTarget(7.5, player.lunge ? -1 : -.38);
     const fx = -Math.sin(player.facing), fz = -Math.cos(player.facing);
-    const advance = player.lunge ? 14 : player.polearm ? (heavy ? -8.5 : 1.6) : player.combo === 3 ? 5.6 : 3.4;
+    const advance = player.lunge ? 14 : player.polearm ? (heavy ? -8.5 : 1.6) : player.sabre ? (heavy?9:6) : player.combo === 3 ? 5.6 : 3.4;
     player.vx += fx * advance;
     player.vz += fz * advance;
 
@@ -4303,6 +4481,10 @@ function start(gl) {
         || tpDialog.open || townDialog.open || player.dead) return;
     if (player.dodgeCd > 0 || combat.broken>.3 || !defenseReady(triggerDodge) || !spendStamina(hasManual('step')?7.5:15)) return;
     setGuard(false);
+    if(combat.cast?.key==='tideBreak'&&combat.cast.hit===1) {
+      player.qi=Math.min(player.maxQi,player.qi+Math.floor(combat.cast.cost*.35));
+      combatNote('斷纜勢 · 側閃收刀，回復內力');
+    }
     combat.cast=null;
     combat.queued=false;
     player.attackTimer=0;
@@ -4382,7 +4564,7 @@ function start(gl) {
       enemy.alive = false;
       enemy.hp = 0;
       creditBoss(enemy);
-      if (enemy.kind==='trial') { updateHud(); return; }
+      if (enemy.kind==='trial'||enemy.kind==='tide') { updateHud(); return; }
       if (enemy.kind==='jianghu') { resolveQuestEnemy(enemy); updateHud(); return; }
       if (enemy.kind==='bounty') { recordDrop(enemy); completeBounty(); updateHud(); return; }
       if (enemy.kind==='vault') {
@@ -4571,6 +4753,7 @@ function start(gl) {
     lockedEnemy=null;
     inspectView.blend = 0;
     let destination = safeSpawn(1, 26);
+    const chapterCheckpoint=tideCheckpoint();
     if (respawn) {
       if (jobDialog.open) jobDialog.close();
       if (adventure.duel === 'active') adventure.duel = 'waiting';
@@ -4582,7 +4765,11 @@ function start(gl) {
           hp: enemy.maxHp, state: 'idle', stateTimer: 0, stunTimer: 0, vx: 0, vy: 0, vz: 0
         });
       }
-      if (isEscorting()) {
+      if (chapterCheckpoint) {
+        adventure.tide.sailor=100;
+        restoreTideEnemies();
+        destination=chapterCheckpoint;
+      } else if (isEscorting()) {
         positionCompanion();
         const npc = companion();
         destination = safeSpawn(npc.x + 1.6, npc.z + 1.2);
@@ -4642,7 +4829,7 @@ function start(gl) {
     }
     ctx.putImageData(image, 0, 0);
     ctx.strokeStyle = '#cfba8899'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]);
-    for (const [points] of branches) {
+    for (const [points] of [...branches,[tideRoad]]) {
       ctx.beginPath();
       points.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo'](ux(x), uz(z)));
       ctx.stroke();
@@ -4714,6 +4901,16 @@ function start(gl) {
   };
   const slots = { weapon: '兵器', armor: '衣甲', charm: '飾物' };
   const itemCatalog = {
+    tideRainSword:{name:'聽雨青鋒',slot:'weapon',style:'sword',tideWeapon:true,rarity:2,stats:{atk:16,flow:2},lightTempo:.91,trait:'輕攻收勢較快',origin:'蘆灣旗商／染坊貨簍'},
+    tideFoamSword:{name:'回瀾劍',slot:'weapon',style:'sword',tideWeapon:true,rarity:2,stats:{atk:17,qi:16},heavyPower:1.14,trait:'重擊傷害提高',origin:'護船／外港水手箱'},
+    tideNightSword:{name:'墨鱗劍',slot:'weapon',style:'sword',tideWeapon:true,rarity:3,stats:{atk:20,break:6},heavyTempo:.92,trait:'重擊起手較快',origin:'夜探染坊／斷潮棧道'},
+    tideGuardspear:{name:'鎖江鏢槍',slot:'weapon',style:'spear',tideWeapon:true,rarity:2,stats:{atk:15,break:12},heavyTempo:.88,trait:'撤步重槍起手較快',origin:'蘆灣旗商'},
+    tideCrossspear:{name:'斷潮槍',slot:'weapon',style:'spear',tideWeapon:true,rarity:3,stats:{atk:20,break:9},heavyPower:1.16,trait:'撤步重槍威力加強',origin:'護船／石閣師父'},
+    tideReedSpear:{name:'青篙槍',slot:'weapon',style:'spear',tideWeapon:true,rarity:2,stats:{atk:14,stamina:16},lightTempo:.86,trait:'前兩槍收勢較快',origin:'夜探染坊／斷潮棧道'},
+    tideReedSabre:{name:'蘆葉刀',slot:'weapon',style:'sabre',tideWeapon:true,rarity:2,stats:{atk:15,stamina:13},lightTempo:.89,trait:'短刀輕攻較快',origin:'蘆灣旗商／染坊貨簍'},
+    tideGuardSabre:{name:'護汛刀',slot:'weapon',style:'sabre',tideWeapon:true,rarity:2,stats:{atk:17,break:10},heavyTempo:.92,trait:'貼步重斬起手較快',origin:'護船'},
+    tideNightSabre:{name:'斷纜刀',slot:'weapon',style:'sabre',tideWeapon:true,rarity:3,stats:{atk:19,break:12},heavyPower:1.12,trait:'貼步重斬威力加強',origin:'夜探染坊／外港水手箱'},
+    tideCommand:{name:'潮閘銅令',slot:'charm',rarity:3,stats:{hp:24,qi:16,break:5},origin:'潮閘判決'},
     vaultPendant:{name:'荷紋繫佩',slot:'charm',rarity:2,stats:{hp:18,qi:12,def:2},origin:'滄瀾西市 · 廢藥庫首通'},
 
     trainingSpear: { name:'紅楓梣木槍', slot:'weapon', style:'spear', rarity:1, stats:{ atk:9, break:6 }, trait:'前兩槍穿線 · 重槍先回撤再刺', origin:'紅楓古道試招木靶' },
@@ -4739,6 +4936,12 @@ function start(gl) {
   const statNames = { atk:'攻擊', hp:'氣血', qi:'內力', def:'防禦', stamina:'體力', break:'破勢', flow:'回氣／秒', skill:'武技增傷%' };
   const starterGear = ['riverBlade', 'linen', 'reedKnot'];
   const skillCatalog = {
+    tideListen:{name:'聽雨式',key:'雨',weapon:'sword',qi:15,cd:5.2,color:'b7f2ef',effect:'青弧卸勁後向側面移步',detail:'精準格擋接此式會額外卸去對手架勢，方便續接回瀾。',hits:[[.18,.88,3.7,.18,33]]},
+    tideSurge:{name:'回瀾',key:'瀾',weapon:'sword',follows:'tideListen',qi:20,cd:6.2,color:'76d6ec',effect:'白浪劍勢分兩段回掃',detail:'三秒內接聽雨式，可減耗內力並加強首擊。',hits:[[.13,.73,4.6,.17,20],[.30,.79,4.1,.12,23]]},
+    tideLock:{name:'鎖江',key:'鎖',weapon:'spear',qi:18,cd:5.6,color:'e4cc8e',effect:'長槍直掃，截停衝鋒',detail:'正面長距離破勢，一擊截停向船伕衝去嘅敵人。',hits:[[.23,1.17,6.7,.84,42]]},
+    tideTurn:{name:'回馬挑',key:'挑',weapon:'spear',follows:'tideLock',qi:23,cd:7.4,color:'95dabe',effect:'後撤半步，再回身挑刺',detail:'鎖江後接回馬挑，可減耗內力並增加擊退。',hits:[[.37,1.48,6.3,.79,38]]},
+    tidePress:{name:'貼浪斬',key:'貼',weapon:'sabre',qi:14,cd:4.8,color:'f7a064',effect:'短刀貼步橫斬',detail:'向敵人貼步，側閃後可以即時接上。',hits:[[.19,1.02,3.5,.24,26]]},
+    tideBreak:{name:'斷纜勢',key:'斷',weapon:'sabre',follows:'tidePress',qi:24,cd:7.8,color:'f5c16e',effect:'金紅重弧壓架',detail:'前段輕掃後可側閃收勢，取消末段會退回部分內力。',hits:[[.12,.62,3.4,.12,18],[.49,1.52,4.15,.1,66]]},
     pine: { name:'聽竹旋', key:'竹', qi:16, cd:4.8, color:'8aedbd', effect:'交錯竹青劍弧', detail:'近身橫掃前方，容易接輕斬或閃身。', hits:[[.17,1.28,4.6,.12,25]] },
     mist: { name:'踏霧穿心', key:'霧', qi:23, cd:6.5, color:'99e2ed', effect:'凝霧劍光穿過一列敵人', detail:'直線穿刺，適合打遠處弓手。', hits:[[.26,1.46,0,0,25]] },
     dragon: { name:'回龍尋隙', key:'龍', page:1, qi:26, cd:7.5, color:'f5cc79', effect:'金色絞紋沿突進方向掠過', detail:'突進破盾，對失衡敵人傷害更高。', hits:[[.27,1.66,6.2,.25,37]] },
@@ -4963,7 +5166,12 @@ function start(gl) {
     announce('歇腳回氣 · 野外巡隊已重新集結');
   }
 
-  const skillUnlocked = key => skillCatalog[key].page === undefined || learnt(skillCatalog[key].page);
+  function skillUnlocked(key) {
+    const skill=skillCatalog[key];
+    if(!skill) return false;
+    if (skill.weapon) return (!trial||Boolean(trial.masterMode))&&adventure.rpg.owned.some(key=>itemCatalog[key].tideWeapon&&itemCatalog[key].style===skill.weapon);
+    return skill.page===undefined||learnt(skill.page);
+  }
   const skillRank = key => adventure.rpg.mastery[key] ?? 1;
   const masteryPoints = () => Math.max(0,Math.floor(adventure.level / 2)
     - Object.values(adventure.rpg.mastery).reduce((spent,rank) => spent + rank - 1,0));
@@ -5084,7 +5292,7 @@ function start(gl) {
 
   function skillReady(index) {
     const key=adventure.rpg.skills[index];
-    return skillUnlocked(key) && (combat.cooldowns[key] ?? 0) <= 0 && player.qi >= currentSkillCost(key);
+    return skillUnlocked(key) && (!skillCatalog[key].weapon||skillCatalog[key].weapon===equippedWeaponStyle()) && (combat.cooldowns[key] ?? 0) <= 0 && player.qi >= currentSkillCost(key);
   }
 
   function activateSkill(index) {
@@ -5093,9 +5301,13 @@ function start(gl) {
         || player.attackTimer > (reversalLink > 0 ? .22 : .12) || combat.cast) return;
     const key=adventure.rpg.skills[index], skill=skillCatalog[key];
     if (!skillUnlocked(key)) return;
+    if(skill.weapon&&skill.weapon!==equippedWeaponStyle()) return toast('先裝備對應兵器');
     const cost = currentSkillCost(key);
     if (!skillReady(index)) { toast(player.qi < cost ? '內力不足' : '武技回氣中'); return; }
     const rank=skillRank(key);
+    const linked=isTideSkillLink(skill);
+    const counter=key==='tideListen'&&(reversalLink>0||counterTime>0);
+    if(counter) counterTime=0;
 
     if (reversalLink > 0) {
       combatNote('回龍反斬 · 接 ' + skill.name);
@@ -5103,7 +5315,7 @@ function start(gl) {
     }
     lightLinks = 0;
     queuedAttack = null;    combat.cooldowns[key]=skill.cd-(rank-1)*.55;
-    combat.cast={ key, t:0, hit:0, rank, facing:player.facing, x:player.x, y:player.y, z:player.z };
+    combat.cast={ key, t:0, hit:0, rank, linked, counter, cost, facing:player.facing, x:player.x, y:player.y, z:player.z };
     player.qi-=cost;
     if (key !== 'falls') faceTarget(key === 'mist' ? 20 : 7,.18);
     player.meditating=false;
@@ -5115,6 +5327,12 @@ function start(gl) {
     player.attackHitDone=true;
     player.swordDrawn=4.5;
     combat.cast.facing=player.facing;
+    if(linked) combatNote('連招 · '+skill.name);
+    if(key==='tidePress'||key==='tideTurn'||key==='tideListen') {
+      const speed=key==='tideTurn'?-6.2:8.8;
+      player.vx=key==='tideListen'?Math.cos(player.facing)*5:-Math.sin(player.facing)*speed;
+      player.vz=key==='tideListen'?-Math.sin(player.facing)*5:-Math.cos(player.facing)*speed;
+    }
     if (key==='dragon') {
       player.vx=-Math.sin(player.facing)*15;
       player.vz=-Math.cos(player.facing)*15;
@@ -5131,7 +5349,7 @@ function start(gl) {
     const [,multiplier,radius,angle,posture]=hit;
     const { key, facing, rank }=cast;
     const color=rgb(skillCatalog[key].color);
-    const atk=Math.round(player.atk*multiplier*(1+(rank-1)*.17+derived.skill*.01));
+    const atk=Math.round(player.atk*multiplier*(cast.linked?1.18:1)*(1+(rank-1)*.17+derived.skill*.01));
     const fx=-Math.sin(facing), fz=-Math.cos(facing);
     if (key==='mist') {
       projectiles.push({ x:player.x,y:player.y+1.17,z:player.z,vx:fx*26,vz:fz*26,
@@ -5147,7 +5365,13 @@ function start(gl) {
       if (d > radius || Math.abs(enemy.y-y) > (key==='falls' ? 3.4 : 2.5)
           || (dx*fx+dz*fz)/(d||1)<angle
           || !clearAttackLine(x,y+1.2,z,enemy.x,enemy.y+1.14,enemy.z)) continue;
-      damageEnemy(enemy,atk,key==='dragon' ? 7 : 2.2,posture>=28,posture,key==='dragon'||key==='falls');
+      const weaponSkill=skillCatalog[key].weapon;
+      damageEnemy(enemy,atk,key==='dragon'||key==='tideTurn' ? 7 : 2.2,posture>=28,
+        posture+(cast.counter?23:0),key==='dragon'||key==='falls'||Boolean(weaponSkill));
+      if(key==='tideLock'&&enemy.alive) {
+        enemy.stunTimer=Math.max(enemy.stunTimer,.75);
+        enemy.vx=enemy.vz=0;
+      }
       if (key==='snow') enemy.frost=4.5;
     }
     const size=key==='maple' ? radius*.85 : radius;
@@ -5173,7 +5397,13 @@ function start(gl) {
       const cast=combat.cast, hits=skillCatalog[cast.key].hits;
       cast.t+=dt;
       while (cast.hit<hits.length && cast.t>=hits[cast.hit][0]) skillStrike(cast,hits[cast.hit++]);
-      if (cast.hit===hits.length) combat.cast=null;
+      if (cast.hit===hits.length) {
+        combat.cast=null;
+        if(skillCatalog[cast.key].weapon) {
+          combat.tidePrevious=cast.key;
+          combat.tideLinkUntil=worldTime+3;
+        }
+      }
       if (!combat.cast && adventure.rpg.inner==='pursuit') {
         player.attackTimer = Math.min(player.attackTimer,.08);
         combatNote('踏浪訣 · 武技收勢可接輕攻');
@@ -5205,6 +5435,8 @@ function start(gl) {
     combat.recovery=0;
     combat.queued=false;
     combat.cast=null;
+    combat.tidePrevious=null;
+    combat.tideLinkUntil=0;
     combat.arrows.length=0;
     combat.fx.length=0;
   }
@@ -5227,7 +5459,10 @@ function start(gl) {
   }
 
   function impactTechniqueFx(key,x,y,z,facing,color,reach,hit) {
-    if (key==='pine') {
+    if(skillCatalog[key].weapon) {
+      techniqueFx(skillCatalog[key].weapon==='spear'?'dragon':'sweep',x,y+1.08,z,facing,color,reach,.40,hit);
+      spawnParticles(x,y+1,z,color,12,4,.37,'spark');
+    } else if (key==='pine') {
       techniqueFx('sweep',x,y+.86,z,facing-.48,color,reach,.48);
       techniqueFx('sweep',x,y+1.47,z,facing+.34,rgb('cbf6bd'),reach*.92,.37,1);
       spawnParticles(x,y+1.13,z,color,22,3.7,.59,'orb');
@@ -5478,13 +5713,15 @@ function start(gl) {
 
     byId('guideLoadout').textContent=adventure.rpg.skills.map((key,index)=>(index===0?'Z':'X')+'　'+skillCatalog[key].name).join('　｜　')
       +'　 ·　可用武學點 '+masteryPoints();
-    const cards=Object.entries(skillCatalog).map(([key,skill])=>{
+    const cards=Object.entries(skillCatalog)
+      .filter(([key,skill])=>!skill.weapon||adventure.tide.stage!=='offer'||skillUnlocked(key))
+      .map(([key,skill])=>{
       const unlocked=skillUnlocked(key);
       const rank=skillRank(key);
       const card=rpgElement('section','','rpg-card skill-card');
       card.style.setProperty('--skill','#'+skill.color);
       card.appendChild(rpgElement('h3',skill.name+'　'+(unlocked?'第 '+rank+' 重':'未研習')));
-      card.appendChild(rpgElement('small',unlocked ? '內力 '+skill.qi+' · 冷卻 '+(skill.cd-(rank-1)*.55).toFixed(1)+' 秒' : '取得《'+scrolls[skill.page].name+'》後研習'));
+      card.appendChild(rpgElement('small',unlocked ? '內力 '+skill.qi+' · 冷卻 '+(skill.cd-(rank-1)*.55).toFixed(1)+' 秒' : skill.weapon?'沿潮生十二塢水路取得對應兵器後研習':'取得《'+scrolls[skill.page].name+'》後研習'));
       card.appendChild(rpgElement('p',skill.detail));
       card.appendChild(rpgElement('small',skill.effect));
       const hitTimes = skill.hits.map(hit=>hit[0].toFixed(2)).join('／');
@@ -5518,15 +5755,20 @@ function start(gl) {
     renderGuide();
   }
 
+  const weaponControls={
+    sword:['斬','劍斬','重斬','揮劍連斬','蓄勢重斬'],
+    spear:['刺','連刺','撤刺','長槍連刺','回身重刺'],
+    sabre:['刀','刀斬','壓架','貼步連斬','沉肩重刀']
+  };
+
   function updateCombatHud() {
-    const actionLabel = spearEquipped() ? '刺' : '斬';
-    if (byId('tAttack').textContent !== actionLabel || !byId('desktopLight').textContent) {
-      const polearm=spearEquipped();
+    const [actionLabel,light,heavy,lightDescription,heavyDescription]=weaponControls[equippedWeaponStyle()];
+    if (byId('tAttack').textContent!==actionLabel||!byId('desktopLight').textContent) {
       byId('tAttack').textContent=actionLabel;
-      byId('tAttack').setAttribute('aria-label',polearm?'長槍連刺':'揮劍連斬');
-      byId('tHeavy').setAttribute('aria-label',polearm?'回身重刺':'蓄勢重斬');
-      byId('desktopLight').textContent=polearm?'連刺':'劍斬';
-      byId('desktopHeavy').textContent=polearm?'撤刺':'重斬';
+      byId('tAttack').setAttribute('aria-label',lightDescription);
+      byId('tHeavy').setAttribute('aria-label',heavyDescription);
+      byId('desktopLight').textContent=light;
+      byId('desktopHeavy').textContent=heavy;
     }
     byId('staminaFill').style.width=(combat.stamina/combat.maxStamina*100)+'%';
     byId('staminaVal').textContent=Math.ceil(combat.stamina);
@@ -5891,7 +6133,7 @@ function start(gl) {
   }
 
   function defenseReady(apply) {
-    if (player.attackTimer<=.10) return true;
+    if (player.attackTimer<=.10 || combat.cast?.key==='tideBreak'&&combat.cast.hit===1&&apply===triggerDodge) return true;
     if (player.attackHitDone && !player.heavyCut && player.combo<=2 && player.attackStyle!=='qi') {
       player.attackTimer=0;
       return true;
@@ -6026,7 +6268,7 @@ function start(gl) {
   function freshMedicine() { return { accepted: false, trail: 0, sample: false, ledger: false, evidence: '', clinicOrder: false, passage: false }; }
 
   const createAdventure = () => ({
-    phase: 'offer', route: '', treated: false, xp: 0, level: 1, points: 0,
+    tide:freshTide(), phase: 'offer', route: '', treated: false, xp: 0, level: 1, points: 0,
     tutorial:{step:0,moved:0,jumps:0}, cycle:0, exploration:freshExploration(), jianghu:freshJianghu(), economy:freshEconomy(), martial:freshMartial(), rpg: defaultRpg(),
     bag: { herb: 0, frost: 0, ore: 0, bandage: 0, tonic: 0 },
     picked: new Set(), explored: new Set(), defeated: new Set(),
@@ -6448,7 +6690,7 @@ function start(gl) {
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','case','vault','off',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','case','vault','off','tide',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
     state.freightStep = Number.isInteger(raw.freightStep) ? clamp(raw.freightStep,0,3) : 0;
     state.proofSeen = Array.isArray(raw.proofSeen) ? [...new Set(raw.proofSeen.filter(id => id === 0 || id === 1))] : [];
@@ -6662,6 +6904,8 @@ function start(gl) {
     if (trial||adventure.vault.inside) return trialObjective()??vaultObjective();
     const key = district().tracking;
     if (key === 'off') return null;
+    const expansion=tideObjective();
+    if(key==='tide') return expansion??{...tide.office,task:'到滄江船行接失鏢案'};
     if (key === 'case') return medicineObjective();
     if (key === 'vault') return vaultObjective() ?? (vaultAvailable()?{...vault.city,task:'到滄瀾西市入口查廢藥庫'}:null);
     if (key === 'main') return currentObjective();
@@ -6983,7 +7227,9 @@ function start(gl) {
     pursuit: ['踏浪訣','側閃成功後接輕攻突刺，命中即回 8 內力，武技收招可提早接輕攻。'],
     reversal: ['守心訣','精準格擋後反斬接武技，該次武技減耗 8 內力。']
   };
-  const spearEquipped = () => itemCatalog[adventure.rpg.equipped.weapon].style === 'spear';
+  const equippedWeaponStyle = () => itemCatalog[adventure.rpg.equipped.weapon].style??'sword';
+  const spearEquipped = () => equippedWeaponStyle()==='spear';
+  const sabreEquipped = () => equippedWeaponStyle()==='sabre';
 
   function restoreBuilds(source,result) {
     result.inner = Object.hasOwn(innerStyles,source?.inner) ? source.inner : 'none';
@@ -7000,13 +7246,14 @@ function start(gl) {
       const skills = preset.skills;
       if (!Array.isArray(skills) || skills.length !== 2 || skills[0] === skills[1]
           || !skills.every(key=>Object.hasOwn(skillCatalog,key))) return null;
-      return {equipped,skills:[...skills],inner:Object.hasOwn(innerStyles,preset.inner)?preset.inner:'none'};
+      return {equipped,skills:[...skills],inner:Object.hasOwn(innerStyles,preset.inner)?preset.inner:'none',
+        tideOutfit:Object.hasOwn(tideOutfits,preset.tideOutfit)?preset.tideOutfit:''};
     });
   }
 
   function saveLoadout(index) {
     const {equipped,skills,inner} = adventure.rpg;
-    adventure.rpg.loadouts[index] = {equipped:{...equipped},skills:[...skills],inner};
+    adventure.rpg.loadouts[index] = {equipped:{...equipped},skills:[...skills],inner,tideOutfit:adventure.tide.outfit};
     saveAdventure();
     return '配裝 '+(index+1)+' 已記錄。';
   }
@@ -7021,6 +7268,7 @@ function start(gl) {
     rpg.equipped = {...preset.equipped};
     rpg.skills = [...preset.skills];
     rpg.inner = preset.inner;
+    adventure.tide.outfit=adventure.tide.outfits.includes(preset.tideOutfit)?preset.tideOutfit:'';
     recalculateStats();
     saveAdventure();
     return '已切換配裝 '+(index+1)+'。';
@@ -7068,8 +7316,12 @@ function start(gl) {
     return '已運行'+innerStyles[key][0]+'。';
   }
 
+  function isTideSkillLink(skill) {
+    return Boolean(skill.follows)&&skill.follows===combat.tidePrevious&&worldTime<combat.tideLinkUntil;
+  }
   function currentSkillCost(key) {
-    return skillCatalog[key].qi - (reversalLink>0 && adventure.rpg.inner==='reversal'?8:0);
+    const skill=skillCatalog[key];
+    return skill.qi-(reversalLink>0&&adventure.rpg.inner==='reversal'?8:0)-(isTideSkillLink(skill)?5:0);
   }
 
   function chooseSmithTrait(key,trait) {
@@ -7523,7 +7775,10 @@ function start(gl) {
     ['maple-cloud','楓梢聽風',101,36,[[104,33],[109,31],[113,28]],33],
     ['wall-cloud','北門飛垣',-12,362,[[-10,368],[-7,374],[-3,379]],29],
     ['drum-cloud','鼓樓逐簷',10,421,[[10,426],[12,432],[13,437]],27],
-    ['city-cloud','運河踏月',-14,408,[[-12,411],[-13,416],[-16,421]],27]
+    ['city-cloud','運河踏月',-14,408,[[-12,411],[-13,416],[-16,421]],27],
+    ['reed-cloud','蘆灣越棚',-161,496,[[-157,499],[-151,502],[-145,503]],33],
+    ['gorge-cloud','斷潮趕燈',-188,510,[[-196,513],[-206,516],[-216,518]],36],
+    ['tide-cloud','三燈逐影',-279,539,[[-285,543],[-293,538],[-302,536]],35]
   ].map(([id,name,x,z,route,time])=>({id,name,...safeSpawn(x,z),time,gates:route.map(([gx,gz])=>{
     const point=safeSpawn(gx,gz);
     const surface=Math.max(waterLevel,point.y);
@@ -7542,6 +7797,7 @@ function start(gl) {
     placeAt('官道遇伏',21,233),placeAt('負傷旅人',9,278),placeAt('殘旗截道',5,305)
   ];
   const namedBosses={
+    tideMaster:{name:'寨主 · 段潮生',color:'e4a56b',line:'潮閘由我作主。過得我把槍，先可以放人。'},
     xiao:{name:'棲霞閣 · 蕭絕',line:'此閣清冷，正好葬你。',title:'折霞客',color:'f29463',material:'jade'},
     mo:{name:'雲隱禪寺 · 墨無涯',line:'三聲梵鐘，最後一聲送你。',title:'鎮寺劍魁',color:'a7caff',material:'jade'},
     shen:{name:'滄瀾城主 · 沈孤鴻',line:'長街皆我疆土，拔劍就唔好後退。',title:'斷鴻真人',color:'f1bd76',material:'jade'}
@@ -7556,7 +7812,7 @@ function start(gl) {
     const value=freshExploration();
     for (const [key,ids] of [
       ['chests',secretChests.map(p=>p.id)],['stones',insightStones.map(p=>p.id)],['trails',jumpRoutes.map(p=>p.id)],
-      ['titles',Object.keys(namedBosses)],['road',[0,1,2]]
+      ['titles',Object.keys(namedBosses).filter(id=>namedBosses[id].title)],['road',[0,1,2]]
     ]) if (Array.isArray(raw?.[key])) value[key]=[...new Set(raw[key].filter(id=>ids.includes(id)))];
     return value;
   }
@@ -7703,7 +7959,7 @@ function start(gl) {
 
   function creditBoss(enemy) {
     const key=bossKey(enemy);
-    if (!key||enemy.kind==='trial'||adventure.exploration.titles.includes(key)) return;
+    if (!key||enemy.kind==='trial'||enemy.kind==='tide'||adventure.exploration.titles.includes(key)) return;
     adventure.exploration.titles.push(key);
     const boss=namedBosses[key];
     rewardMaterial(boss.material,2);
@@ -8118,7 +8374,7 @@ function start(gl) {
 
   function masterWave(mode,index) {
     if (mode==='rush') {
-      const key=Object.keys(namedBosses)[index];
+      const key=['xiao','mo','shen'][index];
       return [{id:'master-'+key,masterKey:key,name:namedBosses[key].name,style:'elite',
         point:trialPoint('',0,-6),hp:[318,410,510][index],poise:[94,106,117][index],boss:true}];
     }
@@ -8494,6 +8750,7 @@ function start(gl) {
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [['main','主線'],['off','關閉追蹤']];
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
+    if(tideReady()&&adventure.tide.stage!=='done') choices.push(['tide','潮生十二塢']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
     if (!choices.some(([id])=>id===world.tracking)) world.tracking='main';
@@ -8546,9 +8803,10 @@ function start(gl) {
     for (const [key,label] of [['gear','隨裝備'],['sword','行劍長袍'],['spear','長槍短披']]) {
       styles.appendChild(makeChoice(label,()=>{
         adventure.rpg.outfit=key;
+        adventure.tide.outfit='';
         saveAdventure();
         renderGuide('已換上'+label+'。');
-      },adventure.rpg.outfit===key));
+      },adventure.rpg.outfit===key&&!adventure.tide.outfit));
     }
     rows.push(styles);
     section.replaceChildren(...rows);
@@ -8565,7 +8823,7 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
+  const canTravel = () => !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
@@ -8574,6 +8832,7 @@ function start(gl) {
     if (!enemy.alive) return false;
     if (enemy.kind==='tutorial') return !trial&&!adventure.vault.inside&&adventure.tutorial.step===3;
     if (enemy.kind==='trial'||trial) return Boolean(trial)&&enemy.kind==='trial';
+    if (enemy.kind==='tide') return !adventure.vault.inside;
     if (enemy.kind==='vault'||adventure.vault.inside) return adventure.vault.inside&&enemy.kind==='vault';
     if (enemy.id === 'roadCaptain') return adventure.phase === 'escort' && !adventure.treated;
     if (enemy.id === 'duelist') return adventure.duel === 'active';
@@ -8665,6 +8924,7 @@ function start(gl) {
       restored.medicine = restoreMedicine(restored);
       restored.world = restoreWorld(restored.world);
       restored.vault=restoreVault(restored.vault);
+      restored.tide=restoreTide(restored.tide);
       restored.difficulty=Object.hasOwn(combatDifficulties,restored.difficulty)?restored.difficulty:'standard';
       restored.world.craftedBandage = Math.min(restored.world.craftedBandage,restored.bag.bandage);
       if (restored.followUp && restored.verdict==='seized') restored.world.trust.clinicSupply=true;
@@ -8676,6 +8936,8 @@ function start(gl) {
         }
       });
       adventure = restored;
+      tideSparring=false;
+      restoreTideEnemies();
       restoreVaultEnemies();
       for (const enemy of enemies) {
         if (restored.defeated.has(enemy.id)) Object.assign(enemy, { alive: false, hp: 0 });
@@ -8689,9 +8951,10 @@ function start(gl) {
       player.hp = clamp(data.health[0], 1, player.maxHp);
       player.qi = clamp(data.health[1], 0, player.maxQi);
       const [x, z, facing] = data.position;
-      Object.assign(player, adventure.vault.inside?vaultCheckpoint():safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
+      if(adventure.tide.stage==='boat') setTideStorm();
       snapFreight(true);
       spawnBounty();
       spawnEncounterQuests();
@@ -8716,7 +8979,7 @@ function start(gl) {
   }
 
   function currentObjective() { 
-    const endgame=trialObjective()??vaultObjective();
+    const endgame=trialObjective()??vaultObjective()??(district().tracking==='tide'?tideObjective():null);
     if (endgame) return endgame;
     const phase = adventure.phase;
     if (adventure.merchant === 'following') return { ...northBank, task: '護送余叔過橋，抵達北岸' };
@@ -8811,6 +9074,318 @@ function start(gl) {
     button.disabled = disabled;
     button.addEventListener('click', action);
     return button;
+  }
+
+  const tide = {
+    office:placeAt('滄瀾西市 · 滄江船行',-52,455),
+    quay:placeAt('滄瀾 · 西水門',-78,450),
+    boat:placeAt('蘆灣渡船 · 護住船伕',-128,462),
+    sailor:placeAt('船伕 · 阿溟',-129,463.4),
+    village:placeAt('蘆灣船行 · 沈蘆',-143,487),
+    gorge:placeAt('斷潮峽 · 石閣師父',-218,524),
+    lift:placeAt('蘆灣 · 吊橋索輪',-159,498),
+    gate:placeAt('十二塢 · 潮閘',-302,541),
+    training:placeAt('紅楓 · 十二塢試招',129,23),
+    leads:{
+      trade:placeAt('蘆灣 · 驗舊鏢旗',-151,486),
+      infiltrate:placeAt('蘆灣 · 夜染坊後棚',-144,503),
+    },
+    caches:[
+      placeAt('蘆灣 · 染坊貨簍',-146,502),
+      placeAt('斷潮峽 · 棧道武經',-230,520),
+      placeAt('十二塢 · 外港水手箱',-311,543)
+    ]
+  };
+  const tideStages=['offer','quay','lead','boat','village','gorge','gate','fight','verdict','done'];
+  const tideRoutes=['trade','escort','infiltrate'];
+  const tideOutfits={
+    traveler:['遊俠短打',[.96,1.09,1.17],.58],
+    rain:['渡頭蓑衣',[1.18,.99,.58],1.10],
+    guard:['鏢師勁裝',[1.22,.84,.72],.84],
+    shadow:['水寨夜行衣',[.62,.68,.85],.44]
+  };
+  const tideLookOptions={
+    face:['原貌','清秀','方頷'],skin:['原色','暖褐','深褐'],
+    hair:['原髮','束髻','高馬尾'],brow:['原眉','平眉','劍眉'],
+    dye:['本色','靛青','赭紅'],mantle:['隨衣','短披','長披']
+  };
+  const tideWaves = {
+    boat:[
+      ['tide-deck-hook','斷纜手','raider',-127,449,95],
+      ['tide-deck-oar','踏浪槍手','spearman',-130,451,100]
+    ],
+    fight:[
+      ['tide-gate-archer','燈塔弓手','archer',-291,551,88],
+      ['tide-gate-guard','守閘人','guard',-305,548,125],
+      ['tide-master','寨主 · 段潮生','spearman',-302,558,385]
+    ],
+    practice:[
+      ['tide-spar','試招教頭','guard',129,19,210]
+    ]
+  };
+  const tideRewardByRoute={
+    trade:['tideRainSword','tideGuardspear','tideReedSabre','traveler'],
+    escort:['tideFoamSword','tideCrossspear','tideGuardSabre','guard'],
+    infiltrate:['tideNightSword','tideReedSpear','tideNightSabre','shadow']
+  };
+  const tideCaches=[['tideRainSword','tideReedSabre'],['tideNightSword','tideReedSpear'],['tideFoamSword','tideNightSabre']];
+  let tideSparring=false, tideThreat=0;
+
+  function freshTide() {
+    return {stage:'offer',route:'',outcome:'',sailor:100,caches:[],outfits:[],outfit:'',
+      looks:{face:0,skin:0,hair:0,brow:0,dye:0,mantle:0}};
+  }
+
+  function restoreTide(raw) {
+    const state=freshTide();
+    if (!raw || !tideStages.includes(raw.stage)) return state;
+    if (!['offer','quay'].includes(raw.stage) && !tideRoutes.includes(raw.route)) return state;
+    state.stage=raw.stage;
+    state.route=tideRoutes.includes(raw.route)?raw.route:'';
+    state.outcome=state.stage==='done'&&raw.outcome==='guild'?'guild':state.stage==='done'?'village':'';
+    state.sailor=state.stage==='boat'?100:Number.isFinite(raw.sailor)?clamp(raw.sailor,0,100):100;
+    state.caches=Array.isArray(raw.caches)?[...new Set(raw.caches.filter(i=>[0,1,2].includes(i)))]:[];
+    state.outfits=Array.isArray(raw.outfits)?[...new Set(raw.outfits.filter(key=>Object.hasOwn(tideOutfits,key)))]:[];
+    state.outfit=state.outfits.includes(raw.outfit)?raw.outfit:'';
+    for(const [key,entries] of Object.entries(tideLookOptions)) {
+      if(Number.isInteger(raw.looks?.[key])&&raw.looks[key]>=0&&raw.looks[key]<entries.length) state.looks[key]=raw.looks[key];
+    }
+    return state;
+  }
+
+  function tideReady() {
+    return ['seized','protected'].includes(adventure.verdict)||adventure.palace==='done';
+  }
+
+  function tideCheckpoint() {
+    return ({boat:tide.boat,fight:tide.gate})[adventure.tide.stage]??null;
+  }
+
+  function restoreTideEnemies() {
+    enemies=enemies.filter(e=>e.kind!=='tide');
+    const wave=tideWaves[tideSparring?'practice':adventure.tide.stage]??[];
+    for (const [id,name,style,x,z,hp] of wave) {
+      if(id==='tide-gate-archer'&&adventure.tide.route==='infiltrate') continue;
+      if(id==='tide-gate-guard'&&adventure.tide.route==='trade') continue;
+      const boss=id==='tide-master';
+      const point=safeSpawn(x,z,boss?bossCapsule:regularBody);
+      enemies.push(makeEncounterEnemy({id,name,style,point,hp,boss,masterKey:boss?'tideMaster':undefined,attackPattern:1,
+        ...(boss?{atk:28,aggro:25,poise:150}:{}), ...(id==='tide-spar'?{atk:10,poise:120}:{}),
+        ...(id==='tide-deck-hook'?{cargo:true}:{}),
+        ...(id==='tide-gate-archer'?{atk:17}:{} )},'tide'));
+    }
+    tideThreat=0;
+  }
+
+  function setTideStage(stage,message,destination) {
+    adventure.tide.stage=stage;
+    if(stage==='quay') district().tracking='tide';
+    if(stage==='boat') setTideStorm();
+    if(stage==='done'&&district().tracking==='tide') district().tracking='main';
+    if(destination) moveEncounter(destination);
+    restoreTideEnemies();
+    if(message) announce(message);
+    updateHud();
+    saveAdventure();
+  }
+
+  function setTideStorm() {
+    night=Math.max(night,.82);
+    rainAmount=Math.max(rainAmount,.64);
+    weatherKind=1;
+    weatherMix=1;
+  }
+
+  function tideProtectSailor(enemy,dt) {
+    if (adventure.tide.stage!=='boat'||!enemy.cargo||near(enemy,4.2)||enemy.stunTimer>0
+        ||enemy.state==='windup'||enemy.state==='strike') return false;
+    if (Math.hypot(enemy.x-tide.sailor.x,enemy.z-tide.sailor.z)>1.55) {
+      walkNpcTo(enemy,tide.sailor,enemy.speed*.78,dt);
+      return true;
+    }
+    tideThreat+=dt;
+    if(tideThreat>=1.1) {
+      tideThreat=0;
+      adventure.tide.sailor=Math.max(0,adventure.tide.sailor-16);
+      spawnFlare(tide.sailor.x,tide.sailor.y+1.3,tide.sailor.z,rgb('dc7849'),1,.20);
+      sfx.hit(true);
+      combatNote('船伕受襲 · 走近截停斷纜手 · '+adventure.tide.sailor+'%');
+    }
+    return true;
+  }
+
+  function stepTide(dt) {
+    if(trial||adventure.vault.inside||gameOver) return;
+    const stage=adventure.tide.stage;
+    if(tideSparring) {
+      const won=!enemies.some(e=>e.id==='tide-spar'&&e.alive);
+      if(!near(tide.training,21)||won) {
+        if(won) {
+          const reward=Object.keys(itemCatalog).find(key=>itemCatalog[key].tideWeapon&&!adventure.rpg.owned.includes(key));
+          grantGear(reward);
+          saveAdventure();
+        }
+        tideSparring=false;
+        restoreTideEnemies();
+        announce('試招結束 · 可再向教頭挑戰');
+      }
+      return;
+    }
+    if(stage==='boat'&&(adventure.tide.sailor<=0||!near(tide.boat,32))) {
+      adventure.tide.sailor=100;
+      setTideStage('quay','渡船返回西水門 · 可重選入灣方法',tide.quay);
+      return;
+    }
+    if(stage==='fight'&&!near(tide.gate,57)) {
+      setTideStage('gate','已退出潮閘戰 · 可再次入寨');
+      return;
+    }
+    if(!['boat','fight'].includes(stage)||enemies.some(e=>e.kind==='tide'&&e.alive)) return;
+    if(stage==='boat') {
+      completeTideLead(tide.village);
+    } else {
+      setTideStage('verdict','段潮生已敗 · 潮閘前處理鏢貨同航權');
+    }
+  }
+
+  function chooseTideRoute(route) {
+    adventure.tide.route=route;
+    if(route==='escort') {
+      if(!targetNight) toggleNight();
+      adventure.tide.sailor=100;
+      setTideStage('boat','護住阿溟 · 近身截住斷纜手',tide.boat);
+    } else {
+      if(route==='infiltrate'&&!targetNight) toggleNight();
+      setTideStage('lead',route==='trade'?'去見沈蘆信任嘅旗商':'沿染坊背面上棚，尋夜船記號');
+    }
+  }
+
+  function completeTideLead(destination) {
+    const [sword,spear,sabre,outfit]=tideRewardByRoute[adventure.tide.route];
+    for(const key of [sword,spear,sabre]) grantGear(key);
+    if(!adventure.tide.outfits.includes(outfit)) adventure.tide.outfits.push(outfit);
+    setTideStage('village','失鏢線索已記入江湖錄 · 向蘆灣船行交代',destination);
+  }
+
+  function finishTide(outcome) {
+    if(adventure.tide.stage!=='verdict') return;
+    adventure.tide.outcome=outcome;
+    grantGear('tideCommand');
+    for(const key of ['traveler','rain','guard','shadow']) if(!adventure.tide.outfits.includes(key)) adventure.tide.outfits.push(key);
+    townState.silver+=110;
+    earnXp(175);
+    setTideStage('done',outcome==='guild'?'鏢局接管潮閘 · 新護運航線開通':'漁戶收返航權 · 蘆灣夜渡重開');
+  }
+
+  function changeTideLooks(key,value) {
+    if(!Object.hasOwn(tideLookOptions,key)||!Number.isInteger(value)||value<0||value>=tideLookOptions[key].length) return;
+    adventure.tide.looks[key]=value;
+    saveAdventure();
+  }
+
+  function openTideMirror() {
+    const state=adventure.tide;
+    const reopen=action=>()=>{action();openTideMirror();};
+    openJob('船行鏡台','外貌獨立於衣甲數值。每次選擇即時保存，關閉鏡台可查看全身。',[
+      ...Object.entries(tideLookOptions).map(([key,values])=>[
+        ({face:'面型',skin:'膚色',hair:'髮式',brow:'眉形',dye:'染色',mantle:'披肩'})[key]+' · '+values[state.looks[key]],
+        reopen(()=>changeTideLooks(key,(state.looks[key]+1)%values.length))
+      ]),
+      ...['',...state.outfits].map(outfit=>[
+        (state.outfit===outfit?'已選 · ':'換上 · ')+(tideOutfits[outfit]?.[0]??'原有外貌'),
+        reopen(()=>{state.outfit=outfit;saveAdventure();})
+      ])
+    ]);
+  }
+
+  function tidePrompt() {
+    if(!tideReady()||trial||adventure.vault.inside) return null;
+    const state=adventure.tide;
+    const {stage,route}=state;
+    if(stage==='offer'&&reachable(tide.office,3.3)) return ['滄江船行 · 失鏢告示',()=>openJob('潮生十二塢','南來三艘藥鏢入咗霧，只有一面斷旗漂返西水門。城內舊案揭開一條水路，請你查清楚邊個收咗貨。',[
+      ['接下失鏢案',()=>{
+        state.outfits.push('traveler');
+        for(const key of ['tideRainSword','tideGuardspear','tideReedSabre']) grantGear(key);
+        setTideStage('quay','船行借出劍、槍、刀 · 可喺江湖錄配裝，然後往西水門');
+      }]
+    ])];
+    if(stage!=='offer'&&reachable(tide.office,3.3)) return ['滄江船行 · 鏡台',openTideMirror];
+    if(stage==='boat'&&reachable(tide.sailor,2.4)&&!inBattle()) return ['阿溟 · 停船回岸',()=>
+      setTideStage('quay','已返西水門 · 可重選入灣方法',tide.quay)];
+    if(stage==='quay'&&reachable(tide.quay,3.6)) return ['西水門 · 問入灣方法',()=>openJob('三條入灣路','旗商識得舊案線人。阿溟要人護船。夜染坊後棚藏住船次暗號。',[
+      ['憑舊案引見旗商',()=>chooseTideRoute('trade'),adventure.verdict!=='protected'],
+      ['落船護船',()=>chooseTideRoute('escort')],
+      ['沿河夜探染坊',()=>chooseTideRoute('infiltrate')]
+    ])];
+    if(stage==='lead'&&reachable(tide.leads[route],2.6)) return [
+      route==='trade'?'驗旗商交出嘅舊旗':'查看夜染坊嘅假鏢印',()=>{
+        if(route==='infiltrate'&&!targetNight) {
+          toggleNight();
+          return announce('入夜可以認到假鏢船嘅引航燈');
+        }
+        completeTideLead();
+      }
+    ];
+    if(stage==='village'&&reachable(tide.village,3)) return ['蘆灣船行 · 沈蘆',()=>openJob('失鏢入峽','呢面旗係冒用鏢局嘅落貨信號。沿燈柱上山，石閣師父見過嗰批貨同護旗手。',[
+      ['沿棧道上峽',()=>setTideStage('gorge','沿途石燈去斷潮峽，向石閣師父查驗')]
+    ])];
+    if(stage==='gorge'&&reachable(tide.gorge,3.3)) return ['斷潮峽 · 查驗貨冊',()=>openJob('石閣貨冊','押鏢人仲困喺水寨。照你入灣嘅方法，已經有人肯喺潮閘接應。師父另留一式槍訣，想研習就開江湖錄。',[
+      ['查驗潮閘圖及槍訣',()=>{grantGear('tideCrossspear');setTideStage('gate','前往三燈塔之後嘅潮閘');}]
+    ])];
+    if(stage==='gate'&&reachable(tide.gate,3.3)) return ['十二塢 · 入寨救人',()=>openJob('潮閘前','三盞燈齊亮先至開潮閘。'+({
+      trade:'旗商已勸走守閘人，你可以由內側入。',
+      escort:'船伕會守住撤離水路，守閘人同弓手要你自己應付。',
+      infiltrate:'染坊後棚暗號調走咗燈塔弓手，你可以由側道入。'
+    })[route],[
+      ['入寨救人',()=>setTideStage('fight','救押鏢人 · 擊退段潮生',route==='trade'?placeAt('內寨側門',-298,549):route==='infiltrate'?placeAt('潮閘西棧',-313,549):tide.gate)]
+    ])];
+    if(stage==='verdict'&&reachable(tide.gate,3.3)) return ['潮閘 · 決定航權',()=>openJob('潮閘判決','鏢局願恢復定期護運，漁戶願用舊排更制度接回渡線。兩邊都要先解放扣留船伕。',[
+      ['交鏢局接管',()=>finishTide('guild')],
+      ['還漁戶航權',()=>finishTide('village')]
+    ])];
+    if(stage==='done'&&reachable(tide.gate,3.3)) return ['潮閘 · 渡線已復',()=>openJob('潮閘新秩序',
+      state.outcome==='guild'?'鏢局設咗新旗，護運船會由呢度返古渡。':'漁戶換返自己嘅燈，夜渡開始接人。',[
+      ['搭船返蘆灣',()=>moveByRoute(tide.village,'潮閘渡線 · 蘆灣')]
+    ])];
+    if(stage==='done'&&reachable(tide.village,3)) return ['沈蘆 · 重開嘅航線',()=>openJob('蘆灣船行',
+      state.outcome==='guild'?'新鏢行已掛牌，下一班護船往水寨。':'漁戶已返嚟排夜更，今晚第一班夜渡就開。',[
+      ['搭船去潮閘',()=>moveByRoute(tide.gate,'蘆灣渡線 · 潮閘')],
+      ['打開鏡台',openTideMirror]
+    ])];
+    if(['gate','verdict','done'].includes(stage)&&!inBattle()) {
+      if(reachable(tide.gorge,3.2)) return ['斷潮峽 · 放低吊橋',()=>moveByRoute(tide.lift,'吊橋捷徑 · 蘆灣')];
+      if(reachable(tide.lift,2.7)) return ['蘆灣 · 過吊橋去石閣',()=>moveByRoute(tide.gorge,'吊橋捷徑 · 斷潮峽')];
+    }
+    if(stage!=='offer'&&!['boat','fight'].includes(stage)&&!inBattle()&&reachable(tide.training,2.1)) return [
+      '紅楓 · 十二塢陪練',()=>{tideSparring=true;restoreTideEnemies();announce('試招 · 可反覆約戰，走出石坪結束');}
+    ];
+    if(stage==='offer'||inBattle()) return null;
+    if(reachable(tide.sailor,2.4)) return ['阿溟 · 搭船返古渡',()=>moveByRoute(tide.village,'蘆灣渡船 · 古渡')];
+    const index=tide.caches.findIndex((point,i)=>!state.caches.includes(i)&&reachable(point,2));
+    if(index>=0) return [tide.caches[index].name,()=>{
+      state.caches.push(index);
+      for(const key of tideCaches[index]) grantGear(key);
+      townState.silver+=22;
+      saveAdventure();
+    }];
+    return null;
+  }
+
+  function tideObjective() {
+    if(!tideReady()) return null;
+    const {stage,route,sailor}=adventure.tide;
+    const objectives={
+      quay:[tide.quay,'往滄瀾西水門，揀入灣方法'],
+      lead:[tide.leads[route],'查失鏢記號'],
+      boat:[tide.boat,'護住船伕 · 氣血 '+sailor+'%'],
+      village:[tide.village,'向蘆灣船行交代'],
+      gorge:[tide.gorge,'循棧道上斷潮峽'],
+      gate:[tide.gate,'跟三燈入寨'],
+      fight:[tide.gate,'潮閘 · 擊敗寨主同守衛'],
+      verdict:[tide.gate,'到潮閘決定航權']
+    };
+    const objective=objectives[stage];
+    return objective?{...objective[0],task:objective[1]}:null;
   }
 
   function openJob(title, copy, options = []) {
@@ -8923,6 +9498,8 @@ function start(gl) {
     const secret=vaultPrompt();
     if (secret||adventure.vault.inside) return secret;
     if (adventure.palace==='done'&&reachable(contacts.palace,3.1)) return ['裴文正 · 重看終章',openEpilogue];
+    const expansion=tidePrompt();
+    if(expansion) return expansion;
     const { phase } = adventure;
     if ((phase === 'offer' || phase === 'return') && reachable(contacts.inn, 3.6)) {
       return [phase === 'offer' ? firstQuest + ' · 何掌櫃' : '交還委託 · 何掌櫃', advanceInn];
@@ -9501,7 +10078,7 @@ function start(gl) {
       const school=schools[player.swingSchool]??schools.gale;
       const third = player.combo === 3;
       const mapleCut = third && learnt(4);
-      const reach=player.polearm?(player.heavyCut?6.8:player.combo===3?4.7:5.75):(player.lunge?5.8:player.heavyCut?4.8:player.counterCut||mapleCut?4.4:third?3.55:2.95)*school.reach;
+      const reach=player.polearm?(player.heavyCut?6.8:player.combo===3?4.7:5.75):(player.lunge?5.8:player.heavyCut?4.8:player.counterCut||mapleCut?4.4:third?3.55:2.95)*school.reach*(player.sabre?.80:1);
       if (player.heavyCut && !player.polearm) {
         techniqueFx('sweep',player.x,player.y+.96,player.z,player.facing,rgb('f2cd85'),reach,.57,1);
         spawnRing(player.x,player.y+.19,player.z,.65,reach,rgb('e5b970'),.49,.49,true);
@@ -9515,7 +10092,7 @@ function start(gl) {
       }
       practiceStrike(reach,fx,fz,player.polearm&&!spearSweep);
       let hitPursuit=false;
-      const power = player.polearm ? (player.lunge?1.52:player.heavyCut?1.67:spearSweep?1.24:.95) : player.lunge ? 1.58 : player.heavyCut ? 1.94*(itemCatalog[adventure.rpg.equipped.weapon].heavyPower??1) : player.counterCut ? 1.88 : player.airCut ? 1.45 : mapleCut ? 1.62 : third ? 1.4 : player.combo === 2 ? 1.12 : 1;
+      const power = player.polearm ? (player.lunge?1.52:player.heavyCut?1.67*(itemCatalog[adventure.rpg.equipped.weapon].heavyPower??1):spearSweep?1.24:.95) : player.lunge ? 1.58 : player.heavyCut ? 1.94*(itemCatalog[adventure.rpg.equipped.weapon].heavyPower??1) : player.counterCut ? 1.88 : player.airCut ? 1.45 : mapleCut ? 1.62 : third ? 1.4 : player.combo === 2 ? 1.12 : 1;
       const dmg = Math.round(player.atk * power * school.power * (worldTime<whetstoneUntil?1.17:1));
       for (const e of enemies) {
         if (!enemyPresent(e)) continue;
@@ -9530,7 +10107,7 @@ function start(gl) {
             const linked = player.breakLink && e === lastLightTarget;
             const crit=Math.random()<(derived.crit+(hasManual('lonely')&&player.hp<player.maxHp*.35?.35:0));
             const before=e.hp;
-            const posture=(linked?92:player.heavyCut?54:player.counterCut?40:heavy?22:14)*school.posture;
+            const posture=(linked?92:player.heavyCut?54:player.counterCut?40:heavy?22:14)*school.posture*(player.sabre&&player.heavyCut?1.3:1);
             damageEnemy(e,crit?Math.round(dmg*1.55):dmg,heavy?5.4:2.6,heavy,posture,player.lunge||player.counterCut,linked,crit);
             if (e.hp<before) {
               if (hasManual('lotus')) player.qi=Math.min(player.maxQi,player.qi+4);
@@ -9768,7 +10345,7 @@ function start(gl) {
         resetBoss(e);
         continue;
       }
-      if (vaultWatch(e,dt)||rushCargo(e,dt)) continue;
+      if (vaultWatch(e,dt)||rushCargo(e,dt)||tideProtectSailor(e,dt)) continue;
       if (e.state==='idle' && dist>Math.max(26,e.aggro+8) && homeDist<1.5) continue;
 
       if (e.state === 'idle') {
@@ -10488,6 +11065,13 @@ function start(gl) {
     draw(buffers.deck, 8);
     draw(chapterTerrain);
     draw(endgameTerrain);
+    if (player.x<-32&&player.z>350) {
+      draw(tideArt.scene);
+      if(near(tide.boat,125)) draw(tideArt.boat,0,model(-129,0,456));
+      const flag=tideFlags[adventure.tide.outcome];
+      if(flag) for(const point of [tide.gate,tide.village]) draw(flag,0,model(point.x-3.3,point.y,point.z-2.8));
+      if(!mirrored) draw(tideArt.water,1);
+    }
     draw(buffers.leaves,12,identity,1,mirrored?130:low?104:180);
     if (!mirrored) {
       draw(buffers.water, 1);
@@ -10509,12 +11093,99 @@ function start(gl) {
     mirrorDrawn = true;
   }
 
+  function buildTideCostumes() {
+    const costumes={};
+    for(const name of Object.keys(tideOutfits)) {
+      const mesh=new MeshData(true);
+      if(name==='rain') {
+        tailored(mesh,[[.98,.22,.14],[1.19,.26,.2],[1.49,.28,.19],[1.65,.20,.14]],rgb('9a804d'),.027,18,32);
+        for(let i=0;i<38;i++) {
+          const a=i*TAU/38, x=Math.sin(a),z=Math.cos(a);
+          tube(mesh,[x*.19,1.65,z*.14],[x*.30,1.10+(i%4)*.05,z*.21],.013,.004,rgb(i%2?'b7985e':'766043'),5);
+        }
+      } else if(name==='guard') {
+        addBlenderMesh(mesh,'warrior_armor',0,0,0,1,1,1,0,[.85,.75,.72]);
+        for(const side of [-1,1]) bevelBox(mesh,side*.20,1.55,.01,.21,.10,.33,rgb('7c604c'),side*.10);
+      } else {
+        const cloth=name==='shadow'?rgb('292d39'):rgb('496671');
+        tailored(mesh,[[.73,.173,.143],[.88,.187,.150],[1.11,.148,.112]],cloth,.024);
+        tube(mesh,[-.178,1.038,-.11],[.156,1.054,-.13],.036,.032,rgb(name==='shadow'?'5d5154':'a99572'),8);
+        if(name==='shadow') tailored(mesh,[[1.865,.15,.129],[1.94,.15,.14],[1.97,.14,.124]],cloth,.008,10,28);
+      }
+      costumes[name]=mesh.upload();
+    }
+    const faces=[];
+    for(let face=0;face<3;face++) for(let skin=0;skin<3;skin++) {
+      if(!face&&!skin) { faces.push(buffers.face);continue; }
+      const mesh=new MeshData(true);
+      const tint=[[1,1,1],[.88,.75,.65],[.67,.51,.43]][skin];
+      addBlenderMesh(mesh,'hero_head',0,0,0,[1,.94,1.08][face],1,[1,.94,1.04][face],0,tint);
+      faces.push(mesh.upload());
+    }
+    const hair=Array.from({length:2},(_,i)=>{
+      const mesh=new MeshData();
+      oval(mesh,[0,2.16,.088],[.059,.071,.056],hairBase,10,16);
+      if(i===1) tube(mesh,[0,2.15,.125],[.039,1.76,.23],.049,.012,hairBase,9);
+      tube(mesh,[-.07,2.185,.10],[.078,2.183,.10],.012,.011,rgb('b19b67'),7);
+      return mesh.upload();
+    });
+    const brows=Array.from({length:2},(_,i)=>{
+      const mesh=new MeshData();
+      for(const side of [-1,1]) {
+        tube(mesh,[side*.025,2.024,-.122],[side*.077,2.021+i*.017,-.103],.008,.005,hairBase,6);
+      }
+      return mesh.upload();
+    });
+    return {costumes,faces,hair,brows};
+  }
+  const tideLooks=buildTideCostumes();
+
+  function makeTideFlag(color) {
+    const mesh=new MeshData();
+    tube(mesh,[0,0,0],[0,4,0],.065,.055,rgb('6d503e'),8);
+    for(let i=0;i<12;i++) {
+      const x=i*.14,next=x+.14;
+      const z=Math.sin(i*.61)*.10, nextZ=Math.sin((i+1)*.61)*.10;
+      mesh.quad([x,2.41,z],[next,2.41,nextZ],[next,3.92,nextZ],[x,3.92,z],color,[0,0,1]);
+      mesh.quad([x,2.41,z],[x,3.92,z],[next,3.92,nextZ],[next,2.41,nextZ],color,[0,0,-1]);
+    }
+    return mesh.upload();
+  }
+  const tideFlags={guild:makeTideFlag(rgb('913b37')),village:makeTideFlag(rgb('527c80'))};
+
+  function buildTideSabre() {
+    const mesh=new MeshData(true);
+    const profile=[[0,-.34,.052],[.006,.05,.082],[.025,.40,.104],[.078,.74,.107],[.148,1.02,.074],[.209,1.19,.008]];
+    for(let i=1;i<profile.length;i++) {
+      const [x0,y0,w0]=profile[i-1],[x1,y1,w1]=profile[i];
+      for(const side of [-1,1]) {
+        mesh.quad([x0-w0,y0,0],[x1-w1,y1,0],[x1,y1,.036*side],[x0,y0,.036*side],rgb('dfddc7'));
+        mesh.quad([x0,y0,.036*side],[x1,y1,.036*side],[x1+w1,y1,0],[x0+w0,y0,0],rgb('89a6ae'));
+      }
+    }
+    oval(mesh,[0,-.38,0],[.142,.040,.095],rgb('ab864d'),8,16);
+    tube(mesh,[0,-.72,0],[0,-.39,0],.039,.043,rgb('55413a'),10);
+    for(let y=-.68;y<-.4;y+=.052) bevelBox(mesh,0,y,0,.077,.017,.077,rgb('a68a60'),y*14);
+    return mesh.upload();
+  }
+  const heroSabre=buildTideSabre();
+  const tideWeaponTints={
+    tideRainSword:[.83,1.07,1.13],tideFoamSword:[1.15,1.19,1.14],tideNightSword:[.66,.78,1.04],
+    tideGuardspear:[1.19,1.01,.77],tideCrossspear:[1.20,.72,.55],tideReedSpear:[.70,1.12,.86],
+    tideReedSabre:[.88,1.08,.82],tideGuardSabre:[1.21,.89,.63],tideNightSabre:[.78,.83,1.17]
+  };
+
   function drawHero() {
     const polearm=spearEquipped();
+    const sabre=sabreEquipped();
+    const {looks,outfit:tideOutfit}=adventure.tide;
+    const styling=tideOutfits[tideOutfit];
     const outfit=adventure.rpg.outfit;
     const shortCape=outfit==='spear'||outfit==='gear'&&polearm;
-    const tint=outfit==='sword'?[1.24,.88,.72]:outfit==='spear'?[.77,1.13,1.25]:
-      townState.robe==='original'?itemCatalog[adventure.rpg.equipped.armor].tint??(polearm?[.77,1.13,1.25]:robeTints.original):robeTints[townState.robe];
+    const baseTint=styling?.[1]??(outfit==='sword'?[1.24,.88,.72]:outfit==='spear'?[.77,1.13,1.25]:
+      townState.robe==='original'?itemCatalog[adventure.rpg.equipped.armor].tint??(polearm?[.77,1.13,1.25]:robeTints.original):robeTints[townState.robe]);
+    const dye=[[1,1,1],[.78,.98,1.26],[1.24,.78,.70]][looks.dye];
+    const tint=baseTint.map((color,i)=>color*dye[i]);
     gl.uniform3fv(wu.RobeTint,tint);
     const stride = Math.sin(player.stride) * player.pace, jump = player.grounded ? 0 : 1;
     const medDrop = player.meditating ? -0.45 : 0;
@@ -10527,15 +11198,22 @@ function start(gl) {
     const torsoTwist=pose?.[0]??qiSwing*.48;
     const body = model(player.x, player.y + bob + medDrop, player.z, player.facing + torsoTwist, -.105 * player.pace - jump * .12);
     draw(buffers.body, 10, body);
-    draw(buffers.face, 23, body);
-    draw(buffers.eyes, 16, body);
-    draw(buffers.hair, 15, body);
+    if(styling) draw(tideLooks.costumes[tideOutfit],10,body);
+    draw(tideLooks.faces[looks.face*3+looks.skin],23,body);
+    draw(buffers.eyes,16,body);
+    if(looks.brow) draw(tideLooks.brows[looks.brow-1],15,body);
+    draw(buffers.hair,15,body);
+    if(looks.hair) draw(tideLooks.hair[looks.hair-1],15,body);
     draw(buffers.ornament, 14, body);
-    draw(buffers.cape, 10, multiply(body, model(-.060, 1.185, .107, Math.sin(worldTime * 2.12) * .18, .09 + player.pace * .45 + jump * .20, 0, shortCape?.63:1)));
+    draw(buffers.cape, 10, multiply(body, model(-.060, 1.185, .107, Math.sin(worldTime * 2.12) * .18, .09 + player.pace * .45 + jump * .20, 0, looks.mantle===1?.53:looks.mantle===2?1.20:styling?.[2]??(shortCape?.63:1))));
 
+    const weaponTint=tideWeaponTints[adventure.rpg.equipped.weapon];
     if (player.swordDrawn <= 0) {
+      if(weaponTint) gl.uniform3fv(wu.RobeTint,weaponTint);
       if (polearm) draw(heroSpear,14,multiply(body,model(.28,1.08,.30,.0,.08,.27,.87)));
+      else if(sabre) draw(heroSabre,14,multiply(body,model(.28,1.02,.24,0,.08,.49,.86)));
       else draw(buffers.sword, 14, multiply(body, model(.046, 1.54, .232, .074, .10, .64)));
+      gl.uniform3fv(wu.RobeTint,tint);
     }
     for (const a of [-1, 1]) {
       const legPitch = player.meditating ? -1.1 : (jump ? (a === 1 ? -.54 : .46) : stride * .66 * a);
@@ -10550,6 +11228,10 @@ function start(gl) {
           armRoll = combat.guard ? -.61 : -.22;
         }
       }
+      if (sabre&&a===1&&player.swordDrawn>0&&player.attackTimer>0) {
+        armPitch-=.47*Math.sin(swingT*Math.PI);
+        armRoll-=.33*Math.sin(swingT*TAU);
+      }
       if (polearm && player.swordDrawn>0) {
         const thrust=player.attackTimer>0?Math.sin(Math.PI*swingT):0;
         armPitch=(a===1?-.8:-.67)-thrust*.75;
@@ -10560,9 +11242,10 @@ function start(gl) {
       draw(buffers.arm, 10, arm);
       draw(buffers.hand, 13, arm);
       if (a === 1 && player.swordDrawn > 0) {
-        const weapon = polearm ? heroSpear : buffers.drawnBlade;
+        const weapon = polearm ? heroSpear : sabre ? heroSabre : buffers.drawnBlade;
         const blade=multiply(arm,model(0,-.60,-.04,0,polearm?-.78:-1.45,0));
-        if (!polearm && adventure.economy.forge) gl.uniform3fv(wu.RobeTint,forgeLevels[adventure.economy.forge][6]);
+        if(weaponTint) gl.uniform3fv(wu.RobeTint,weaponTint);
+        else if (!polearm && adventure.economy.forge) gl.uniform3fv(wu.RobeTint,forgeLevels[adventure.economy.forge][6]);
         draw(weapon,14,blade);
         gl.uniform3fv(wu.RobeTint,tint);
       }
@@ -10698,6 +11381,7 @@ function start(gl) {
       stepPlayer(dt);
       stepEnemies(dt);
       stepCombat(dt);
+      stepTide(dt);
       stepProjectilesAndVfx(environmentDt);
       stepLock(dt);
       stepTrial(dt,Math.min(.25,Math.max(dt,frameSeconds)));
@@ -10791,7 +11475,7 @@ function start(gl) {
     }
 
     const projection = new Float32Array([1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, 0, 0, (far + nearPlane) / (nearPlane - far), -1, 0, 0, 2 * far * nearPlane / (nearPlane - far), 0]);
-    if (mirror && (!mirrorDrawn || worldTime - mirrorChanged > (touchMode || renderScale < .88 ? .09 : .033)) && Math.abs(eye[2] - river(eye[0])) < 88) {
+    if (mirror && (!mirrorDrawn || worldTime - mirrorChanged > (touchMode || renderScale < .88 ? .09 : .033)) && (Math.abs(eye[2] - river(eye[0])) < 88 || eye[0]<-75&&eye[2]>414&&eye[2]<580)) {
       drawMirroredView(eye, forward, right, up, projection, tx, ty);
       mirrorChanged = worldTime;
     }
@@ -10811,6 +11495,10 @@ function start(gl) {
 
     drawHero();
     drawEnemies();
+    if(adventure.tide.stage==='boat'&&!trial&&!adventure.vault.inside&&near(tide.sailor,30)) {
+      draw(buffers.foeBody,10,model(tide.sailor.x,tide.sailor.y,tide.sailor.z,Math.PI));
+      draw(buffers.foeHat,10,model(tide.sailor.x,tide.sailor.y,tide.sailor.z,Math.PI));
+    }
     drawAdventureProps();
     if (!trial&&adventure.tutorial.step===2&&near(introTarget,37)) draw(trainingMesh,10,model(introTarget.x,introTarget.y,introTarget.z));
     if (!trial && !adventure.vault.inside) {

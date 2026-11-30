@@ -176,7 +176,7 @@ function routeAt(game, point, label, choice) {
 
 
 
-const journal='yunlan-wuxia-journal-v3';
+const journal='yunlan_wuxia_save_v1';
 const recordKey='yunlan-wuxia-trial-records-v1';
 const fresh=boot();
 const baseline=fresh.snapshot();

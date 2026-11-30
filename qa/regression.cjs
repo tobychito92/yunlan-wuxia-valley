@@ -275,7 +275,7 @@ assert.match(fighter.changeGear('scarlet'),/已穿戴/);
 assert.equal(fighter.player.maxHp,oldMax+42);
 assert.ok(fighter.state.rpg.owned.includes('bridgeBlade'));
 const saveKey='yunlan-wuxia-adventure-v1';
-const journalKey='yunlan-wuxia-journal-v3';
+const journalKey='yunlan_wuxia_save_v1';
 const snapshot=JSON.parse(fighter.store.get(journalKey)).slots[0];
 assert.equal(snapshot.version,3);
 assert.equal(snapshot.adventure.rpg.equipped.armor,'scarlet');
