@@ -5731,7 +5731,7 @@ function start(gl) {
         const actions=rpgElement('div','','guide-choices');
         for(let index=0;index<2;index++){
           const set=adventure.rpg.skills[index]===key;
-          actions.appendChild(makeChoice(set ? '已裝'+(index===0?' Q':' X') : '裝入'+(index===0?' Q':' X'),
+          actions.appendChild(makeChoice(set ? '已裝'+(index===0?' Z':' X') : '裝入'+(index===0?' Z':' X'),
             ()=>renderGuide(assignSkill(key,index)),set));
         }
         actions.appendChild(makeChoice('升重',()=>{
@@ -5779,7 +5779,7 @@ function start(gl) {
       const cd=combat.cooldowns[key]??0, button=byId('tSkill'+(i+1));
       const visible=cd>.08?String(Math.ceil(cd)):skill.key;
       if(button.textContent!==visible) button.textContent=visible;
-      const title=skill.name+(i===0?' (Q)':' (X)');
+      const title=skill.name+(i===0?' (Z)':' (X)');
       if(button.title!==title) {
         button.title=title;
         button.setAttribute('aria-label',title);

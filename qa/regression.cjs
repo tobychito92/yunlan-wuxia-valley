@@ -589,7 +589,7 @@ assert.equal(linkGame.player.hp,protectedHp);
 assert.match(linkGame.timing(),/完美格擋/);
 key(linkGame,'KeyJ');
 ticks(linkGame,8);
-key(linkGame,'KeyQ');
+key(linkGame,'KeyZ');
 assert.equal(linkGame.combat.cast?.key,'pine');
 assert.match(linkGame.timing(),/反斬.*聽竹/);
 ticks(linkGame,35);
@@ -603,7 +603,7 @@ if(linkDuel.telegraphType!=='thrust') {
 assert.equal(linkDuel.telegraphType,'thrust');
 for(let i=0;i<120 && linkDuel.stateTimer > .11;i++) linkGame.stepEnemies(.016);
 linkGame.camera.yaw=Math.PI;
-key(linkGame,'KeyD'); key(linkGame,'KeyL');
+key(linkGame,'KeyD'); key(linkGame,'KeyV');
 linkGame.window.fire('keyup',{code:'KeyD'});
 ticks(linkGame,9,true);
 assert.ok(linkGame.evasion()>0,JSON.stringify({distance:Math.hypot(linkDuel.x-linkGame.player.x,linkDuel.z-linkGame.player.z),state:linkDuel.state,side:linkGame.player.sideDodge}));
@@ -633,7 +633,7 @@ for (const strategy of ['guard','evade']) {
     const aboutToHit=enemy.state==='windup' && enemy.stateTimer>.025 && enemy.stateTimer<.16;
     if (aboutToHit && ready && distance < 5.5) game.player.facing=game.camera.yaw;
     if (aboutToHit && ready && distance < 5.5 && (strategy==='evade' || enemy.telegraphType==='nova')) {
-      input('KeyD',true); input('KeyL',true); input('KeyD',false);
+      input('KeyD',true); input('KeyV',true); input('KeyD',false);
     }
     if (strategy==='guard' && enemy.state==='windup' && enemy.telegraphType!=='nova') {
       if (aboutToHit && ready && distance<5.5 && !game.combat.guard) { input('KeyB',true); parryInputs++; }
@@ -645,7 +645,7 @@ for (const strategy of ['guard','evade']) {
       } else if (strategy==='guard' && /立即反斬/.test(game.timing()) && distance<4.5) {
         input('KeyJ',true); guarded++;
       } else if (distance < 4.5 && (enemy.state==='strike' || enemy.stunTimer>0)) {
-        if (game.skillReady(0)) input('KeyQ',true);
+        if (game.skillReady(0)) input('KeyZ',true);
         else if (distance<3.25) input('KeyJ',true);
       }
     }
