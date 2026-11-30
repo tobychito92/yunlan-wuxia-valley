@@ -32,8 +32,9 @@ function run(method, params = {}, sessionId) {
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
 
 const fs = require('node:fs');
-const site = pathToFileURL(path.resolve(process.argv[2] || 'index.html')).href;
-const saveKey = 'yunlan-wuxia-journal-v3';
+const input=process.argv[2] || 'index.html';
+const site=/^https?:[/][/]/.test(input)?input:pathToFileURL(path.resolve(input)).href;
+const saveKey = 'yunlan_wuxia_save_v1';
 const code=(()=> {
   const payload='YL1-CGP-00OCOV9';
   let hash=2166136261;
@@ -45,6 +46,7 @@ async function openPage(mobile=false) {
   const {browserContextId}=await run('Target.createBrowserContext');
   const {targetId}=await run('Target.createTarget',{url:'about:blank',browserContextId});
   const {sessionId}=await run('Target.attachToTarget',{targetId,flatten:true});
+  await run('Target.activateTarget',{targetId});
   const send=(m,p)=>run(m,p,sessionId);
   const evaluate=async expression=>{
     const {result,exceptionDetails}=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:false});
@@ -60,10 +62,10 @@ async function openPage(mobile=false) {
   };
   await send('Runtime.enable');
   await send('Network.enable');
-  await send('Network.setBlockedURLs',{urls:['http://*','https://*']});
   await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:800,height:mobile?780:540,deviceScaleFactor:1,mobile});
   if(mobile)await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
-  await send('Page.navigate',{url:site});
+  const navigation=await send('Page.navigate',{url:site});
+  assert.ok(!navigation.errorText,navigation.errorText);
   await until("document.getElementById('startBtn')?.disabled===false");
   assert.equal(await evaluate("document.getElementById('failure').textContent"),'');
   return {send,evaluate,until,browserContextId};
@@ -81,6 +83,7 @@ async function start(page) {
 
 async function guestRun(mobile, includeFail) {
   const page=await openPage(mobile);
+  await page.send('Network.setBlockedURLs',{urls:['http://*','https://*']});
   const previous=await storage(page);
   await click(page,'landingTrials');
   assert.equal(await page.evaluate("document.getElementById('trialDialog').open"),true);
@@ -134,12 +137,50 @@ async function vaultRun() {
   await run('Target.disposeBrowserContext',{browserContextId:page.browserContextId});
 }
 
+async function tideRun() {
+  const page=await openPage(true);
+  await start(page);
+  const previous=JSON.parse(await storage(page));
+  const slot=previous.slots[0];
+  slot.adventure.verdict='protected';
+  slot.adventure.followUp=true;
+  slot.adventure.tutorial.step=5;
+  slot.position=[-52,455,0];
+  delete slot.adventure.tide;
+  await page.evaluate(`localStorage.setItem(${JSON.stringify(saveKey)},${JSON.stringify(JSON.stringify(previous))})`);
+  await page.send('Page.reload');
+  await page.until("document.getElementById('startBtn')?.disabled===false");
+  await start(page);
+  await page.until("document.getElementById('interactPrompt').textContent.includes('失鏢告示')");
+  await click(page,'interactPrompt');
+  await choose(page,'接下失鏢案');
+  const resumed=JSON.parse(await storage(page));
+  assert.equal(resumed.slots[0].adventure.tide.stage,'quay');
+  resumed.slots[0].position=[-78,450,0];
+  await page.evaluate(`localStorage.setItem(${JSON.stringify(saveKey)},${JSON.stringify(JSON.stringify(resumed))})`);
+  await page.send('Page.reload');
+  await page.until("document.getElementById('startBtn')?.disabled===false");
+  await start(page);
+  await page.until("document.getElementById('interactPrompt').textContent.includes('問入灣方法')");
+  await click(page,'interactPrompt');
+  await choose(page,'落船護船');
+  await page.until("document.getElementById('compassHint').textContent.includes('船伕')");
+  assert.equal(JSON.parse(await storage(page)).slots[0].adventure.tide.stage,'boat');
+  if(process.env.YUNLAN_SHOTS){
+    const shot=await page.send('Page.captureScreenshot',{format:'png'});
+    fs.writeFileSync(path.join(process.env.YUNLAN_SHOTS,'tide-boat.png'),Buffer.from(shot.data,'base64'));
+  }
+  await run('Target.disposeBrowserContext',{browserContextId:page.browserContextId});
+}
+
 (async()=>{
   const desktop=await guestRun(false,true);
   const phone=await guestRun(true,false);
   assert.equal(desktop,phone);
   console.log('PASS WebGL2: same challenge from two fresh isolated offline browser contexts, one with phone viewport; no main save changed');
   await vaultRun();
-  assert.deepEqual(errors,[]);
   console.log('PASS WebGL2: a prior v3 save opened the western-city vault and entered the side route normally');
+  await tideRun();
+  assert.deepEqual(errors,[]);
+  console.log('PASS WebGL2: a previous save accepted the tide chapter and boarded the rainy boat in a simulated phone viewport');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>chrome.kill('SIGKILL'));

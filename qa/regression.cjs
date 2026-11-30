@@ -275,7 +275,7 @@ assert.match(fighter.changeGear('scarlet'),/已穿戴/);
 assert.equal(fighter.player.maxHp,oldMax+42);
 assert.ok(fighter.state.rpg.owned.includes('bridgeBlade'));
 const saveKey='yunlan-wuxia-adventure-v1';
-const journalKey='yunlan-wuxia-journal-v3';
+const journalKey='yunlan_wuxia_save_v1';
 const snapshot=JSON.parse(fighter.store.get(journalKey)).slots[0];
 assert.equal(snapshot.version,3);
 assert.equal(snapshot.adventure.rpg.equipped.armor,'scarlet');
@@ -546,7 +546,8 @@ button('bigButtons').checked=true;
 button('cameraShake').checked=false;
 button('showHints').checked=false;
 button('graphicsMode').fire('change');
-assert.deepEqual(boot(mobile.store,true).settings(),{ graphics:'low', largeButtons:true, shake:false, hints:false });
+const {graphics,largeButtons,shake,hints}=boot(mobile.store,true).settings();
+assert.deepEqual({graphics,largeButtons,shake,hints},{graphics:'low',largeButtons:true,shake:false,hints:false});
 console.log('PASS: separate pointer IDs for movement/jump/attack/guard, cancellation, rotation and options persistence');
 
 function activeDuel() {
@@ -588,7 +589,7 @@ assert.equal(linkGame.player.hp,protectedHp);
 assert.match(linkGame.timing(),/完美格擋/);
 key(linkGame,'KeyJ');
 ticks(linkGame,8);
-key(linkGame,'KeyQ');
+key(linkGame,'KeyZ');
 assert.equal(linkGame.combat.cast?.key,'pine');
 assert.match(linkGame.timing(),/反斬.*聽竹/);
 ticks(linkGame,35);
@@ -602,7 +603,7 @@ if(linkDuel.telegraphType!=='thrust') {
 assert.equal(linkDuel.telegraphType,'thrust');
 for(let i=0;i<120 && linkDuel.stateTimer > .11;i++) linkGame.stepEnemies(.016);
 linkGame.camera.yaw=Math.PI;
-key(linkGame,'KeyD'); key(linkGame,'KeyL');
+key(linkGame,'KeyD'); key(linkGame,'KeyV');
 linkGame.window.fire('keyup',{code:'KeyD'});
 ticks(linkGame,9,true);
 assert.ok(linkGame.evasion()>0,JSON.stringify({distance:Math.hypot(linkDuel.x-linkGame.player.x,linkDuel.z-linkGame.player.z),state:linkDuel.state,side:linkGame.player.sideDodge}));
@@ -632,7 +633,7 @@ for (const strategy of ['guard','evade']) {
     const aboutToHit=enemy.state==='windup' && enemy.stateTimer>.025 && enemy.stateTimer<.16;
     if (aboutToHit && ready && distance < 5.5) game.player.facing=game.camera.yaw;
     if (aboutToHit && ready && distance < 5.5 && (strategy==='evade' || enemy.telegraphType==='nova')) {
-      input('KeyD',true); input('KeyL',true); input('KeyD',false);
+      input('KeyD',true); input('KeyV',true); input('KeyD',false);
     }
     if (strategy==='guard' && enemy.state==='windup' && enemy.telegraphType!=='nova') {
       if (aboutToHit && ready && distance<5.5 && !game.combat.guard) { input('KeyB',true); parryInputs++; }
@@ -644,7 +645,7 @@ for (const strategy of ['guard','evade']) {
       } else if (strategy==='guard' && /立即反斬/.test(game.timing()) && distance<4.5) {
         input('KeyJ',true); guarded++;
       } else if (distance < 4.5 && (enemy.state==='strike' || enemy.stunTimer>0)) {
-        if (game.skillReady(0)) input('KeyQ',true);
+        if (game.skillReady(0)) input('KeyZ',true);
         else if (distance<3.25) input('KeyJ',true);
       }
     }

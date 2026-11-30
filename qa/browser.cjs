@@ -33,6 +33,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
 async function check(file, mobile) {
   const {targetId} = await run('Target.createTarget',{url:'about:blank'});
   const {sessionId} = await run('Target.attachToTarget',{targetId,flatten:true});
+  await run('Target.activateTarget',{targetId});
   const send = (m,p) => run(m,p,sessionId);
   await send('Runtime.enable');
   const evaluate = async expression => {
@@ -42,7 +43,9 @@ async function check(file, mobile) {
   };
   await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:960,height:mobile?844:620,deviceScaleFactor:mobile?2:1,mobile});
   if (mobile) await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
-  await send('Page.navigate',{url:pathToFileURL(path.resolve(file)).href});
+  const site=/^https?:[/][/]/.test(file)?file:pathToFileURL(path.resolve(file)).href;
+  const navigation=await send('Page.navigate',{url:site});
+  assert.ok(!navigation.errorText,navigation.errorText);
   for (let i=0;i<80;i++) {
     if (await evaluate("document.querySelector('#startBtn')?.disabled === false")) break;
     await wait(250);
