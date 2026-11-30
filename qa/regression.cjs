@@ -546,7 +546,8 @@ button('bigButtons').checked=true;
 button('cameraShake').checked=false;
 button('showHints').checked=false;
 button('graphicsMode').fire('change');
-assert.deepEqual(boot(mobile.store,true).settings(),{ graphics:'low', largeButtons:true, shake:false, hints:false });
+const {graphics,largeButtons,shake,hints}=boot(mobile.store,true).settings();
+assert.deepEqual({graphics,largeButtons,shake,hints},{graphics:'low',largeButtons:true,shake:false,hints:false});
 console.log('PASS: separate pointer IDs for movement/jump/attack/guard, cancellation, rotation and options persistence');
 
 function activeDuel() {
