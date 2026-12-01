@@ -140,6 +140,14 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #bossIntro{position:absolute;z-index:5;right:8%;top:19%;display:flex;flex-direction:row-reverse;gap:12px;writing-mode:vertical-rl;padding:15px 13px;background:linear-gradient(270deg,#201e1cdd,#201e1c55);border-right:2px solid #bd7f59;color:#f5e1bb;pointer-events:none}
 #bossIntro[hidden]{display:none}#bossNameplate{font:700 clamp(22px,4vw,44px) Georgia,serif;letter-spacing:.18em}#bossVoice{font-size:14px;letter-spacing:.13em}
 #jobPortrait{float:left;margin:0 12px 6px 0}
+#jobPortrait .portrait-back{fill:var(--portrait-bg,#23483d)}
+#jobPortrait .portrait-cloak{fill:var(--portrait-robe,#0d211f)}
+.portrait-tide .portrait-eyes{transform-origin:39px 32px;animation:portraitBlink 5s ease-in-out infinite}
+#jobPortrait[data-expression="wide"] .portrait-brows{transform:translateY(-2px)}
+#jobPortrait[data-expression="stern"] .portrait-brows{transform:translateY(1px);stroke-width:2px}
+#jobPortrait[data-expression="level"] .portrait-mouth{transform:rotate(-9deg);transform-origin:39px 40px}
+@keyframes portraitBlink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){.portrait-tide .portrait-eyes{animation:none}}
 #jianghuTrack{position:absolute;left:12px;top:153px;z-index:4;max-width:min(19rem,48vw);padding:4px 9px;font-size:11px;background:#162f2bd9;border:1px solid #8b7860;color:#f2d8a1;text-align:left}
 @media(max-width:580px){#jianghuTrack{top:146px;left:8px;max-width:45vw;font-size:10px}}
 
@@ -515,10 +523,14 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 </dialog>
 <dialog id="jobDialog" aria-labelledby="jobTitle">
   <div class="maphead"><h2 id="jobTitle"></h2><button id="closeJob" type="button">關閉</button></div>
-  <svg id="jobPortrait" hidden viewBox="0 0 76 76" width="58" height="58" aria-hidden="true">
-    <circle cx="38" cy="38" r="33" fill="#23483d" stroke="#a59568"/>
+  <svg id="jobPortrait" hidden viewBox="0 0 76 76" width="74" height="74" aria-hidden="true">
+    <circle class="portrait-back" cx="38" cy="38" r="33" fill="#23483d" stroke="#a59568"/>
     <path d="M13 64q2-13 15-17l7-3 1-7q-6-3-6-12 0-10 10-11 10 1 10 13l-1 7-4 2-2 9 10 5q9 4 12 14z" fill="#d0ba8a"/>
-    <path d="M18 26q24-13 43 1l-18 2-4-1-10 3zM27 24l8-12 13 2 7 10M29 48l10 10 8-11 7 4-15 19-17-17z" fill="#0d211f"/>
+    <path class="portrait-cloak" d="M29 48l10 10 8-11 7 4-15 19-17-17z" fill="#0d211f"/>
+    <path d="M18 26q24-13 43 1l-18 2-4-1-10 3zM27 24l8-12 13 2 7 10" fill="#0d211f"/>
+    <path class="portrait-eyes" d="M33 32h3m6 0h3" stroke="#352522" stroke-linecap="round"/>
+    <path class="portrait-brows" d="M33 30l3 1m6 0l3-1" stroke="#493029" stroke-linecap="round"/>
+    <path class="portrait-mouth" d="M36 40q3 1 6-1" stroke="#82483b" fill="none" stroke-linecap="round"/>
     <path d="M23 63h32m-27 4h20" stroke="#815347" fill="none"/>
   </svg><p id="jobCopy"></p><div id="jobChoices" class="guide-choices"></div>
 </dialog>
@@ -1589,6 +1601,7 @@ function start(gl) {
   const bossCapsule = { radius: .43, tall: 2.66 };
   const footEpsilon = .025, stepUp = .40;
   let terrainGrid;
+  let voyageColliders=[];
 
   function addCollider(shape, reachX, reachZ) {
     for (let i = Math.floor((shape.x - reachX) / cellSize); i <= Math.floor((shape.x + reachX) / cellSize); i++) {
@@ -1604,8 +1617,13 @@ function start(gl) {
   function collidersNear(x, z, radius) {
     const ix = Math.floor((x - radius) / cellSize), jz = Math.floor((z - radius) / cellSize);
     const ex = Math.floor((x + radius) / cellSize), ez = Math.floor((z + radius) / cellSize);
-    if (ix === ex && jz === ez) return collisionCells.get(ix + ',' + jz) || [];
-    const candidates = new Set();
+    const dynamic=x<-107&&x>-201&&z>433&&z<491
+      ?voyageColliders.filter(c=>Math.abs(c.x-x)<=c.rx+radius&&Math.abs(c.z-z)<=c.rz+radius):[];
+    if (ix === ex && jz === ez) {
+      const fixed=collisionCells.get(ix+','+jz)??[];
+      return dynamic.length?[...fixed,...dynamic]:fixed;
+    }
+    const candidates = new Set(dynamic);
     for (let i = ix; i <= ex; i++) for (let j = jz; j <= ez; j++) {
       for (const c of collisionCells.get(i + ',' + j) || []) candidates.add(c);
     }
@@ -3467,7 +3485,7 @@ function start(gl) {
 
   function buildTideLandscape() {
     const scene=new MeshData(true), waterway=new MeshData(), boat=new MeshData(true);
-    const beacon=new MeshData();
+    const beacon=new MeshData(),skiff=new MeshData();
     tube(beacon,[0,0,0],[0,.34,0],.088,.013,rgb('f9bd59'),10);
     const wood=rgb('654438'), blackwood=rgb('332e2c'), ochre=rgb('a17a4e');
     const stone=rgb('626c66'), ink=rgb('34474a'), bronze=rgb('b28952');
@@ -3569,6 +3587,19 @@ function start(gl) {
       tube(scene,[x-1,y+1.68,z],[x+1,y+1.68,z],.43,.43,blackwood,12);
       tube(scene,[x-.63,y+1.71,z],[x+.62,y+1.71,z],.465,.465,reeds,12);
     }
+    const pierAngle=Math.atan2(10.25,9.7);
+    for(let plank=0;plank<=12;plank++) {
+      const progress=plank/12,x=-164+10.25*progress,z=466+9.7*progress;
+      const y=.69+2.54*progress;
+      box(scene,x,y-.16,z,2.1,.16,1.24,plank%2?wood:ochre,pierAngle);
+      colliderBox(x,y-.19,z,2.1,.19,1.24,pierAngle,true);
+      if(plank%4===0) {
+        for(const side of [-1,1]) {
+          const sx=x+side*.86*Math.cos(pierAngle),sz=z-side*.86*Math.sin(pierAngle);
+          box(scene,sx,-.45,sz,.15,y+1.12,.15,blackwood);
+        }
+      }
+    }
     addTownNpc(-52,457,Math.PI,'merchant','船行 · 梁青');
     addTownNpc(-144,487,1.58,'merchant','船行 · 沈蘆');
     addTownNpc(-218,525,Math.PI,'scholar','石閣 · 師父');
@@ -3581,8 +3612,8 @@ function start(gl) {
     for (let z=-9;z<=9;z+=.63) box(boat,0,.46,z,8.3,.23,.60,Math.round(z*10)%2?wood:rgb('795644'));
     for (const side of [-1,1]) {
       box(boat,side*4.2,.22,0,.5,.50,18.8,blackwood);
-      box(boat,side*4.2,1.0,0,.22,.30,18.2,wood);
-      for(let z=-8;z<=8;z+=2) box(boat,side*4.2,.80,z,.20,.84,.19,wood);
+      for(const z of [-5.8,5.8]) box(boat,side*4.2,.97,z,.22,.27,6.6,wood);
+      for(const z of [-8,-6,-4,4,6,8]) box(boat,side*4.2,.69,z,.20,.55,.19,wood);
     }
     box(boat,-2.65,.65,-4.9,.22,4.4,.22,blackwood);
     box(boat,-1.30,3.7,-4.9,3.8,.16,.14,wood);
@@ -3592,17 +3623,12 @@ function start(gl) {
       box(boat,x,1.15,z,1.07,.071,.96,ochre);
     }
     box(boat,0,.15,-9.4,5.2,.66,1.5,blackwood);
-    colliderBox(-129,.15,456,8.3,.54,18.5,0,true);
-    for(let i=0;i<4;i++) {
-      const z=-4.3-i*.55,y=.69+i*.23;
-      box(boat,0,y,z,3,.23,.56,wood);
-      colliderBox(-129,y,456+z,3,.23,.56,0,true);
+    for(let i=0;i<16;i++) {
+      box(skiff,0,.43,-4.7+i*.63,3.4,.26,.61,i%2?wood:blackwood);
     }
-    box(boat,0,1.38,-7.3,6.4,.23,3.35,ochre);
-    colliderBox(-129,1.38,448.7,6.4,.23,3.35,0,true);
-    for (const side of [-1,1]) colliderBox(-129+side*4.2,.15,456,.22,1.0,18.2);
-    colliderBox(-131.65,.65,451.1,.22,2.5,.22);
-    return {scene:scene.uploadTiles(24),water:waterway.uploadTiles(32),boat:boat.upload(),beacon:beacon.upload()};
+    for(const side of [-1,1]) box(skiff,side*1.68,.63,0,.12,.43,10,wood);
+    box(skiff,0,.15,-5,2.25,.54,1.12,blackwood);
+    return {scene:scene.uploadTiles(24),water:waterway.uploadTiles(32),boat:boat.upload(),skiff:skiff.upload(),beacon:beacon.upload()};
   }
 
   function buildLegacyDressing() {
@@ -4863,7 +4889,7 @@ function start(gl) {
       if (chapterCheckpoint) {
         adventure.tide.sailor=100;
         restoreTideEnemies();
-        destination=chapterCheckpoint;
+        destination=tideCheckpoint();
       } else if (isEscorting()) {
         positionCompanion();
         const npc = companion();
@@ -8372,7 +8398,7 @@ function start(gl) {
     touchMode?'向前移動，連按「躍」三次。':'向前行時連按三次 Space，練習踏水輕功。',
     touchMode?'靠近木樁，試「斬」同「氣」。':'靠近木樁，按 J 連斬，再按 K 放劍氣。',
     touchMode?'等試劍人出招前一刻點「擋」。':'等試劍人金光將落，按 L 化勁。',
-    touchMode?'到傳送陣點按互動，直達古城。':'到望川渡石陣按 F，直達滄瀾古城。'
+    touchMode?'點傳送陣，揀清風客棧開始回龍橋委託。':'到石陣按 F，揀清風客棧開始回龍橋委託。'
   ];
 
   function tutorialObjective() {
@@ -8430,14 +8456,19 @@ function start(gl) {
 
   function tutorialPrompt() {
     if (!storyStarted||!playOptions.hints||adventure.tutorial.step!==4||!canTravel()||!reachable(introStone,4.2)) return null;
-    const index=spots.findIndex(spot=>spot.name==='滄瀾古城 · 鼓樓廣場');
-    if (index<0) return null;
-    return ['初啟千里陣 · 前往滄瀾古城',()=>{
-      if (!canTravel()) return;
-      advanceTutorial(5);
-      visited.add(index); adventure.explored.add(index);
-      teleportToSpot(index);
-    }];
+    const destinations=[['清風客棧','去客棧接回龍橋委託'],['滄瀾古城 · 鼓樓廣場','先遊滄瀾古城']];
+    return ['初啟千里陣 · 揀第一站',()=>openJob('望川渡石陣',
+      '想追主線，就去清風客棧搵何掌櫃。回龍橋有正橋同橋西石徑，去到橋頭可以再揀。',destinations.flatMap(([name,label])=>{
+        const index=spots.findIndex(spot=>spot.name===name);
+        if(index<0) return [];
+        return [[label,()=>{
+          if(!canTravel()) return;
+          advanceTutorial(5);
+          visited.add(index);
+          adventure.explored.add(index);
+          teleportToSpot(index);
+        }]];
+      }))];
   }
 
   const masterRecordsKey='yunlan-wuxia-masters-v1';
@@ -8845,7 +8876,7 @@ function start(gl) {
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [['main','主線'],['off','關閉追蹤']];
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
-    if(tideReady()&&adventure.tide.stage!=='done') choices.push(['tide','潮生十二塢']);
+    if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
     if (!choices.some(([id])=>id===world.tracking)) world.tracking='main';
@@ -9174,9 +9205,10 @@ function start(gl) {
   const tide = {
     office:placeAt('滄瀾西市 · 滄江船行',-52,455),
     quay:placeAt('滄瀾 · 西水門',-78,450),
-    boat:placeAt('蘆灣渡船 · 護住船伕',-128,462),
-    sailor:placeAt('船伕 · 阿溟',-129,463.4),
+    boat:{name:'蘆灣渡船 · 護住船伕',x:-123,y:.69,z:451},
+    sailor:{name:'船伕 · 阿溟',x:-121.7,y:.69,z:448.35},
     village:placeAt('蘆灣船行 · 沈蘆',-143,487),
+    pier:placeAt('蘆灣 · 靠岸棧橋',-164,466),
     gorge:placeAt('斷潮峽 · 石閣師父',-218,524),
     lift:placeAt('蘆灣 · 吊橋索輪',-159,498),
     gate:placeAt('十二塢 · 潮閘',-302,541),
@@ -9216,10 +9248,6 @@ function start(gl) {
     dye:['本色','靛青','赭紅'],mantle:['隨衣','短披','長披']
   };
   const tideWaves = {
-    boat:[
-      ['tide-deck-hook','斷纜手','raider',-127,449,95],
-      ['tide-deck-oar','踏浪槍手','spearman',-130,451,100]
-    ],
     ambush:[
       ['tide-ridge-chief','封峽刀客','guard',-220,515,172],
       ['tide-ridge-bow','崖哨弓手','archer',-227,518,108],
@@ -9244,7 +9272,7 @@ function start(gl) {
 
   function freshTide() {
     return {stage:'offer',route:'',outcome:'',sailor:100,caches:[],evidence:[],signals:0,outfits:[],outfit:'',
-      looks:{face:0,skin:0,hair:0,brow:0,dye:0,mantle:0}};
+      boatCheckpoint:'departure',waterJobs:{},waterTracking:'',looks:{face:0,skin:0,hair:0,brow:0,dye:0,mantle:0}};
   }
 
   function restoreTide(raw) {
@@ -9252,12 +9280,18 @@ function start(gl) {
     if (!raw || !tideStages.includes(raw.stage)) return state;
     if (!['offer','quay'].includes(raw.stage) && !tideRoutes.includes(raw.route)) return state;
     state.stage=raw.stage;
+    state.boatCheckpoint=raw.boatCheckpoint==='intercept'?'intercept':'departure';
     state.route=tideRoutes.includes(raw.route)?raw.route:'';
     state.outcome=state.stage==='done'&&raw.outcome==='guild'?'guild':state.stage==='done'?'village':'';
     state.sailor=state.stage==='boat'?100:Number.isFinite(raw.sailor)?clamp(raw.sailor,0,100):100;
     state.caches=Array.isArray(raw.caches)?[...new Set(raw.caches.filter(i=>[0,1,2].includes(i)))]:[];
     state.evidence=Array.isArray(raw.evidence)?[...new Set(raw.evidence.filter(i=>[0,1,2].includes(i)))]:[];
     state.signals=Number.isInteger(raw.signals)?clamp(raw.signals,0,state.stage==='signals'?2:3):0;
+    for(const [key,job] of Object.entries(waterJobs)) {
+      const step=raw.waterJobs?.[key];
+      if(Number.isInteger(step)&&step>0&&step<=job.stops.length+1&&(key!=='guild'&&key!=='village'||key===state.outcome)) state.waterJobs[key]=step;
+    }
+    if(state.stage==='done'&&state.waterJobs[raw.waterTracking]<=waterJobs[raw.waterTracking]?.stops.length) state.waterTracking=raw.waterTracking;
     state.outfits=Array.isArray(raw.outfits)?[...new Set(raw.outfits.filter(key=>Object.hasOwn(tideOutfits,key)))]:[];
     state.outfit=state.outfits.includes(raw.outfit)?raw.outfit:'';
     for(const [key,entries] of Object.entries(tideLookOptions)) {
@@ -9271,20 +9305,269 @@ function start(gl) {
   }
 
   function tideCheckpoint() {
-    return ({boat:tide.boat,ambush:tide.gorge,fight:tide.gate})[adventure.tide.stage]??null;
+    const stage=adventure.tide.stage;
+    if(stage==='boat') return tidePassenger();
+    return ({ambush:tide.gorge,fight:tide.gate})[stage]??null;
   }
+
+  let tideVoyage=null;
+  const waterJobs={
+    guild:{name:'鏢局首航',description:'新鏢船已掛赤旗。帶首航貨單去潮閘核印，再返西水門交畀梁青。',
+      stops:[{point:tide.gate,task:'潮閘 · 核對鏢旗同貨單'},{point:tide.office,task:'滄江船行 · 交首航貨單'}],silver:76},
+    village:{name:'漁戶夜渡',description:'入夜後，請到舊纜樁同東燈替漁戶試頭班夜渡，再返沈蘆處交代。',
+      stops:[{point:tide.evidence[0],task:'北岸 · 入夜校正纜樁燈',night:true},
+        {point:tide.signal[1],task:'水寨 · 入夜對正渡船頭燈',night:true},{point:tide.village,task:'蘆灣 · 交夜渡記錄'}],silver:76},
+    dye:{name:'染坊失色',description:'貨商話兩匹水浸布都係本地貨。去染棚認貨樣，再返沈蘆處交代。',
+      stops:[{point:tide.leads.infiltrate,task:'染坊 · 辨認靛青貨號',dye:true},{point:tide.village,task:'蘆灣 · 交染樣'}],silver:38},
+    ridge:{name:'棧道試燈',description:'由斷潮峽靈碑起步，踏雲走過三盞石燈。驗過再到石閣報到。',
+      stops:[{point:jumpRoutes.find(route=>route.id==='gorge-cloud'),task:'斷潮峽 · 完成斷潮趕燈',trail:true},
+        {point:tide.gorge,task:'石閣 · 交棧道記錄'}],silver:48},
+    gate:{name:'巡查舊閘',description:'潮閘重開後仲有兩個卡位。巡過西邊索輪同內寨長閂，再向潮閘當值人報到。',
+      stops:[{point:tide.signal[0],task:'西燈 · 查看索輪'},{point:tide.prisoner,task:'內寨 · 查看長閂'},
+        {point:tide.gate,task:'潮閘 · 回報兩處閘位'}],silver:52}
+  };
+
+  function waterJobStop() {
+    const state=adventure.tide;
+    const key=state.waterTracking, job=waterJobs[key];
+    return job?.stops[(state.waterJobs[key]??0)-1];
+  }
+
+  function syncWaterTrail() {
+    const stop=waterJobStop();
+    if(stop?.trail&&adventure.exploration.trails.includes('gorge-cloud')) advanceWaterJob('ridge',1);
+  }
+
+  function advanceWaterJob(key,step) {
+    const state=adventure.tide;
+    if(state.waterTracking!==key||state.waterJobs[key]!==step) return;
+    state.waterJobs[key]=step+1;
+    const job=waterJobs[key];
+    if(step===job.stops.length) {
+      state.waterTracking='';
+      if(district().tracking==='tide') district().tracking='main';
+      townState.silver+=job.silver;
+      earnXp(30);
+      announce(job.name+'完成 · '+job.silver+' 銀');
+    } else {
+      announce(job.stops[step].task);
+    }
+    saveAdventure();
+  }
+
+  function waterJobPrompt() {
+    const stop=waterJobStop();
+    if(!stop||stop.trail||!reachable(stop.point,2.8)||inBattle()) return null;
+    const state=adventure.tide;
+    const key=state.waterTracking,step=state.waterJobs[key];
+    return [stop.task,()=>{
+      if(stop.night&&!targetNight) {
+        announce('入夜之後先睇到渡船燈號');
+        return;
+      }
+      if(stop.dye) {
+        openTideDialogue('shen','辨布','斷箱上嘅貨號係靛青，布邊仲有一道白線。揀啱先帶返去。',[
+          ['帶走靛青白邊布',()=>advanceWaterJob(key,step)],
+          ['帶走朱紅雙紋布',()=>announce('貨號唔符 · 再對斷箱記號')]
+        ]);
+      } else {
+        advanceWaterJob(key,step);
+      }
+    }];
+  }
+
+  function openWaterJobs() {
+    const state=adventure.tide;
+    const keys=[state.outcome,'dye','ridge','gate'];
+    const options=keys.map(key=>{
+      const job=waterJobs[key],step=state.waterJobs[key]??0;
+      const done=step>job.stops.length;
+      return [job.name+(done?' · 已交差':step?' · 繼續':''),
+        ()=>openTideDialogue('shen',job.name,job.description,[
+          [step?'繼續委託':'接下委託',()=>{
+            if((state.waterJobs[key]??0)>job.stops.length) return;
+            state.waterJobs[key] ||= 1;
+            state.waterTracking=key;
+            district().tracking='tide';
+            syncWaterTrail();
+            announce(waterJobStop()?.task??job.name+' · 更新進度');
+            saveAdventure();
+          }]
+        ]),done];
+    });
+    openTideDialogue('shen','水路委託','通航之後，蘆灣船行掛出首批委託。',options);
+  }
+
+  const tideDrills={
+    slash:['橫斬 · 練精準格擋同劍反斬','raider'],
+    thrust:['突刺 · 練側閃同槍截擊','spearman'],
+    nova:['震地 · 練單刀收勢同撤步','guard']
+  };
+
+  function openTideDrills() {
+    openJob('紅楓陪練','揀一種起手，教頭會重複用嗰招。走出石坪可以隨時停。',Object.entries(tideDrills).map(([key,[label]])=>[
+      label,()=>{
+        tideSparring=key;
+        restoreTideEnemies();
+        announce(label);
+      }
+    ]));
+  }
+
+  const tideSpeakers={
+    sailor:['阿溟','#315c66','#28404b','wide'],
+    shen:['沈蘆','#4b6556','#544070','level'],
+    chief:['段潮生','#75413c','#293246','stern']
+  };
+
+  function openTideDialogue(key,title,copy,options=[]) {
+    openJob(tideSpeakers[key][0]+' · '+title,copy,options);
+    const portrait=byId('jobPortrait');
+    const [,background,robe,expression]=tideSpeakers[key];
+    portrait.style.setProperty('--portrait-bg',background);
+    portrait.style.setProperty('--portrait-robe',robe);
+    portrait.setAttribute('data-expression',expression);
+    portrait.classList.add('portrait-tide');
+    portrait.hidden=false;
+  }
+
+
+  const tideDock={x:-129,z:450};
+  const interception=.28;
+  const tideHull=[
+    [0,.15,0,18.5,.54,8.3,true],
+    ...Array.from({length:4},(_,i)=>[-4.3-i*.55,.69+i*.23,0,.56,.23,3,true]),
+    [-7.3,1.38,0,3.35,.23,6.4,true],
+    [-4.9,.65,2.65,.22,2.50,.22,false],
+    ...[-4.2,4.2].flatMap(z=>[[-5.8,.69,z,6.60,.55,.22,false],[5.8,.69,z,6.60,.55,.22,false]])
+  ];
+  const skiffHull=[[0,.14,0,10,.55,3.4,true],...[-1.68,1.68].map(z=>[0,.69,z,10,.38,.12,false])];
+
+  function voyagePose(progress) {
+    return {x:tideDock.x-44*progress,z:tideDock.z+14*progress-2.8*Math.sin(Math.PI*progress)};
+  }
+
+  function localTidePoint(hull,dx,dz,y=.69) {
+    return { x:hull.x+dx,y,z:hull.z+dz };
+  }
+
+  function syncTideHulls() {
+    const pose=tideVoyage?voyagePose(tideVoyage.progress):tideDock;
+    const skiff=tideVoyage?.phase==='intercept'?{x:pose.x-1.3,z:pose.z-7.3}:null;
+    if(tideVoyage) { tideVoyage.ferry=pose; tideVoyage.skiff=skiff; }
+    voyageColliders=[];
+    for(const [hull,shapes] of [[pose,tideHull],[skiff,skiffHull]]) {
+      if(!hull) continue;
+      for(const [x,y,z,w,h,d,floor] of shapes) {
+        voyageColliders.push({x:hull.x+x,z:hull.z+z,rx:w/2,rz:d/2,bottom:y,top:y+h,s:0,k:1,floor,kind:'box'});
+      }
+    }
+  }
+
+  function onTideHull(actor,hull,hx,hz) {
+    return hull&&actor.y>=.48&&Math.abs(actor.x-hull.x)<=hx&&Math.abs(actor.z-hull.z)<=hz;
+  }
+
+  function tidePassenger() {
+    return localTidePoint(tideVoyage?.ferry??tideDock,6,1);
+  }
+
+  function tideSailorPoint() {
+    return localTidePoint(tideVoyage?.ferry??tideDock,7.3,-1.65);
+  }
+
+  function spawnTideBoarders() {
+    const {ferry,skiff}=tideVoyage;
+    const specs=[
+      ['tide-deck-hook','斷纜手','raider',localTidePoint(ferry,-2.4,1.4),95],
+      ['tide-deck-oar','踏浪槍手','spearman',localTidePoint(ferry,-1.9,-2.7),100],
+      ['tide-skiff-bow','鄰船弓手','archer',localTidePoint(skiff,-1.5,.12),82]
+    ];
+    for(const [id,name,style,point,hp] of specs) {
+      enemies.push(makeEncounterEnemy({id,name,style,point,hp,cargo:id==='tide-deck-hook',skiff:id==='tide-skiff-bow',
+        ...(id==='tide-skiff-bow'?{aggro:24,range:19}: {})},'tide'));
+    }
+  }
+
+  function resetTideVoyage(active) {
+    const intercept=active&&adventure.tide.boatCheckpoint==='intercept';
+    tideVoyage=active?{phase:intercept?'intercept':'departure',progress:intercept?interception:0,severed:false}:null;
+    syncTideHulls();
+    if(intercept) spawnTideBoarders();
+  }
+
+  function stepTideVoyage(dt) {
+    if(!tideVoyage||gameOver||trial||adventure.vault.inside) return;
+    const run=tideVoyage;
+    const {ferry,skiff}=run;
+    const next=({departure:Math.min(interception,run.progress+dt*.075),
+      intercept:Math.min(.58,run.progress+dt*.014),landing:Math.min(1,run.progress+dt*.125)})[run.phase];
+    const pose=voyagePose(next),dx=pose.x-ferry.x,dz=pose.z-ferry.z;
+    const aboard=actor=>onTideHull(actor,ferry,9.65,4.55)||onTideHull(actor,skiff,5.45,2.0);
+    if(aboard(player)) {
+      player.x+=dx; player.z+=dz;
+      camera.tx+=dx; camera.tz+=dz;
+    }
+    for(const e of enemies) {
+      if(e.kind!=='tide'||!e.alive) continue;
+      if(aboard(e)) { e.x+=dx; e.z+=dz; }
+      e.homeX+=dx; e.homeZ+=dz;
+    }
+    if(next!==run.progress) {
+      run.progress=next;
+      syncTideHulls();
+      if(worldTime>=(run.wakeAfter??0)) {
+        run.wakeAfter=worldTime+.4;
+        spawnRing(pose.x+8.9,waterLevel+.05,pose.z,.38,3.1,rgb('a7d9d2'),.67,.24,false);
+      }
+    }
+    if(run.phase==='departure'&&next>=interception) {
+      run.phase='intercept';
+      adventure.tide.boatCheckpoint='intercept';
+      syncTideHulls();
+      spawnTideBoarders();
+      announce('峽口遇襲 · 守船伕，或由開口跳去鄰船解纜');
+      saveAdventure();
+    } else if(run.phase==='landing'&&next>=1) {
+      completeTideLead(tide.pier);
+    }
+  }
+
+  function cutTideSkiff() {
+    const run=tideVoyage;
+    if(run?.phase!=='intercept'||run.severed||!onTideHull(player,run.skiff,5,1.65)) return;
+    const bow=enemies.find(e=>e.skiff&&e.kind==='tide');
+    if(bow) { bow.alive=false; bow.hp=0; }
+    // Keep the deck alongside until the hero jumps back.
+    run.severed=true;
+    announce('鄰船冇法再追 · 跳返渡船守住阿溟');
+  }
+
+  function retryTideVoyage(message) {
+    adventure.tide.sailor=100;
+    adventure.tide.boatCheckpoint='intercept';
+    restoreTideEnemies();
+    moveEncounter(tidePassenger(),Math.PI/2);
+    player.hp=player.maxHp;
+    player.invuln=1.6;
+    announce(message);
+    saveAdventure();
+  }
+
+  syncTideHulls();
 
   function restoreTideEnemies() {
     enemies=enemies.filter(e=>e.kind!=='tide');
+    resetTideVoyage(adventure.tide.stage==='boat');
     const wave=tideWaves[tideSparring?'practice':adventure.tide.stage]??[];
     for (const [id,name,style,x,z,hp] of wave) {
       if(id==='tide-gate-archer'&&adventure.tide.route==='infiltrate') continue;
       if(id==='tide-gate-guard'&&adventure.tide.route==='trade') continue;
       const boss=id==='tide-master';
       const point=safeSpawn(x,z,boss?bossCapsule:regularBody);
-      enemies.push(makeEncounterEnemy({id,name,style,point,hp,boss,masterKey:boss?'tideMaster':undefined,attackPattern:1,
-        ...(boss?{atk:28,aggro:25,poise:150}:{}), ...(id==='tide-spar'?{atk:10,poise:120}:{}),
-        ...(id==='tide-deck-hook'?{cargo:true}:{}),
+      enemies.push(makeEncounterEnemy({id,name,style:id==='tide-spar'?tideDrills[tideSparring][1]:style,
+        point,hp,boss,masterKey:boss?'tideMaster':undefined,attackPattern:1,
+        ...(boss?{atk:28,aggro:25,poise:150}:{}), ...(id==='tide-spar'?{atk:10,poise:120,tideDrill:tideSparring}:{}),
         ...(id==='tide-gate-archer'?{atk:17}:{} )},'tide'));
     }
     tideThreat=0;
@@ -9295,8 +9578,8 @@ function start(gl) {
     if(stage==='quay') district().tracking='tide';
     if(stage==='boat') setTideStorm();
     if(stage==='done'&&district().tracking==='tide') district().tracking='main';
-    if(destination) moveEncounter(destination);
     restoreTideEnemies();
+    if(destination) moveEncounter(stage==='boat'?tidePassenger():destination,stage==='boat'?Math.PI/2:0);
     if(message) announce(message);
     updateHud();
     saveAdventure();
@@ -9312,15 +9595,16 @@ function start(gl) {
   function tideProtectSailor(enemy,dt) {
     if (adventure.tide.stage!=='boat'||!enemy.cargo||near(enemy,4.2)||enemy.stunTimer>0
         ||enemy.state==='windup'||enemy.state==='strike') return false;
-    if (Math.hypot(enemy.x-tide.sailor.x,enemy.z-tide.sailor.z)>1.55) {
-      walkNpcTo(enemy,tide.sailor,enemy.speed*.78,dt);
+    const sailor=tideSailorPoint();
+    if (Math.hypot(enemy.x-sailor.x,enemy.z-sailor.z)>1.55) {
+      walkNpcTo(enemy,sailor,enemy.speed*.78,dt);
       return true;
     }
     tideThreat+=dt;
     if(tideThreat>=1.1) {
       tideThreat=0;
       adventure.tide.sailor=Math.max(0,adventure.tide.sailor-16);
-      spawnFlare(tide.sailor.x,tide.sailor.y+1.3,tide.sailor.z,rgb('dc7849'),1,.20);
+      spawnFlare(sailor.x,sailor.y+1.3,sailor.z,rgb('dc7849'),1,.20);
       sfx.hit(true);
       combatNote('船伕受襲 · 走近截停斷纜手 · '+adventure.tide.sailor+'%');
     }
@@ -9330,6 +9614,7 @@ function start(gl) {
   function stepTide(dt) {
     if(trial||adventure.vault.inside||gameOver) return;
     const stage=adventure.tide.stage;
+    if(stage==='done') syncWaterTrail();
     if(tideSparring) {
       const won=!enemies.some(e=>e.id==='tide-spar'&&e.alive);
       if(!near(tide.training,21)||won) {
@@ -9344,9 +9629,20 @@ function start(gl) {
       }
       return;
     }
-    if(stage==='boat'&&(adventure.tide.sailor<=0||!near(tide.boat,32))) {
-      adventure.tide.sailor=100;
-      setTideStage('quay','渡船返回西水門 · 可重選入灣方法',tide.quay);
+    if(stage==='boat') {
+      if(adventure.tide.sailor<=0||player.y<waterLevel+.08) {
+        retryTideVoyage('護船失敗 · 由峽口遇襲前重試');
+        return;
+      }
+      for(const enemy of enemies) if(enemy.kind==='tide'&&enemy.alive&&enemy.y<waterLevel+.03) {
+        enemy.alive=false; enemy.hp=0;
+      }
+      if(tideVoyage.phase==='intercept'&&onTideHull(player,tideVoyage.ferry,9.2,4.12)
+          &&!enemies.some(e=>e.kind==='tide'&&e.alive)) {
+        tideVoyage.phase='landing';
+        syncTideHulls();
+        announce('追船已退 · 渡船駛往蘆灣靠岸');
+      }
       return;
     }
     if(stage==='fight'&&!near(tide.gate,57)) {
@@ -9357,10 +9653,8 @@ function start(gl) {
       setTideStage('gorge','已撤出崖哨範圍 · 可返石閣再戰');
       return;
     }
-    if(!['boat','ambush','fight'].includes(stage)||enemies.some(e=>e.kind==='tide'&&e.alive)) return;
-    if(stage==='boat') {
-      completeTideLead(tide.village);
-    } else if(stage==='ambush') {
+    if(!['ambush','fight'].includes(stage)||enemies.some(e=>e.kind==='tide'&&e.alive)) return;
+    if(stage==='ambush') {
       grantGear('tideCrossspear');
       earnXp(65);
       setTideStage('signals','取得引航次序 · 青竹、白浪、朱印');
@@ -9374,7 +9668,8 @@ function start(gl) {
     if(route==='escort') {
       if(!targetNight) toggleNight();
       adventure.tide.sailor=100;
-      setTideStage('boat','護住阿溟 · 近身截住斷纜手',tide.boat);
+      adventure.tide.boatCheckpoint='departure';
+      setTideStage('boat','蘆灣渡船 · 已離西水門',tide.boat);
     } else {
       if(route==='infiltrate'&&!targetNight) toggleNight();
       setTideStage('lead',route==='trade'?'去見沈蘆信任嘅旗商':'沿染坊背面上棚，尋夜船記號');
@@ -9423,6 +9718,8 @@ function start(gl) {
     if(!tideReady()||trial||adventure.vault.inside) return null;
     const state=adventure.tide;
     const {stage,route}=state;
+    const followUp=stage==='done'&&waterJobPrompt();
+    if(followUp) return followUp;
     if(stage==='offer'&&reachable(tide.office,3.3)) return ['滄江船行 · 失鏢告示',()=>openJob('潮生十二塢','南來三艘藥鏢入咗霧，只有一面斷旗漂返西水門。城內舊案揭開一條水路，請你查清楚邊個收咗貨。',[
       ['接下失鏢案',()=>{
         state.outfits.push('traveler');
@@ -9431,9 +9728,11 @@ function start(gl) {
       }]
     ])];
     if(stage!=='offer'&&reachable(tide.office,3.3)) return ['滄江船行 · 鏡台',openTideMirror];
-    if(stage==='boat'&&reachable(tide.sailor,2.4)&&!inBattle()) return ['阿溟 · 停船回岸',()=>
+    if(stage==='boat'&&tideVoyage?.skiff&&!tideVoyage.severed
+        &&reachable(localTidePoint(tideVoyage.skiff,3.1,0),1.7)) return ['鄰船 · 解開鈎索',cutTideSkiff];
+    if(stage==='boat'&&reachable(tideSailorPoint(),2.4)&&!inBattle()) return ['阿溟 · 停船回岸',()=>
       setTideStage('quay','已返西水門 · 可重選入灣方法',tide.quay)];
-    if(stage==='quay'&&reachable(tide.quay,3.6)) return ['西水門 · 問入灣方法',()=>openJob('三條入灣路','旗商識得舊案線人。阿溟要人護船。夜染坊後棚藏住船次暗號。',[
+    if(stage==='quay'&&reachable(tide.quay,3.6)) return ['西水門 · 問入灣方法',()=>openTideDialogue('sailor','三條入灣路','旗商識得舊案線人。阿溟要人護船。夜染坊後棚藏住船次暗號。',[
       ['憑舊案引見旗商',()=>chooseTideRoute('trade'),adventure.verdict!=='protected'],
       ['落船護船',()=>chooseTideRoute('escort')],
       ['沿河夜探染坊',()=>chooseTideRoute('infiltrate')]
@@ -9447,7 +9746,7 @@ function start(gl) {
         completeTideLead();
       }
     ];
-    if(stage==='village'&&reachable(tide.village,3)) return ['蘆灣船行 · 沈蘆',()=>openJob('失鏢入峽',
+    if(stage==='village'&&reachable(tide.village,3)) return ['蘆灣船行 · 沈蘆',()=>openTideDialogue('shen','失鏢入峽',
       '旗係真、入寨時辰係假。船家畀人換咗更貼。先沿北岸纜樁、染坊同上峽路棚查清楚，先知道石閣手上嘅貨冊信唔信得過。',[
         ['追查三處線索',()=>setTideStage('evidence','查北岸斷纜、染布同更夫口供')]
       ])];
@@ -9490,7 +9789,7 @@ function start(gl) {
         saveAdventure();
       }];
     }
-    if(stage==='gate'&&reachable(tide.gate,3.3)) return ['十二塢 · 入寨救人',()=>openJob('潮閘前','三盞燈齊亮先至開潮閘。'+({
+    if(stage==='gate'&&reachable(tide.gate,3.3)) return ['十二塢 · 入寨救人',()=>openTideDialogue('chief','潮閘前','三盞燈齊亮先至開潮閘。'+({
       trade:'旗商已勸走守閘人，你可以由內側入。',
       escort:'船伕會守住撤離水路，守閘人同弓手要你自己應付。',
       infiltrate:'染坊後棚暗號調走咗燈塔弓手，你可以由側道入。'
@@ -9508,9 +9807,10 @@ function start(gl) {
       state.outcome==='guild'?'鏢局設咗新旗，護運船會由呢度返古渡。':'漁戶換返自己嘅燈，夜渡開始接人。',[
       ['搭船返蘆灣',()=>moveByRoute(tide.village,'潮閘渡線 · 蘆灣')]
     ])];
-    if(stage==='done'&&reachable(tide.village,3)) return ['沈蘆 · 重開嘅航線',()=>openJob('蘆灣船行',
+    if(stage==='done'&&reachable(tide.village,3)) return ['沈蘆 · 重開嘅航線',()=>openTideDialogue('shen','重開嘅航線',
       state.outcome==='guild'?'新鏢行已掛牌，下一班護船往水寨。':'漁戶已返嚟排夜更，今晚第一班夜渡就開。',[
       ['搭船去潮閘',()=>moveByRoute(tide.gate,'蘆灣渡線 · 潮閘')],
+      ['查看水路委託',openWaterJobs],
       ['打開鏡台',openTideMirror]
     ])];
     if(['signals','gate','rescue','verdict','done'].includes(stage)&&!inBattle()) {
@@ -9518,7 +9818,7 @@ function start(gl) {
       if(reachable(tide.lift,2.7)) return ['蘆灣 · 過吊橋去石閣',()=>moveByRoute(tide.gorge,'吊橋捷徑 · 斷潮峽')];
     }
     if(stage!=='offer'&&!tideCheckpoint()&&!inBattle()&&reachable(tide.training,2.1)) return [
-      '紅楓 · 十二塢陪練',()=>{tideSparring=true;restoreTideEnemies();announce('試招 · 可反覆約戰，走出石坪結束');}
+      '紅楓 · 十二塢陪練',openTideDrills
     ];
     if(stage==='offer'||inBattle()) return null;
     if(reachable(tide.sailor,2.4)) return ['阿溟 · 搭船返古渡',()=>moveByRoute(tide.village,'蘆灣渡船 · 古渡')];
@@ -9535,10 +9835,13 @@ function start(gl) {
   function tideObjective() {
     if(!tideReady()) return null;
     const {stage,route,sailor,evidence,signals}=adventure.tide;
+    const assignment=stage==='done'&&waterJobStop();
+    if(assignment) return {...assignment.point,task:assignment.task};
     const objectives={
       quay:[tide.quay,'往滄瀾西水門，揀入灣方法'],
       lead:[tide.leads[route],'查失鏢記號'],
-      boat:[tide.boat,'護住船伕 · 氣血 '+sailor+'%'],
+      boat:[{...tideSailorPoint(),name:'蘆灣渡船 · 護住船伕'},
+        ({departure:'渡船離岸',intercept:'截住登船敵人',landing:'返蘆灣靠岸'})[tideVoyage?.phase??'departure']+' · 阿溟 '+sailor+'%'],
       village:[tide.village,'向蘆灣船行交代'],
       evidence:evidence.length===3?[tide.village,'返蘆灣船行對讀證詞']:[tide.evidence.find((_,i)=>!evidence.includes(i)),'查三處線索 · '+evidence.length+'／3'],
       gorge:[tide.gorge,'循棧道上斷潮峽'],
@@ -9557,7 +9860,12 @@ function start(gl) {
     clearControls();
     byId('jobTitle').textContent = title;
     byId('jobCopy').textContent = copy;
-    byId('jobPortrait').hidden=true;
+    const portrait=byId('jobPortrait');
+    portrait.hidden=true;
+    portrait.setAttribute('data-expression','');
+    portrait.classList.remove('portrait-tide');
+    portrait.style.setProperty('--portrait-bg','');
+    portrait.style.setProperty('--portrait-robe','');
     byId('jobChoices').replaceChildren(...options.map(([label, action, disabled]) => makeChoice(label, () => {
       jobDialog.close();
       action();
@@ -10124,10 +10432,11 @@ function start(gl) {
 
   function readStick(point) {
     const rect = stick.getBoundingClientRect();
-    const x = (point.clientX - rect.left - rect.width * .5) / 36, y = (point.clientY - rect.top - rect.height * .5) / 36;
-    const length = Math.max(1, Math.hypot(x, y));
-    controls.dx = x / length; controls.dy = y / length;
-    thumb.style.transform = 'translate(' + controls.dx * 34 + 'px,' + controls.dy * 34 + 'px)';
+    const radius=Math.min(rect.width,rect.height)*.38||36;
+    const x=(point.clientX-rect.left-rect.width*.5)/radius,y=(point.clientY-rect.top-rect.height*.5)/radius;
+    const length=Math.hypot(x,y),amount=clamp((length-.09)/.91,0,1)/(length||1);
+    controls.dx=x*amount; controls.dy=y*amount;
+    thumb.style.transform='translate('+controls.dx*radius+'px,'+controls.dy*radius+'px)';
   }
 
   function releaseStick() {
@@ -10526,12 +10835,14 @@ function start(gl) {
           if (dist<=e.range && e.attackCd<=0 && attackSlots<difficulty.attacks && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
             e.state = 'windup';
             attackSlots++;
-            e.telegraphType=bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
+            e.telegraphType=e.tideDrill??bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
             e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind*(e.bossStage===2?.84:1)*(adventure.cycle?.88:1);
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
             e.vx *= 0.2; e.vz *= 0.2;
+          } else if(e.skiff) {
+            e.vx=e.vz=0;
           } else if (dist > e.range * 1.17) {
             const nx = dx / (dist || 1), nz = dz / (dist || 1);
             const speed = e.speed * (e.frost > 0 ? .62 : 1);
@@ -11237,9 +11548,20 @@ function start(gl) {
       if(near(tide.gate,80)) for(const point of tide.signal.slice(0,adventure.tide.signals)) {
         draw(tideArt.beacon,4,model(point.x,point.y+1.46,point.z-.55));
       }
-      if(near(tide.boat,125)) draw(tideArt.boat,0,model(-129,0,456));
-      const flag=tideFlags[adventure.tide.outcome];
-      if(flag) for(const point of [tide.gate,tide.village]) draw(flag,0,model(point.x-3.3,point.y,point.z-2.8));
+      const ferry=tideVoyage?.ferry??tideDock;
+      if(near(ferry,125)) draw(tideArt.boat,0,model(ferry.x,0,ferry.z,Math.PI/2));
+      const skiff=tideVoyage?.skiff;
+      if(skiff&&near(skiff,105)) draw(tideArt.skiff,0,model(skiff.x,0,skiff.z,Math.PI/2));
+      const outcome=adventure.tide.outcome,flag=tideFlags[outcome];
+      if(flag) {
+        for(const point of [tide.gate,tide.village]) draw(flag,0,model(point.x-3.3,point.y,point.z-2.8));
+        if(near(tide.village,105)) {
+          const x=-150-Math.sin(worldTime*.17)*3.6,z=471+Math.sin(worldTime*.17)*1.2;
+          draw(tideArt.skiff,0,model(x,0,z,Math.PI/2));
+          draw(flag,0,model(x-1.8,.69,z,0,0,0,.59));
+          if(outcome==='village'&&night>.24) draw(tideArt.beacon,4,model(x+2.8,1.08,z));
+        }
+      }
       if(!mirrored) draw(tideArt.water,1);
     }
     draw(buffers.leaves,12,identity,1,mirrored?130:low?104:180);
@@ -11548,6 +11870,7 @@ function start(gl) {
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 1.4);
 
     if (!atlas.open && !tpDialog.open && !townDialog.open && !guideDialog.open && !jobDialog.open && !trialDialog.open && !gameOver) {
+      stepTideVoyage(dt);
       stepPlayer(dt);
       stepEnemies(dt);
       stepCombat(dt);
@@ -11676,9 +11999,16 @@ function start(gl) {
       draw(buffers.foeBody,10,captive);
       draw(buffers.foeHat,10,captive);
     }
-    if(adventure.tide.stage==='boat'&&!trial&&!adventure.vault.inside&&near(tide.sailor,30)) {
-      draw(buffers.foeBody,10,model(tide.sailor.x,tide.sailor.y,tide.sailor.z,Math.PI));
-      draw(buffers.foeHat,10,model(tide.sailor.x,tide.sailor.y,tide.sailor.z,Math.PI));
+    const sailor=tideSailorPoint();
+    if(tideVoyage&&!trial&&!adventure.vault.inside&&near(sailor,30)) {
+      const actor=model(sailor.x,sailor.y,sailor.z,Math.PI/2,Math.sin(worldTime*3)*.065);
+      draw(buffers.foeBody,10,actor);
+      draw(buffers.face,23,actor);
+      draw(buffers.foeHat,10,actor);
+      const stroke=.12*Math.sin(worldTime*4.5);
+      for(const side of [-1,1]) {
+        draw(buffers.foeArm,10,multiply(actor,model(side*.23,1.60,.02,0,-.65+stroke*side,-.13*side)));
+      }
     }
     drawAdventureProps();
     if (!trial&&adventure.tutorial.step===2&&near(introTarget,37)) draw(trainingMesh,10,model(introTarget.x,introTarget.y,introTarget.z));
@@ -11705,7 +12035,10 @@ function start(gl) {
       const facing = speed > .08 ? Math.atan2(-n.vx, -n.vz) : n.facing;
       const bodyM = model(n.x, n.y + Math.abs(stride) * .025, n.z, facing, 0, 0, look.heightScale * (n === contacts.apprentice ? .82 : 1));
       draw(look.costume,10,bodyM);
-      draw(look.head,13,bodyM);
+      const speaking=n.name==='船行 · 沈蘆'&&near(n,6);
+      const faceTurn=speaking?clamp(Math.atan2(Math.sin(Math.atan2(n.x-player.x,n.z-player.z)-facing),
+        Math.cos(Math.atan2(n.x-player.x,n.z-player.z)-facing)),-.43,.43):0;
+      draw(look.head,13,faceTurn?multiply(bodyM,model(0,0,0,faceTurn,.035*Math.sin(worldTime*3))):bodyM);
       for (const a of [-1, 1]) {
         draw(buffers.leg, 10, multiply(bodyM, model(a * .11, .75, 0, 0, stride * 0.35 * a, -a * .05)));
         draw(look.arm, 10, multiply(bodyM, model(a * .22 * look.build, 1.60, .01, 0, -stride * 0.3 * a, -a * .14)));
