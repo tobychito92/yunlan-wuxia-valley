@@ -3806,7 +3806,9 @@ function start(gl) {
   // Sculpted Hero + Enemy Meshes
   const heroBody = new MeshData(true), cape = new MeshData(), sleeve = new MeshData(true), leg = new MeshData(), sword = new MeshData(true);
   const heroFace = new MeshData(true), eyes = new MeshData(true), heroHair = new MeshData(true), armSkin = new MeshData(), metalwork = new MeshData();
-  const clothDark = rgb('233d3d'), clothBlue = rgb('395d5a'), clothPale = rgb('b2a68a');
+  const clothDark = rgb('262e46'), clothBlue = rgb('394977'), clothPale = rgb('bdb49c');
+  const silkBlue = rgb('597099'), paleThread = rgb('b4bfcb');
+  const heroJade = new MeshData(), heroJadeMount = new MeshData();
   const antique = rgb('997648'), goldThread = rgb('ad956a'), leather = rgb('413328'), boot = rgb('302c27');
   const skinBase = rgb('c69676'), skinWarm = rgb('a56955'), hairBase = rgb('282729');
   const scarf = rgb('9f493d'), scarfEdge = rgb('9c7957');
@@ -3886,8 +3888,16 @@ function start(gl) {
       const wide = (u - .5) * w;
       return [p[0] - ds[1] * wide, p[1] + ds[0] * wide, p[2] - .008 - .008 * Math.sin(u * Math.PI)];
     };
-    smoothSurface(heroBody, 34, 9, point, (p, v, u) => scale(u < .18 ? goldThread : clothPale, .83 + .19 * Math.sin(u * 2.36)), false);
-    cord(heroBody, Array.from({ length: 21 }, (_, i) => point(i / 20, .14).map((v, j) => j === 2 ? v - .002 : v)), .0025, antique, 5);
+    smoothSurface(heroBody, 34, 9, point, (p, v, u) => {
+      const color = u < .19 || u > .83 ? silkBlue : clothPale;
+      return scale(color,.86+.15*Math.sin(u*2.36));
+    }, false);
+    const seam = (v,u) => {
+      const [x,y,z]=point(v,u);
+      return [x,y,z-.003];
+    };
+    cord(heroBody,Array.from({length:21},(_,i)=>seam(i/20,.13)),.0023,goldThread,5);
+    for(let i=1;i<20;i++) cord(heroBody,[seam(i/21,.83),seam((i+.28)/21,.94)],.0016,paleThread,5);
   }
   collar(collarR, .033); collar(collarL, .042);
   tailored(heroBody, [[1.205, .190, .144], [1.237, .186, .147], [1.281, .182, .146], [1.299, .181, .141]], leather, .006, 10, 36);
@@ -3903,6 +3913,25 @@ function start(gl) {
   cord(heroBody, [[.177, 1.235, -.067], [.191, 1.183, -.089], [.168, 1.125, -.085]], .005, goldThread, 5);
   cord(heroBody, [[.189, 1.58, .11], [.142, 1.49, .163], [-.04, 1.21, .166], [-.13, 1.18, .12]], .021, leather, 9);
   cord(heroBody, [[.172, 1.58, .12], [.129, 1.49, .181], [-.047, 1.21, .184], [-.124, 1.18, .128]], .0046, goldThread, 6);
+
+  // Faceted jade held between wire loops on the leather sash.
+  const charmY=1.226, charmX=-.091, charmZ=-.160;
+  cord(heroJadeMount,[[charmX,charmY+.016,charmZ],[charmX-.007,charmY-.028,charmZ-.014],
+    [charmX+.008,charmY-.054,charmZ-.017]],.006,rgb('ae8d59'),8);
+  const jadeLattice = [
+    [charmX+.007,charmY-.051,charmZ-.020], [charmX+.034,charmY-.081,charmZ-.021],
+    [charmX+.004,charmY-.125,charmZ-.024], [charmX-.021,charmY-.089,charmZ-.022]
+  ];
+  const jadeFront = [charmX+.006,charmY-.088,charmZ-.034];
+  const jadeBack = [charmX+.006,charmY-.088,charmZ-.014];
+  for(let i=0;i<4;i++) {
+    const next=(i+1)%4;
+    heroJade.tri(jadeLattice[i],jadeLattice[next],jadeFront,rgb(['629783','467f6d','538874','639784'][i]));
+    heroJade.tri(jadeLattice[next],jadeLattice[i],jadeBack,rgb('437667'));
+    cord(heroJadeMount,[jadeLattice[i],jadeLattice[next]],.0031,rgb('9a7853'),6);
+  }
+  cord(heroJadeMount,[[charmX+.004,charmY-.127,charmZ-.024],[charmX+.002,charmY-.148,charmZ-.026],
+    [charmX-.018,charmY-.157,charmZ-.029]],.0048,rgb('af8b51'),7);
 
   const faceProfile = [
     [1.799, .027, .042, .008], [1.824, .053, .071, .006], [1.845, .076, .089, .003],
@@ -4268,6 +4297,7 @@ function start(gl) {
     water: water.upload(), falls: falls.upload(), foam: foam.upload(), lamps: lamps.uploadTiles(24),
     body: heroBody.upload(), face: heroFace.upload(), eyes: eyes.upload(), hair: heroHair.upload(), ornament: metalwork.upload(),
     cape: cape.upload(), arm: sleeve.upload(), hand: armSkin.upload(), leg: leg.upload(),
+    heroJade: heroJade.upload(), heroJadeMount: heroJadeMount.upload(),
     sword: sword.upload(), drawnBlade: drawnBlade.upload(),
     foeBody: foeBody.upload(), foeArm: foeArm.upload(), foeHat: foeHat.upload(), foeBlade: foeBlade.upload(),
     bossBody: bossBody.upload(), bossCrown: bossCrown.upload(),
@@ -4895,7 +4925,7 @@ function start(gl) {
 
   const inspectAngles = {
     portrait:{id:'inspectPortrait',yaw:Math.PI-.34,pitch:.075,distance:1.82,height:1.58,side:0},
-    hand:{id:'inspectHand',yaw:2.12,pitch:.10,distance:2.68,height:1.20,side:.24},
+    hand:{id:'inspectHand',yaw:2.12,pitch:.10,distance:2.92,height:1.12,side:.24},
     back:{id:'inspectBack',yaw:-.30,pitch:.055,distance:2.46,height:1.18,side:0}
   };
 
@@ -12493,7 +12523,8 @@ function start(gl) {
     14:{...defaultLegacyMaterial,metallicFactor:.80,roughnessFactor:.27},
     15:{...defaultLegacyMaterial,roughnessFactor:.60},
     16:{...defaultLegacyMaterial,roughnessFactor:.23},
-    23:{...defaultLegacyMaterial,roughnessFactor:.52,skin:1}
+    23:{...defaultLegacyMaterial,roughnessFactor:.52,skin:1},
+    24:{...defaultLegacyMaterial,metallicFactor:.06,roughnessFactor:.22}
   };
   const characterTextureNames=['Base','Normal','MetalRough','Occlusion','Emissive'];
   const characterAlphaModes={OPAQUE:0,MASK:1,BLEND:2};
@@ -12538,7 +12569,7 @@ function start(gl) {
     gl.uniform1f(cu.Roughness,material.roughnessFactor);
     gl.uniform1f(cu.NormalScale,material.normalScale??1);
     gl.uniform1f(cu.OcclusionStrength,material.occlusionStrength??1);
-    gl.uniform1f(cu.Skin,material.skin??(material.metallicFactor<.1?.34:0));
+    gl.uniform1f(cu.Skin,material.skin ?? .34);
     gl.uniform1f(cu.Hit,material.hit??0);
     gl.uniform1i(cu.HasNormalMap,Number(Boolean(material.textures?.[1])));
     gl.uniform1i(cu.AlphaMode,characterAlphaModes[material.alphaMode]??0);
@@ -12928,6 +12959,13 @@ function start(gl) {
     drawCharacterPart(buffers.hair,15,body);
     if(looks.hair) drawCharacterPart(tideLooks.hair[looks.hair-1],15,body);
     drawCharacterPart(buffers.ornament, 14, body);
+    if(!styling) {
+      const charmSwing=Math.sin(worldTime*(2+player.pace*4))*(.018+player.pace*.10);
+      const charm=multiply(body,multiply(model(charmX,charmY,charmZ,0,charmSwing,charmSwing*.5),
+        model(-charmX,-charmY,-charmZ)));
+      drawCharacterPrimitive(buffers.heroJadeMount,charm,legacyCharacterMaterials[14],{legacy:true,surfaceId:7});
+      drawCharacterPrimitive(buffers.heroJade,charm,legacyCharacterMaterials[24],{legacy:true,surfaceId:6});
+    }
     drawCharacterPart(buffers.cape, 10, multiply(body, model(-.060, 1.185, .107, Math.sin(worldTime * 2.12) * .18, .09 + player.pace * .45 + jump * .20, 0, looks.mantle===1?.53:looks.mantle===2?1.20:styling?.[2]??(shortCape?.63:1))));
 
     const weaponTint=tideWeaponTints[adventure.rpg.equipped.weapon];
