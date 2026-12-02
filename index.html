@@ -782,14 +782,30 @@ function start(gl) {
     gl_Position=uViewProj*p;
   }`;
 
+  const sunShadowGLSL=`
+  float sampleSunShadow(sampler2D depthImage,vec3 p,float bias,float radius){
+    float edge=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
+    if(edge<=0.||p.z<=0.||p.z>=1.) return 1.;
+    vec2 stepUV=vec2(radius)/vec2(textureSize(depthImage,0));
+    float d=p.z-bias;
+    float light=step(d,texture(depthImage,p.xy).r)*2.;
+    light+=step(d,texture(depthImage,p.xy+vec2(stepUV.x,stepUV.y)).r);
+    light+=step(d,texture(depthImage,p.xy+vec2(stepUV.x,-stepUV.y)).r);
+    light+=step(d,texture(depthImage,p.xy+vec2(-stepUV.x,stepUV.y)).r);
+    light+=step(d,texture(depthImage,p.xy-stepUV).r);
+    return mix(1.,light/6.,smoothstep(0.,.045,edge));
+  }`;
+
   const fragmentSource = `#version 300 es
   precision highp float;
   in vec3 vPos,vNormal,vColor,vLocal;
   in vec2 vLeafUV;
   uniform vec3 uEye,uSun;
   uniform vec4 uLanterns[12];
-  uniform mat4 uLightMatrix;
-  uniform sampler2D uShadow,uReflection,uLeafAtlas,uSignAtlas,uFinish;
+  uniform mat4 uLightMatrix,uHeroShadowMatrix;
+  uniform sampler2D uShadow,uHeroShadow,uReflection,uLeafAtlas,uSignAtlas,uFinish;
+  uniform vec2 uHeroShadowCenter;
+  uniform float uHeroShadowStrength;
   uniform vec3 uRobeTint;
   uniform vec2 uViewport;
   uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy,uRain,uHdr;
@@ -811,19 +827,19 @@ function start(gl) {
     vec2 q=vec2(.82*p.x-.57*p.y,.57*p.x+.82*p.y)*2.07;
     return noise(p)*.58+noise(q)*.28+noise(q*2.13+4.)*.14;
   }
+  ${sunShadowGLSL}
   float shadow(vec3 n,float lambert){
-    if(uShadowReady<.5)return 1.;
-    vec3 p=(uLightMatrix*vec4(vPos+n*.074,1.)).xyz*.5+.5;
-    float edge=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
-    if(edge<=0. || p.z<=0.||p.z>=1.)return 1.;
-    vec2 stepUV=vec2(1.35)/vec2(textureSize(uShadow,0));
-    float d=p.z-(.00055+.00075*(1.-lambert));
-    float light=step(d,texture(uShadow,p.xy).r)*2.;
-    light+=step(d,texture(uShadow,p.xy+vec2(stepUV.x,stepUV.y)).r);
-    light+=step(d,texture(uShadow,p.xy+vec2(stepUV.x,-stepUV.y)).r);
-    light+=step(d,texture(uShadow,p.xy+vec2(-stepUV.x,stepUV.y)).r);
-    light+=step(d,texture(uShadow,p.xy-stepUV).r);
-    return mix(1.,light/6.,smoothstep(0.,.045,edge));
+    float visibility=1.;
+    if(uShadowReady>.5){
+      vec3 p=(uLightMatrix*vec4(vPos+n*.074,1.)).xyz*.5+.5;
+      visibility=sampleSunShadow(uShadow,p,.00055+.00075*(1.-lambert),1.35);
+    }
+    if(uHeroShadowStrength>0.&&distance(vPos.xz,uHeroShadowCenter)<12.){
+      vec3 p=(uHeroShadowMatrix*vec4(vPos+n*.024,1.)).xyz*.5+.5;
+      float moving=sampleSunShadow(uHeroShadow,p,.0017+.001*(1.-lambert),2.);
+      visibility*=mix(1.,moving,uHeroShadowStrength);
+    }
+    return visibility;
   }
   vec2 surfaceProjection(vec3 p,vec3 normal){
     vec3 a=abs(normal);
@@ -1161,7 +1177,7 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr LinearOutput');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr LinearOutput');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
   const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
@@ -11619,6 +11635,12 @@ function start(gl) {
     gl.uniform1i(wu.Shadow, 0); gl.uniform1i(wu.Reflection, 1); gl.uniform1i(wu.LeafAtlas, 2);
     gl.uniform1i(wu.SignAtlas,3);gl.uniform1i(wu.Finish,4);gl.uniform3fv(wu.RobeTint,[1,1,1]);
     gl.uniform1f(wu.ShadowReady,Number(Boolean(lighting.target)&&playOptions.graphics!=='low'));
+    const castHeroShadow=Boolean(heroSunShadow.target)&&!mirrored&&playOptions.graphics==='high';
+    bindTexture(13,castHeroShadow?heroSunShadow.target.texture:emptyTexture);
+    gl.uniform1i(wu.HeroShadow,13);
+    gl.uniformMatrix4fv(wu.HeroShadowMatrix,false,heroSunShadow.matrix);
+    gl.uniform2fv(wu.HeroShadowCenter,heroSunShadow.center);
+    gl.uniform1f(wu.HeroShadowStrength,castHeroShadow?.78*(1-night)*(1-rainAmount*.66):0);
     gl.uniform1f(wu.ReflectionReady, Number(mirrorReady)); gl.uniform2f(wu.Viewport, w, h);
   }
 
@@ -11675,6 +11697,9 @@ function start(gl) {
   uniform sampler2D uBase,uNormal,uMetalRough,uOcclusion,uEmissive,uLegacyFinish;
   uniform sampler2D uCoatMask,uCoatRough,uCoatNormal;
   uniform vec2 uCoat;
+  uniform sampler2D uEnvironmentShadow;
+  uniform mat4 uEnvironmentShadowMatrix;
+  uniform bool uEnvironmentShadowReady;
   uniform float uCoatNormalScale;
   uniform bool uHasCoatNormal;
   uniform int uUvSets[8];
@@ -11693,6 +11718,7 @@ function start(gl) {
     vec2 uv=uUvSets[slot]==1?vPbrUv1:vPbrUv0;
     return (uUvTransform[slot]*vec3(uv,1.)).xy;
   }
+  ${sunShadowGLSL}
   vec3 unitOr(vec3 value,vec3 fallback){
     float magnitude=dot(value,value);
     return magnitude>1e-14?value*inversesqrt(magnitude):fallback;
@@ -11809,6 +11835,10 @@ function start(gl) {
     vec3 diffuse=base*(1.-metallic)*(1.-f)/PI;
     vec3 specular=distributionGGX(nh,roughness)*smithGGX(nv,nl,roughness)*f;
     vec3 sun=mix(vec3(2.8,2.42,1.98),vec3(.68,.89,1.42),uNight)*mix(1.,.56,uRain);
+    if(uEnvironmentShadowReady){
+      vec3 light=(uEnvironmentShadowMatrix*vec4(vPbrPosition+geom*.069,1.)).xyz*.5+.5;
+      sun*=mix(.22,1.,sampleSunShadow(uEnvironmentShadow,light,.00055+.00075*(1.-nl),1.35));
+    }
     vec3 color=(diffuse+specular)*sun*nl;
 
     vec3 envF=f0+(max(vec3(1.-roughness),f0)-f0)*pow(1.-nv,5.);
@@ -11845,6 +11875,21 @@ function start(gl) {
     color+=emissive;
     color=mix(color,vec3(1.40,.34,.15),uHit*.32);
     outColor=vec4(uLinearOutput?color:pow(aces(color),vec3(1./2.2)),uAlphaMode==2?opacity:1.);
+  }`;
+
+  const characterDepthFragment=`#version 300 es
+  precision highp float;
+  in vec4 vPbrColor;
+  in vec2 vPbrUv0,vPbrUv1;
+  uniform sampler2D uBase;
+  uniform mat3 uAlphaUvTransform;
+  uniform int uAlphaMode,uAlphaUv;
+  uniform float uAlphaFactor,uAlphaCutoff;
+  void main(){
+    if(uAlphaMode!=0){
+      vec2 uv=(uAlphaUvTransform*vec3(uAlphaUv==1?vPbrUv1:vPbrUv0,1.)).xy;
+      if(texture(uBase,uv).a*vPbrColor.a*uAlphaFactor<uAlphaCutoff) discard;
+    }
   }`;
 
   function characterGLBError(message) {
@@ -12522,7 +12567,9 @@ function start(gl) {
   }
 
   const characterProgram=program(characterVertex,characterFragment);
-  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night Rain WetResponse LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night Rain WetResponse LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  let characterDepthProgram, characterDepthUniforms;
+  let characterDepthOnly=false, depthMaterial=null;
   const characterUvTransformUniform=gl.getUniformLocation(characterProgram,'uUvTransform[0]');
   const characterUvSetsUniform=gl.getUniformLocation(characterProgram,'uUvSets[0]');
   const characterIdentityUvs=Float32Array.from(Array.from({length:8},()=>[1,0,0,0,1,0,0,0,1]).flat());
@@ -12581,6 +12628,9 @@ function start(gl) {
     gl.uniform4fv(characterLightsUniform,lanternLocations.subarray(0,16));
     gl.uniform1i(cu.LinearOutput,Number(linear));
     gl.uniform1i(cu.Clip,Number(mirrored));
+    gl.uniform1i(cu.EnvironmentShadow,0);
+    gl.uniformMatrix4fv(cu.EnvironmentShadowMatrix,false,lighting.matrix);
+    gl.uniform1i(cu.EnvironmentShadowReady,Number(Boolean(lighting.target)));
     for(let i=0;i<characterTextureNames.length;i++) gl.uniform1i(cu[characterTextureNames[i]],i+5);
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,characterJointBuffer);
     gl.vertexAttribI4ui(5,0,0,0,0);
@@ -12591,6 +12641,51 @@ function start(gl) {
   function endCharacterPass() {
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(world);
+  }
+
+  function beginCharacterDepth(target,matrix) {
+    if(!characterDepthProgram) {
+      characterDepthProgram=program(characterVertex,characterDepthFragment);
+      characterDepthUniforms=uniforms(characterDepthProgram,
+        'ViewProj Model Skinned Blink Base AlphaUvTransform AlphaMode AlphaUv AlphaFactor AlphaCutoff');
+      const block=gl.getUniformBlockIndex(characterDepthProgram,'CharacterSkin');
+      gl.uniformBlockBinding(characterDepthProgram,block,0);
+    }
+    characterDepthOnly=true;
+    depthMaterial=null;
+    characterPassTint=ivory;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target.framebuffer);
+    gl.viewport(0,0,target.w,target.h);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.polygonOffset(1,1.5);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.useProgram(characterDepthProgram);
+    gl.uniformMatrix4fv(characterDepthUniforms.ViewProj,false,matrix);
+    gl.uniform1i(characterDepthUniforms.Base,5);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,characterJointBuffer);
+    gl.vertexAttribI4ui(5,0,0,0,0);
+  }
+
+  function endCharacterDepth() {
+    characterDepthOnly=false;
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }
+
+  function bindCharacterDepthMaterial(material) {
+    if(depthMaterial===material) return;
+    depthMaterial=material;
+    const info=characterDepthUniforms;
+    const mode=characterAlphaModes[material.alphaMode]??0;
+    gl.uniform1i(info.AlphaMode,mode);
+    if(!mode) return;
+    bindTexture(5,material.textures[0]??characterWhite);
+    gl.uniformMatrix3fv(info.AlphaUvTransform,false,(material.uvTransforms??characterIdentityUvs).subarray(0,9));
+    gl.uniform1i(info.AlphaUv,material.uvSets?.[0]??0);
+    gl.uniform1f(info.AlphaFactor,material.baseColorFactor[3]);
+    gl.uniform1f(info.AlphaCutoff,mode===1?material.alphaCutoff:.57);
   }
 
   function bindCharacterMaterial(material) {
@@ -12622,20 +12717,10 @@ function start(gl) {
     return a*(e*i-f*h)-d*(b*i-c*h)+g*(b*f-c*e)<0;
   }
 
-  function drawCharacterPrimitive(part, matrix, material, {legacy=false,tint=ivory,palette=null,flash=0,blink=0,surfaceId=8}={}) {
-    if(!part.count) return;
-    bindCharacterMaterial(material);
-    // Imported model color is already linear, while the embedded palettes are sRGB.
-    gl.uniform1i(cu.Legacy,Number(legacy));
-    gl.uniform1f(cu.Blink,blink);
-    gl.uniform1f(cu.SurfaceId,surfaceId);
-    gl.uniform1i(cu.HasColor,Number(legacy||Boolean(part.vertexColor)));
-    gl.uniform1i(cu.HasTangent,Number(Boolean(part.tangents)&&!material.rebuildTangents));
-    gl.uniform1i(cu.FlipFace,Number(characterView.mirrored!==mirroredModel(matrix)));
-    gl.uniform1i(cu.Skinned,Number(Boolean(palette&&part.skinAttributes)));
-    gl.uniformMatrix4fv(cu.Model,false,matrix);
-    gl.uniform3fv(cu.Tint,tint);
-    gl.uniform1f(cu.Hit,Math.max(flash,material.hit??0));
+  function drawCharacterGeometry(part,matrix,palette,blink,info) {
+    gl.uniform1f(info.Blink,blink);
+    gl.uniform1i(info.Skinned,Number(Boolean(palette&&part.skinAttributes)));
+    gl.uniformMatrix4fv(info.Model,false,matrix);
     if(palette&&part.skinAttributes) {
       gl.bindBuffer(gl.UNIFORM_BUFFER,characterJointBuffer);
       gl.bufferSubData(gl.UNIFORM_BUFFER,0,palette);
@@ -12643,6 +12728,25 @@ function start(gl) {
     gl.bindVertexArray(part.vao);
     if(part.indexType!==undefined) gl.drawElements(gl.TRIANGLES,part.count,part.indexType,0);
     else gl.drawArrays(gl.TRIANGLES,0,part.count);
+  }
+
+  function drawCharacterPrimitive(part, matrix, material, {legacy=false,tint=ivory,palette=null,flash=0,blink=0,surfaceId=8}={}) {
+    if(!part.count) return;
+    if(characterDepthOnly) {
+      bindCharacterDepthMaterial(material);
+      drawCharacterGeometry(part,matrix,palette,blink,characterDepthUniforms);
+      return;
+    }
+    bindCharacterMaterial(material);
+    // Imported model color is already linear, while the embedded palettes are sRGB.
+    gl.uniform1i(cu.Legacy,Number(legacy));
+    gl.uniform1f(cu.SurfaceId,surfaceId);
+    gl.uniform1i(cu.HasColor,Number(legacy||Boolean(part.vertexColor)));
+    gl.uniform1i(cu.HasTangent,Number(Boolean(part.tangents)&&!material.rebuildTangents));
+    gl.uniform1i(cu.FlipFace,Number(characterView.mirrored!==mirroredModel(matrix)));
+    gl.uniform3fv(cu.Tint,tint);
+    gl.uniform1f(cu.Hit,Math.max(flash,material.hit??0));
+    drawCharacterGeometry(part,matrix,palette,blink,cu);
   }
 
   const characterSurfaceIds={0:11,4:8,10:8,13:9,14:7,15:10,16:9,23:9};
@@ -12662,7 +12766,7 @@ function start(gl) {
       const matrix=multiply(root,pose[index]);
       const palette=node.skin===undefined?null:buildCharacterJointPalette(asset,index,pose);
       for(const part of mesh.primitives) {
-        if(part.material.alphaMode==='BLEND') transparent.push({part,matrix,palette});
+        if(!characterDepthOnly&&part.material.alphaMode==='BLEND') transparent.push({part,matrix,palette});
         else drawCharacterPrimitive(part,matrix,part.material,{palette,flash});
       }
     }
@@ -13158,6 +13262,30 @@ function start(gl) {
   const leafAtlas = buildLeafAtlas();
   const signage = buildSignAtlas();
   const finishAtlas=makeFinishAtlas();
+  const heroSunShadow={target:null,matrix:identity,center:[0,0],updated:-Infinity};
+  function updateHeroSunShadow(quality) {
+    if (quality!=='high') {
+      if(heroSunShadow.target) releaseTarget(heroSunShadow.target);
+      heroSunShadow.target=null;
+      return;
+    }
+    if(heroSunShadow.target&&worldTime-heroSunShadow.updated<1/30) return;
+    heroSunShadow.target ??= renderTarget(512,512,true);
+    if(!heroSunShadow.target) return;
+
+    const center=[player.x,player.y+.75,player.z];
+    const eye=center.map((value,i)=>value+sunDirection[i]*8);
+    const forward=sunDirection.map(value=>-value);
+    const right=norm(cross(forward,[0,1,0])), up=cross(right,forward);
+    const projection=new Float32Array([1/5.4,0,0,0,0,1/5.4,0,0,0,0,-2/24,0,0,0,-1,1]);
+    heroSunShadow.matrix=multiply(projection,viewMatrix(eye,forward,right,up));
+    heroSunShadow.center=[player.x,player.z];
+    heroSunShadow.updated=worldTime;
+    beginCharacterDepth(heroSunShadow.target,heroSunShadow.matrix);
+    drawHero();
+    endCharacterDepth();
+  }
+
   const shadowSize=Math.min(touchMode?1280:2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   let lighting=bakeShadow([0,7,-9],null);
 
@@ -13270,6 +13398,8 @@ function start(gl) {
       const target=lighting.target??renderTarget(shadowSize,shadowSize,true);
       lighting=bakeShadow([x,Math.max(7,terrainHeight(x,z)+3),z],target);
     }
+
+    updateHeroSunShadow(quality);
 
     const t = inspectView.blend = mix(inspectView.blend, Number(inspectView.active), 1 - Math.exp(-dt * 8.8));
     const turn = inspectView.yaw - camera.yaw;

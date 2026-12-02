@@ -25,11 +25,15 @@ async function runGpu() {
   const start=game.indexOf('  const characterVertex=');
   const end=game.indexOf('  function drawLandscape',start);
   assert.ok(start>=0&&end>start);
+  const shadowStart=game.indexOf('  const sunShadowGLSL=');
+  const shadowEnd=game.indexOf('  const fragmentSource',shadowStart);
+  const targetStart=game.indexOf('  function renderTarget(');
+  const targetEnd=game.indexOf('  function bindTexture(',targetStart);
   const fixture=`<!doctype html><canvas width="64" height="64"></canvas><script>
     const gl=document.querySelector('canvas').getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
     const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
     const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
-    let rainAmount=0;
+    let rainAmount=0, lighting={matrix:identity,target:null};
     const inspectView={active:false};
     const adventure={rpg:{equipped:{weapon:'riverBlade'}}};
     function model(x,y,z,yaw=0,pitch=0,roll=0){
@@ -59,6 +63,8 @@ async function runGpu() {
     const uniforms=(p,names)=>Object.fromEntries(names.split(' ').map(name=>[name,gl.getUniformLocation(p,'u'+name)]));
     function bindTexture(unit,texture) {gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);}
     window.onerror=message=>window.result={error:String(message)};
+    ${game.slice(targetStart,targetEnd)}
+    ${shadowStart<0?'':game.slice(shadowStart,shadowEnd)}
     ${game.slice(start,end)}
     (${gpuChecks.toString()})().then(checks=>window.result={checks}).catch(error=>window.result={error:error.stack||String(error)});
   </script>`;
@@ -287,6 +293,38 @@ async function gpuChecks() {
   rainAmount=0;
   close(render(hero),baked,'rain leaves no stale draw state');
   checks.push('rain-driven surface lighting and dry-state recovery');
+
+  const shadowTarget=renderTarget(64,64,true);
+  check(shadowTarget,'character depth texture allocation');
+  const visibilityProgram=program(
+    '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}',
+    '#version 300 es\nprecision highp float; uniform sampler2D uDepth; out vec4 color;'+sunShadowGLSL+
+    'void main(){float v=sampleSunShadow(uDepth,vec3(gl_FragCoord.xy/vec2(64.),.65),.001,1.);color=vec4(v,v,v,1.);}');
+  const screenVao=gl.createVertexArray();
+  function heroSilhouette(pose) {
+    beginCharacterDepth(shadowTarget,identity);
+    drawCharacterAsset(hero,identity,pose);
+    endCharacterDepth();
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(visibilityProgram);gl.bindVertexArray(screenVao);
+    bindTexture(0,shadowTarget.texture);
+    gl.uniform1i(gl.getUniformLocation(visibilityProgram,'uDepth'),0);
+    gl.viewport(0,0,64,64);gl.drawArrays(gl.TRIANGLES,0,3);
+    return sample()[0];
+  }
+  check(heroSilhouette(buildCharacterPose(hero))===0,'skinned mesh writes sun shadow depth');
+  check(heroSilhouette(buildCharacterPose(hero,{2:translated(3)}))===255,'moving the joint moves the projected shadow');
+  heroSilhouette(buildCharacterPose(hero));
+  const sunlitFlat=render(flat);
+  lighting={matrix:new Float32Array(identity),target:shadowTarget};
+  lighting.matrix[14]=.5;
+  const shadedFlat=render(flat);
+  check(shadedFlat[0]<sunlitFlat[0]-5,'PBR receives environment shadow: '+[...sunlitFlat]+' vs '+[...shadedFlat]);
+  lighting.target=null;
+  bindTexture(0,null);
+  releaseTarget(shadowTarget);
+  gl.deleteVertexArray(screenVao);gl.deleteProgram(visibilityProgram);
+  checks.push('skinned sun shadow depth and character shadow reception');
 
   const posed=buildCharacterPose(hero,{2:translated(3)});
   check(render(hero,posed)[3]===0,'joint translation did not move the GPU-skinned surface');
