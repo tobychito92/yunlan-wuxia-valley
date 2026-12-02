@@ -312,7 +312,9 @@ for(const route of ['trade','escort','infiltrate']) {
   interact(g.tide.training,'突刺');
   assert.equal(g.enemies.find(e=>e.id==='tide-spar').tideDrill,'thrust');
   g.changeTideLooks('hair',2);
+  g.changeTideLooks('rig',1);
   g=boot(g.store);
   assert.equal(g.state.tide.looks.hair,2);
+  assert.equal(g.state.tide.looks.rig,1,'indigo motion preference survives reload');
 }
 console.log('Tide chapter: three routes, moving deck, skiff leap and cut, retry, all water jobs, drills and save reload passed');

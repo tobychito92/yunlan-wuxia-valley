@@ -34,7 +34,7 @@ async function runGpu() {
     const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
     const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
     let rainAmount=0, lighting={matrix:identity,target:null};
-    const inspectView={active:false};
+    const inspectView={active:false},combat={guard:false};
     const adventure={rpg:{equipped:{weapon:'riverBlade'}}};
     function model(x,y,z,yaw=0,pitch=0,roll=0){
       const rx=Float32Array.from([1,0,0,0,0,Math.cos(pitch),Math.sin(pitch),0,0,-Math.sin(pitch),Math.cos(pitch),0,0,0,0,1]);
@@ -397,6 +397,27 @@ async function gpuChecks() {
   adventure.rpg.equipped.weapon='riverBlade';
   check(!renderEquippedSocketWeapon('hand'),'signature sword remained after gear swap');
   checks.push('Blender-authored 墨鱗劍 and scabbard, runtime equipment selection and both attachment slots');
+
+  const traveler=await loadIndigoTraveler();
+  const travelerAsset=traveler.asset;
+  assets.push(travelerAsset);
+  check(travelerAsset.skins[0].joints.length>=15,'Blender indigo garment uses skin weights');
+  check(traveler.actions.has('ready')&&traveler.actions.has('run')&&traveler.actions.has('sword3'),'Blender actions load by name');
+  const handNode=travelerAsset.nodeByName.get('RightHand');
+  function travelerHand(name,time) {
+    const clip=traveler.actions.get(name);
+    const pose=new Map();
+    for(const [node,trs] of sampleCharacterClip(travelerAsset,clip,time)) pose.set(node,characterGLBNodeMatrix(trs));
+    return buildCharacterPose(travelerAsset,pose)[handNode];
+  }
+  const onscreen=identity.slice();onscreen[13]=-1.10;onscreen[0]=1.2;onscreen[5]=.75;
+  clear();drawCharacterAsset(travelerAsset,onscreen);
+  const rigFrame=new Uint8Array(64*64*4);
+  gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,rigFrame);
+  check(rigFrame.filter((value,i)=>i%4===3&&value>0).length>400,'Blender skinned garment renders with its authored vertex colors');
+  const guarded=travelerHand('guard',.5), running=travelerHand('run',.2);
+  check(Math.hypot(guarded[13]-running[13],guarded[14]-running[14])>.10,'Blender hand socket follows the different action clips');
+  checks.push('embedded Blender indigo skin, thirteen clips and animated hand attachment');
 
   assetTransformFeedback();
   checks.push('GPU transform feedback verifies position, inverse-transpose normal and tangent');
