@@ -1,6 +1,8 @@
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const assert = require('node:assert/strict');
 const chrome = spawn(process.env.YUNLAN_CHROME || 'chrome-headless-shell', [
   '--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader',
@@ -41,9 +43,15 @@ async function check(file, mobile) {
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   };
-  await send('Emulation.setDeviceMetricsOverride',{width:mobile?390:960,height:mobile?844:620,deviceScaleFactor:mobile?2:1,mobile});
+  const photoCheck=!mobile&&Boolean(process.env.YUNLAN_PHOTO_QA);
+  const viewport=mobile?[390,844]:photoCheck?[540,380]:[960,620];
+  await send('Emulation.setDeviceMetricsOverride',{width:viewport[0],height:viewport[1],deviceScaleFactor:mobile?2:1,mobile});
   if (mobile) await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
   const site=/^https?:[/][/]/.test(file)?file:pathToFileURL(path.resolve(file)).href;
+  if(photoCheck) {
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:
+      "localStorage.setItem('yunlan-wuxia-options-v1', JSON.stringify({graphics:'low'}))"});
+  }
   const navigation=await send('Page.navigate',{url:site});
   assert.ok(!navigation.errorText,navigation.errorText);
   for (let i=0;i<80;i++) {
@@ -71,6 +79,34 @@ async function check(file, mobile) {
           document.getElementById('world').getContext('webgl2').getError()];
       })()`);
       assert.deepEqual(result,['true',true,0]);
+    }
+    if(photoCheck) {
+      const directory=fs.mkdtempSync(path.join(os.tmpdir(),'yunlan-photo-'));
+      try {
+        await run('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:directory});
+        assert.equal(await evaluate("!!document.getElementById('inspectPhoto')"),true,'portrait capture button');
+        const button=await evaluate(`(() => {
+          const r=document.getElementById('inspectPhoto').getBoundingClientRect();
+          return {x:r.x+r.width/2,y:r.y+r.height/2,button:'left',clickCount:1};
+        })()`);
+        await send('Input.dispatchMouseEvent',{...button,type:'mousePressed'});
+        await send('Input.dispatchMouseEvent',{...button,type:'mouseReleased'});
+        let png;
+        for(let i=0;i<60;i++) {
+          png=fs.readdirSync(directory).find(file=>file.endsWith('.png'));
+          if(png) break;
+          await wait(500);
+        }
+        assert.ok(png,'game downloaded the screenshot');
+        const data=fs.readFileSync(path.join(directory,png));
+        assert.equal(data.subarray(1,4).toString(),'PNG');
+        assert.ok(data.length>10000,'PNG has rendered game pixels');
+        assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],
+          await evaluate("[document.querySelector('canvas').width,document.querySelector('canvas').height]"));
+        console.log('PASS: clean PNG download of the live WebGL2 scene');
+      } finally {
+        fs.rmSync(directory,{recursive:true,force:true});
+      }
     }
     await evaluate("document.getElementById('inspect').click()");
     assert.equal(await evaluate("document.getElementById('inspectModes').hidden"),true);

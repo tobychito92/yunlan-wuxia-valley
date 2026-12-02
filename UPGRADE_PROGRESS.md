@@ -152,3 +152,5 @@ KHR_materials_clearcoat 支援獨立塗層覆蓋、粗糙度同法線貼圖，�
 「江湖錄 → 裝備 → 角色動作」可切換「標準動作」及「靛衣新動作」。靛衣將原有外貌嘅衣、袖、手、腿同披肩交畀 Blender 骨架同 GPU 蒙皮。共有 13 段待機、移動、跳躍、閃避、調息、架勢及出招動作。髮式、面型同裝備按原有欄位讀取，頭部、玉飾、背鞘同手上兵器跟隨相應骨頭。切換會保存於現有存檔槽。壓縮 GLB 內嵌於單檔遊戲。可用 `node art/export_hero_mesh.cjs index.html /tmp/yunlan-base-mesh.json` 後執行 `blender -b --factory-startup -P art/rig_hero.py -- /tmp/yunlan-base-mesh.json index.html` 重建。
 
 揮劍、出刀同刺槍嘅光帶會由實際握柄、刃尖世界座標計算，有蒙皮動畫嘅手部移動亦會跟入軌跡。連擊換招、高速移位、鏡像同陰影繪製會隔開樣本。外部 GLB 加入 TrailBase 同 TrailTip 節點即可使用同一條光帶。
+
+「近看 → 留影」會喺完成當幀繪製同色調處理後下載 PNG。畫面使用當前鏡頭、人物同已裝備兵器。介面文字同按鈕由 HTML 繪製，PNG 只擷取遊戲畫布。以 `YUNLAN_INSPECT_QA=1 YUNLAN_PHOTO_QA=1 YUNLAN_CHROME=/path/to/chromium node qa/browser.cjs http://127.0.0.1:8770/index.html` 驗證瀏覽器下載、檔案格式同畫布尺寸。

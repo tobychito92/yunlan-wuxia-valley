@@ -406,6 +406,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     <button type="button" id="inspectPortrait" data-view="portrait" aria-pressed="true">人物</button>
     <button type="button" id="inspectHand" data-view="hand" aria-pressed="false">持兵</button>
     <button type="button" id="inspectBack" data-view="back" aria-pressed="false">背負</button>
+    <button type="button" id="inspectPhoto" title="儲存遊戲畫面 PNG">留影</button>
   </div>
   <div id="comboHud">
     <div id="comboCount">3 連</div>
@@ -483,7 +484,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
   </nav>
   <section id="guidePane-quest"><p id="guideQuest"></p><p id="guideNotes"></p><button type="button" id="openTrials">鏢路試煉</button><button type="button" id="openMaster" hidden>演武幻境</button><div id="worldJournal"></div></section>
   <section id="guidePane-person" hidden><p id="guideProgress"></p><div id="guideStats"></div><div id="guideTraining"></div></section>
-  <section id="guidePane-gear" hidden><div id="guideEquipment"></div><div id="loadouts"></div></section>
+  <section id="guidePane-gear" hidden><div id="guideEquipment"></div><div id="guideMotions"></div><div id="loadouts"></div></section>
   <section id="guidePane-bag" hidden><p id="guideWallet"></p><div id="guideFilter" class="guide-choices"></div>
     <div id="guideBag"></div><div id="economyBag"></div><div id="guideCraft" class="guide-choices"></div>
   </section>
@@ -4347,6 +4348,8 @@ function start(gl) {
   const camera = { yaw: openingYaw(), pitch: .12, distance: 9.4, tx: player.x, tz: player.z, ty: player.y + 2.17 };
   const inspectView = { active: false, blend: 0, yaw: 0, pitch: .075, distance: 1.82 };
   const inspectButton = byId('inspect');
+  const inspectPhoto = byId('inspectPhoto');
+  let photoRequested=false;
   const wake = [];
   const projectiles = [];
   const particles = [];
@@ -4965,6 +4968,31 @@ function start(gl) {
     inspectButton.setAttribute('aria-pressed', String(active));
     document.body.classList.toggle('inspecting', active);
     clearControls();
+  }
+
+  function finishInspectionPhoto() {
+    if(!photoRequested) return;
+    photoRequested=false;
+    if(!inspectView.active) {
+      inspectPhoto.disabled=false;
+      return;
+    }
+    canvas.toBlob(blob=>{
+      inspectPhoto.disabled=false;
+      if(!blob) {
+        toast('留影未能儲存，請再試。');
+        return;
+      }
+      const url=URL.createObjectURL(blob);
+      const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+      const link=document.createElement('a');
+      link.href=url;
+      link.download='雲嵐江湖-'+stamp+'.png';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    },'image/png');
   }
 
   function resetGame(respawn = false) {
@@ -5866,8 +5894,8 @@ function start(gl) {
       changeTideLooks('rig',1-looks.rig);
       renderGuide();
     },typeof DecompressionStream==='undefined'));
-    list.push(motions);
     byId('guideEquipment').replaceChildren(...list);
+    byId('guideMotions').replaceChildren(motions);
     renderLoadoutOptions();
   }
 
@@ -10422,6 +10450,11 @@ function start(gl) {
   byId('light').addEventListener('click', () => changePeriod(!targetNight));
   byId('home').addEventListener('click', () => resetGame(false));
   inspectButton.addEventListener('click', () => setInspect(!inspectView.active));
+  inspectPhoto.addEventListener('click',()=>{
+    if(!inspectView.active||photoRequested) return;
+    photoRequested=true;
+    inspectPhoto.disabled=true;
+  });
   for(const [mode,entry] of Object.entries(inspectAngles)) {
     byId(entry.id).addEventListener('click',()=>{if(inspectView.active) setInspectAngle(mode);});
   }
@@ -12502,12 +12535,15 @@ function start(gl) {
         const accessor = readAccessor(primitive.indices);
         if (accessor.components !== 1 || ![5121, 5123, 5125].includes(accessor.componentType) || accessor.normalized ||
             accessor.values.some(index => index >= position.count)) characterGLBError('invalid primitive index accessor');
-        indexType = accessor.componentType;
+        const type = accessor.componentType;
+        const [IndexArray, elementType, restartIndex] = {
+          5121: [Uint8Array, gl.UNSIGNED_BYTE, 255],
+          5123: [Uint16Array, gl.UNSIGNED_SHORT, 65535],
+          5125: [Uint32Array, gl.UNSIGNED_INT, 4294967295]
+        }[type];
+        indexType = elementType;
         count = accessor.count;
-        indexValues = indexType === gl.UNSIGNED_INT ? accessor.values :
-          indexType === gl.UNSIGNED_SHORT ? new Uint16Array(accessor.values) : new Uint8Array(accessor.values);
-        const restartIndex = indexType === gl.UNSIGNED_INT ? 4294967295 :
-          indexType === gl.UNSIGNED_SHORT ? 65535 : 255;
+        indexValues = type === 5125 ? accessor.values : new IndexArray(accessor.values);
         if (indexValues.includes(restartIndex)) characterGLBError('indices contain the primitive restart value');
       }
       if (count % 3) characterGLBError('triangle vertex count must be divisible by three');
@@ -13679,6 +13715,7 @@ function start(gl) {
     gl.depthMask(true); gl.disable(gl.BLEND);
     drawWeather(multiply(projection,viewMatrix(eye,forward,right,up)),right,up);
     if (postFx) finishPost(width,heightPixels,forward,right,up,tx,ty);
+    finishInspectionPhoto();
     if (!landing.hidden) {
       landing.hidden = true;
       byId('hud').inert = false;

@@ -348,6 +348,7 @@ assert.equal(fighter.masteryPoints(),before-1);
 assert.equal(fighter.skillRank('pine'),2);
 fighter.document.getElementById('guideTab-gear').click();
 assert.equal(fighter.document.getElementById('guideEquipment').children.length,3);
+assert.equal(fighter.document.getElementById('guideMotions').children[0].children[0].textContent,'角色動作');
 fighter.document.getElementById('guideTab-bag').click();
 assert.ok(fighter.document.getElementById('guideBag').children.length>=8);
 fighter.toggleGuide();
