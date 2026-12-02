@@ -134,3 +134,5 @@ characters.setWeapon('back', sword);
 墨鱗劍現有獨立嘅手持劍同入鞘模型，沿用夜探染坊／斷潮棧道原有取得方法。燕尾銀鐔、嵌玉、深色纏柄、八面刃同疊鱗漆鞘由 Blender 建模，每組材質有獨立金屬度及粗糙度。兩個 GLB 隨遊戲內嵌，首次裝備時上傳 GPU。重建資產可喺 repo 根目錄執行 `blender -b --factory-startup -P art/nightscale_sword.py -- index.html`。
 
 遊戲內「近看」新增人物、持兵同背負三個角度，可直接查看目前裝備嘅武器。展示姿勢只影響繪製時揀選嘅掛點。晝夜切換同拖曳鏡頭可以喺近看期間使用。以 `YUNLAN_INSPECT_QA=1 YUNLAN_CHROME=/path/to/chromium node qa/browser.cjs index.html` 驗證三個角度、掛點及 WebGL 錯誤。
+
+主角嘅柔邊足底陰影會貼住斜地同移動甲板，收窄至船沿並隨跳躍高度淡出。潮生章節回歸測試會驗證渡船、鄰船與露天水面。

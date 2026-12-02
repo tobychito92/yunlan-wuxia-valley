@@ -55,7 +55,7 @@ class Canvas extends Element {
 }
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
-  capture({ tide, waterJobs, voyagePose, terrainHeight, tutorialPrompt, introStone, toggleNight, get nightTarget() { return targetNight; }, stepTide, stepTideVoyage, get tideVoyage() { return tideVoyage; }, changeTideLooks, masterWave, updateCombatHud, get state() { return adventure; }, get enemies() { return enemies; },
+  capture({ tide, waterJobs, voyagePose, terrainHeight, fillHeroContactShadow, tutorialPrompt, introStone, toggleNight, get nightTarget() { return targetNight; }, stepTide, stepTideVoyage, get tideVoyage() { return tideVoyage; }, changeTideLooks, masterWave, updateCombatHud, get state() { return adventure; }, get enemies() { return enemies; },
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
@@ -189,6 +189,13 @@ for(const route of ['trade','escort','infiltrate']) {
     g=boot(g.store);
     assert.equal(g.state.tide.stage,'boat');
     assert.equal(g.state.tide.sailor,100);
+    const vertices=new Float32Array(16*3*3*9);
+    const shadowOnDeck=g.fillHeroContactShadow(g.player,vertices);
+    assert.ok(shadowOnDeck > .55,'grounded player casts on the moving ferry');
+    assert.ok(vertices[1] > g.player.y && vertices[1] < g.player.y+.07,'shadow sits above the visible deck');
+    const raised={...g.player,y:g.player.y+2};
+    assert.ok(g.fillHeroContactShadow(raised,vertices)<shadowOnDeck,'airborne shadow fades');
+    assert.equal(g.fillHeroContactShadow({...g.player,y:g.player.y+8},vertices),0,'shadow fades before a high drop');
     const departure=g.player.x;
     for(let i=0;i<78;i++) {
       g.stepTideVoyage(.05);
@@ -203,6 +210,8 @@ for(const route of ['trade','escort','infiltrate']) {
     Object.assign(g.player,{x:ferry.x+1.8,y:.69,z:ferry.z-3.1,vx:0,vz:-8.1,vy:5.7,grounded:false});
     for(let i=0;i<33;i++) g.moveActor(g.player,.02,g.playerBody);
     assert.ok(g.player.z<ferry.z-7&&g.player.y>.66,'a leap crosses to a supported skiff deck');
+    assert.ok(g.fillHeroContactShadow(g.player,vertices)>.55,'contact shadow follows the leap onto the skiff');
+    assert.equal(g.fillHeroContactShadow({...g.player,x:g.tideVoyage.skiff.x+8},vertices),0,'open water receives no contact decal');
     moveTo(g,{x:g.tideVoyage.skiff.x+3.1,y:.69,z:g.tideVoyage.skiff.z});
     g.questPrompt()[1]();
     assert.equal(g.tideVoyage.severed,true);

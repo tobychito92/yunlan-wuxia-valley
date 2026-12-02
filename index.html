@@ -110,7 +110,9 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #inspectModes[hidden]{display:none}
 #inspectModes button{min-width:44px;min-height:44px;padding:4px 9px}
 #inspectModes output{font-size:12px;color:var(--paper);padding:0 6px}
-.inspecting .top>button:not(#light):not(#inspect),.inspecting .bottom,.inspecting #compass{display:none}
+.inspecting .top>button:not(#light):not(#inspect),.inspecting .bottom,.inspecting #compass,
+.inspecting #banner,.inspecting #playHint,.inspecting #introLesson,.inspecting #interactPrompt,
+.inspecting #stampNotice,.inspecting #jianghuTrack{display:none}
 .touchmode .keys{display:none}
 .touchmode .bottom{bottom:max(14px,env(safe-area-inset-bottom))}
 #stick{pointer-events:auto;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 68px);width:104px;height:104px;border:1px solid #f5dca87a;border-radius:50%;background:#15302b65;touch-action:none;display:grid;place-items:center}
@@ -4247,6 +4249,17 @@ function start(gl) {
     shadow.vertex([Math.cos(a), 0, Math.sin(a)], up, [0, 0, 0]);
     shadow.vertex([Math.cos(b), 0, Math.sin(b)], up, [0, 0, 0]);
   }
+
+  const contactShadowSegments = 16;
+  const contactShadowDisk = Array.from({length:contactShadowSegments},(_,i) => {
+    const angle = i * TAU / contactShadowSegments;
+    return [Math.cos(angle),Math.sin(angle)];
+  });
+  const contactShadowVertices = new Float32Array(contactShadowSegments * 3 * 3 * 9);
+  const contactShadowMesh = new MeshData();
+  contactShadowMesh.vertices = Array.from(contactShadowVertices);
+  const heroContactShadow = contactShadowMesh.upload(gl.DYNAMIC_DRAW);
+  const contactShadowProbe = {radius:0,tall:.05};
 
   const buffers = {
     dressedStone: dressedStone.uploadTiles(30), poolWater: poolWater.uploadTiles(40),
@@ -12675,6 +12688,57 @@ function start(gl) {
     return true;
   }
 
+  function fillHeroContactShadow(actor, vertices) {
+    const {x,y,z} = actor;
+    const ceiling = y + footEpsilon;
+    const floor = supportAt(x,z,ceiling,contactShadowProbe);
+    const rise = Math.max(0,y-floor);
+    if (floor <= waterLevel || rise > 5) return 0;
+
+    const radius = .77 + rise*.07;
+    const center = [x,floor+.032,z,1];
+    const inner = [], outer = [];
+    function point(direction, fraction, weight) {
+      let px=x, pz=z, py=floor;
+      let distance=radius*fraction;
+      // Pull unsupported vertices back onto the deck or bank. The edge
+      // still fades to zero where the receiving surface ends.
+      for (let i=0; i<4; i++, distance*=.5) {
+        const tx=x+direction[0]*distance, tz=z+direction[1]*distance;
+        const surface=supportAt(tx,tz,Math.max(ceiling,floor+.32),contactShadowProbe);
+        if (surface>waterLevel && Math.abs(surface-floor)<.40) {
+          px=tx; py=surface; pz=tz;
+          break;
+        }
+      }
+      return [px,py+.032,pz,weight];
+    }
+    for (const direction of contactShadowDisk) {
+      inner.push(point(direction,.45,.66));
+      outer.push(point(direction,1,0));
+    }
+
+    let index=0;
+    function writeVertex([px,py,pz,weight]) {
+      vertices[index++]=px;
+      vertices[index++]=py;
+      vertices[index++]=pz;
+      vertices[index++]=0;
+      vertices[index++]=1;
+      vertices[index++]=0;
+      vertices[index++]=weight;
+      vertices[index++]=0;
+      vertices[index++]=0;
+    }
+    for (let i=0;i<contactShadowSegments;i++) {
+      const j=(i+1)%contactShadowSegments;
+      writeVertex(center); writeVertex(inner[i]); writeVertex(inner[j]);
+      writeVertex(inner[i]); writeVertex(outer[i]); writeVertex(outer[j]);
+      writeVertex(inner[i]); writeVertex(outer[j]); writeVertex(inner[j]);
+    }
+    return .68 * (1-smooth(0,5,rise));
+  }
+
   function drawLandscape(mirrored) {
     const low=playOptions.graphics==='low';
     draw(buffers.ground,6,identity,1,low?435:0);
@@ -13144,8 +13208,12 @@ function start(gl) {
     drawLandscape(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     draw(buffers.foam, 3, identity, .40);
-    const floor = walkY(player.x, player.z), offset = clamp(player.y - floor, 0, 5);
-    if (floor > waterLevel) draw(buffers.shadow, 7, model(player.x, floor + .048, player.z, 0, 0, 0, .87 + offset * .06), .61 - offset * .083);
+    const contactOpacity=fillHeroContactShadow(player,contactShadowVertices);
+    if (contactOpacity>0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER,heroContactShadow.buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,contactShadowVertices);
+      draw(heroContactShadow,7,identity,contactOpacity);
+    }
     for (const e of enemies) {
       if (!enemyPresent(e) || e.y <= waterLevel || Math.hypot(player.x - e.x, player.z - e.z) > 72 || !actorInView(e)) continue;
       draw(buffers.shadow, 7, model(e.x, e.y + .048, e.z, 0, 0, 0, e.boss ? 1.15 : .88), .55);
