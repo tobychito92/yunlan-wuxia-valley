@@ -11778,12 +11778,12 @@ function start(gl) {
     return out;
   }
 
-  function buildCharacterPose(asset, overrides) {
+  function buildCharacterPose(asset, overrides, animated) {
     const pose = new Array(asset.nodes.length);
     for (const index of asset.nodeOrder) {
       const node = asset.nodes[index];
       const override = overrides instanceof Map ? overrides.get(index) : overrides?.[index];
-      const local = override ?? node.localMatrix;
+      const local = override ?? animated?.get(index) ?? node.localMatrix;
       const parent = asset.parents[index];
       pose[index] = parent < 0 ? local : multiply(pose[parent], local);
     }
@@ -11801,6 +11801,158 @@ function start(gl) {
       palette.set(multiply(jointFromMesh, skin.inverseBindMatrices[index]), index * 16);
     });
     return palette;
+  }
+
+  function readCharacterClips(descriptors, nodes, readAccessor) {
+    const clips = [];
+    for (const [index, animation] of descriptors.entries()) {
+      const tracks = [], targets = new Set();
+      let duration = 0;
+      for (const channel of animation.channels) {
+        const {node, path} = channel.target;
+        // Morph targets have their own vertex data. Bone tracks in the same clip still play.
+        if (path === 'weights' || node === undefined) continue;
+        const sampler = animation.samplers[channel.sampler];
+        if (!nodes[node]?.rest || !['translation','rotation','scale'].includes(path) || !sampler) {
+          characterGLBError('invalid animation target or sampler');
+        }
+        const key = node + '/' + path;
+        if (targets.has(key)) characterGLBError('duplicate animation target ' + key);
+        targets.add(key);
+        const input = readAccessor(sampler.input), output = readAccessor(sampler.output);
+        const interpolation = sampler.interpolation ?? 'LINEAR';
+        const width = path === 'rotation' ? 4 : 3;
+        if (!['LINEAR','STEP','CUBICSPLINE'].includes(interpolation) ||
+            input.componentType !== 5126 || input.components !== 1 || output.components !== width ||
+            (output.componentType !== 5126 && !(path === 'rotation' && output.normalized)) ||
+            output.count !== input.count * (interpolation === 'CUBICSPLINE' ? 3 : 1) ||
+            !output.values.every(Number.isFinite)) characterGLBError('invalid animation key data');
+        const times = input.values;
+        if (!times.every((t,i) => Number.isFinite(t) && t >= 0 && (!i || t > times[i-1]))) {
+          characterGLBError('animation times must increase');
+        }
+        duration = Math.max(duration, times[times.length-1]);
+        tracks.push({node, path, width, times, values:output.values, interpolation});
+      }
+      if (tracks.length) clips.push({name:animation.name ?? 'Animation ' + index, duration, tracks});
+    }
+    return clips;
+  }
+
+  function interpolateCharacterRotation(a, b, t) {
+    let dot = 0;
+    for (let i=0; i<4; i++) dot += a[i]*b[i];
+    const sign = dot < 0 ? -1 : 1;
+    const theta = Math.acos(Math.min(1, Math.abs(dot)));
+    let left = 1-t, right = t;
+    if (theta > .001) {
+      left = Math.sin(left*theta)/Math.sin(theta);
+      right = Math.sin(right*theta)/Math.sin(theta);
+    }
+    const result = a.map((value,i) => left*value + sign*right*b[i]);
+    const length = Math.hypot(...result);
+    return length > 1e-8 ? result.map(value => value/length) : [0,0,0,1];
+  }
+
+  function sampleCharacterTrack(track, time) {
+    const {times, values, interpolation, path, width} = track;
+    const cubic = interpolation === 'CUBICSPLINE', stride = width*(cubic ? 3 : 1);
+    let lo = 0, hi = times.length-1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo+hi)/2);
+      if (times[mid] <= time) lo = mid;
+      else hi = mid-1;
+    }
+    const next = Math.min(lo+1, times.length-1);
+    const span = times[next]-times[lo];
+    const t = span > 0 ? Math.max(0,Math.min(1,(time-times[lo])/span)) : 0;
+    const start = lo*stride + (cubic ? width : 0), end = next*stride + (cubic ? width : 0);
+    const a = values.subarray(start,start+width);
+    if (t === 0 || interpolation === 'STEP') return a;
+    const b = values.subarray(end,end+width);
+    if (!cubic) return path === 'rotation' ? interpolateCharacterRotation(a,b,t) : a.map((v,i) => v+(b[i]-v)*t);
+    const t2 = t*t, t3 = t2*t;
+    const value = a.map((v,i) => (2*t3-3*t2+1)*v + (t3-2*t2+t)*span*values[start+width+i]
+      + (3*t2-2*t3)*b[i] + (t3-t2)*span*values[end-width+i]);
+    if (path !== 'rotation') return value;
+    const length = Math.hypot(...value);
+    return length > 1e-8 ? value.map(v => v/length) : a;
+  }
+
+  function sampleCharacterClip(asset, clip, time) {
+    const pose = new Map();
+    for (const track of clip.tracks) {
+      if (!pose.has(track.node)) pose.set(track.node, {...asset.nodes[track.node].rest});
+      pose.get(track.node)[track.path] = sampleCharacterTrack(track,time);
+    }
+    return pose;
+  }
+
+  function blendCharacterPoses(asset, previous, current, t) {
+    const result = new Map();
+    for (const node of new Set([...previous.keys(), ...current.keys()])) {
+      const a = previous.get(node) ?? asset.nodes[node].rest;
+      const b = current.get(node) ?? asset.nodes[node].rest;
+      result.set(node, {
+        translation:a.translation.map((v,i) => v+(b.translation[i]-v)*t),
+        rotation:interpolateCharacterRotation(a.rotation,b.rotation,t),
+        scale:a.scale.map((v,i) => v+(b.scale[i]-v)*t)
+      });
+    }
+    return result;
+  }
+
+  function characterActionClips(asset, overrides) {
+    const byName = new Map(asset.clips.map(clip => [clip.name.toLowerCase(),clip]));
+    const actions = new Map();
+    for (const name of ['idle','walk','run','jump','dodge','meditate','attack','sword','heavy','spear','skill','qi','lunge','sword1','sword2','sword3']) {
+      const requested = overrides[name];
+      const clip = byName.get((requested ?? name).toLowerCase());
+      if (requested !== undefined && !clip) throw new RangeError('Unknown character clip ' + requested);
+      if (clip) actions.set(name,clip);
+    }
+    return actions;
+  }
+
+  function stepImportedHeroAnimation(dt) {
+    if (!importedHero?.actions.size) return;
+    const actor = importedHero, actions = actor.actions;
+    let clip, phase = null;
+    if (player.attackTimer > 0) {
+      const style = player.attackStyle;
+      clip = (style === 'sword' && actions.get('sword'+player.combo)) || actions.get(style) || actions.get('attack');
+      if (clip) phase = Math.max(0,Math.min(1,1-player.attackTimer/player.attackDur));
+    }
+    if (!clip && player.dodgeTimer > 0) {
+      clip = actions.get('dodge');
+      if (clip) phase = Math.max(0,Math.min(1,1-player.dodgeTimer/.26));
+    }
+    if (!clip && !player.grounded) clip = actions.get('jump');
+    if (!clip && player.meditating) clip = actions.get('meditate');
+    if (!clip && player.pace > .08) {
+      clip = player.pace > .5 ? actions.get('run') || actions.get('walk') : actions.get('walk') || actions.get('run');
+    }
+    clip ||= actions.get('idle');
+    if (clip !== actor.playing) {
+      actor.previous = actor.pose;
+      actor.fadeTime = 0;
+      actor.time = 0;
+      actor.playing = clip;
+    }
+    actor.time += dt;
+    let pose = new Map();
+    if (clip) {
+      const time = phase !== null ? phase*clip.duration : clip.duration ? actor.time%clip.duration : 0;
+      pose = sampleCharacterClip(actor.asset,clip,time);
+    }
+    actor.fadeTime += dt;
+    if (actor.previous && actor.fadeTime < actor.fadeSeconds) {
+      pose = blendCharacterPoses(actor.asset,actor.previous,pose,actor.fadeTime/actor.fadeSeconds);
+    } else actor.previous = null;
+    actor.pose = pose;
+    actor.matrices = new Map();
+    for (const [node,trs] of pose) actor.matrices.set(node,characterGLBNodeMatrix(trs));
+    actor.worldPose = null;
   }
 
   function findCharacterNode(asset, name) {
@@ -11949,8 +12101,10 @@ function start(gl) {
 
     const nodes = (json.nodes ?? []).map(node => ({
       name: node.name, mesh: node.mesh, skin: node.skin, children: node.children ?? [],
+      rest: node.matrix ? null : {translation:node.translation ?? [0,0,0], rotation:node.rotation ?? [0,0,0,1], scale:node.scale ?? [1,1,1]},
       localMatrix: characterGLBNodeMatrix(node)
     }));
+    const clips = readCharacterClips(json.animations ?? [], nodes, readAccessor);
     const parents = new Int32Array(nodes.length).fill(-1);
     const nodeByName = new Map();
     nodes.forEach((node, index) => {
@@ -12240,7 +12394,7 @@ function start(gl) {
           }
         }
       }
-      return {meshes, nodes, skins, roots, sceneNodes, parents, nodeOrder, nodeByName, dispose};
+      return {meshes, nodes, skins, clips, roots, sceneNodes, parents, nodeOrder, nodeByName, dispose};
     } catch (error) {
       dispose();
       throw error;
@@ -12408,7 +12562,7 @@ function start(gl) {
   function drawImportedHero(body) {
     const {asset,transform,spine,hand}=importedHero;
     const root=multiply(body,transform);
-    const pose=buildCharacterPose(asset,importedHeroPose);
+    const pose=importedHero.worldPose ??= buildCharacterPose(asset,importedHeroPose,importedHero.matrices);
     const sockets={
       back:[spine,'Spine2','Chest'],
       hand:[hand,'RightHand']
@@ -12431,12 +12585,18 @@ function start(gl) {
       }
       return loadCharacterDocument(source instanceof Blob?await source.arrayBuffer():source,baseUrl);
     },
-    setHero(asset,{transform=identity,spine,hand}={}) {
-      importedHero=asset?{asset,transform:characterMatrix(transform),spine,hand}:null;
+    setHero(asset,{transform=identity,spine,hand,clips={},fadeSeconds=.12}={}) {
+      if(!Number.isFinite(fadeSeconds)||fadeSeconds<0) throw new RangeError('Invalid animation fade duration');
+      importedHero=asset?{asset,transform:characterMatrix(transform),spine,hand,fadeSeconds,
+        actions:characterActionClips(asset,clips),time:0,fadeTime:0}:null;
+      stepImportedHeroAnimation(0);
       importedHeroPose=null;
       weaponSockets.back=weaponSockets.hand=null;
     },
-    setHeroPose(localNodeMatrices) { importedHeroPose=localNodeMatrices; },
+    setHeroPose(localNodeMatrices) {
+      importedHeroPose=localNodeMatrices;
+      if(importedHero) importedHero.worldPose=null;
+    },
     setWeapon(slot,asset,offset=identity) {
       if(!Object.hasOwn(importedWeapons,slot)) throw new RangeError('Weapon slot must be back or hand');
       importedWeapons[slot]=asset?{asset,offset:characterMatrix(offset)}:null;
@@ -12797,6 +12957,7 @@ function start(gl) {
     if (!atlas.open && !tpDialog.open && !townDialog.open && !guideDialog.open && !jobDialog.open && !trialDialog.open && !gameOver) {
       stepTideVoyage(dt);
       stepPlayer(dt);
+      stepImportedHeroAnimation(dt);
       stepEnemies(dt);
       stepCombat(dt);
       stepTide(dt);

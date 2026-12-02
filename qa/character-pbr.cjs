@@ -124,7 +124,7 @@ async function gpuChecks() {
     return new Uint8Array(await blob.arrayBuffer());
   }
   const images=await Promise.all([[150,113,72],[35,84,190],[255,235,0],[255,35,255],[0,0,0],[128,128,255]].map(png));
-  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1}={}) {
+  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1,animated=false}={}) {
     const json={asset:{version:'2.0'},buffers:[{}],bufferViews:[],accessors:[],
       nodes:skin?[{mesh:0,skin:0},{name:'Chest',translation:[.2,0,0]},{name:'RightHand'}]:[{mesh:0}],
       scenes:[{nodes:skin?[0,1,2]:[0]}],scene:0,meshes:[{primitives:[]}]};
@@ -152,6 +152,19 @@ async function gpuChecks() {
       attributes.JOINTS_0=accessor(new Uint8Array(16),'VEC4',5121,4);
       attributes.WEIGHTS_0=accessor(new Float32Array([1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0]),'VEC4',5126,4);
       json.skins=[{joints:[2],inverseBindMatrices:accessor(identity,'MAT4',5126,1)}];
+    }
+    if(animated) {
+      const keys=accessor(new Float32Array([0,2]),'SCALAR',5126,2,[0],[2]);
+      const clip=(name,path,interpolation,values,type,count)=>({
+        name,samplers:[{input:keys,output:accessor(new Float32Array(values),type,5126,count),interpolation}],
+        channels:[{sampler:0,target:{node:2,path}}]
+      });
+      json.animations=[
+        clip('Idle','translation','LINEAR',[0,0,0,1,0,0],'VEC3',2),
+        clip('Run','scale','STEP',[1,1,1,2,2,2],'VEC3',2),
+        clip('Sword','translation','CUBICSPLINE',[0,0,0,0,0,0,2,0,0, 0,0,0,2,0,0,0,0,0],'VEC3',6),
+        clip('Turn','rotation','LINEAR',[0,0,0,1,0,0,-Math.SQRT1_2,-Math.SQRT1_2],'VEC4',2)
+      ];
     }
     const indices=accessor(new Uint16Array([0,1,2,2,1,3]),'SCALAR',5123,6);
     json.meshes[0].primitives.push({attributes,indices,...(material==='fallback'?{}:{material:0})});
@@ -214,6 +227,42 @@ async function gpuChecks() {
   close(api.socketMatrix('hand').slice(12,15),[.4,0,0],'RightHand socket');
   close(gl.getUniform(characterProgram,cu.Model).slice(12,15),[.53,0,0],'weapon model matrix');
   checks.push('skinned silhouette, Chest/RightHand world sockets and weapon offset');
+
+  const animated=await api.load(glb({animated:true}));
+  assets.push(animated);
+  check(animated.clips?.length===4,'GLB animation clips missing');
+  const matrixAt=(i,t)=>characterGLBNodeMatrix(sampleCharacterClip(animated,animated.clips[i],t).get(2));
+  close(matrixAt(0,1).slice(12,15),[.5,0,0],'linear translation');
+  close(matrixAt(1,1).slice(0,3),[1,0,0],'step scale');
+  close(matrixAt(1,2).slice(0,3),[2,0,0],'step endpoint');
+  close(matrixAt(2,1).slice(12,15),[1.5,0,0],'cubic tangent scaled by key interval');
+  close(matrixAt(3,1).slice(0,3),[Math.SQRT1_2,Math.SQRT1_2,0],'quaternion shortest arc');
+  Object.assign(player,{grounded:true,pace:0,attackTimer:0});
+  api.setHero(animated,{fadeSeconds:0});
+  stepImportedHeroAnimation(1);
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('hand').slice(12,15),[.5,0,0],'idle clip reaches rendered socket');
+  Object.assign(player,{attackTimer:.25,attackDur:.5,attackStyle:'sword'});
+  stepImportedHeroAnimation(.01);
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('hand').slice(12,15),[1.5,0,0],'attack animation follows gameplay timer');
+  api.setHeroPose({2:translated(.9)});
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('hand').slice(12,15),[.9,0,0],'manual local pose overrides clip');
+  api.setHero(animated,{fadeSeconds:.2,clips:{attack:'Sword'}});
+  Object.assign(player,{attackTimer:0,pace:0});
+  stepImportedHeroAnimation(.2);
+  stepImportedHeroAnimation(.8);
+  Object.assign(player,{attackTimer:.25,attackDur:.5,attackStyle:'other'});
+  stepImportedHeroAnimation(.1);
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('hand').slice(12,15),[1,0,0],'crossfade and custom clip mapping');
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('hand').slice(12,15),[1,0,0],'drawing a second view advanced animation time');
+  stepImportedHeroAnimation(.1);
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('hand').slice(12,15),[1.5,0,0],'crossfade endpoint');
+  checks.push('STEP/LINEAR/CUBICSPLINE animation, shortest-arc rotation, timed combat and animated weapon socket');
 
   assetTransformFeedback();
   checks.push('GPU transform feedback verifies position, inverse-transpose normal and tangent');

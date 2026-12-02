@@ -128,3 +128,5 @@ characters.setWeapon('back', sword);
 例子嘅資產路徑應換成美術提供嘅檔案。預設背部節點會依次尋找 Spine2、Chest，手部會尋找 RightHand。每個 skin 最多 64 個關節。setHeroPose 可接收以節點索引為鍵嘅 local matrix overrides，socketMatrix 會傳回最近一次繪製嘅世界矩陣副本。換回內置主角用 setHero(null)，卸下武器用 setWeapon(slot, null)。釋放模型前先解除所有使用中嘅掛點，再呼叫 asset.dispose()。
 
 以 `YUNLAN_CHROME=/path/to/chromium node qa/character-pbr.cjs index.html` 重跑 WebGL2 測試，會檢查材質像素、兩種 TBN、手骨與劍嘅相對位置及 GPU 頂點輸出。
+
+匯入有動作嘅 glTF 後，asset.clips 會列出動作名稱及長度。引擎依照玩家狀態揀選 idle、walk、run、jump、dodge、meditate 及攻擊動作（包括 sword1 至 sword3）。用 `setHero(hero, {clips:{idle:'Breathing',run:'Sprint',attack:'Slash'},fadeSeconds:.12})` 可對應匯出時使用嘅名稱。支援平移、旋轉及縮放嘅 STEP、LINEAR 同 CUBICSPLINE 插值。攻擊會跟隨遊戲嘅命中時間，跨動作有短暫混合。角色位移仍由遊戲控制，宜使用原地動作。手動 setHeroPose 會覆蓋指定骨頭，其他骨頭會繼續播放。此版本處理骨架動作，未支援 morph target 表情。
