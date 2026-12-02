@@ -29,6 +29,7 @@ async function runGpu() {
     const gl=document.querySelector('canvas').getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
     const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
     const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
+    let rainAmount=0;
     const inspectView={active:false};
     const adventure={rpg:{equipped:{weapon:'riverBlade'}}};
     function model(x,y,z,yaw=0,pitch=0,roll=0){
@@ -278,6 +279,14 @@ async function gpuChecks() {
   check(pixelDelta(sharpCoat,roughCoat)>5,'clearcoat roughness G changes the reflection');
   check(pixelDelta(sharpCoat,bentCoat)>5,'clearcoat normal changes the reflection independently');
   checks.push('glTF clearcoat mask, independent roughness and surface normal');
+
+  rainAmount=1;
+  const rainPixel=render(hero);
+  check(rainPixel[3]===255,'rain does not alter opacity');
+  check(pixelDelta(rainPixel,baked)>10,'lighting did not react to rain');
+  rainAmount=0;
+  close(render(hero),baked,'rain leaves no stale draw state');
+  checks.push('rain-driven surface lighting and dry-state recovery');
 
   const posed=buildCharacterPose(hero,{2:translated(3)});
   check(render(hero,posed)[3]===0,'joint translation did not move the GPU-skinned surface');
