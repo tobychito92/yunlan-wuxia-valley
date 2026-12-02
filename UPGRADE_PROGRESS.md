@@ -136,3 +136,5 @@ characters.setWeapon('back', sword);
 遊戲內「近看」新增人物、持兵同背負三個角度，可直接查看目前裝備嘅武器。展示姿勢只影響繪製時揀選嘅掛點。晝夜切換同拖曳鏡頭可以喺近看期間使用。以 `YUNLAN_INSPECT_QA=1 YUNLAN_CHROME=/path/to/chromium node qa/browser.cjs index.html` 驗證三個角度、掛點及 WebGL 錯誤。
 
 主角嘅柔邊足底陰影會貼住斜地同移動甲板，收窄至船沿並隨跳躍高度淡出。潮生章節回歸測試會驗證渡船、鄰船與露天水面。
+
+材質匯入支援 KHR_texture_transform 同 KHR_materials_emissive_strength。每張貼圖都可以個別選擇 UV0 或 UV1，以及使用偏移、縮放和旋轉。法線貼圖轉換方向時會用轉換後座標重建切線，避免高光轉錯方向。

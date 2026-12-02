@@ -11644,6 +11644,7 @@ function start(gl) {
   in vec2 vPbrUv0,vPbrUv1;
   uniform sampler2D uBase,uNormal,uMetalRough,uOcclusion,uEmissive,uLegacyFinish;
   uniform ivec4 uUvSets;
+  uniform mat3 uUvTransform[5];
   uniform vec4 uBaseFactor;
   uniform vec3 uEye,uSun,uTint;
   uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uSkin,uHit,uAlphaCutoff;
@@ -11654,7 +11655,10 @@ function start(gl) {
   uniform bool uLegacy,uHasColor,uHasNormalMap,uHasTangent,uLinearOutput,uClip,uDoubleSided,uFlipFace;
   out vec4 outColor;
 
-  vec2 uvFor(int index){return index==1?vPbrUv1:vPbrUv0;}
+  vec2 uvFor(int index,int slot){
+    vec2 uv=index==1?vPbrUv1:vPbrUv0;
+    return (uUvTransform[slot]*vec3(uv,1.)).xy;
+  }
   vec3 unitOr(vec3 value,vec3 fallback){
     float magnitude=dot(value,value);
     return magnitude>1e-14?value*inversesqrt(magnitude):fallback;
@@ -11726,17 +11730,17 @@ function start(gl) {
     bool front=gl_FrontFacing!=uFlipFace;
     vec3 geom=unitOr(vPbrNormal,vec3(0.,1.,0.));
     // On a two-sided mesh, reverse the final mapped normal as required by glTF.
-    vec3 n=mappedNormal(geom,uvFor(uUvSets.y));
+    vec3 n=mappedNormal(geom,uvFor(uUvSets.y,1));
     if(!front&&!uLegacy&&uDoubleSided) n=-n;
-    vec4 baseSample=texture(uBase,uvFor(uUvSets.x));
+    vec4 baseSample=texture(uBase,uvFor(uUvSets.x,0));
     vec3 vertexColor=uHasColor?(uLegacy?pow(max(vPbrColor.rgb,vec3(0.)),vec3(2.2)):vPbrColor.rgb):vec3(1.);
     vec3 base=pow(baseSample.rgb,vec3(2.2))*uBaseFactor.rgb*vertexColor*uTint;
     float opacity=baseSample.a*uBaseFactor.a*(uHasColor?vPbrColor.a:1.);
-    vec4 mr=texture(uMetalRough,uvFor(uUvSets.z));
+    vec4 mr=texture(uMetalRough,uvFor(uUvSets.z,2));
     float roughness=clamp(mr.g * uRoughness,.045,1.);
     float metallic=clamp(mr.b * uMetallic,0.,1.);
-    float ao=mix(1.,texture(uOcclusion,uvFor(uUvSets.w)).r,uOcclusionStrength);
-    vec3 emissive=pow(texture(uEmissive,uvFor(uEmissiveUv)).rgb,vec3(2.2))*uEmissiveFactor;
+    float ao=mix(1.,texture(uOcclusion,uvFor(uUvSets.w,3)).r,uOcclusionStrength);
+    vec3 emissive=pow(texture(uEmissive,uvFor(uEmissiveUv,4)).rgb,vec3(2.2))*uEmissiveFactor;
     if(uLegacy){
       float id=vPbrUv0.x>.5?floor(vPbrUv0.x-.5):uSurfaceId;
       float detail=1.-smoothstep(10.,29.,length(uEye-vPbrPosition));
@@ -12044,9 +12048,9 @@ function start(gl) {
     if (json?.asset?.version !== '2.0' || (json.asset.minVersion && json.asset.minVersion !== '2.0')) {
       characterGLBError('unsupported glTF version');
     }
-    if (json.extensionsRequired?.length) {
-      characterGLBError('requires unsupported extensions ' + json.extensionsRequired.join(', '));
-    }
+    const supportedExtensions=['KHR_texture_transform','KHR_materials_emissive_strength'];
+    const unsupported=(json.extensionsRequired??[]).filter(name=>!supportedExtensions.includes(name));
+    if (unsupported.length) characterGLBError('requires unsupported extensions ' + unsupported.join(', '));
 
     async function fetchCharacterResource(uri) {
       const response = await fetch(new URL(uri, sourceUrl));
@@ -12273,24 +12277,32 @@ function start(gl) {
     async function makeMaterial(descriptor) {
       const pbr = descriptor.pbrMetallicRoughness ?? {};
       const textureSlots = [pbr.baseColorTexture, descriptor.normalTexture,
-        pbr.metallicRoughnessTexture, descriptor.occlusionTexture];
-      const textures = [], uvSets = [];
-      for (let slot = 0; slot < textureSlots.length; slot++) {
-        const info = textureSlots[slot];
-        const uvSet = info?.texCoord ?? 0;
+        pbr.metallicRoughnessTexture, descriptor.occlusionTexture, descriptor.emissiveTexture];
+      const textures = [], uvSets = [], uvTransforms = new Float32Array(45);
+      let rebuildTangents = false;
+      for (const [slot,info] of textureSlots.entries()) {
+        const transform = info?.extensions?.KHR_texture_transform;
+        const uvSet = transform?.texCoord ?? info?.texCoord ?? 0;
         if (uvSet !== 0 && uvSet !== 1) characterGLBError('only TEXCOORD_0 and TEXCOORD_1 are supported');
+        const [x,y] = transform?.offset ?? [0,0];
+        const [sx,sy] = transform?.scale ?? [1,1];
+        const rotation = transform?.rotation ?? 0;
+        if (![x,y,sx,sy,rotation].every(Number.isFinite)) characterGLBError('invalid texture transform');
+        const sin = Math.sin(rotation), cos = Math.cos(rotation);
+        uvTransforms.set([cos*sx,sin*sx,0,-sin*sy,cos*sy,0,x,y,1],slot*9);
         uvSets.push(uvSet);
         textures.push(info ? await getTexture(info.index) : null);
+        if (slot === 1) rebuildTangents = rotation !== 0 || sx <= 0 || sy <= 0 || uvSet !== 0;
       }
-      const emissiveUvSet=descriptor.emissiveTexture?.texCoord??0;
-      if(emissiveUvSet!==0&&emissiveUvSet!==1) characterGLBError('only TEXCOORD_0 and TEXCOORD_1 are supported');
-      textures.push(descriptor.emissiveTexture?await getTexture(descriptor.emissiveTexture.index):null);
+      const emissiveStrength = descriptor.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+      if (!Number.isFinite(emissiveStrength) || emissiveStrength < 0) characterGLBError('invalid emissive strength');
+      const emissiveFactor = (descriptor.emissiveFactor ?? [0,0,0]).map(channel=>channel*emissiveStrength);
       const alphaMode = descriptor.alphaMode ?? 'OPAQUE';
       if (!['OPAQUE', 'MASK', 'BLEND'].includes(alphaMode)) characterGLBError('invalid material alpha mode');
       return {
         baseColorFactor: pbr.baseColorFactor ?? [1, 1, 1, 1],
         metallicFactor: pbr.metallicFactor ?? 1, roughnessFactor: pbr.roughnessFactor ?? 1,
-        textures, uvSets, emissiveUvSet, emissiveFactor:descriptor.emissiveFactor??[0,0,0], normalScale: descriptor.normalTexture?.scale ?? 1,
+        textures, uvSets, uvTransforms, rebuildTangents, emissiveFactor, normalScale: descriptor.normalTexture?.scale ?? 1,
         occlusionStrength: descriptor.occlusionTexture?.strength ?? 1,
         alphaMode, alphaCutoff: descriptor.alphaCutoff ?? .5, doubleSided: descriptor.doubleSided === true
       };
@@ -12345,7 +12357,7 @@ function start(gl) {
       const material = primitive.material === undefined ? defaultMaterial : materials[primitive.material];
       if (!material) characterGLBError('invalid primitive material ' + primitive.material);
       material.textures.forEach((texture, index) => {
-        if (texture && !vertexAttributes['TEXCOORD_' + (material.uvSets[index]??material.emissiveUvSet)]) {
+        if (texture && !vertexAttributes['TEXCOORD_' + material.uvSets[index]]) {
           characterGLBError('primitive lacks UVs required by its material');
         }
       });
@@ -12448,6 +12460,8 @@ function start(gl) {
 
   const characterProgram=program(characterVertex,characterFragment);
   const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night LinearOutput Clip Base Normal MetalRough Occlusion Emissive LegacyFinish SurfaceId EmissiveUv EmissiveFactor UvSets BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  const characterUvTransformUniform=gl.getUniformLocation(characterProgram,'uUvTransform[0]');
+  const characterIdentityUvs=Float32Array.from(Array.from({length:5},()=>[1,0,0,0,1,0,0,0,1]).flat());
   const characterLightsUniform=gl.getUniformLocation(characterProgram,'uCharacterLights[0]');
   const characterJointBuffer=gl.createBuffer();
   const skinBlock=gl.getUniformBlockIndex(characterProgram,'CharacterSkin');
@@ -12515,10 +12529,11 @@ function start(gl) {
     if(appliedCharacterMaterial===material) return;
     appliedCharacterMaterial=material;
     for(let i=0;i<characterFallbacks.length;i++) bindTexture(i+5,material.textures?.[i]??characterFallbacks[i]);
-    gl.uniform4iv(cu.UvSets,material.uvSets??[0,0,0,0]);
+    gl.uniform4iv(cu.UvSets,material.uvSets?.slice(0,4)??[0,0,0,0]);
+    gl.uniformMatrix3fv(characterUvTransformUniform,false,material.uvTransforms??characterIdentityUvs);
     gl.uniform4fv(cu.BaseFactor,material.baseColorFactor);
     gl.uniform3fv(cu.EmissiveFactor,material.emissiveFactor??[0,0,0]);
-    gl.uniform1i(cu.EmissiveUv,material.emissiveUvSet??0);
+    gl.uniform1i(cu.EmissiveUv,material.uvSets?.[4]??0);
     gl.uniform1f(cu.Metallic,material.metallicFactor);
     gl.uniform1f(cu.Roughness,material.roughnessFactor);
     gl.uniform1f(cu.NormalScale,material.normalScale??1);
@@ -12544,7 +12559,7 @@ function start(gl) {
     gl.uniform1f(cu.Blink,blink);
     gl.uniform1f(cu.SurfaceId,surfaceId);
     gl.uniform1i(cu.HasColor,Number(legacy||Boolean(part.vertexColor)));
-    gl.uniform1i(cu.HasTangent,Number(Boolean(part.tangents)&&(material.uvSets?.[1]??0)===0));
+    gl.uniform1i(cu.HasTangent,Number(Boolean(part.tangents)&&!material.rebuildTangents));
     gl.uniform1i(cu.FlipFace,Number(characterView.mirrored!==mirroredModel(matrix)));
     gl.uniform1i(cu.Skinned,Number(Boolean(palette&&part.skinAttributes)));
     gl.uniformMatrix4fv(cu.Model,false,matrix);

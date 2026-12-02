@@ -123,15 +123,16 @@ async function gpuChecks() {
   }
   function translated(x) {const m=new Float32Array(identity);m[12]=x;return m;}
   async function png(rgb) {
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+    const canvas=document.createElement('canvas');canvas.width=rgb.length/3;canvas.height=1;
     const ctx=canvas.getContext('2d');
-    const image=ctx.createImageData(1,1);image.data.set([...rgb,255]);
+    const image=ctx.createImageData(canvas.width,1);
+    for(let i=0;i<canvas.width;i++) image.data.set([...rgb.slice(i*3,i*3+3),255],i*4);
     ctx.putImageData(image,0,0);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     return new Uint8Array(await blob.arrayBuffer());
   }
-  const images=await Promise.all([[150,113,72],[35,84,190],[255,235,0],[255,35,255],[0,0,0],[128,128,255]].map(png));
-  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1,animated=false}={}) {
+  const images=await Promise.all([[150,113,72],[35,84,190],[255,235,0],[255,35,255],[0,0,0],[128,128,255],[210,25,25,25,210,25]].map(png));
+  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1,animated=false,transformed=false,textureTest=false,emissive=false}={}) {
     const json={asset:{version:'2.0'},buffers:[{}],bufferViews:[],accessors:[],
       nodes:skin?[{mesh:0,skin:0},{name:'Chest',translation:[.2,0,0]},{name:'RightHand'}]:[{mesh:0}],
       scenes:[{nodes:skin?[0,1,2]:[0]}],scene:0,meshes:[{primitives:[]}]};
@@ -154,6 +155,7 @@ async function gpuChecks() {
       NORMAL:accessor(new Float32Array([0,0,1,0,0,1,0,0,1,0,0,1]),'VEC3',5126,4),
       TEXCOORD_0:accessor(new Float32Array([0,0,1,0,0,1,1,1]),'VEC2',5126,4)
     };
+    if(transformed) attributes.TEXCOORD_1=accessor(new Float32Array([.5,0,1,0,.5,1,1,1]),'VEC2',5126,4);
     if(baked) attributes.TANGENT=accessor(new Float32Array([1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1]),'VEC4',5126,4);
     if(skin) {
       attributes.JOINTS_0=accessor(new Uint8Array(16),'VEC4',5121,4);
@@ -180,6 +182,22 @@ async function gpuChecks() {
       json.textures=images.map((_,source)=>({source}));
       json.materials=[{pbrMetallicRoughness:{baseColorTexture:{index:0},metallicRoughnessTexture:{index:material==='metal'?3:2}},
         normalTexture:{index:normal},...(ao?{occlusionTexture:{index:4}}:{})}];
+    }
+    if(textureTest || transformed || emissive) {
+      const material=json.materials[0];
+      material.pbrMetallicRoughness.baseColorTexture={index:6};
+      json.samplers=[{magFilter:9728,minFilter:9728}];
+      json.textures[6].sampler=0;
+      if(transformed) {
+        json.extensionsUsed=json.extensionsRequired=['KHR_texture_transform'];
+        material.pbrMetallicRoughness.baseColorTexture.extensions={KHR_texture_transform:{texCoord:1,scale:[.5,1],offset:[.02,0]}};
+        material.normalTexture.extensions={KHR_texture_transform:{rotation:Math.PI/2}};
+      }
+      if(emissive) {
+        json.extensionsUsed=json.extensionsRequired=['KHR_materials_emissive_strength'];
+        material.emissiveFactor=[.12,.04,.02];
+        material.extensions={KHR_materials_emissive_strength:{emissiveStrength:3}};
+      }
     }
     json.buffers[0].byteLength=size;
     const data=new TextEncoder().encode(JSON.stringify(json));
@@ -225,6 +243,21 @@ async function gpuChecks() {
   const encode=value=>{const c=value/255;return Math.round(Math.pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),1/2.2)*255);};
   close(baked,Array.from(linear).slice(0,3).map(encode),'direct ACES/gamma disagrees with linear scene values',3);
   checks.push('GLB maps and fallback textures, both TBN paths, linear output and ACES/sRGB');
+
+  const [atlasOriginal,atlasShifted,litSign]=await Promise.all([
+    api.load(glb({textureTest:true})),
+    api.load(glb({textureTest:true,transformed:true})),
+    api.load(glb({textureTest:true,emissive:true}))
+  ]);
+  assets.push(atlasOriginal,atlasShifted,litSign);
+  const green=render(atlasOriginal);
+  const red=render(atlasShifted);
+  check(red[0]>red[1]+20 && green[1]>green[0]+20,'texture atlas transform must select the red cell');
+  check(atlasShifted.meshes[0].primitives[0].material.uvSets[0]===1,'extension texCoord overrides core UV set');
+  check(!gl.getUniform(characterProgram,cu.HasTangent),'rotated normal texture must rebuild its tangent frame');
+  const emissivePixel=render(litSign);
+  check(emissivePixel[0]>green[0]+30,'emissive strength raises linear light output');
+  checks.push('required glTF texture transform, UV1 override, rotated normal tangent frame and emissive strength');
 
   const posed=buildCharacterPose(hero,{2:translated(3)});
   check(render(hero,posed)[3]===0,'joint translation did not move the GPU-skinned surface');
