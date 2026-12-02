@@ -25,13 +25,15 @@ def sculpt(name, points, faces, material):
     return obj
 
 
-def material(name, color, metallic, roughness):
+def material(name, color, metallic, roughness, coat=0, coat_roughness=.25):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Base Color'].default_value = (*color, 1)
     bsdf.inputs['Metallic'].default_value = metallic
     bsdf.inputs['Roughness'].default_value = roughness
+    bsdf.inputs['Coat Weight'].default_value = coat
+    bsdf.inputs['Coat Roughness'].default_value = coat_roughness
     return mat
 
 
@@ -76,8 +78,8 @@ def make_pair(slot, target):
     silver = material('錯銀護口', (.68,.74,.72), .91, .29)
     bronze = material('燻銅', (.34,.178,.062), .86, .34)
     leather = material('靛染纏柄', (.024,.043,.058), .02, .78)
-    lacquer = material('墨漆', (.014,.033,.037), .13, .29)
-    jade = material('碧玉', (.062,.32,.23), .06, .21)
+    lacquer = material('墨漆', (.014,.033,.037), .13, .29, .72, .21)
+    jade = material('碧玉', (.062,.32,.23), .06, .21, .48, .18)
 
     collar('纏柄', [(-.124,.026,.021),(-.088,.032,.025),(.046,.030,.024),(.098,.025,.02)], leather)
     for i in range(7):

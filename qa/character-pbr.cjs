@@ -131,8 +131,8 @@ async function gpuChecks() {
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     return new Uint8Array(await blob.arrayBuffer());
   }
-  const images=await Promise.all([[150,113,72],[35,84,190],[255,235,0],[255,35,255],[0,0,0],[128,128,255],[210,25,25,25,210,25]].map(png));
-  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1,animated=false,transformed=false,textureTest=false,emissive=false}={}) {
+  const images=await Promise.all([[150,113,72],[35,84,190],[255,235,0],[255,35,255],[0,0,0],[128,128,255],[210,25,25,25,210,25],[0,255,255],[255,40,0],[255,240,0]].map(png));
+  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1,animated=false,transformed=false,textureTest=false,emissive=false,coat=null}={}) {
     const json={asset:{version:'2.0'},buffers:[{}],bufferViews:[],accessors:[],
       nodes:skin?[{mesh:0,skin:0},{name:'Chest',translation:[.2,0,0]},{name:'RightHand'}]:[{mesh:0}],
       scenes:[{nodes:skin?[0,1,2]:[0]}],scene:0,meshes:[{primitives:[]}]};
@@ -199,6 +199,17 @@ async function gpuChecks() {
         material.extensions={KHR_materials_emissive_strength:{emissiveStrength:3}};
       }
     }
+    if(coat) {
+      json.extensionsUsed=json.extensionsRequired=['KHR_materials_clearcoat'];
+      const material=json.materials[0];
+      material.pbrMetallicRoughness={baseColorFactor:[.018,.027,.029,1],metallicFactor:0,roughnessFactor:.92};
+      delete material.normalTexture;
+      material.extensions={KHR_materials_clearcoat:{
+        clearcoatFactor:1, clearcoatRoughnessFactor:1, clearcoatTexture:{index:coat==='masked'?7:8},
+        clearcoatRoughnessTexture:{index:coat==='rough'?9:8},
+        ...(coat==='bent'?{clearcoatNormalTexture:{index:1}}:{})
+      }};
+    }
     json.buffers[0].byteLength=size;
     const data=new TextEncoder().encode(JSON.stringify(json));
     const jsonSize=(data.length+3)&~3;
@@ -258,6 +269,15 @@ async function gpuChecks() {
   const emissivePixel=render(litSign);
   check(emissivePixel[0]>green[0]+30,'emissive strength raises linear light output');
   checks.push('required glTF texture transform, UV1 override, rotated normal tangent frame and emissive strength');
+
+  const coated=await Promise.all(['masked','sharp','rough','bent'].map(coat=>api.load(glb({coat}))));
+  assets.push(...coated);
+  const [maskedCoat,sharpCoat,roughCoat,bentCoat]=coated.map(asset=>render(asset));
+  const pixelDelta=(a,b)=>[0,1,2].reduce((sum,i)=>sum+Math.abs(a[i]-b[i]),0);
+  check(pixelDelta(maskedCoat,sharpCoat)>9,'clearcoat R controls coverage');
+  check(pixelDelta(sharpCoat,roughCoat)>5,'clearcoat roughness G changes the reflection');
+  check(pixelDelta(sharpCoat,bentCoat)>5,'clearcoat normal changes the reflection independently');
+  checks.push('glTF clearcoat mask, independent roughness and surface normal');
 
   const posed=buildCharacterPose(hero,{2:translated(3)});
   check(render(hero,posed)[3]===0,'joint translation did not move the GPU-skinned surface');
