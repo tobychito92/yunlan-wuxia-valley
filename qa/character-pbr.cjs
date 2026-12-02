@@ -29,6 +29,7 @@ async function runGpu() {
     const gl=document.querySelector('canvas').getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
     const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
     const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
+    const inspectView={active:false};
     const adventure={rpg:{equipped:{weapon:'riverBlade'}}};
     function model(x,y,z,yaw=0,pitch=0,roll=0){
       const rx=Float32Array.from([1,0,0,0,0,Math.cos(pitch),Math.sin(pitch),0,0,-Math.sin(pitch),Math.cos(pitch),0,0,0,0,1]);

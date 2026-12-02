@@ -106,6 +106,11 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 .touch{display:none;touch-action:none;-webkit-touch-callout:none}
 .touchmode .touch{display:block}
 .inspecting .touch,.inspecting .keys{display:none}
+#inspectModes{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:94vw;padding:4px;background:var(--panel);border:1px solid var(--line);pointer-events:auto;white-space:nowrap}
+#inspectModes[hidden]{display:none}
+#inspectModes button{min-width:44px;min-height:44px;padding:4px 9px}
+#inspectModes output{font-size:12px;color:var(--paper);padding:0 6px}
+.inspecting .top>button:not(#light):not(#inspect),.inspecting .bottom,.inspecting #compass{display:none}
 .touchmode .keys{display:none}
 .touchmode .bottom{bottom:max(14px,env(safe-area-inset-bottom))}
 #stick{pointer-events:auto;position:absolute;left:max(20px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 68px);width:104px;height:104px;border:1px solid #f5dca87a;border-radius:50%;background:#15302b65;touch-action:none;display:grid;place-items:center}
@@ -394,6 +399,12 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     <button type="button" id="trialExitBar" hidden>離開試煉</button>
   </nav>
 
+  <div id="inspectModes" role="group" aria-label="人物近看角度" hidden>
+    <output id="inspectGear" aria-label="已裝備兵器"></output>
+    <button type="button" id="inspectPortrait" data-view="portrait" aria-pressed="true">人物</button>
+    <button type="button" id="inspectHand" data-view="hand" aria-pressed="false">持兵</button>
+    <button type="button" id="inspectBack" data-view="back" aria-pressed="false">背負</button>
+  </div>
   <div id="comboHud">
     <div id="comboCount">3 連</div>
     <div id="comboLabel">行雲流水</div>
@@ -4869,10 +4880,28 @@ function start(gl) {
     queuedDefense = null;
   }
 
+  const inspectAngles = {
+    portrait:{id:'inspectPortrait',yaw:Math.PI-.34,pitch:.075,distance:1.82,height:1.58,side:0},
+    hand:{id:'inspectHand',yaw:2.12,pitch:.10,distance:2.68,height:1.20,side:.24},
+    back:{id:'inspectBack',yaw:-.30,pitch:.055,distance:2.46,height:1.18,side:0}
+  };
+
+  function setInspectAngle(mode) {
+    const angle = inspectAngles[mode];
+    Object.assign(inspectView,{mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance});
+    for(const [key,entry] of Object.entries(inspectAngles)) {
+      byId(entry.id).setAttribute('aria-pressed',String(key===mode));
+    }
+    byId('inspectGear').textContent=itemCatalog[adventure.rpg.equipped.weapon].name;
+  }
+
   function setInspect(active) {
     inspectView.active = active;
-    if (active) lockedEnemy=null;
-    if (active) Object.assign(inspectView, { yaw: player.facing + Math.PI - .34, pitch: .075, distance: 1.82 });
+    if (active) {
+      lockedEnemy=null;
+      setInspectAngle('portrait');
+    }
+    byId('inspectModes').hidden=!active;
     inspectButton.textContent = active ? '返回' : '近看';
     inspectButton.setAttribute('aria-pressed', String(active));
     document.body.classList.toggle('inspecting', active);
@@ -10324,6 +10353,9 @@ function start(gl) {
   byId('light').addEventListener('click', () => changePeriod(!targetNight));
   byId('home').addEventListener('click', () => resetGame(false));
   inspectButton.addEventListener('click', () => setInspect(!inspectView.active));
+  for(const [mode,entry] of Object.entries(inspectAngles)) {
+    byId(entry.id).addEventListener('click',()=>{if(inspectView.active) setInspectAngle(mode);});
+  }
 
   window.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -12559,6 +12591,11 @@ function start(gl) {
     return true;
   }
 
+  function heroWeaponDrawn() {
+    if(inspectView.active && inspectView.mode!=='portrait') return inspectView.mode==='hand';
+    return player.swordDrawn>0;
+  }
+
   function drawImportedHero(body) {
     const {asset,transform,spine,hand}=importedHero;
     const root=multiply(body,transform);
@@ -12572,7 +12609,7 @@ function start(gl) {
       weaponSockets[slot]=name?multiply(root,pose[findCharacterNode(asset,name)]):null;
     }
     drawCharacterAsset(asset,root,pose);
-    renderEquippedSocketWeapon(player.swordDrawn>0?'hand':'back');
+    renderEquippedSocketWeapon(heroWeaponDrawn()?'hand':'back');
   }
 
   window.yunlanCharacters=Object.freeze({
@@ -12777,7 +12814,7 @@ function start(gl) {
   };
 
   function drawHero() {
-    const polearm=spearEquipped();
+    const polearm=spearEquipped(), drawn=heroWeaponDrawn();
     const sabre=sabreEquipped();
     const {looks,outfit:tideOutfit}=adventure.tide;
     const styling=tideOutfits[tideOutfit];
@@ -12815,7 +12852,7 @@ function start(gl) {
     drawCharacterPart(buffers.cape, 10, multiply(body, model(-.060, 1.185, .107, Math.sin(worldTime * 2.12) * .18, .09 + player.pace * .45 + jump * .20, 0, looks.mantle===1?.53:looks.mantle===2?1.20:styling?.[2]??(shortCape?.63:1))));
 
     const weaponTint=tideWeaponTints[adventure.rpg.equipped.weapon];
-    if (player.swordDrawn <= 0 && !renderEquippedSocketWeapon('back')) {
+    if (!drawn && !renderEquippedSocketWeapon('back')) {
       if(weaponTint) characterPassTint=weaponTint;
       if (polearm) drawCharacterPart(heroSpear,14,multiply(body,model(.28,1.08,.30,.0,.08,.27,.87)));
       else if(sabre) drawCharacterPart(heroSabre,14,multiply(body,model(.28,1.02,.24,0,.08,.49,.86)));
@@ -12826,20 +12863,23 @@ function start(gl) {
       const legPitch = player.meditating ? -1.1 : (jump ? (a === 1 ? -.54 : .46) : stride * .66 * a);
       let armPitch = player.meditating ? -0.55 : (jump ? (a === 1 ? .23 : -.78) : -stride * a * .58);
       let armRoll = -a * (.14 + jump * .17);
-      if (a === 1 && player.swordDrawn > 0) {
+      if (a === 1 && drawn) {
         if (player.attackTimer > 0) {
           armPitch=pose?.[1]??(-.66-qiSwing*.58);
           armRoll=pose?.[2]??-.22;
+        } else if(inspectView.active&&inspectView.mode==='hand') {
+          armPitch = -.84;
+          armRoll = .18;
         } else {
           armPitch = combat.guard ? -1.33 : -.55;
           armRoll = combat.guard ? -.61 : -.22;
         }
       }
-      if (sabre&&a===1&&player.swordDrawn>0&&player.attackTimer>0) {
+      if (sabre&&a===1&&drawn&&player.attackTimer>0) {
         armPitch-=.47*Math.sin(swingT*Math.PI);
         armRoll-=.33*Math.sin(swingT*TAU);
       }
-      if (polearm && player.swordDrawn>0) {
+      if (polearm && drawn) {
         const thrust=player.attackTimer>0?Math.sin(Math.PI*swingT):0;
         armPitch=(a===1?-.8:-.67)-thrust*.75;
         armRoll=(a===1?-.28:.25)-thrust*.10;
@@ -12849,7 +12889,7 @@ function start(gl) {
       drawCharacterPart(buffers.arm, 10, arm);
       drawCharacterPart(buffers.hand, 13, arm);
       if(a===1) weaponSockets.hand=multiply(arm,model(0,-.60,-.04));
-      if (a === 1 && player.swordDrawn > 0 && !renderEquippedSocketWeapon('hand')) {
+      if (a === 1 && drawn && !renderEquippedSocketWeapon('hand')) {
         const weapon = polearm ? heroSpear : sabre ? heroSabre : buffers.drawnBlade;
         const blade=multiply(weaponSockets.hand,model(0,0,0,0,polearm?-.78:-1.45));
         if(weaponTint) characterPassTint=weaponTint;
@@ -13063,7 +13103,10 @@ function start(gl) {
     const pitch = mix(camera.pitch, inspectView.pitch, t), cp = Math.cos(pitch);
     const shakeX = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
     const shakeY = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
-    const target = [mix(camera.tx, player.x, t) + shakeX, mix(camera.ty, player.y + 1.58, t) + shakeY, mix(camera.tz, player.z, t)];
+    const inspection=inspectAngles[inspectView.mode]??inspectAngles.portrait;
+    const target = [mix(camera.tx,player.x+Math.cos(player.facing)*inspection.side,t)+shakeX,
+      mix(camera.ty,player.y+inspection.height,t)+shakeY,
+      mix(camera.tz,player.z-Math.sin(player.facing)*inspection.side,t)];
     const dir = [Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp];
     const eye = cameraEye(target, target.map((v, i) => v + dir[i] * mix(camera.distance * (slowMo>.12?.92:1), inspectView.distance, t)));
     eye[1] = Math.max(eye[1], terrainHeight(eye[0], eye[2]) + .24, waterLevel + .55);

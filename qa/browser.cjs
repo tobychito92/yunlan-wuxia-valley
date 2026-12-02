@@ -58,6 +58,24 @@ async function check(file, mobile) {
   const gfx = await evaluate("({width:document.querySelector('canvas').width, height:document.querySelector('canvas').height,touch:document.body.classList.contains('touchmode')})");
   assert.equal(gfx.touch,mobile);
   assert.ok(gfx.width > 0 && gfx.height > 0);
+  assert.equal(await evaluate("document.querySelector('canvas').getContext('webgl2').getError()"),0,'WebGL error after entering the world');
+  if (!mobile && process.env.YUNLAN_INSPECT_QA) {
+    await evaluate("document.getElementById('inspect').click()");
+    assert.equal(await evaluate("document.getElementById('inspectModes')?.hidden"),false,'weapon inspection toolbar');
+    for (const mode of ['hand','back','portrait']) {
+      const result=await evaluate(`(async () => {
+        const button = document.querySelector('#inspectModes [data-view="${mode}"]');
+        button.click();
+        await new Promise(requestAnimationFrame);
+        return [button.getAttribute('aria-pressed'),Array.from(window.yunlanCharacters.socketMatrix('hand')).every(Number.isFinite),
+          document.getElementById('world').getContext('webgl2').getError()];
+      })()`);
+      assert.deepEqual(result,['true',true,0]);
+    }
+    await evaluate("document.getElementById('inspect').click()");
+    assert.equal(await evaluate("document.getElementById('inspectModes').hidden"),true);
+    console.log('PASS: in-game portrait, hand and back views and live weapon sockets');
+  }
   const measure = await evaluate(`new Promise(resolve => {
     const frames=[]; let last;
     function frame(now) {
