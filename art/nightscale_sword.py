@@ -60,6 +60,15 @@ def relief(name, outline, z, thickness, mat):
     return sections(name, [[(x,y,depth) for x,y in outline] for depth in (z,z+thickness)], mat)
 
 
+def join_parts(name, objects):
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    bpy.context.active_object.name = name
+
+
 def make_pair(slot, target):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.object.delete(use_global=False)
@@ -87,6 +96,7 @@ def make_pair(slot, target):
         z = side*.04
         relief('鐔心嵌玉', [(0,.143),(.025,.116),(0,.096),(-.025,.116)], z, side*.006, jade)
 
+    grip_parts = list(bpy.context.collection.objects)
     if slot == 'hand':
         # Broad taper with a stepped medial ridge: four distinct highlight planes.
         rings = []
@@ -110,11 +120,12 @@ def make_pair(slot, target):
                 relief('疊鱗紋', [(-.026,y),(0,y+.017),(.026,y),(0,y+.027)],
                        side*(.030-i*.00065), side*.0025, bronze)
 
-    # One indexed mesh with material primitives keeps sockets and uploads inexpensive.
-    bpy.ops.object.select_all(action='SELECT')
-    bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
-    bpy.ops.object.join()
-    bpy.context.active_object.name = '墨鱗劍' if slot == 'hand' else '墨鱗劍鞘'
+    if slot == 'hand':
+        join_parts('Blade', list(bpy.context.collection.objects))
+    else:
+        scabbard_parts = [obj for obj in bpy.context.collection.objects if obj not in grip_parts]
+        join_parts('Hilt', grip_parts)
+        join_parts('Scabbard', scabbard_parts)
     bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', export_animations=False,
                               export_texcoords=False, export_tangents=False, export_cameras=False,
                               export_lights=False, export_yup=True)

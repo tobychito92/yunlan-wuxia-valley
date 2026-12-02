@@ -306,7 +306,10 @@ async function gpuChecks() {
 
   api.setHero(null);api.setWeapon('hand',null);
   const signature=await loadNightscaleWeapons();
-  check(signature.hand.meshes[0].primitives.length>=5 && signature.back.meshes[0].primitives.length>=4,'signature blade and scabbard material groups');
+  const scabbardNode=signature.back.nodeByName.get('Scabbard');
+  check(signature.hand.meshes[0].primitives.length>=5 && scabbardNode!==undefined,'blade and empty scabbard asset nodes');
+  check(signature.back.meshes[signature.back.nodes[scabbardNode].mesh].primitives.length>=3,'empty scabbard material groups');
+  close(signature.emptyBack.sceneNodes,[scabbardNode],'empty scabbard excludes the sword grip');
   adventure.rpg.equipped.weapon='tideNightSword';
   for(const slot of ['hand','back']) {
     weaponSockets[slot]=identity;
@@ -316,6 +319,14 @@ async function gpuChecks() {
     gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,frame);
     check(frame.some((v,i)=>i%4===3 && v>0),'signature weapon drew no pixels in '+slot);
   }
+  weaponSockets.back=identity;
+  clear();
+  check(renderNightscaleEmptyScabbard(),'drawn Nightscale leaves its scabbard equipped');
+  const origin=gl.getUniform(characterProgram,cu.Model)[12];
+  weaponSockets.back=translated(.25);
+  clear();
+  renderNightscaleEmptyScabbard();
+  close(gl.getUniform(characterProgram,cu.Model).slice(12,13),[origin+.25],'empty scabbard follows back socket');
   adventure.rpg.equipped.weapon='riverBlade';
   check(!renderEquippedSocketWeapon('hand'),'signature sword remained after gear swap');
   checks.push('Blender-authored 墨鱗劍 and scabbard, runtime equipment selection and both attachment slots');
