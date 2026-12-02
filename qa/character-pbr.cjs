@@ -29,6 +29,12 @@ async function runGpu() {
     const gl=document.querySelector('canvas').getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
     const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
     const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
+    const adventure={rpg:{equipped:{weapon:'riverBlade'}}};
+    function model(x,y,z,yaw=0,pitch=0,roll=0){
+      const rx=Float32Array.from([1,0,0,0,0,Math.cos(pitch),Math.sin(pitch),0,0,-Math.sin(pitch),Math.cos(pitch),0,0,0,0,1]);
+      const rz=Float32Array.from([Math.cos(roll),Math.sin(roll),0,0,-Math.sin(roll),Math.cos(roll),0,0,0,0,1,0,x,y,z,1]);
+      return multiply(rz,rx);
+    }
     const sunDirection=Float32Array.from([.48,.36,.8]);
     function multiply(a,b) {
       const m=new Float32Array(16);
@@ -263,6 +269,22 @@ async function gpuChecks() {
   clear();drawImportedHero(identity);
   close(api.socketMatrix('hand').slice(12,15),[1.5,0,0],'crossfade endpoint');
   checks.push('STEP/LINEAR/CUBICSPLINE animation, shortest-arc rotation, timed combat and animated weapon socket');
+
+  api.setHero(null);api.setWeapon('hand',null);
+  const signature=await loadNightscaleWeapons();
+  check(signature.hand.meshes[0].primitives.length>=5 && signature.back.meshes[0].primitives.length>=4,'signature blade and scabbard material groups');
+  adventure.rpg.equipped.weapon='tideNightSword';
+  for(const slot of ['hand','back']) {
+    weaponSockets[slot]=identity;
+    clear();
+    check(renderEquippedSocketWeapon(slot),'earned sword missing from '+slot);
+    const frame=new Uint8Array(64*64*4);
+    gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,frame);
+    check(frame.some((v,i)=>i%4===3 && v>0),'signature weapon drew no pixels in '+slot);
+  }
+  adventure.rpg.equipped.weapon='riverBlade';
+  check(!renderEquippedSocketWeapon('hand'),'signature sword remained after gear swap');
+  checks.push('Blender-authored 墨鱗劍 and scabbard, runtime equipment selection and both attachment slots');
 
   assetTransformFeedback();
   checks.push('GPU transform feedback verifies position, inverse-transpose normal and tangent');

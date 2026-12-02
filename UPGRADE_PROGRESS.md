@@ -130,3 +130,5 @@ characters.setWeapon('back', sword);
 以 `YUNLAN_CHROME=/path/to/chromium node qa/character-pbr.cjs index.html` 重跑 WebGL2 測試，會檢查材質像素、兩種 TBN、手骨與劍嘅相對位置及 GPU 頂點輸出。
 
 匯入有動作嘅 glTF 後，asset.clips 會列出動作名稱及長度。引擎依照玩家狀態揀選 idle、walk、run、jump、dodge、meditate 及攻擊動作（包括 sword1 至 sword3）。用 `setHero(hero, {clips:{idle:'Breathing',run:'Sprint',attack:'Slash'},fadeSeconds:.12})` 可對應匯出時使用嘅名稱。支援平移、旋轉及縮放嘅 STEP、LINEAR 同 CUBICSPLINE 插值。攻擊會跟隨遊戲嘅命中時間，跨動作有短暫混合。角色位移仍由遊戲控制，宜使用原地動作。手動 setHeroPose 會覆蓋指定骨頭，其他骨頭會繼續播放。此版本處理骨架動作，未支援 morph target 表情。
+
+墨鱗劍現有獨立嘅手持劍同入鞘模型，沿用夜探染坊／斷潮棧道原有取得方法。燕尾銀鐔、嵌玉、深色纏柄、八面刃同疊鱗漆鞘由 Blender 建模，每組材質有獨立金屬度及粗糙度。兩個 GLB 隨遊戲內嵌，首次裝備時上傳 GPU。重建資產可喺 repo 根目錄執行 `blender -b --factory-startup -P art/nightscale_sword.py -- index.html`。
