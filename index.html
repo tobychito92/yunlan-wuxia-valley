@@ -11211,6 +11211,18 @@ function start(gl) {
       sparks.vertex(p0, [-1, -1, fade], color); sparks.vertex(p2, [1, 1, fade], color); sparks.vertex(p3, [-1, 1, fade], color);
     };
 
+    pruneBladeHistory();
+    const traceColors={sword:rgb('9bdbef'),sabre:rgb('edb376'),spear:rgb('a8ddda'),
+      heavy:rgb('ffd28b'),lunge:rgb('c4e8ff'),skill:rgb('d5dabd')};
+    for(let i=1;i<bladeHistory.length;i++) {
+      const a=bladeHistory[i-1], b=bladeHistory[i];
+      if(!b.connected) continue;
+      const ageA=(time-a.time)/bladeTrailLifetime, ageB=(time-b.time)/bladeTrailLifetime;
+      const fade=(1-ageA)**1.45*.55;
+      const color=b.combo===3?traceColors.heavy:traceColors[b.style]??traceColors.sword;
+      ribbonQuad(vfx,a.base,a.tip,b.tip,b.base,1-ageA,1-ageB,fade,color);
+    }
+
     // 1. Multi-layered Ink & Silky Sword Slash Arcs (32 segments with whipping head/tail)
     for (const sl of slashes) {
       const prog = clamp(sl.t / sl.dur, 0, 1);
@@ -12809,10 +12821,50 @@ function start(gl) {
     return new Float32Array(value);
   }
 
+  const bladeTrailLifetime=.19;
+  const bladeHistory=[];
+  const builtInBladeEdges={
+    sword:[[0,.24,0],[0,1.43,0]],
+    nightscale:[[0,.17,0],[0,1.29,0]],
+    sabre:[[.006,.18,.01],[.209,1.17,0]],
+    spear:[[0,1.04,0],[0,1.52,0]]
+  };
+  function bladeWorldPoint(m,[x,y,z]) {
+    return [
+      m[0]*x+m[4]*y+m[8]*z+m[12],
+      m[1]*x+m[5]*y+m[9]*z+m[13],
+      m[2]*x+m[6]*y+m[10]*z+m[14]
+    ];
+  }
+  function pruneBladeHistory() {
+    while(bladeHistory.length&&worldTime-bladeHistory[0].time>bladeTrailLifetime) bladeHistory.shift();
+  }
+  function recordBladePose(matrix,edge) {
+    if(!edge||characterDepthOnly||characterView?.mirrored||inspectView.active||
+      player.attackTimer<=0||player.attackStyle==='qi'||player.attackDur<=0) return;
+    pruneBladeHistory();
+    const time=worldTime, phase=1-player.attackTimer/player.attackDur;
+    const [base,tip]=edge.map(point=>bladeWorldPoint(matrix,point));
+    const previous=bladeHistory.at(-1);
+    if(previous?.time===time) return;
+    const connected=Boolean(previous&&phase>previous.phase&&time-previous.time<.12&&
+      Math.hypot(tip[0]-previous.tip[0],tip[1]-previous.tip[1],tip[2]-previous.tip[2])<3.5);
+    bladeHistory.push({time,phase,connected,base,tip,style:player.attackStyle,combo:player.combo});
+    if(bladeHistory.length>18) bladeHistory.shift();
+  }
+
+  function weaponTrailMarkers(asset) {
+    const base=findCharacterNode(asset,'TrailBase'), tip=findCharacterNode(asset,'TrailTip');
+    if(base===undefined||tip===undefined) return null;
+    const pose=buildCharacterPose(asset);
+    return [Array.from(pose[base].slice(12,15)),Array.from(pose[tip].slice(12,15))];
+  }
   function renderSocketWeapon(slot) {
     const entry=importedWeapons[slot],socket=weaponSockets[slot];
     if(!entry||!socket) return false;
-    drawCharacterAsset(entry.asset,multiply(socket,entry.offset));
+    const matrix=multiply(socket,entry.offset);
+    drawCharacterAsset(entry.asset,matrix);
+    if(slot==='hand') recordBladePose(matrix,entry.trail);
     return true;
   }
 
@@ -12865,7 +12917,7 @@ function start(gl) {
     },
     setWeapon(slot,asset,offset=identity) {
       if(!Object.hasOwn(importedWeapons,slot)) throw new RangeError('Weapon slot must be back or hand');
-      importedWeapons[slot]=asset?{asset,offset:characterMatrix(offset)}:null;
+      importedWeapons[slot]=asset?{asset,offset:characterMatrix(offset),trail:slot==='hand'?weaponTrailMarkers(asset):null}:null;
     },
     socketMatrix(slot) {
       if(!Object.hasOwn(weaponSockets,slot)) return null;
@@ -12934,7 +12986,9 @@ function start(gl) {
       return false;
     }
     const {poses,offsets} = nightscaleWeapons;
-    drawCharacterAsset(nightscaleWeapons[slot],multiply(weaponSockets[slot],offsets[slot]),poses[slot]);
+    const matrix=multiply(weaponSockets[slot],offsets[slot]);
+    drawCharacterAsset(nightscaleWeapons[slot],matrix,poses[slot]);
+    if(slot==='hand') recordBladePose(matrix,builtInBladeEdges.nightscale);
     return true;
   }
 
@@ -13166,9 +13220,9 @@ function start(gl) {
     }
     const tint=tideWeaponTints[adventure.rpg.equipped.weapon]??
       (!polearm&&adventure.economy.forge?forgeLevels[adventure.economy.forge][6]:ivory);
-    drawCharacterPrimitive(weapon,multiply(socket,offset),legacyCharacterMaterials[14],{
-      legacy:true,tint,surfaceId:7
-    });
+    const matrix=multiply(socket,offset);
+    drawCharacterPrimitive(weapon,matrix,legacyCharacterMaterials[14],{legacy:true,tint,surfaceId:7});
+    if(slot==='hand') recordBladePose(matrix,builtInBladeEdges[polearm?'spear':sabre?'sabre':'sword']);
   }
 
   function drawHero() {
@@ -13262,6 +13316,7 @@ function start(gl) {
         if(weaponTint) characterPassTint=weaponTint;
         else if (!polearm && adventure.economy.forge) characterPassTint=forgeLevels[adventure.economy.forge][6];
         drawCharacterPart(weapon,14,blade);
+        recordBladePose(blade,builtInBladeEdges[polearm?'spear':sabre?'sabre':'sword']);
         characterPassTint=tint;
       }
     }

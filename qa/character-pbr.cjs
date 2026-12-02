@@ -32,8 +32,8 @@ async function runGpu() {
   const fixture=`<!doctype html><canvas width="64" height="64"></canvas><script>
     const gl=document.querySelector('canvas').getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
     const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
-    const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
-    let rainAmount=0, lighting={matrix:identity,target:null};
+    const night=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
+    let worldTime=0, rainAmount=0, lighting={matrix:identity,target:null};
     const inspectView={active:false},combat={guard:false};
     const adventure={rpg:{equipped:{weapon:'riverBlade'}}};
     function model(x,y,z,yaw=0,pitch=0,roll=0){
@@ -418,6 +418,25 @@ async function gpuChecks() {
   const guarded=travelerHand('guard',.5), running=travelerHand('run',.2);
   check(Math.hypot(guarded[13]-running[13],guarded[14]-running[14])>.10,'Blender hand socket follows the different action clips');
   checks.push('embedded Blender indigo skin, thirteen clips and animated hand attachment');
+
+  const edge=[[0,.2,0],[0,1.2,0]];
+  Object.assign(player,{attackTimer:.4,attackDur:.50,attackStyle:'sword'});
+  worldTime=3;
+  recordBladePose(translated(.25),edge);
+  close(bladeHistory.at(-1).tip,[.25,1.2,0],'trail from rendered blade tip');
+  worldTime+=.03;player.attackTimer-=.03;
+  recordBladePose(translated(.42),edge);
+  check(bladeHistory.at(-1).connected,'consecutive poses extend the same trail');
+  worldTime+=.03;player.attackTimer-=.03;
+  recordBladePose(translated(20),edge);
+  check(!bladeHistory.at(-1).connected,'teleport does not stretch a blade trail across the map');
+  worldTime+=.03;player.attackTimer=.42;
+  recordBladePose(translated(20.1),edge);
+  check(!bladeHistory.at(-1).connected,'new swing starts a separate trail');
+  worldTime+=.30;
+  pruneBladeHistory();
+  check(bladeHistory.length===0,'expired trails free their samples');
+  checks.push('animated weapon blade anchors, phase breaks and trail expiry');
 
   assetTransformFeedback();
   checks.push('GPU transform feedback verifies position, inverse-transpose normal and tangent');
