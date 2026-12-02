@@ -781,6 +781,10 @@ function start(gl) {
   uniform vec2 uViewport;
   uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy,uRain,uHdr;
   out vec4 outColor;
+  uniform bool uLinearOutput;
+  vec4 sceneOutput(vec4 c){
+    return vec4(uLinearOutput?pow(max(c.rgb,vec3(0.)),vec3(2.2)):c.rgb,c.a);
+  }
   float hash(vec2 p){
     vec3 q=fract(vec3(p.xyx)*.1031);
     q+=dot(q,q.yzx+33.33);
@@ -840,12 +844,12 @@ function start(gl) {
     vec2 at=vPos.xz;
     float dist=length(uEye-vPos);
     if(uMode==7.){
-      outColor=vec4(vec3(.08,.11,.085),uAlpha*vColor.r*vColor.r);
+      outColor=sceneOutput(vec4(vec3(.08,.11,.085),uAlpha*vColor.r*vColor.r));
       return;
     }
     if(uMode==11.){
       float glow=vColor.r*vColor.r*(.2+uNight*.65)*exp(-dist*.025);
-      outColor=vec4(vec3(1.,.59,.24)*(1.+uHdr*.96),uAlpha*glow);
+      outColor=sceneOutput(vec4(vec3(1.,.59,.24)*(1.+uHdr*.96),uAlpha*glow));
       return;
     }
     if(uMode==17.){
@@ -858,7 +862,7 @@ function start(gl) {
       float a=clamp((body*(.42+.88*streak)+edgeCore)*endTaper*fade*uAlpha,0.,1.);
       if(a<.004)discard;
       vec3 col=mix(vColor,vec3(1.,.98,.92),clamp(edgeCore*.78,0.,1.));
-      outColor=vec4(col*(1.+.76*uHdr*clamp(edgeCore,0.,1.)),a);
+      outColor=sceneOutput(vec4(col*(1.+.76*uHdr*clamp(edgeCore,0.,1.)),a));
       return;
     }
     if(uMode==18.){
@@ -870,7 +874,7 @@ function start(gl) {
       float core=exp(-r2*18.);
       float a=clamp((halo*.76+core)*fade*uAlpha,0.,1.);
       vec3 col=mix(vColor,vec3(1.,.99,.94),clamp(core*.88,0.,1.));
-      outColor=vec4(col*(1.+.92*uHdr*core),a);
+      outColor=sceneOutput(vec4(col*(1.+.92*uHdr*core),a));
       return;
     }
     if(uMode==19.){
@@ -880,7 +884,7 @@ function start(gl) {
       float band=smoothstep(.04,.35,v)*(1.-smoothstep(.62,.98,v));
       float a=clamp(band*endTaper*(.36+.64*smoothstep(.24,.78,brush))*fade*uAlpha,0.,1.);
       if(a<.004)discard;
-      outColor=vec4(vColor,a);
+      outColor=sceneOutput(vec4(vColor,a));
       return;
     }
     if(uEconomy>.5 && (uMode==0. || uMode==1. || uMode==3. || uMode==6. || uMode==8. || uMode==20. || uMode==21.)){
@@ -896,7 +900,7 @@ function start(gl) {
       }
       base*=mix(vec3(1.),vec3(.45,.60,.82),uNight);
       vec3 fog=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight);
-      outColor=vec4(mix(base,fog,1.-exp(-dist*.0025)),uAlpha);
+      outColor=sceneOutput(vec4(mix(base,fog,1.-exp(-dist*.0025)),uAlpha));
       return;
     }
     float closeDetail=1.-smoothstep(21.,49.,dist);
@@ -1066,7 +1070,7 @@ function start(gl) {
     vec3 mist=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight);
     mist+=vec3(.24,.13,.035)*glow*(1.-uNight);
     col=mix(col,mist,clamp(aerial+bank,0.,.96));
-    outColor=vec4(col,uAlpha);
+    outColor=sceneOutput(vec4(col,uAlpha));
   }`;
 
   const depthVertex = `#version 300 es
@@ -1095,6 +1099,10 @@ function start(gl) {
   uniform vec2 uTangent;
   uniform float uTime,uNight;
   out vec4 outColor;
+  uniform bool uLinearOutput;
+  vec4 sceneOutput(vec4 c){
+    return vec4(uLinearOutput?pow(max(c.rgb,vec3(0.)),vec3(2.2)):c.rgb,c.a);
+  }
   float h(vec2 p){return fract(sin(dot(p,vec2(123.1,357.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
   void main(){
@@ -1118,7 +1126,7 @@ function start(gl) {
     float cloud=smoothstep(.43,.69,clouds)*smoothstep(.018,.17,elev);
     sky=mix(sky,mix(vec3(.65,.70,.72),vec3(1.,.93,.76),smoothstep(.43,.74,clouds)+.14*exp(-ds*3.)),cloud*.82);
     dark=mix(dark,vec3(.43,.51,.66),cloud*.30);
-    outColor=vec4(mix(sky,dark,uNight),1.);
+    outColor=sceneOutput(vec4(mix(sky,dark,uNight),1.));
   }`;
 
   function program(vSource, fSource) {
@@ -1140,9 +1148,9 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr LinearOutput');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
-  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night');
+  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
 
   // Scene color, reduced-resolution bloom and final color grading.
@@ -1182,9 +1190,8 @@ function start(gl) {
       *(.35+.65*pow(max(0.,sin(atan(shaft.y,shaft.x)*14.)),3.));
     color+=vec3(.13,.087,.035)*rays;
     color=mix(color,color*vec3(1.14,.78,.70),uBossMood*.44);
-    color=mix(aces(color),color,.14);
     color*=1.-.15*smoothstep(.30,1.27,length(vUv));
-    outColor=vec4(color,1.);
+    outColor=vec4(pow(aces(color),vec3(1./2.2)),1.);
   }`;
   const weatherVertex=`#version 300 es
   precision highp float;
@@ -1214,6 +1221,10 @@ function start(gl) {
   in vec2 vShape; in float vFade;
   uniform float uKind,uOpacity;
   out vec4 outColor;
+  uniform bool uLinearOutput;
+  vec4 sceneOutput(vec4 c){
+    return vec4(uLinearOutput?pow(max(c.rgb,vec3(0.)),vec3(2.2)):c.rgb,c.a);
+  }
   void main(){
     float len=length(vShape);
     float edge=1.-smoothstep(.38,1.,len);
@@ -1224,13 +1235,13 @@ function start(gl) {
       edge=smoothstep(.03,.16,1.-abs(vShape.x)-abs(vShape.y)*.58);
       color=mix(vec3(.38,.075,.045),vec3(.96,.43,.13),1.-abs(vShape.x));
     }
-    outColor=vec4(color,edge*vFade*uOpacity);
+    outColor=sceneOutput(vec4(color,edge*vFade*uOpacity));
   }`;
   const bloomProgram=program(skyVertex,bloomFragment),gradeProgram=program(skyVertex,gradeFragment);
   const weatherProgram=program(weatherVertex,weatherFragment);
   const bloomUniforms=uniforms(bloomProgram,'Image Step Extract Threshold');
   const gradeUniforms=uniforms(gradeProgram,'Image Bloom SunAt Rush Night BossMood');
-  const weatherUniforms=uniforms(weatherProgram,'ViewProj Focus Right Up Time Kind Opacity');
+  const weatherUniforms=uniforms(weatherProgram,'ViewProj Focus Right Up Time Kind Opacity LinearOutput');
   const floatTargets=Boolean(gl.getExtension('EXT_color_buffer_float'));
   const multiDraw=gl.getExtension('WEBGL_multi_draw');
   let postFx=null, rainAmount=0, weatherKind=0, oldWeatherKind=0, weatherMix=1;
@@ -1254,6 +1265,7 @@ function start(gl) {
     gl.uniform3f(weatherUniforms.Focus,player.x,player.y+1,player.z);
     gl.uniform3fv(weatherUniforms.Right,right); gl.uniform3fv(weatherUniforms.Up,up);
     gl.uniform1f(weatherUniforms.Time,worldTime);
+    gl.uniform1i(weatherUniforms.LinearOutput,Number(Boolean(postFx)));
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const budget=playOptions.graphics==='high'?1:playOptions.graphics==='auto'?.48:.14;
     const drawKind=(kind,opacity)=>{
@@ -11505,6 +11517,8 @@ function start(gl) {
     gl.uniform3fv(su.Right, right); gl.uniform3fv(su.Up, up); gl.uniform3fv(su.Forward, forward);
     gl.uniform3fv(su.Sun, sunDirection);
     gl.uniform2f(su.Tangent, tx, ty); gl.uniform1f(su.Time, worldTime); gl.uniform1f(su.Night, night);
+    const linear=Boolean(postFx)&&!mirrored;
+    gl.uniform1i(su.LinearOutput,Number(linear));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
@@ -11512,6 +11526,8 @@ function start(gl) {
     const matrix = multiply(projection, viewMatrix(eye, forward, right, up));
     viewEye=eye;
     viewPlanes = frustumPlanes(matrix);
+    characterView={matrix,eye,mirrored,linear};
+    gl.uniform1i(wu.LinearOutput,Number(linear));
     gl.uniformMatrix4fv(wu.ViewProj, false, matrix);
     gl.uniformMatrix4fv(wu.LightMatrix, false, lighting.matrix);
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection);
@@ -11530,6 +11546,906 @@ function start(gl) {
     gl.uniform1f(wu.ShadowReady,Number(Boolean(lighting.target)&&playOptions.graphics!=='low'));
     gl.uniform1f(wu.ReflectionReady, Number(mirrorReady)); gl.uniform2f(wu.Viewport, w, h);
   }
+
+  // Character vertices can be rigid game parts or indexed, skinned glTF primitives.
+  const characterVertex=`#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 aPosition;
+  layout(location=1) in vec3 aNormal;
+  layout(location=2) in vec4 aColor;
+  layout(location=3) in vec2 aUv0;
+  layout(location=4) in vec4 aTangent;
+  layout(location=5) in uvec4 aJoints;
+  layout(location=6) in vec4 aWeights;
+  layout(location=7) in vec2 aUv1;
+  layout(std140) uniform CharacterSkin { mat4 uJointMatrices[64]; };
+  uniform mat4 uViewProj,uModel;
+  uniform bool uSkinned,uHasTangent;
+  uniform float uBlink;
+  out vec3 vPbrPosition,vPbrNormal,vPbrLocal;
+  out vec4 vPbrColor,vPbrTangent;
+  out vec2 vPbrUv0,vPbrUv1;
+  void main(){
+    mat4 skin=mat4(1.);
+    if(uSkinned){
+      float total=dot(aWeights,vec4(1.));
+      if(total>1e-6){
+        vec4 weights=aWeights/total;
+        uvec4 joints=min(aJoints,uvec4(63));
+        skin=uJointMatrices[joints.x]*weights.x+uJointMatrices[joints.y]*weights.y+
+          uJointMatrices[joints.z]*weights.z+uJointMatrices[joints.w]*weights.w;
+      }
+    }
+    mat4 transform=uModel*skin;
+    vec3 vertex=vec3(aPosition.x,mix(aPosition.y,1.969,uBlink),aPosition.z);
+    vec4 worldPosition=transform*vec4(vertex,1.);
+    mat3 directions=mat3(transform);
+    float det=determinant(directions);
+    vPbrNormal=abs(det)>1e-8?transpose(inverse(directions))*aNormal:mat3(uModel)*aNormal;
+    vPbrTangent=uHasTangent?vec4(directions*aTangent.xyz,aTangent.w*(det<0.?-1.:1.)):vec4(0.);
+    vPbrPosition=worldPosition.xyz;
+    vPbrLocal=aPosition;
+    vPbrColor=aColor;
+    vPbrUv0=aUv0;
+    vPbrUv1=aUv1;
+    gl_Position=uViewProj*worldPosition;
+  }`;
+
+  const characterFragment=`#version 300 es
+  precision highp float;
+  const float PI=3.14159265359;
+  in vec3 vPbrPosition,vPbrNormal,vPbrLocal;
+  in vec4 vPbrColor,vPbrTangent;
+  in vec2 vPbrUv0,vPbrUv1;
+  uniform sampler2D uBase,uNormal,uMetalRough,uOcclusion,uEmissive,uLegacyFinish;
+  uniform ivec4 uUvSets;
+  uniform vec4 uBaseFactor;
+  uniform vec3 uEye,uSun,uTint;
+  uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uSkin,uHit,uAlphaCutoff;
+  uniform int uAlphaMode,uEmissiveUv;
+  uniform float uSurfaceId;
+  uniform vec3 uEmissiveFactor;
+  uniform vec4 uCharacterLights[4];
+  uniform bool uLegacy,uHasColor,uHasNormalMap,uHasTangent,uLinearOutput,uClip,uDoubleSided,uFlipFace;
+  out vec4 outColor;
+
+  vec2 uvFor(int index){return index==1?vPbrUv1:vPbrUv0;}
+  vec3 unitOr(vec3 value,vec3 fallback){
+    float magnitude=dot(value,value);
+    return magnitude>1e-14?value*inversesqrt(magnitude):fallback;
+  }
+  vec3 mappedNormal(vec3 n,vec2 uv){
+    // Always evaluate derivatives before any per-pixel discard or condition.
+    vec3 dx=dFdx(vPbrPosition),dy=dFdy(vPbrPosition);
+    vec2 ux=dFdx(uv),uy=dFdy(uv);
+    if(!uHasNormalMap) return n;
+    vec3 sampled=texture(uNormal,uv).xyz*2.-1.;
+    sampled.xy*=uNormalScale;
+    vec3 t,b;
+    if(uHasTangent&&dot(vPbrTangent.xyz,vPbrTangent.xyz)>1e-12){
+      t=vPbrTangent.xyz-n*dot(n,vPbrTangent.xyz);
+      b=cross(n,t)*vPbrTangent.w;
+    } else {
+      float area=ux.x*uy.y-ux.y*uy.x;
+      if(abs(area)<1e-12) return n;
+      t=(dx*uy.y-dy*ux.y)*sign(area);
+      b=(dy*ux.x-dx*uy.x)*sign(area);
+      t-=n*dot(n,t);
+      b-=n*dot(n,b);
+    }
+    if(min(dot(t,t),dot(b,b))<1e-16) return n;
+    float handedness=dot(cross(n,t),b)<0.?-1.:1.;
+    t=normalize(t);
+    b=cross(n,t)*handedness;
+    return unitOr(mat3(t,b,n)*sampled,n);
+  }
+  float distributionGGX(float nh,float rough){
+    float a=rough*rough,a2=a*a;
+    float d=nh*nh*(a2-1.)+1.;
+    return a2/max(PI*d*d,1e-7);
+  }
+  float smithGGX(float nv,float nl,float rough){
+    float a=rough*rough,a2=a*a;
+    float gv=nl*sqrt(max(nv*nv*(1.-a2)+a2,0.));
+    float gl=nv*sqrt(max(nl*nl*(1.-a2)+a2,0.));
+    return .5/max(gv+gl,1e-5);
+  }
+  vec3 fresnelSchlick(float cosine,vec3 f0){
+    return f0+(1.-f0)*pow(1.-clamp(cosine,0.,1.),5.);
+  }
+  vec3 environmentLight(vec3 direction,float rough){
+    float y=direction.y;
+    vec3 ground=mix(vec3(.095,.11,.066),vec3(.023,.035,.040),uNight);
+    vec3 horizon=mix(vec3(.56,.58,.56),vec3(.095,.15,.24),uNight);
+    vec3 sky=mix(vec3(.28,.49,.90),vec3(.046,.10,.25),uNight);
+    vec3 bands=y<0.?mix(horizon,ground,smoothstep(0.,.68,-y)):mix(horizon,sky,smoothstep(0.,.77,y));
+    float sunLobe=pow(max(dot(direction,uSun),0.),mix(115.,3.,rough));
+    bands+=vec3(1.40,1.12,.78)*sunLobe*(1.-uNight*.84)*(1.-rough*.74);
+    return mix(bands,.48*horizon+.31*sky+.21*ground,rough*rough*.68);
+  }
+  vec3 legacyFinish(float id,vec2 uv){
+    vec2 size=vec2(384.,288.),inner=vec2(92.)/size;
+    vec2 tile=vec2(mod(id,4.),floor(id*.25));
+    return textureGrad(uLegacyFinish,(tile*96.+2.)/size+fract(uv)*inner,dFdx(uv)*inner,dFdy(uv)*inner).rgb;
+  }
+  vec3 legacyRelief(vec3 n,float height){
+    vec3 dx=dFdx(vPbrPosition),dy=dFdy(vPbrPosition);
+    vec3 a=cross(dy,n),b=cross(n,dx);
+    float area=dot(dx,a);
+    if(abs(area)<1e-8) return n;
+    vec3 slope=(a*dFdx(height)+b*dFdy(height))/area;
+    return unitOr(n-clamp(slope,vec3(-.28),vec3(.28)),n);
+  }
+  vec3 aces(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
+  void main(){
+    bool front=gl_FrontFacing!=uFlipFace;
+    vec3 geom=unitOr(vPbrNormal,vec3(0.,1.,0.));
+    // On a two-sided mesh, reverse the final mapped normal as required by glTF.
+    vec3 n=mappedNormal(geom,uvFor(uUvSets.y));
+    if(!front&&!uLegacy&&uDoubleSided) n=-n;
+    vec4 baseSample=texture(uBase,uvFor(uUvSets.x));
+    vec3 vertexColor=uHasColor?(uLegacy?pow(max(vPbrColor.rgb,vec3(0.)),vec3(2.2)):vPbrColor.rgb):vec3(1.);
+    vec3 base=pow(baseSample.rgb,vec3(2.2))*uBaseFactor.rgb*vertexColor*uTint;
+    float opacity=baseSample.a*uBaseFactor.a*(uHasColor?vPbrColor.a:1.);
+    vec4 mr=texture(uMetalRough,uvFor(uUvSets.z));
+    float roughness=clamp(mr.g * uRoughness,.045,1.);
+    float metallic=clamp(mr.b * uMetallic,0.,1.);
+    float ao=mix(1.,texture(uOcclusion,uvFor(uUvSets.w)).r,uOcclusionStrength);
+    vec3 emissive=pow(texture(uEmissive,uvFor(uEmissiveUv)).rgb,vec3(2.2))*uEmissiveFactor;
+    if(uLegacy){
+      float id=vPbrUv0.x>.5?floor(vPbrUv0.x-.5):uSurfaceId;
+      float detail=1.-smoothstep(10.,29.,length(uEye-vPbrPosition));
+      vec2 uv=vec2(vPbrLocal.x+vPbrLocal.z*.53,vPbrLocal.y)*vec2(7.1,5.75);
+      vec3 surface=legacyFinish(id,uv);
+      base*=1.+(surface.r-.55)*.62*detail;
+      roughness=clamp(mix(roughness,surface.b,.51*detail),.045,1.);
+      if(vPbrUv0.x>.5) metallic=id==7.?.8:0.;
+      n=legacyRelief(n,(surface.g-.5)*mix(.0022,.00045,uSkin)*detail);
+    }
+    if((uClip&&vPbrPosition.y<.24)||(!uLegacy&&!uDoubleSided&&!front)||
+       (uAlphaMode==1&&opacity<uAlphaCutoff)) discard;
+
+    vec3 v=unitOr(uEye-vPbrPosition,geom),l=uSun,h=unitOr(v+l,n);
+    float nv=max(dot(n,v),1e-4),nl=max(dot(n,l),0.),nh=max(dot(n,h),0.);
+    vec3 f0=mix(vec3(.04),base,metallic);
+    vec3 f=fresnelSchlick(dot(v,h),f0);
+    vec3 diffuse=base*(1.-metallic)*(1.-f)/PI;
+    vec3 specular=distributionGGX(nh,roughness)*smithGGX(nv,nl,roughness)*f;
+    vec3 sun=mix(vec3(2.8,2.42,1.98),vec3(.68,.89,1.42),uNight);
+    vec3 color=(diffuse+specular)*sun*nl;
+
+    vec3 envF=f0+(max(vec3(1.-roughness),f0)-f0)*pow(1.-nv,5.);
+    vec3 reflected=reflect(-v,n);
+    vec3 indirectSpec=environmentLight(reflected,roughness)*envF*mix(1.,.47,roughness);
+    vec3 indirectDiffuse=environmentLight(n,.95)*base*(1.-metallic)*(1.-envF)*.78;
+    color+=(indirectDiffuse+indirectSpec)*ao+emissive;
+    if(uNight>.025) for(int i=0;i<4;i++){
+      vec3 ray=uCharacterLights[i].xyz-vPbrPosition;
+      float d2=dot(ray,ray),reach=uCharacterLights[i].w*5.6;
+      float attenuation=max(0.,1.-d2/max(reach*reach,1e-6));
+      if(attenuation>0.){
+        vec3 lamp=unitOr(ray,n),halfway=unitOr(lamp+v,n);
+        float facing=max(0.,dot(n,lamp));
+        vec3 lf=fresnelSchlick(dot(v,halfway),f0);
+        vec3 ls=distributionGGX(max(dot(n,halfway),0.),roughness)*smithGGX(nv,facing,roughness)*lf;
+        color+=(base*(1.-metallic)*(1.-lf)/PI+ls)*vec3(3.1,1.58,.72)*facing*attenuation*attenuation*uNight;
+      }
+    }
+    float wrap=max((dot(n,l)+.5)/1.5,0.)-nl;
+    color+=base*vec3(1.,.45,.22)*wrap*uSkin*(1.-metallic)*mix(.52,.30,uNight);
+    float rim=pow(1.-nv,3.)*(.36+.64*max(n.y,0.));
+    color+=vec3(.30,.48,.75)*rim*.30*(.65+.35*ao);
+    color=mix(color,vec3(1.40,.34,.15),uHit*.32);
+    outColor=vec4(uLinearOutput?color:pow(aces(color),vec3(1./2.2)),uAlphaMode==2?opacity:1.);
+  }`;
+
+  function characterGLBError(message) {
+    throw new Error('Character GLB: ' + message);
+  }
+
+  function characterGLBIdentity() {
+    return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  }
+
+  function characterGLBNodeMatrix(node) {
+    if (node.matrix) return new Float32Array(node.matrix);
+    const [tx, ty, tz] = node.translation ?? [0, 0, 0];
+    const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1];
+    const [sx, sy, sz] = node.scale ?? [1, 1, 1];
+    return new Float32Array([
+      (1 - 2 * (y*y + z*z)) * sx, 2 * (x*y + z*w) * sx, 2 * (x*z - y*w) * sx, 0,
+      2 * (x*y - z*w) * sy, (1 - 2 * (x*x + z*z)) * sy, 2 * (y*z + x*w) * sy, 0,
+      2 * (x*z + y*w) * sz, 2 * (y*z - x*w) * sz, (1 - 2 * (x*x + y*y)) * sz, 0,
+      tx, ty, tz, 1
+    ]);
+  }
+
+  function characterGLBInverseAffine(m) {
+    const a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9];
+    const g = m[2], h = m[6], i = m[10], tx = m[12], ty = m[13], tz = m[14];
+    const ei = e*i - f*h, fh = f*g - d*i, dh = d*h - e*g;
+    const determinant = a*ei + b*fh + c*dh;
+    if (!determinant || !Number.isFinite(determinant)) return null;
+    const out = new Float32Array([
+      ei/determinant, fh/determinant, dh/determinant, 0,
+      (c*h-b*i)/determinant, (a*i-c*g)/determinant, (b*g-a*h)/determinant, 0,
+      (b*f-c*e)/determinant, (c*d-a*f)/determinant, (a*e-b*d)/determinant, 0,
+      0, 0, 0, 1
+    ]);
+    out[12] = -(out[0]*tx + out[4]*ty + out[8]*tz);
+    out[13] = -(out[1]*tx + out[5]*ty + out[9]*tz);
+    out[14] = -(out[2]*tx + out[6]*ty + out[10]*tz);
+    return out;
+  }
+
+  function buildCharacterPose(asset, overrides) {
+    const pose = new Array(asset.nodes.length);
+    for (const index of asset.nodeOrder) {
+      const node = asset.nodes[index];
+      const override = overrides instanceof Map ? overrides.get(index) : overrides?.[index];
+      const local = override ?? node.localMatrix;
+      const parent = asset.parents[index];
+      pose[index] = parent < 0 ? local : multiply(pose[parent], local);
+    }
+    return pose;
+  }
+
+  function buildCharacterJointPalette(asset, nodeIndex, pose) {
+    const skin = asset.skins[asset.nodes[nodeIndex].skin];
+    if (!skin) return null;
+    const inverseMesh = characterGLBInverseAffine(pose[nodeIndex]);
+    if (!inverseMesh) return null;
+    const palette = new Float32Array(skin.joints.length * 16);
+    skin.joints.forEach((joint, index) => {
+      const jointFromMesh = multiply(inverseMesh, pose[joint]);
+      palette.set(multiply(jointFromMesh, skin.inverseBindMatrices[index]), index * 16);
+    });
+    return palette;
+  }
+
+  function findCharacterNode(asset, name) {
+    return asset.nodeByName.get(name);
+  }
+
+  async function loadCharacterGLB(arrayBuffer, sourceUrl = document.baseURI) {
+    const header = new DataView(arrayBuffer);
+    if (header.byteLength < 20 || header.getUint32(0, true) !== 0x46546c67 ||
+        header.getUint32(4, true) !== 2 || header.getUint32(8, true) !== header.byteLength) {
+      characterGLBError('invalid GLB 2.0 header');
+    }
+
+    let json, binary;
+    for (let offset = 12; offset < header.byteLength;) {
+      if (offset + 8 > header.byteLength) characterGLBError('truncated GLB chunk header');
+      const length = header.getUint32(offset, true);
+      const type = header.getUint32(offset + 4, true);
+      const dataOffset = offset + 8;
+      if (length % 4 || dataOffset + length > header.byteLength) characterGLBError('invalid GLB chunk length');
+      const chunk = new Uint8Array(arrayBuffer, dataOffset, length);
+      if (offset === 12 && type !== 0x4e4f534a) characterGLBError('missing initial JSON chunk');
+      if (type === 0x4e4f534a) {
+        if (json) characterGLBError('duplicate JSON chunk');
+        json = JSON.parse(new TextDecoder().decode(chunk).replace(/\u0000+$/, ''));
+      } else if (type === 0x004e4942) {
+        if (binary) characterGLBError('duplicate binary chunk');
+        binary = chunk;
+      }
+      offset = dataOffset + length;
+    }
+    return createCharacterAsset(json,binary,sourceUrl);
+  }
+
+  async function loadCharacterDocument(bytes,sourceUrl) {
+    if(!(bytes instanceof ArrayBuffer)) throw new TypeError('Expected a character URL, Blob or ArrayBuffer');
+    if(bytes.byteLength>=4&&new DataView(bytes).getUint32(0,true)===0x46546c67) {
+      return loadCharacterGLB(bytes,sourceUrl);
+    }
+    return createCharacterAsset(JSON.parse(new TextDecoder().decode(bytes)),null,sourceUrl);
+  }
+
+  async function createCharacterAsset(json,binary,sourceUrl) {
+    if (json?.asset?.version !== '2.0' || (json.asset.minVersion && json.asset.minVersion !== '2.0')) {
+      characterGLBError('unsupported glTF version');
+    }
+    if (json.extensionsRequired?.length) {
+      characterGLBError('requires unsupported extensions ' + json.extensionsRequired.join(', '));
+    }
+
+    async function fetchCharacterResource(uri) {
+      const response = await fetch(new URL(uri, sourceUrl));
+      if (!response.ok) characterGLBError('resource returned HTTP ' + response.status);
+      return response;
+    }
+
+    const buffers = await Promise.all((json.buffers ?? []).map(async (buffer, index) => {
+      const bytes = buffer.uri !== undefined
+        ? new Uint8Array(await (await fetchCharacterResource(buffer.uri)).arrayBuffer())
+        : index === 0 ? binary : undefined;
+      if (!bytes || !Number.isSafeInteger(buffer.byteLength) || buffer.byteLength < 0 ||
+          buffer.byteLength > bytes.byteLength) characterGLBError('invalid buffer ' + index);
+      return bytes.subarray(0, buffer.byteLength);
+    }));
+
+    function getBufferView(index) {
+      const view = json.bufferViews?.[index];
+      const offset = view?.byteOffset ?? 0;
+      const bytes = buffers[view?.buffer];
+      if (!view || !bytes || !Number.isSafeInteger(offset) || offset < 0 ||
+          !Number.isSafeInteger(view.byteLength) || view.byteLength < 0 ||
+          offset + view.byteLength > bytes.byteLength) characterGLBError('invalid buffer view ' + index);
+      return new DataView(bytes.buffer, bytes.byteOffset + offset, view.byteLength);
+    }
+
+    const componentFormats = new Map([
+      [5120, [1, 'getInt8', 127, true]], [5121, [1, 'getUint8', 255, false]],
+      [5122, [2, 'getInt16', 32767, true]], [5123, [2, 'getUint16', 65535, false]],
+      [5125, [4, 'getUint32', 4294967295, false]], [5126, [4, 'getFloat32', 1, true]]
+    ]);
+    const shapeSizes = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
+    const accessorCache = new Map();
+
+    function readAccessor(index) {
+      if (accessorCache.has(index)) return accessorCache.get(index);
+      const accessor = json.accessors?.[index];
+      const format = componentFormats.get(accessor?.componentType);
+      const components = shapeSizes[accessor?.type];
+      if (!accessor || !format || !components || !Number.isSafeInteger(accessor.count) || accessor.count < 1 ||
+          (accessor.normalized && ![5120, 5121, 5122, 5123].includes(accessor.componentType))) {
+        characterGLBError('invalid or unsupported accessor ' + index);
+      }
+      const [size, method, maximum, signed] = format;
+      const itemSize = components * size;
+      const exactInteger = accessor.componentType === 5125;
+      const values = exactInteger ? new Uint32Array(accessor.count * components) : new Float32Array(accessor.count * components);
+
+      function checkRange(data, offset, stride, count, width) {
+        if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(stride) ||
+            offset < 0 || stride < width || offset + (count - 1) * stride + width > data.byteLength) {
+          characterGLBError('accessor ' + index + ' exceeds its buffer view');
+        }
+      }
+
+      function readItem(data, offset, target) {
+        for (let component = 0; component < components; component++) {
+          const value = data[method](offset + component * size, true);
+          values[target * components + component] = accessor.normalized
+            ? Math.max(signed ? -1 : 0, value / maximum) : value;
+        }
+      }
+
+      if (accessor.bufferView !== undefined) {
+        const data = getBufferView(accessor.bufferView);
+        const offset = accessor.byteOffset ?? 0;
+        const stride = json.bufferViews[accessor.bufferView].byteStride ?? itemSize;
+        checkRange(data, offset, stride, accessor.count, itemSize);
+        for (let item = 0; item < accessor.count; item++) readItem(data, offset + item * stride, item);
+      }
+
+      if (accessor.sparse) {
+        const {count, indices, values: entries} = accessor.sparse;
+        if (!Number.isSafeInteger(count) || count < 1 || count > accessor.count ||
+            ![5121, 5123, 5125].includes(indices?.componentType)) {
+          characterGLBError('invalid sparse accessor ' + index);
+        }
+        const [indexSize, indexMethod] = componentFormats.get(indices.componentType);
+        const indexData = getBufferView(indices.bufferView);
+        const entryData = getBufferView(entries?.bufferView);
+        const indexOffset = indices.byteOffset ?? 0;
+        const entryOffset = entries.byteOffset ?? 0;
+        checkRange(indexData, indexOffset, indexSize, count, indexSize);
+        checkRange(entryData, entryOffset, itemSize, count, itemSize);
+        let previous = -1;
+        for (let entry = 0; entry < count; entry++) {
+          const target = indexData[indexMethod](indexOffset + entry * indexSize, true);
+          if (target <= previous || target >= accessor.count) characterGLBError('invalid sparse element index');
+          readItem(entryData, entryOffset + entry * itemSize, target);
+          previous = target;
+        }
+      }
+      const result = {values, components, count: accessor.count, componentType: accessor.componentType, normalized: accessor.normalized};
+      accessorCache.set(index, result);
+      return result;
+    }
+
+    const nodes = (json.nodes ?? []).map(node => ({
+      name: node.name, mesh: node.mesh, skin: node.skin, children: node.children ?? [],
+      localMatrix: characterGLBNodeMatrix(node)
+    }));
+    const parents = new Int32Array(nodes.length).fill(-1);
+    const nodeByName = new Map();
+    nodes.forEach((node, index) => {
+      if (node.name !== undefined && !nodeByName.has(node.name)) nodeByName.set(node.name, index);
+      if (node.mesh !== undefined && !json.meshes?.[node.mesh]) characterGLBError('invalid mesh on node ' + index);
+      if (node.skin !== undefined && !json.skins?.[node.skin]) characterGLBError('invalid skin on node ' + index);
+      for (const child of node.children) {
+        if (!nodes[child] || parents[child] !== -1) characterGLBError('invalid child hierarchy at node ' + index);
+        parents[child] = index;
+      }
+    });
+
+    function flattenHierarchy(roots) {
+      const order = [], remaining = [...roots].reverse();
+      while (remaining.length) {
+        const index = remaining.pop();
+        order.push(index);
+        const children = nodes[index].children;
+        for (let child = children.length - 1; child >= 0; child--) remaining.push(children[child]);
+      }
+      return order;
+    }
+    const allRoots = [...parents.keys()].filter(index => parents[index] < 0);
+    const nodeOrder = flattenHierarchy(allRoots);
+    if (nodeOrder.length !== nodes.length) characterGLBError('cyclic node hierarchy');
+    const selectedScene = json.scene ?? 0;
+    if ((json.scenes?.length || json.scene !== undefined) && !json.scenes?.[selectedScene]) {
+      characterGLBError('invalid default scene');
+    }
+    const roots = json.scenes?.[selectedScene] ? json.scenes[selectedScene].nodes ?? [] : allRoots;
+    if (new Set(roots).size !== roots.length || roots.some(index => !nodes[index] || parents[index] !== -1)) {
+      characterGLBError('invalid scene roots');
+    }
+    const sceneNodes = flattenHierarchy(roots);
+    const skins = (json.skins ?? []).map(skin => {
+      if (!skin.joints?.length || skin.joints.length > 64 || skin.joints.some(index => !nodes[index])) {
+        characterGLBError('a skin must contain between 1 and 64 valid joints');
+      }
+      if (skin.inverseBindMatrices === undefined) {
+        return {joints: skin.joints, inverseBindMatrices: skin.joints.map(characterGLBIdentity)};
+      }
+      const accessor = readAccessor(skin.inverseBindMatrices);
+      if (accessor.components !== 16 || accessor.componentType !== 5126 || accessor.count < skin.joints.length) {
+        characterGLBError('invalid inverse bind matrices');
+      }
+      return {
+        joints: skin.joints,
+        inverseBindMatrices: skin.joints.map((_, index) => accessor.values.subarray(index * 16, (index + 1) * 16))
+      };
+    });
+
+    const texturesCreated = [], buffersCreated = [], arraysCreated = [];
+    let disposed = false;
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      arraysCreated.forEach(vao => gl.deleteVertexArray(vao));
+      buffersCreated.forEach(buffer => gl.deleteBuffer(buffer));
+      texturesCreated.forEach(texture => gl.deleteTexture(texture));
+    }
+
+    const imageSources = new Map();
+    const textureCache = new Map();
+    async function getTexture(index) {
+      if (textureCache.has(index)) return textureCache.get(index);
+      const descriptor = json.textures?.[index];
+      const image = json.images?.[descriptor?.source];
+      if (!image) characterGLBError('invalid texture image ' + index);
+      if (!imageSources.has(descriptor.source)) {
+        let source;
+        if (image.bufferView !== undefined) {
+          const data = getBufferView(image.bufferView);
+          source = new Blob([data], {type: image.mimeType});
+        } else if (image.uri !== undefined) {
+          source = await (await fetchCharacterResource(image.uri)).blob();
+        }
+        if (!source || !['image/png', 'image/jpeg'].includes((image.mimeType ?? source.type).toLowerCase())) {
+          characterGLBError('texture images must be PNG or JPEG');
+        }
+        imageSources.set(descriptor.source, source);
+      }
+      const sampler = descriptor.sampler === undefined ? {} : json.samplers?.[descriptor.sampler];
+      if (!sampler) characterGLBError('invalid texture sampler ' + descriptor.sampler);
+      const minFilter = sampler.minFilter ?? gl.LINEAR_MIPMAP_LINEAR;
+      const magFilter = sampler.magFilter ?? gl.LINEAR;
+      const wrapS = sampler.wrapS ?? gl.REPEAT;
+      const wrapT = sampler.wrapT ?? gl.REPEAT;
+      if (![9728, 9729, 9984, 9985, 9986, 9987].includes(minFilter) ||
+          ![9728, 9729].includes(magFilter) ||
+          [wrapS, wrapT].some(wrap => ![33071, 33648, 10497].includes(wrap))) {
+        characterGLBError('unsupported texture sampler value');
+      }
+      const bitmap = await createImageBitmap(imageSources.get(descriptor.source), {
+        colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'none'
+      });
+      try {
+        const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        if (bitmap.width > maxSize || bitmap.height > maxSize) characterGLBError('texture exceeds WebGL size limit');
+        const texture = gl.createTexture();
+        if (!texture) characterGLBError('could not allocate texture');
+        texturesCreated.push(texture);
+        const previous = gl.getParameter(gl.TEXTURE_BINDING_2D);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        try {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, minFilter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, magFilter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapT);
+          if (minFilter >= 9984) gl.generateMipmap(gl.TEXTURE_2D);
+        } finally {
+          gl.bindTexture(gl.TEXTURE_2D, previous);
+        }
+        textureCache.set(index, texture);
+        return texture;
+      } finally {
+        bitmap.close();
+      }
+    }
+
+    async function makeMaterial(descriptor) {
+      const pbr = descriptor.pbrMetallicRoughness ?? {};
+      const textureSlots = [pbr.baseColorTexture, descriptor.normalTexture,
+        pbr.metallicRoughnessTexture, descriptor.occlusionTexture];
+      const textures = [], uvSets = [];
+      for (let slot = 0; slot < textureSlots.length; slot++) {
+        const info = textureSlots[slot];
+        const uvSet = info?.texCoord ?? 0;
+        if (uvSet !== 0 && uvSet !== 1) characterGLBError('only TEXCOORD_0 and TEXCOORD_1 are supported');
+        uvSets.push(uvSet);
+        textures.push(info ? await getTexture(info.index) : null);
+      }
+      const emissiveUvSet=descriptor.emissiveTexture?.texCoord??0;
+      if(emissiveUvSet!==0&&emissiveUvSet!==1) characterGLBError('only TEXCOORD_0 and TEXCOORD_1 are supported');
+      textures.push(descriptor.emissiveTexture?await getTexture(descriptor.emissiveTexture.index):null);
+      const alphaMode = descriptor.alphaMode ?? 'OPAQUE';
+      if (!['OPAQUE', 'MASK', 'BLEND'].includes(alphaMode)) characterGLBError('invalid material alpha mode');
+      return {
+        baseColorFactor: pbr.baseColorFactor ?? [1, 1, 1, 1],
+        metallicFactor: pbr.metallicFactor ?? 1, roughnessFactor: pbr.roughnessFactor ?? 1,
+        textures, uvSets, emissiveUvSet, emissiveFactor:descriptor.emissiveFactor??[0,0,0], normalScale: descriptor.normalTexture?.scale ?? 1,
+        occlusionStrength: descriptor.occlusionTexture?.strength ?? 1,
+        alphaMode, alphaCutoff: descriptor.alphaCutoff ?? .5, doubleSided: descriptor.doubleSided === true
+      };
+    }
+
+    const vertexLayout = {
+      POSITION: [0, [3], [5126]], NORMAL: [1, [3], [5126]],
+      COLOR_0: [2, [3, 4], [5126, 5121, 5123]], TEXCOORD_0: [3, [2], [5126, 5121, 5123]],
+      TANGENT: [4, [4], [5126]], JOINTS_0: [5, [4], [5121, 5123]],
+      WEIGHTS_0: [6, [4], [5126, 5121, 5123]], TEXCOORD_1: [7, [2], [5126, 5121, 5123]]
+    };
+
+    function makePrimitive(primitive, materials, defaultMaterial) {
+      if ((primitive.mode ?? 4) !== 4) characterGLBError('character primitives must use triangles');
+      if (primitive.targets?.length) characterGLBError('morph targets are unsupported');
+      const attributes = primitive.attributes ?? {};
+      if (attributes.POSITION === undefined) characterGLBError('primitive lacks POSITION');
+      if (Object.keys(attributes).some(name => /^(JOINTS|WEIGHTS)_\d+$/.test(name) && !name.endsWith('_0'))) {
+        characterGLBError('only four skin influences per vertex are supported');
+      }
+      const position = readAccessor(attributes.POSITION);
+      const vertexAttributes = {};
+      for (const [semantic, [location, shape, types]] of Object.entries(vertexLayout)) {
+        if (attributes[semantic] === undefined) continue;
+        const accessor = readAccessor(attributes[semantic]);
+        if (!shape.includes(accessor.components) || !types.includes(accessor.componentType) ||
+            accessor.count !== position.count ||
+            (accessor.componentType !== 5126 && Boolean(accessor.normalized) !== (semantic !== 'JOINTS_0'))) {
+          characterGLBError('invalid ' + semantic + ' accessor');
+        }
+        const values = semantic === 'JOINTS_0' ? new Uint16Array(accessor.values) : accessor.values;
+        vertexAttributes[semantic] = {location, components: accessor.components, values};
+      }
+      const skinAttributes = Boolean(vertexAttributes.JOINTS_0);
+      if (skinAttributes !== Boolean(vertexAttributes.WEIGHTS_0)) characterGLBError('incomplete skin attributes');
+      let maxJointIndex = -1;
+      if (skinAttributes) {
+        const joints = vertexAttributes.JOINTS_0.values;
+        const weights = vertexAttributes.WEIGHTS_0.values.slice();
+        for (let index = 0; index < joints.length; index += 4) {
+          const sum = weights[index] + weights[index + 1] + weights[index + 2] + weights[index + 3];
+          if (!(sum > 0) || !Number.isFinite(sum)) characterGLBError('invalid skin weights');
+          for (let influence = index; influence < index + 4; influence++) {
+            if (weights[influence] < 0) characterGLBError('negative skin weight');
+            if (!weights[influence]) joints[influence] = 0;
+            weights[influence] /= sum;
+            maxJointIndex = Math.max(maxJointIndex, joints[influence]);
+          }
+        }
+        vertexAttributes.WEIGHTS_0.values = weights;
+      }
+      const material = primitive.material === undefined ? defaultMaterial : materials[primitive.material];
+      if (!material) characterGLBError('invalid primitive material ' + primitive.material);
+      material.textures.forEach((texture, index) => {
+        if (texture && !vertexAttributes['TEXCOORD_' + (material.uvSets[index]??material.emissiveUvSet)]) {
+          characterGLBError('primitive lacks UVs required by its material');
+        }
+      });
+
+      let indexType, indexValues, count = position.count;
+      if (primitive.indices !== undefined) {
+        const accessor = readAccessor(primitive.indices);
+        if (accessor.components !== 1 || ![5121, 5123, 5125].includes(accessor.componentType) || accessor.normalized ||
+            accessor.values.some(index => index >= position.count)) characterGLBError('invalid primitive index accessor');
+        indexType = accessor.componentType;
+        count = accessor.count;
+        indexValues = indexType === gl.UNSIGNED_INT ? accessor.values :
+          indexType === gl.UNSIGNED_SHORT ? new Uint16Array(accessor.values) : new Uint8Array(accessor.values);
+        const restartIndex = indexType === gl.UNSIGNED_INT ? 4294967295 :
+          indexType === gl.UNSIGNED_SHORT ? 65535 : 255;
+        if (indexValues.includes(restartIndex)) characterGLBError('indices contain the primitive restart value');
+      }
+      if (count % 3) characterGLBError('triangle vertex count must be divisible by three');
+      if (!vertexAttributes.NORMAL) {
+        if (indexValues) {
+          for (const attribute of Object.values(vertexAttributes)) {
+            const {values, components} = attribute;
+            const expanded = new values.constructor(count * components);
+            indexValues.forEach((vertex, index) => {
+              expanded.set(values.subarray(vertex * components, (vertex + 1) * components), index * components);
+            });
+            attribute.values = expanded;
+          }
+          indexValues = undefined;
+          indexType = undefined;
+        }
+        const p = vertexAttributes.POSITION.values;
+        const values = new Float32Array(count * 3);
+        for (let offset = 0; offset < values.length; offset += 9) {
+          const ax = p[offset + 3] - p[offset], ay = p[offset + 4] - p[offset + 1], az = p[offset + 5] - p[offset + 2];
+          const bx = p[offset + 6] - p[offset], by = p[offset + 7] - p[offset + 1], bz = p[offset + 8] - p[offset + 2];
+          const x = ay*bz - az*by, y = az*bx - ax*bz, z = ax*by - ay*bx;
+          const length = Math.hypot(x, y, z);
+          const normal = length ? [x / length, y / length, z / length] : [0, 1, 0];
+          for (let vertex = 0; vertex < 3; vertex++) values.set(normal, offset + 3 * vertex);
+        }
+        vertexAttributes.NORMAL = {location: 1, components: 3, values};
+        delete vertexAttributes.TANGENT;
+      }
+
+      const vao = gl.createVertexArray();
+      if (!vao) characterGLBError('could not allocate vertex array');
+      arraysCreated.push(vao);
+      function bindBuffer(target, data) {
+        const buffer = gl.createBuffer();
+        if (!buffer) characterGLBError('could not allocate mesh buffer');
+        buffersCreated.push(buffer);
+        gl.bindBuffer(target, buffer);
+        gl.bufferData(target, data, gl.STATIC_DRAW);
+      }
+      const previousArray = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+      const previousBuffer = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
+      gl.bindVertexArray(vao);
+      try {
+        for (const {location, components, values} of Object.values(vertexAttributes)) {
+          bindBuffer(gl.ARRAY_BUFFER, values);
+          gl.enableVertexAttribArray(location);
+          if (location === 5) gl.vertexAttribIPointer(location, components, gl.UNSIGNED_SHORT, 0, 0);
+          else gl.vertexAttribPointer(location, components, gl.FLOAT, false, 0, 0);
+        }
+        if (indexValues) bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexValues);
+      } finally {
+        gl.bindVertexArray(previousArray);
+        gl.bindBuffer(gl.ARRAY_BUFFER, previousBuffer);
+      }
+      return {vao, count, indexType, material, tangents: Boolean(vertexAttributes.TANGENT),
+        skinAttributes, maxJointIndex, vertexColor: Boolean(vertexAttributes.COLOR_0)};
+    }
+
+    try {
+      const materials = [], defaultMaterial = await makeMaterial({});
+      for (const descriptor of json.materials ?? []) materials.push(await makeMaterial(descriptor));
+      const meshes = (json.meshes ?? []).map(mesh => ({
+        name: mesh.name,
+        primitives: mesh.primitives.map(primitive => makePrimitive(primitive, materials, defaultMaterial))
+      }));
+      if (!sceneNodes.some(index => meshes[nodes[index].mesh]?.primitives.length)) {
+        characterGLBError('the selected scene has no renderable meshes');
+      }
+      for (const node of nodes) {
+        if (node.mesh === undefined || node.skin === undefined) continue;
+        const skin = skins[node.skin];
+        for (const primitive of meshes[node.mesh].primitives) {
+          if (!primitive.skinAttributes || primitive.maxJointIndex >= skin.joints.length) {
+            characterGLBError('primitive joints do not match node skin');
+          }
+        }
+      }
+      return {meshes, nodes, skins, roots, sceneNodes, parents, nodeOrder, nodeByName, dispose};
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+  }
+
+  const characterProgram=program(characterVertex,characterFragment);
+  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night LinearOutput Clip Base Normal MetalRough Occlusion Emissive LegacyFinish SurfaceId EmissiveUv EmissiveFactor UvSets BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  const characterLightsUniform=gl.getUniformLocation(characterProgram,'uCharacterLights[0]');
+  const characterJointBuffer=gl.createBuffer();
+  const skinBlock=gl.getUniformBlockIndex(characterProgram,'CharacterSkin');
+  if(Number.isInteger(skinBlock)&&skinBlock!==gl.INVALID_INDEX) gl.uniformBlockBinding(characterProgram,skinBlock,0);
+  gl.bindBuffer(gl.UNIFORM_BUFFER,characterJointBuffer);
+  gl.bufferData(gl.UNIFORM_BUFFER,64*16*4,gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.UNIFORM_BUFFER,null);
+
+  function characterPixel(bytes) {
+    const texture=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(bytes));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    return texture;
+  }
+
+  const characterWhite=characterPixel([255,255,255,255]);
+  const characterFlatNormal=characterPixel([128,128,255,255]);
+  // Unit roughness and metal channels preserve both glTF scalar factors.
+  const characterFallbacks=[characterWhite,characterFlatNormal,characterWhite,characterWhite,characterWhite];
+  const ivory=[1,1,1];
+  const defaultLegacyMaterial={baseColorFactor:[1,1,1,1],metallicFactor:0,roughnessFactor:.74,skin:0};
+  const legacyCharacterMaterials={
+    0:{...defaultLegacyMaterial,roughnessFactor:.62},
+    4:{...defaultLegacyMaterial,roughnessFactor:.53,hit:1},
+    10:{...defaultLegacyMaterial,roughnessFactor:.74},
+    13:{...defaultLegacyMaterial,roughnessFactor:.53,skin:1},
+    14:{...defaultLegacyMaterial,metallicFactor:.80,roughnessFactor:.27},
+    15:{...defaultLegacyMaterial,roughnessFactor:.60},
+    16:{...defaultLegacyMaterial,roughnessFactor:.23},
+    23:{...defaultLegacyMaterial,roughnessFactor:.52,skin:1}
+  };
+  const characterTextureNames=['Base','Normal','MetalRough','Occlusion','Emissive'];
+  const characterAlphaModes={OPAQUE:0,MASK:1,BLEND:2};
+  let characterView, characterPassTint=ivory, appliedCharacterMaterial=null;
+  let importedHero=null, importedHeroPose=null;
+  const importedWeapons={back:null,hand:null};
+  const weaponSockets={back:null,hand:null};
+
+  function beginCharacterPass() {
+    const {matrix,eye,mirrored,linear}=characterView;
+    gl.useProgram(characterProgram);
+    gl.uniformMatrix4fv(cu.ViewProj,false,matrix);
+    gl.uniform3fv(cu.Eye,eye);
+    gl.uniform3fv(cu.Sun,sunDirection);
+    gl.uniform1f(cu.Night,night);
+    gl.uniform1i(cu.LegacyFinish,4);
+    gl.uniform4fv(characterLightsUniform,lanternLocations.subarray(0,16));
+    gl.uniform1i(cu.LinearOutput,Number(linear));
+    gl.uniform1i(cu.Clip,Number(mirrored));
+    for(let i=0;i<characterTextureNames.length;i++) gl.uniform1i(cu[characterTextureNames[i]],i+5);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,characterJointBuffer);
+    gl.vertexAttribI4ui(5,0,0,0,0);
+    appliedCharacterMaterial=null;
+    characterPassTint=ivory;
+  }
+
+  function endCharacterPass() {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(world);
+  }
+
+  function bindCharacterMaterial(material) {
+    if(appliedCharacterMaterial===material) return;
+    appliedCharacterMaterial=material;
+    for(let i=0;i<characterFallbacks.length;i++) bindTexture(i+5,material.textures?.[i]??characterFallbacks[i]);
+    gl.uniform4iv(cu.UvSets,material.uvSets??[0,0,0,0]);
+    gl.uniform4fv(cu.BaseFactor,material.baseColorFactor);
+    gl.uniform3fv(cu.EmissiveFactor,material.emissiveFactor??[0,0,0]);
+    gl.uniform1i(cu.EmissiveUv,material.emissiveUvSet??0);
+    gl.uniform1f(cu.Metallic,material.metallicFactor);
+    gl.uniform1f(cu.Roughness,material.roughnessFactor);
+    gl.uniform1f(cu.NormalScale,material.normalScale??1);
+    gl.uniform1f(cu.OcclusionStrength,material.occlusionStrength??1);
+    gl.uniform1f(cu.Skin,material.skin??(material.metallicFactor<.1?.34:0));
+    gl.uniform1f(cu.Hit,material.hit??0);
+    gl.uniform1i(cu.HasNormalMap,Number(Boolean(material.textures?.[1])));
+    gl.uniform1i(cu.AlphaMode,characterAlphaModes[material.alphaMode]??0);
+    gl.uniform1f(cu.AlphaCutoff,material.alphaCutoff??.5);
+    gl.uniform1i(cu.DoubleSided,Number(Boolean(material.doubleSided)));
+  }
+
+  function mirroredModel(matrix) {
+    const [a,b,c,,d,e,f,,g,h,i]=matrix;
+    return a*(e*i-f*h)-d*(b*i-c*h)+g*(b*f-c*e)<0;
+  }
+
+  function drawCharacterPrimitive(part, matrix, material, {legacy=false,tint=ivory,palette=null,flash=0,blink=0,surfaceId=8}={}) {
+    if(!part.count) return;
+    bindCharacterMaterial(material);
+    // Imported model color is already linear, while the embedded palettes are sRGB.
+    gl.uniform1i(cu.Legacy,Number(legacy));
+    gl.uniform1f(cu.Blink,blink);
+    gl.uniform1f(cu.SurfaceId,surfaceId);
+    gl.uniform1i(cu.HasColor,Number(legacy||Boolean(part.vertexColor)));
+    gl.uniform1i(cu.HasTangent,Number(Boolean(part.tangents)&&(material.uvSets?.[1]??0)===0));
+    gl.uniform1i(cu.FlipFace,Number(characterView.mirrored!==mirroredModel(matrix)));
+    gl.uniform1i(cu.Skinned,Number(Boolean(palette&&part.skinAttributes)));
+    gl.uniformMatrix4fv(cu.Model,false,matrix);
+    gl.uniform3fv(cu.Tint,tint);
+    gl.uniform1f(cu.Hit,Math.max(flash,material.hit??0));
+    if(palette&&part.skinAttributes) {
+      gl.bindBuffer(gl.UNIFORM_BUFFER,characterJointBuffer);
+      gl.bufferSubData(gl.UNIFORM_BUFFER,0,palette);
+    }
+    gl.bindVertexArray(part.vao);
+    if(part.indexType!==undefined) gl.drawElements(gl.TRIANGLES,part.count,part.indexType,0);
+    else gl.drawArrays(gl.TRIANGLES,0,part.count);
+  }
+
+  const characterSurfaceIds={0:11,4:8,10:8,13:9,14:7,15:10,16:9,23:9};
+  function drawCharacterPart(part,mode=0,matrix=identity) {
+    const tint=mode===10||mode===14?characterPassTint:ivory;
+    const phase=(worldTime+1.15)%4.7;
+    const blink=mode===16?smooth(0,.066,phase)*(1-smooth(.080,.174,phase))*.94:0;
+    drawCharacterPrimitive(part,matrix,legacyCharacterMaterials[mode]??defaultLegacyMaterial,{legacy:true,tint,blink,surfaceId:characterSurfaceIds[mode]??8});
+  }
+
+  function drawCharacterAsset(asset,root,pose=buildCharacterPose(asset),flash=0) {
+    const transparent=[];
+    for(const index of asset.sceneNodes) {
+      const node=asset.nodes[index];
+      if(node.mesh===undefined) continue;
+      const mesh=asset.meshes[node.mesh];
+      const matrix=multiply(root,pose[index]);
+      const palette=node.skin===undefined?null:buildCharacterJointPalette(asset,index,pose);
+      for(const part of mesh.primitives) {
+        if(part.material.alphaMode==='BLEND') transparent.push({part,matrix,palette});
+        else drawCharacterPrimitive(part,matrix,part.material,{palette,flash});
+      }
+    }
+    if(!transparent.length) return;
+    const eye=characterView.eye;
+    const distance=entry=>Math.hypot(entry.matrix[12]-eye[0],entry.matrix[13]-eye[1],entry.matrix[14]-eye[2]);
+    transparent.sort((a,b)=>distance(b)-distance(a));
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    for(const {part,matrix,palette} of transparent) drawCharacterPrimitive(part,matrix,part.material,{palette,flash});
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  function characterMatrix(value=identity) {
+    if(value.length!==16||!Array.from(value).every(Number.isFinite)) throw new TypeError('Expected a finite column-major mat4');
+    return new Float32Array(value);
+  }
+
+  function renderSocketWeapon(slot) {
+    const entry=importedWeapons[slot],socket=weaponSockets[slot];
+    if(!entry||!socket) return false;
+    drawCharacterAsset(entry.asset,multiply(socket,entry.offset));
+    return true;
+  }
+
+  function drawImportedHero(body) {
+    const {asset,transform,spine,hand}=importedHero;
+    const root=multiply(body,transform);
+    const pose=buildCharacterPose(asset,importedHeroPose);
+    const sockets={
+      back:[spine,'Spine2','Chest'],
+      hand:[hand,'RightHand']
+    };
+    for(const [slot,names] of Object.entries(sockets)) {
+      const name=names.find(name=>name&&findCharacterNode(asset,name)!==undefined);
+      weaponSockets[slot]=name?multiply(root,pose[findCharacterNode(asset,name)]):null;
+    }
+    drawCharacterAsset(asset,root,pose);
+    renderSocketWeapon(player.swordDrawn>0?'hand':'back');
+  }
+
+  window.yunlanCharacters=Object.freeze({
+    async load(source,baseUrl=document.baseURI) {
+      if(typeof source==='string'||source instanceof URL) {
+        const url=new URL(source,baseUrl);
+        const response=await fetch(url);
+        if(!response.ok) throw new Error('Character GLB returned HTTP '+response.status);
+        return loadCharacterDocument(await response.arrayBuffer(),response.url||url);
+      }
+      return loadCharacterDocument(source instanceof Blob?await source.arrayBuffer():source,baseUrl);
+    },
+    setHero(asset,{transform=identity,spine,hand}={}) {
+      importedHero=asset?{asset,transform:characterMatrix(transform),spine,hand}:null;
+      importedHeroPose=null;
+      weaponSockets.back=weaponSockets.hand=null;
+    },
+    setHeroPose(localNodeMatrices) { importedHeroPose=localNodeMatrices; },
+    setWeapon(slot,asset,offset=identity) {
+      if(!Object.hasOwn(importedWeapons,slot)) throw new RangeError('Weapon slot must be back or hand');
+      importedWeapons[slot]=asset?{asset,offset:characterMatrix(offset)}:null;
+    },
+    socketMatrix(slot) {
+      if(!Object.hasOwn(weaponSockets,slot)) return null;
+      return weaponSockets[slot]&&new Float32Array(weaponSockets[slot]);
+    }
+  });
 
   function drawLandscape(mirrored) {
     const low=playOptions.graphics==='low';
@@ -11580,7 +12496,9 @@ function start(gl) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, mirror.framebuffer);
     beginView(reflectedEye, flipY(forward), right, flipY(up), projection, tx, ty, mirror.w, mirror.h, true);
     drawLandscape(true);
+    beginCharacterPass();
     drawHero();
+    endCharacterPass();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     mirrorDrawn = true;
   }
@@ -11678,7 +12596,7 @@ function start(gl) {
       townState.robe==='original'?itemCatalog[adventure.rpg.equipped.armor].tint??(polearm?[.77,1.13,1.25]:robeTints.original):robeTints[townState.robe]);
     const dye=[[1,1,1],[.78,.98,1.26],[1.24,.78,.70]][looks.dye];
     const tint=baseTint.map((color,i)=>color*dye[i]);
-    gl.uniform3fv(wu.RobeTint,tint);
+    characterPassTint=tint;
     const stride = Math.sin(player.stride) * player.pace, jump = player.grounded ? 0 : 1;
     const medDrop = player.meditating ? -0.45 : 0;
     const bob = player.meditating ? Math.sin(worldTime * 2.6) * 0.04 : (jump ? 0 : Math.abs(Math.sin(player.stride)) * .058 * player.pace) + Math.sin(worldTime * 3.1) * .014;
@@ -11689,23 +12607,29 @@ function start(gl) {
     const qiSwing=player.attackStyle==='qi'&&player.attackTimer>0?Math.sin(swingT*Math.PI):0;
     const torsoTwist=pose?.[0]??qiSwing*.48;
     const body = model(player.x, player.y + bob + medDrop, player.z, player.facing + torsoTwist, -.105 * player.pace - jump * .12);
-    draw(buffers.body, 10, body);
-    if(styling) draw(tideLooks.costumes[tideOutfit],10,body);
-    draw(tideLooks.faces[looks.face*3+looks.skin],23,body);
-    draw(buffers.eyes,16,body);
-    if(looks.brow) draw(tideLooks.brows[looks.brow-1],15,body);
-    draw(buffers.hair,15,body);
-    if(looks.hair) draw(tideLooks.hair[looks.hair-1],15,body);
-    draw(buffers.ornament, 14, body);
-    draw(buffers.cape, 10, multiply(body, model(-.060, 1.185, .107, Math.sin(worldTime * 2.12) * .18, .09 + player.pace * .45 + jump * .20, 0, looks.mantle===1?.53:looks.mantle===2?1.20:styling?.[2]??(shortCape?.63:1))));
+    if(importedHero) {
+      drawImportedHero(body);
+      characterPassTint=ivory;
+      return;
+    }
+    weaponSockets.back=multiply(body,model(.046,1.54,.232));
+    drawCharacterPart(buffers.body, 10, body);
+    if(styling) drawCharacterPart(tideLooks.costumes[tideOutfit],10,body);
+    drawCharacterPart(tideLooks.faces[looks.face*3+looks.skin],23,body);
+    drawCharacterPart(buffers.eyes,16,body);
+    if(looks.brow) drawCharacterPart(tideLooks.brows[looks.brow-1],15,body);
+    drawCharacterPart(buffers.hair,15,body);
+    if(looks.hair) drawCharacterPart(tideLooks.hair[looks.hair-1],15,body);
+    drawCharacterPart(buffers.ornament, 14, body);
+    drawCharacterPart(buffers.cape, 10, multiply(body, model(-.060, 1.185, .107, Math.sin(worldTime * 2.12) * .18, .09 + player.pace * .45 + jump * .20, 0, looks.mantle===1?.53:looks.mantle===2?1.20:styling?.[2]??(shortCape?.63:1))));
 
     const weaponTint=tideWeaponTints[adventure.rpg.equipped.weapon];
-    if (player.swordDrawn <= 0) {
-      if(weaponTint) gl.uniform3fv(wu.RobeTint,weaponTint);
-      if (polearm) draw(heroSpear,14,multiply(body,model(.28,1.08,.30,.0,.08,.27,.87)));
-      else if(sabre) draw(heroSabre,14,multiply(body,model(.28,1.02,.24,0,.08,.49,.86)));
-      else draw(buffers.sword, 14, multiply(body, model(.046, 1.54, .232, .074, .10, .64)));
-      gl.uniform3fv(wu.RobeTint,tint);
+    if (player.swordDrawn <= 0 && !renderSocketWeapon('back')) {
+      if(weaponTint) characterPassTint=weaponTint;
+      if (polearm) drawCharacterPart(heroSpear,14,multiply(body,model(.28,1.08,.30,.0,.08,.27,.87)));
+      else if(sabre) drawCharacterPart(heroSabre,14,multiply(body,model(.28,1.02,.24,0,.08,.49,.86)));
+      else drawCharacterPart(buffers.sword, 14, multiply(body, model(.046, 1.54, .232, .074, .10, .64)));
+      characterPassTint=tint;
     }
     for (const a of [-1, 1]) {
       const legPitch = player.meditating ? -1.1 : (jump ? (a === 1 ? -.54 : .46) : stride * .66 * a);
@@ -11729,20 +12653,21 @@ function start(gl) {
         armPitch=(a===1?-.8:-.67)-thrust*.75;
         armRoll=(a===1?-.28:.25)-thrust*.10;
       }
-      draw(buffers.leg, 10, multiply(body, model(a * .111, .755, 0, 0, legPitch, -a * .060)));
+      drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .111, .755, 0, 0, legPitch, -a * .060)));
       const arm = multiply(body, model(a * .223, 1.623, .016, 0, armPitch, armRoll));
-      draw(buffers.arm, 10, arm);
-      draw(buffers.hand, 13, arm);
-      if (a === 1 && player.swordDrawn > 0) {
+      drawCharacterPart(buffers.arm, 10, arm);
+      drawCharacterPart(buffers.hand, 13, arm);
+      if(a===1) weaponSockets.hand=multiply(arm,model(0,-.60,-.04));
+      if (a === 1 && player.swordDrawn > 0 && !renderSocketWeapon('hand')) {
         const weapon = polearm ? heroSpear : sabre ? heroSabre : buffers.drawnBlade;
-        const blade=multiply(arm,model(0,-.60,-.04,0,polearm?-.78:-1.45,0));
-        if(weaponTint) gl.uniform3fv(wu.RobeTint,weaponTint);
-        else if (!polearm && adventure.economy.forge) gl.uniform3fv(wu.RobeTint,forgeLevels[adventure.economy.forge][6]);
-        draw(weapon,14,blade);
-        gl.uniform3fv(wu.RobeTint,tint);
+        const blade=multiply(weaponSockets.hand,model(0,0,0,0,polearm?-.78:-1.45));
+        if(weaponTint) characterPassTint=weaponTint;
+        else if (!polearm && adventure.economy.forge) characterPassTint=forgeLevels[adventure.economy.forge][6];
+        drawCharacterPart(weapon,14,blade);
+        characterPassTint=tint;
       }
     }
-    gl.uniform3fv(wu.RobeTint,[1,1,1]);
+    characterPassTint=ivory;
   }
 
   const shieldData = new MeshData();
@@ -11778,8 +12703,8 @@ function start(gl) {
       const stunTilt = e.stunTimer > 0 ? Math.sin(worldTime * 18) * 0.14 : 0;
       const body = model(e.x, e.y + bob, e.z, e.facing, stunTilt, 0, sc);
       const bodyMode = e.hitFlash > 0 ? 4 : 10;
-      draw(e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
-      draw(e.boss ? buffers.bossCrown : buffers.foeHat, e.boss ? 14 : 10, body);
+      drawCharacterPart(e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
+      drawCharacterPart(e.boss ? buffers.bossCrown : buffers.foeHat, e.boss ? 14 : 10, body);
       for (const a of [-1, 1]) {
         const legPitch = stride * .62 * a;
         let armPitch = -stride * a * .52;
@@ -11788,15 +12713,15 @@ function start(gl) {
           else if (e.state === 'strike') armPitch = 0.75;
           else armPitch = -0.42;
         }
-        draw(buffers.leg, 10, multiply(body, model(a * .11, .75, 0, 0, legPitch, -a * .05)));
+        drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .11, .75, 0, 0, legPitch, -a * .05)));
         const arm = multiply(body, model(a * .23, 1.60, .01, 0, armPitch, -a * .15));
-        draw(buffers.foeArm, bodyMode, arm);
-        if (a === -1 && e.style === 'guard') draw(shield, 0, multiply(arm, model(-.03, -.28, -.22)));
+        drawCharacterPart(buffers.foeArm, bodyMode, arm);
+        if (a === -1 && e.style === 'guard') drawCharacterPart(shield, 0, multiply(arm, model(-.03, -.28, -.22)));
         if (a === 1) {
           const ranged=e.style==='archer', polearm=e.style==='spearman';
           const weapon=ranged?bowMesh:polearm?spearMesh:buffers.foeBlade;
           const grip=model(0,-.56,-.04,0,ranged?-.14:polearm?-1.02:-1.35,0);
-          draw(weapon,e.state==='windup'?4:14,multiply(arm,grip));
+          drawCharacterPart(weapon,e.state==='windup'?4:14,multiply(arm,grip));
         }
       }
     }
@@ -11990,26 +12915,33 @@ function start(gl) {
       if (!enemyPresent(e) || e.y <= waterLevel || Math.hypot(player.x - e.x, player.z - e.z) > 72 || !actorInView(e)) continue;
       draw(buffers.shadow, 7, model(e.x, e.y + .048, e.z, 0, 0, 0, e.boss ? 1.15 : .88), .55);
     }
+    for(const npc of cityNpcs) {
+      if(npc.y>waterLevel&&near(npc,35)&&actorInView(npc)) {
+        draw(buffers.shadow,7,model(npc.x,npc.y+.04,npc.z,0,0,0,.65),.38);
+      }
+    }
     gl.disable(gl.BLEND); gl.depthMask(true);
 
+    beginCharacterPass();
     drawHero();
     drawEnemies();
     if(adventure.tide.stage==='rescue'&&!trial&&!adventure.vault.inside&&near(tide.prisoner,45)) {
       const captive=model(tide.prisoner.x+.65,tide.prisoner.y,tide.prisoner.z,Math.PI,0,.09,.9);
-      draw(buffers.foeBody,10,captive);
-      draw(buffers.foeHat,10,captive);
+      drawCharacterPart(buffers.foeBody,10,captive);
+      drawCharacterPart(buffers.foeHat,10,captive);
     }
     const sailor=tideSailorPoint();
     if(tideVoyage&&!trial&&!adventure.vault.inside&&near(sailor,30)) {
       const actor=model(sailor.x,sailor.y,sailor.z,Math.PI/2,Math.sin(worldTime*3)*.065);
-      draw(buffers.foeBody,10,actor);
-      draw(buffers.face,23,actor);
-      draw(buffers.foeHat,10,actor);
+      drawCharacterPart(buffers.foeBody,10,actor);
+      drawCharacterPart(buffers.face,23,actor);
+      drawCharacterPart(buffers.foeHat,10,actor);
       const stroke=.12*Math.sin(worldTime*4.5);
       for(const side of [-1,1]) {
-        draw(buffers.foeArm,10,multiply(actor,model(side*.23,1.60,.02,0,-.65+stroke*side,-.13*side)));
+        drawCharacterPart(buffers.foeArm,10,multiply(actor,model(side*.23,1.60,.02,0,-.65+stroke*side,-.13*side)));
       }
     }
+    endCharacterPass();
     drawAdventureProps();
     if (!trial&&adventure.tutorial.step===2&&near(introTarget,37)) draw(trainingMesh,10,model(introTarget.x,introTarget.y,introTarget.z));
     if (!trial && !adventure.vault.inside) {
@@ -12025,6 +12957,7 @@ function start(gl) {
         if (Math.hypot(player.x - landing.x, player.z - landing.z) < 52) draw(buffers.shadow, 7, model(landing.x, landing.y + .06, landing.z, 0, 0, 0, 1.3), .58);
       }
     }
+    beginCharacterPass();
     for (const [i,n] of cityNpcs.entries()) {
       if (n.name==='黑市 · 邢三' && (!targetNight || adventure.jianghu.alignment>-20)) continue;
       if (n === contacts.dojo && adventure.duel === 'active' || n === porter && !adventure.medicine.accepted) continue;
@@ -12034,16 +12967,17 @@ function start(gl) {
       const stride = Math.sin(n.stride) * clamp(speed / 1.9, 0, 1);
       const facing = speed > .08 ? Math.atan2(-n.vx, -n.vz) : n.facing;
       const bodyM = model(n.x, n.y + Math.abs(stride) * .025, n.z, facing, 0, 0, look.heightScale * (n === contacts.apprentice ? .82 : 1));
-      draw(look.costume,10,bodyM);
+      drawCharacterPart(look.costume,10,bodyM);
       const speaking=n.name==='船行 · 沈蘆'&&near(n,6);
       const faceTurn=speaking?clamp(Math.atan2(Math.sin(Math.atan2(n.x-player.x,n.z-player.z)-facing),
         Math.cos(Math.atan2(n.x-player.x,n.z-player.z)-facing)),-.43,.43):0;
-      draw(look.head,13,faceTurn?multiply(bodyM,model(0,0,0,faceTurn,.035*Math.sin(worldTime*3))):bodyM);
+      drawCharacterPart(look.head,13,faceTurn?multiply(bodyM,model(0,0,0,faceTurn,.035*Math.sin(worldTime*3))):bodyM);
       for (const a of [-1, 1]) {
-        draw(buffers.leg, 10, multiply(bodyM, model(a * .11, .75, 0, 0, stride * 0.35 * a, -a * .05)));
-        draw(look.arm, 10, multiply(bodyM, model(a * .22 * look.build, 1.60, .01, 0, -stride * 0.3 * a, -a * .14)));
+        drawCharacterPart(buffers.leg, 10, multiply(bodyM, model(a * .11, .75, 0, 0, stride * 0.35 * a, -a * .05)));
+        drawCharacterPart(look.arm, 10, multiply(bodyM, model(a * .22 * look.build, 1.60, .01, 0, -stride * 0.3 * a, -a * .14)));
       }
     }
+    endCharacterPass();
     effectsAt(worldTime, right, up);
     draw(effects, 5);
     gl.enable(gl.BLEND); gl.depthMask(false);

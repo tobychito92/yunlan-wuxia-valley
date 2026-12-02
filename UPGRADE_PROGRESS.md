@@ -109,3 +109,22 @@ M0 / M1 已發佈，開發基準 `27cfd1d473cbb635dc0db9b9d78fb9ed6b987bf0`。�
 - 阿溟、沈蘆及段潮生嘅重要對白有近鏡表情。沈蘆會望向走近嘅玩家，阿溟行船時會郁手掌舵。紅楓陪練可揀橫斬、突刺或震地起手。
 - 初次使用望川渡石陣可以揀清風客棧接回龍橋委託，亦可以先遊滄瀾。手機搖桿按畫面尺寸縮放，加咗小幅死區，方便輕推。
 - 檢查採樣航線同棧橋、護船重試、越船、五個委託及存檔。實體 iPhone Safari、Android Chrome、真實 20 分鐘幀時間同首次玩家觀察仍待核實。
+
+## 角色 WebGL2 PBR 與武器掛點
+
+主角、敵人和城內居民沿用現有模型及動作，並使用同一套 GGX 角色光照。原生 glTF 2.0 / GLB 匯入支援基色、法線、金屬與粗糙度、環境遮蔽及自發光貼圖，亦支援帶骨架或靜態武器。基色和自發光在 shader 轉為線性，角色輸出使用 ACES 及 sRGB。現有足底接觸影會隨跳躍變淡。
+
+遊戲啟動後可透過下列 API 裝配自訂模型。矩陣採用 column-major，劍柄原點、比例同朝向由武器資產決定。鞘劍同手持劍各自可以傳入一個相對掛點嘅偏移矩陣。
+
+```js
+const characters = window.yunlanCharacters;
+const hero = await characters.load('./assets/hero.glb');
+const sword = await characters.load('./assets/sword.glb');
+characters.setHero(hero, {spine: 'Chest', hand: 'RightHand'});
+characters.setWeapon('hand', sword);
+characters.setWeapon('back', sword);
+```
+
+例子嘅資產路徑應換成美術提供嘅檔案。預設背部節點會依次尋找 Spine2、Chest，手部會尋找 RightHand。每個 skin 最多 64 個關節。setHeroPose 可接收以節點索引為鍵嘅 local matrix overrides，socketMatrix 會傳回最近一次繪製嘅世界矩陣副本。換回內置主角用 setHero(null)，卸下武器用 setWeapon(slot, null)。釋放模型前先解除所有使用中嘅掛點，再呼叫 asset.dispose()。
+
+以 `YUNLAN_CHROME=/path/to/chromium node qa/character-pbr.cjs index.html` 重跑 WebGL2 測試，會檢查材質像素、兩種 TBN、手骨與劍嘅相對位置及 GPU 頂點輸出。

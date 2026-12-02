@@ -1,0 +1,250 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const source=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const game=source.split('<script>',2)[1].split('</script>',1)[0];
+for (const pattern of [
+  /function loadCharacterGLB\(/,
+  /uniform CharacterSkin\s*\{\s*mat4 uJointMatrices\[64\]/,
+  /mr\.g\s*\*\s*uRoughness/,
+  /mr\.b\s*\*\s*uMetallic/,
+  /pow\(baseSample\.rgb,\s*vec3\(2\.2\)\)/,
+  /dFdx\(vPbrPosition\)/,
+  /window\.yunlanCharacters/,
+  /pow\(aces\(color\),\s*vec3\(1\.?\s*\/\s*2\.2\)\)/
+]) assert.ok(pattern.test(game), 'Missing renderer contract ' + pattern);
+new Function(game);
+console.log('PASS embedded WebGL2 PBR and GLSL source contracts');
+
+// With YUNLAN_CHROME set, execute the production loader and renderer on a real WebGL2 context.
+if(process.env.YUNLAN_CHROME) runGpu().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function runGpu() {
+  const http=require('node:http');
+  const {spawn}=require('node:child_process');
+  const start=game.indexOf('  const characterVertex=');
+  const end=game.indexOf('  function drawLandscape',start);
+  assert.ok(start>=0&&end>start);
+  const fixture=`<!doctype html><canvas width="64" height="64"></canvas><script>
+    const gl=document.querySelector('canvas').getContext('webgl2',{antialias:false,preserveDrawingBuffer:true});
+    const identity=Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+    const night=0,worldTime=0,lanternLocations=new Float32Array(16),player={swordDrawn:1};
+    const sunDirection=Float32Array.from([.48,.36,.8]);
+    function multiply(a,b) {
+      const m=new Float32Array(16);
+      for(let i=0;i<4;i++) for(let j=0;j<4;j++) for(let k=0;k<4;k++) m[i*4+j]+=a[k*4+j]*b[i*4+k];
+      return m;
+    }
+    function program(vertex,fragment,varyings) {
+      const p=gl.createProgram();
+      for(const [kind,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+        const shader=gl.createShader(kind);
+        gl.shaderSource(shader,source); gl.compileShader(shader);
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(p,shader);
+      }
+      if(varyings) gl.transformFeedbackVaryings(p,varyings,gl.INTERLEAVED_ATTRIBS);
+      gl.linkProgram(p);
+      if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+    const uniforms=(p,names)=>Object.fromEntries(names.split(' ').map(name=>[name,gl.getUniformLocation(p,'u'+name)]));
+    function bindTexture(unit,texture) {gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);}
+    window.onerror=message=>window.result={error:String(message)};
+    ${game.slice(start,end)}
+    (${gpuChecks.toString()})().then(checks=>window.result={checks}).catch(error=>window.result={error:error.stack||String(error)});
+  </script>`;
+  const server=http.createServer((request,response)=>{
+    response.writeHead(200,{'content-type':'text/html;charset=utf-8'});
+    response.end(fixture);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const chrome=spawn(process.env.YUNLAN_CHROME,[
+    '--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+    '--remote-debugging-pipe','--disable-background-networking'
+  ],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+  let buffer='',sequence=0;
+  const pending=new Map();
+  chrome.stdio[4].on('data',data=>{
+    buffer+=data;
+    let end;
+    while((end=buffer.indexOf('\0'))>=0) {
+      const packet=JSON.parse(buffer.slice(0,end));
+      buffer=buffer.slice(end+1);
+      const callback=pending.get(packet.id);
+      if(callback) {pending.delete(packet.id);callback(packet);}
+    }
+  });
+  function call(method,params={},sessionId) {
+    return new Promise((resolve,reject)=>{
+      const id=++sequence;
+      const timeout=setTimeout(()=>{pending.delete(id);reject(Error('Timed out: '+method));},20000);
+      pending.set(id,packet=>{
+        clearTimeout(timeout);
+        if(packet.error) reject(Error(JSON.stringify(packet.error)));
+        else resolve(packet.result);
+      });
+      chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
+    });
+  }
+  try {
+    const {targetId}=await call('Target.createTarget',{url:'about:blank'});
+    const {sessionId}=await call('Target.attachToTarget',{targetId,flatten:true});
+    const navigation=await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port},sessionId);
+    assert.ok(!navigation.errorText,navigation.errorText);
+    for(let i=0;i<100;i++) {
+      const {result}=await call('Runtime.evaluate',{expression:'window.result',returnByValue:true},sessionId);
+      if(result.value) {
+        assert.ok(!result.value.error,result.value.error);
+        for(const check of result.value.checks) console.log('PASS WebGL2',check);
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,150));
+    }
+    throw Error('WebGL2 fixture did not complete');
+  } finally {
+    chrome.kill('SIGKILL');
+    server.close();
+  }
+}
+
+async function gpuChecks() {
+  const checks=[];
+  function check(value,label) { if(!value) throw Error(label); }
+  function close(actual,expected,label,epsilon=.0005) {
+    check(expected.every((v,i)=>Math.abs(v-actual[i])<=epsilon),label+' '+JSON.stringify([...actual]));
+  }
+  function translated(x) {const m=new Float32Array(identity);m[12]=x;return m;}
+  async function png(rgb) {
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+    const ctx=canvas.getContext('2d');
+    const image=ctx.createImageData(1,1);image.data.set([...rgb,255]);
+    ctx.putImageData(image,0,0);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  const images=await Promise.all([[150,113,72],[35,84,190],[255,235,0],[255,35,255],[0,0,0],[128,128,255]].map(png));
+  function glb({baked=true,skin=true,material='dielectric',ao=false,normal=1}={}) {
+    const json={asset:{version:'2.0'},buffers:[{}],bufferViews:[],accessors:[],
+      nodes:skin?[{mesh:0,skin:0},{name:'Chest',translation:[.2,0,0]},{name:'RightHand'}]:[{mesh:0}],
+      scenes:[{nodes:skin?[0,1,2]:[0]}],scene:0,meshes:[{primitives:[]}]};
+    const parts=[];
+    let size=0;
+    const push=bytes=>{
+      const i=json.bufferViews.length;
+      json.bufferViews.push({buffer:0,byteOffset:size,byteLength:bytes.byteLength});
+      parts.push({bytes,offset:size});
+      size=(size+bytes.byteLength+3)&~3;
+      return i;
+    };
+    const accessor=(values,type,componentType,count,min,max)=>{
+      const index=json.accessors.length;
+      json.accessors.push({bufferView:push(new Uint8Array(values.buffer)),componentType,count,type,min,max});
+      return index;
+    };
+    const attributes={
+      POSITION:accessor(new Float32Array([-.8,-.8,0,.8,-.8,0,-.8,.8,0,.8,.8,0]),'VEC3',5126,4,[-.8,-.8,0],[.8,.8,0]),
+      NORMAL:accessor(new Float32Array([0,0,1,0,0,1,0,0,1,0,0,1]),'VEC3',5126,4),
+      TEXCOORD_0:accessor(new Float32Array([0,0,1,0,0,1,1,1]),'VEC2',5126,4)
+    };
+    if(baked) attributes.TANGENT=accessor(new Float32Array([1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1]),'VEC4',5126,4);
+    if(skin) {
+      attributes.JOINTS_0=accessor(new Uint8Array(16),'VEC4',5121,4);
+      attributes.WEIGHTS_0=accessor(new Float32Array([1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0]),'VEC4',5126,4);
+      json.skins=[{joints:[2],inverseBindMatrices:accessor(identity,'MAT4',5126,1)}];
+    }
+    const indices=accessor(new Uint16Array([0,1,2,2,1,3]),'SCALAR',5123,6);
+    json.meshes[0].primitives.push({attributes,indices,...(material==='fallback'?{}:{material:0})});
+    if(material!=='fallback') {
+      json.images=images.map(bytes=>({bufferView:push(bytes),mimeType:'image/png'}));
+      json.textures=images.map((_,source)=>({source}));
+      json.materials=[{pbrMetallicRoughness:{baseColorTexture:{index:0},metallicRoughnessTexture:{index:material==='metal'?3:2}},
+        normalTexture:{index:normal},...(ao?{occlusionTexture:{index:4}}:{})}];
+    }
+    json.buffers[0].byteLength=size;
+    const data=new TextEncoder().encode(JSON.stringify(json));
+    const jsonSize=(data.length+3)&~3;
+    const binary=new ArrayBuffer(28+jsonSize+size);
+    const view=new DataView(binary),bytes=new Uint8Array(binary);
+    for(const [offset,value] of [[0,0x46546c67],[4,2],[8,binary.byteLength],[12,jsonSize],[16,0x4e4f534a],
+      [20+jsonSize,size],[24+jsonSize,0x004e4942]]) view.setUint32(offset,value,true);
+    bytes.fill(32,20,20+jsonSize);
+    bytes.set(data,20);
+    for(const part of parts) bytes.set(part.bytes,28+jsonSize+part.offset);
+    return binary;
+  }
+  const api=window.yunlanCharacters;
+  const assets=await Promise.all([
+    api.load(glb()),api.load(glb({baked:false})),api.load(glb({material:'metal'})),
+    api.load(glb({ao:true})),api.load(glb({normal:5})),api.load(glb({skin:false,material:'fallback'}))
+  ]);
+  const [hero,derivative,metal,occluded,flat,weapon]=assets;
+  const equivalentBinary=glb(),jsonSize=new DataView(equivalentBinary).getUint32(12,true);
+  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(equivalentBinary,20,jsonSize)));
+  json.buffers[0].uri='data:application/octet-stream;base64,'+btoa(String.fromCharCode(...new Uint8Array(equivalentBinary,28+jsonSize)));
+  const jsonAsset=await api.load(new Blob([JSON.stringify(json)],{type:'model/gltf+json'}));
+  assets.push(jsonAsset);
+  const sample=()=>{const pixel=new Uint8Array(4);gl.readPixels(32,32,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);return pixel;};
+  function clear(linear=false) {
+    characterView={matrix:identity,eye:[0,0,6],mirrored:false,linear};
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    beginCharacterPass();
+  }
+  function render(asset,pose,linear) {clear(linear);drawCharacterAsset(asset,identity,pose);return sample();}
+  const baked=render(hero),fallback=render(derivative);
+  close(render(jsonAsset),baked,'glTF JSON data URI render differs from GLB',1);
+  check(baked[3]===255&&baked[0]>20,'textured GLB did not draw');
+  close(fallback,baked,'derivative and authored TBN disagree',3);
+  check(Math.abs(render(flat)[0]-baked[0])>3,'normal texture had no effect');
+  const metalPixel=render(metal);
+  check(Array.from(metalPixel).slice(0,3).some((v,i)=>Math.abs(v-baked[i])>=4),
+    'metallic/roughness map had no effect '+[...baked]+' vs '+[...metalPixel]);
+  check(render(occluded)[0]<baked[0]-4,'AO red channel had no effect');
+  check(render(weapon)[3]===255,'fallback textures did not draw untextured GLB');
+  const linear=render(hero,undefined,true);
+  const encode=value=>{const c=value/255;return Math.round(Math.pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),1/2.2)*255);};
+  close(baked,Array.from(linear).slice(0,3).map(encode),'direct ACES/gamma disagrees with linear scene values',3);
+  checks.push('GLB maps and fallback textures, both TBN paths, linear output and ACES/sRGB');
+
+  const posed=buildCharacterPose(hero,{2:translated(3)});
+  check(render(hero,posed)[3]===0,'joint translation did not move the GPU-skinned surface');
+  api.setHero(hero);api.setHeroPose({2:translated(.4)});api.setWeapon('hand',weapon,translated(.13));
+  clear();drawImportedHero(identity);
+  close(api.socketMatrix('back').slice(12,15),[.2,0,0],'Chest socket');
+  close(api.socketMatrix('hand').slice(12,15),[.4,0,0],'RightHand socket');
+  close(gl.getUniform(characterProgram,cu.Model).slice(12,15),[.53,0,0],'weapon model matrix');
+  checks.push('skinned silhouette, Chest/RightHand world sockets and weapon offset');
+
+  assetTransformFeedback();
+  checks.push('GPU transform feedback verifies position, inverse-transpose normal and tangent');
+  api.setHero(null);api.setWeapon('hand',null);
+  for(const asset of assets) asset.dispose();
+  check(gl.getError()===gl.NO_ERROR,'WebGL error during material/skin tests');
+  return checks;
+
+  function assetTransformFeedback() {
+    const pg=program(characterVertex,'#version 300 es\nprecision highp float; out vec4 c; void main(){c=vec4(1.);}',
+      ['vPbrPosition','vPbrNormal','vPbrTangent']);
+    const info=uniforms(pg,'ViewProj Model Skinned HasTangent');
+    gl.useProgram(pg);
+    gl.uniformMatrix4fv(info.ViewProj,false,identity);gl.uniformMatrix4fv(info.Model,false,identity);
+    gl.uniform1i(info.Skinned,1);gl.uniform1i(info.HasTangent,1);
+    gl.uniformBlockBinding(pg,gl.getUniformBlockIndex(pg,'CharacterSkin'),0);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,0,characterJointBuffer);
+    gl.bindBuffer(gl.UNIFORM_BUFFER,characterJointBuffer);
+    gl.bufferSubData(gl.UNIFORM_BUFFER,0,new Float32Array([0,2,0,0,-3,0,0,0,0,0,4,0,.25,-.15,.4,1]));
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.vertexAttrib3f(0,1,2,3);gl.vertexAttrib3f(1,1,0,1);gl.vertexAttrib4f(4,0,1,0,1);
+    gl.vertexAttribI4ui(5,0,0,0,0);gl.vertexAttrib4f(6,1,0,0,0);
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,buffer);
+    gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,40,gl.DYNAMIC_READ);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
+    gl.enable(gl.RASTERIZER_DISCARD);
+    gl.beginTransformFeedback(gl.POINTS);gl.drawArrays(gl.POINTS,0,1);gl.endTransformFeedback();
+    gl.disable(gl.RASTERIZER_DISCARD);
+    const out=new Float32Array(10);
+    gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,out);
+    close(out,[-5.75,1.85,12.4,0,.5,.25,-3,0,0,1],'GPU skinned vertex directions');
+  }
+}
