@@ -170,6 +170,9 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #combatFloat span.critical{font-size:25px;color:#ffcf75}
 #combatFloat span.broken{font-size:23px;color:#f0a187}
 #introLesson{position:absolute;z-index:4;left:50%;bottom:22%;transform:translateX(-50%);max-width:min(88vw,32rem);width:max-content;padding:6px 10px;border-left:2px solid #c7a878;background:#1b302ccc;color:#f5e2bc;font-size:13px}
+#introLesson[data-sparring="now"]{border-color:#ffe8a2;background:#68502af2;color:#fff8df;box-shadow:0 0 0 1px #f6d59480,0 3px 24px #c4a65363}
+#introLesson[data-sparring="now"] #introLessonText{font-weight:800}
+#introLesson[data-sparring="retry"]{border-color:#d7a384}
 #introLesson button{margin-left:9px;padding:3px 8px;font-size:11px;pointer-events:auto;min-height:32px}
 @media(pointer:coarse){#introLesson button{min-height:44px}}
 @media(pointer:coarse){#introLesson{bottom:35%;font-size:12px}}
@@ -8669,7 +8672,7 @@ function start(gl) {
     if (validLock(lockedEnemy)) focus=lockedEnemy;
     else focus=enemies.find(enemy=>bossKey(enemy)&&enemy.introduced&&enemyPresent(enemy)&&near(enemy,22))??focus;
     const bar = byId('enemyBar'), response=byId('enemyResponse');
-    const cue=playOptions.hints?combatResponse(focus,touchMode):null;
+    const cue=playOptions.hints&&focus?.kind!=='tutorial'?combatResponse(focus,touchMode):null;
     response.hidden=!cue;
     if(cue&&response.textContent!==cue.text){
       response.textContent=cue.text;
@@ -8687,7 +8690,7 @@ function start(gl) {
       const label = stage + (focus.poise===0?'架勢擊破！':focus.stunTimer > 0 ? '破招失衡' : focus.state === 'windup' ? ({nova:'震擊 · 閃避！',arrow:'引弓瞄準',thrust:'長槍蓄勢'}[focus.telegraphType]||'出招將至！') : focus.state === 'strike' ? '收招破綻' : focus.style === 'guard' ? '持盾戒備' : '交鋒中');
       const status=byId('enemyState');
       if(status.textContent!==label)status.textContent=label;
-      if (!trial && !adventure.vault.inside && focus.state==='windup' && adventure.phase!=='done') {
+      if (!trial && !adventure.vault.inside && focus.kind!=='tutorial' && focus.state==='windup' && adventure.phase!=='done') {
         showHint('firstTell',focus.telegraphType==='nova'?'紅圈震擊 · 會越過格擋，向側面閃開':
           touchMode?'敵人正起手 · 白光出現時點按「擋」，亦可側閃':'敵人正起手 · 出招前撳 B 精準格擋，亦可用 V 側閃',7);
       }
@@ -9026,6 +9029,16 @@ function start(gl) {
       return;
     }
     if (player.invuln > 0) return;
+    if(attacker?.kind==='tutorial'&&adventure.tutorial.step===3){
+      // A miss gives real timing feedback, but a practice blade never spends health or awards loot.
+      lessonRetryUntil=worldTime+2.15;
+      lessonRetryEarly=guarding;
+      player.invuln=.45;
+      armHeroReaction(guarding?'guardcatch':'hitreact');
+      spawnFlare(player.x,player.y+1.16,player.z,guarding?rgb('e8d38d'):rgb('d3b9a2'),.75,.19);
+      sfx.hit(false);updateLessonHud();
+      return;
+    }
     if (guarding) {
       const cost=Math.max(11,Math.round(dmg*.9-derived.defense*.42));
       if (combat.stamina >= cost) {
@@ -14494,6 +14507,7 @@ function start(gl) {
   const introCreek=placeAt('望川 · 輕功練習',4,24);
   const introTarget=placeAt('望川 · 練劍木樁',5.5,25);
   let introPostStrike=-Infinity,introPostForce=0;
+  let lessonRetryUntil=0, lessonRetryEarly=false;
   function introTargetFlex(time=worldTime){
     const t=time-introPostStrike;
     return t>=0&&t<.85 ? introPostForce*Math.exp(-5.7*t)*Math.cos(t*25) : 0;
@@ -14525,7 +14539,7 @@ function start(gl) {
     touchMode?'推動搖桿走向溪邊。':'WASD 行向溪邊。',
     touchMode?'向前移動，連按「躍」三次。':'向前行時連按三次 Space，練習踏水輕功。',
     touchMode?'靠近木樁，試「斬」同「氣」。':'靠近木樁，按 J 連斬，再按 K 放劍氣。',
-    touchMode?'等試劍人出招前一刻點「擋」。':'等試劍人金光將落，按 L 化勁。',
+    '面向渡頭試劍人，準備格擋。',
     touchMode?'點傳送陣，揀清風客棧開始回龍橋委託。':'到石陣按 F，揀清風客棧開始回龍橋委託。'
   ];
 
@@ -14534,6 +14548,19 @@ function start(gl) {
     if(!storyStarted||trial||adventure.vault.inside||!playOptions.hints||district().tracking==='off'||!near(introCreek,46)) return null;
     const stage=adventure.tutorial.step;
     if (stage>4) return null;
+    if(stage===3){
+      const coach=enemies.find(e=>e.kind==='tutorial'&&enemyPresent(e));
+      const point=coach?{name:coach.name,x:coach.x,y:coach.y,z:coach.z}:introTarget;
+      const guard=touchMode?'按住「擋」':'按住 B';
+      const ready=coach?.state==='windup'&&near(coach,coach.range+.7)&&Math.abs(player.y-coach.y)<2.1;
+      const window=chosenDifficulty().guard*(adventure.martial.school==='circle'?1.35:1);
+      if(ready&&coach.stateTimer<=window*.83&&coach.stateTimer>0)
+        return {...point,lessonTone:'now',task:'而家'+guard+'！'};
+      if(ready)return {...point,lessonTone:'wait',task:'試劍人起手 · 等金牌亮起先'+guard+'。'};
+      if(worldTime<lessonRetryUntil)return {...point,lessonTone:'retry',
+        task:lessonRetryEarly?'擋得太早 · 放開，下一刀再試。':'練習冇扣血 · 面向試劍人再試。'};
+      return {...point,lessonTone:'wait',task:'面向試劍人 · 等金牌亮起先'+guard+'。'};
+    }
     const point=[introCreek,introCreek,introTarget,introTarget,introStone][stage];
     const task=stage!==2?introInstructions[stage]:adventure.tutorialSword
       ? touchMode?'已試劍斬 · 點「氣」放劍氣。':'已試劍斬 · 按 K 放劍氣。'
@@ -14543,13 +14570,18 @@ function start(gl) {
 
   function updateLessonHud() {
     const cue=tutorialObjective();
-    byId('introLesson').hidden=!cue||!started||gameOver;
-    if (cue) byId('introLessonText').textContent=cue.task;
+    const pane=byId('introLesson'),copy=byId('introLessonText');
+    const off=!cue||!started||gameOver;
+    if(pane.hidden!==off)pane.hidden=off;
+    const tone=cue?.lessonTone??'';
+    if(pane.getAttribute?.('data-sparring')!==tone)pane.setAttribute('data-sparring',tone);
+    if(cue&&copy.textContent!==cue.task)copy.textContent=cue.task;
   }
 
   function advanceTutorial(step) {
     adventure.tutorial={step,moved:0,jumps:0};
     adventure.tutorialSword=false;
+    lessonRetryUntil=0;lessonRetryEarly=false;
     setTrainingEnemy();
     saveAdventure();
     updateHud();
@@ -20737,6 +20769,7 @@ function start(gl) {
       stepDustSoles();
       stepGaitSound();
       stepEnemies(dt);
+      if(adventure.tutorial.step===3&&near(introCreek,48))updateLessonHud();
       stepCombat(dt);
       stepTide(dt);
       stepProjectilesAndVfx(environmentDt);
