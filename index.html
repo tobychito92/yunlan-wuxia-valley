@@ -435,6 +435,9 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobCharacterPortrait{display:block;width:100%;height:auto}
 #jobCharacterRole{margin:3px 3px 5px;padding-top:4px;width:100%;border-top:1px solid #bd925d95;text-align:center;color:#f3d6a3;font:700 11px/1.2 "PMingLiU",serif;letter-spacing:.09em}
 #jobDialog[data-painted="true"] #jobCopy{min-height:132px}
+#jobDialog:is([data-paint-style="windkeeper"],[data-paint-style="windwatch"]) .dialog-crest:after{background:linear-gradient(90deg,#bd9066,transparent)}
+#jobDialog:is([data-paint-style="windkeeper"],[data-paint-style="windwatch"]) #jobCharacterCard{border-color:#c3a070}
+#jobDialog:is([data-paint-style="windkeeper"],[data-paint-style="windwatch"]) #jobCharacterRole{color:#f5deb3}
 @media(max-width:410px){#jobCharacterCard{width:73px;margin:12px 11px 5px 11px}#jobDialog[data-painted="true"] #jobCopy{min-height:106px}}
 
 #jobDialog[data-kind="info"] .dialog-crest b,#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) .dialog-crest b{background:#455445;border-color:#889475}
@@ -7219,6 +7222,7 @@ function start(gl) {
     stable:['576e50','9e8569','band'], courier:['3e6078','ba9c66','cap'],
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
     minister:['57686a','bfa981','scholar'],
+    frontierKeeper:['3b5666','b39b74','windwrap'],frontierWatch:['775040','c3a06d','windhood'],
     portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band']
   };
 
@@ -7370,6 +7374,27 @@ function start(gl) {
       }
       cord(costume,[[-.171,1.06,-.178],[-.047,1.047,-.192],[.096,1.057,-.184],[.17,1.085,-.156]],
         [.012,.013,.012,.010],hem,7);
+    }else if(role==='frontierKeeper'||role==='frontierWatch'){
+      const captain=role==='frontierWatch', edge=scale(lining,.89), wool=scale(cloth,captain?.77:.71);
+      const shoulder=1.62, bands=captain?[[1.42,.23,.155],[1.52,.267,.172],[1.61,.244,.151],[1.69,.149,.125]]
+        :[[1.32,.244,.182],[1.49,.275,.174],[1.61,.268,.159],[1.69,.146,.128]];
+      tailored(costume,bands.map(([y,x,z])=>[y,x*build,z,.025]),wool,.012,13,26);
+      for(const side of [-1,1]){
+        const path=[[side*.06,1.746,-.077],[side*.100,1.688,-.098],[side*.165,1.593,-.127],
+          [side*.191,1.497,-.147],[side*.209,captain?1.42:1.339,-.153]];
+        cord(costume,path,[.012,.011,.009,.008,.007],edge,7);
+        for(let j=0;j<6;j++){
+          const q=j/5,x=side*mix(.098,.205,q),y=mix(shoulder,captain?1.46:1.38,q),z=mix(-.129,-.159,q);
+          tube(costume,[x-.006,y+.009,z],[x+.006,y+.002,z],.0021,.0021,scale(edge,.84+.13*(j%2)),4);
+        }
+        if(captain)for(let j=0;j<3;j++){
+          const x=side*(.228+j*.007),y=1.587-j*.054;
+          bevelBox(costume,x,y,.012,.090,.058,.254,scale(cloth,.68+j*.071),side*.16);
+        }
+      }
+      const x=captain?-.145:.159;
+      bevelBox(costume,x,1.215,-.152,.13,.19,.057,scale(wool,.69),captain?-.24:.17);
+      cord(costume,[[x-.055,1.250,-.181],[x,1.269,-.185],[x+.049,1.254,-.177]],[.008,.009,.007],edge,6);
     }else if(role==='portLedger'||role==='portStamp'){
       const clerk=role==='portLedger',edge=clerk?rgb('bf9f6d'):rgb('51463c');
       const path=clerk?[[.155,1.691,-.122],[.075,1.59,-.155],[-.028,1.490,-.163],[-.108,1.395,-.149],[-.157,1.311,-.139]]
@@ -7430,12 +7455,19 @@ function start(gl) {
   addTownNpc(1033.42,canalChannel(1035)-50.31,2.79,'portStamp','福順行棧 · 洪師傅','橋腳部級已經修好。落雨時行石路穩陣過行草坡。');
   addTownNpc(958.08,canalChannel(958)+40.8,-1.21,'portHand','滄瀾外埠 · 搬運腳夫', '',1);
   addTownNpc(-972.5,283.7,-.42,'smith','煤火棚 · 伍掌窯');
-  addTownNpc(frontierSites[0].x+.57,frontierSites[0].z+.98,.43,'grain','逆風驛 · 盧掌驛');
-  addTownNpc(frontierSites[3].x+.63,frontierSites[3].z-.86,-.57,'guard','赤燈關 · 戍卒');
+  addTownNpc(frontierSites[0].x+.57,frontierSites[0].z+.98,.43,'frontierKeeper','逆風驛 · 盧掌驛');
+  addTownNpc(frontierSites[3].x+.63,frontierSites[3].z-.86,-.57,'frontierWatch','赤燈關 · 戍卒');
   addTownNpc(-1098.0,257.7,.15,'grain','舊窯臺 · 馮窯工');
   addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
 
   function portTradePose(role,time,phase,attentive){
+    if(role==='frontierKeeper'||role==='frontierWatch'){
+      const keeper=role==='frontierKeeper';
+      const wave=Math.sin(time*(keeper?.86:.52)+phase);
+      return {pitch:(keeper?.36:.14)+.044*wave+(attentive?.14:0),
+        bend:(keeper?.68:.45)+.095*wave+(attentive?.13:0),roll:keeper?-.25:.246,
+        turn:keeper?.079:-.07,bookTilt:keeper?-.84-.083*wave:-.23+.05*wave};
+    }
     if(role==='dockKeeper'){
       const wave=Math.sin(time*.91+phase);
       return {pitch:.27+(attentive?.14:0)+.027*wave,bend:.30+(attentive?.32:0)+.043*wave,
@@ -7448,7 +7480,29 @@ function start(gl) {
   }
 
   function makePortTool(role){
-    if(!['portLedger','portStamp','dockKeeper'].includes(role))return null;
+    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch'].includes(role))return null;
+    if(role==='frontierKeeper'||role==='frontierWatch'){
+      const m=new MeshData(),brass=rgb('b18952'),cordColor=rgb('a48b64');
+      if(role==='frontierKeeper'){
+        const cover=rgb('3c585d'),paper=rgb('c9b38a');
+        bevelBox(m,0,-.636,-.027,.154,.025,.208,cover,.21);
+        bevelBox(m,0,-.627,-.027,.142,.033,.194,paper,.21);
+        bevelBox(m,0,-.604,-.027,.156,.022,.208,scale(cover,.89),.21);
+        for(const side of [-1,1])cord(m,[[side*.045,-.600,-.120],[side*.049,-.589,-.059],
+          [side*.047,-.590,.054],[side*.043,-.623,.073]],[.007,.006,.006,.006],cordColor,6);
+        for(let i=0;i<3;i++)tube(m,[-.041,-.591,-.052+i*.017],[.033,-.591,-.069+i*.019],.0026,.0026,scale(brass,.91+i*.06),4);
+      } else {
+        const stations=[[.03,-.61,-.054],[-.016,-.625,-.033],[-.044,-.648,.005],[-.052,-.668,.055],[-.076,-.68,.096]];
+        for(const [i,a] of stations.slice(0,-1).entries())tube(m,a,stations[i+1],.016+i*.005,.018+i*.009,
+          i%2?brass:scale(brass,.76),15);
+        const z=.097,outer=.045;
+        oval(m,[-.076,-.68,z+.001],[outer,outer,.010],brass,9,20);
+        oval(m,[-.076,-.68,z+.009],[outer*.70,outer*.70,.0035],rgb('51392c'),8,19);
+        cord(m,[[.013,-.619,-.042],[.024,-.670,-.010],[-.012,-.716,.052],[-.071,-.69,.085]],
+          [.0045,.0045,.0042,.0042],cordColor,6);
+      }
+      return {type:role==='frontierKeeper'?'ledger':'horn',vertexCount:m.vertices.length/m.stride,mesh:m.upload()};
+    }
     const m=new MeshData(),clerk=role==='portLedger',cover=rgb('42554f'),paper=rgb('e4cfa0'),handle=rgb('8f6346');
     if(role==='dockKeeper'){
       const rope=rgb('b29867');
@@ -7493,7 +7547,7 @@ function start(gl) {
     const fabric=colorMix(rgb(main),rgb(index%2?'6c7a8a':'a06c4b'),grain(1)*.19);
     const lining=rgb(trim), ink=rgb('25282a');
     const baseSkin=colorMix(rgb('b48262'),rgb('e0b096'),grain(4)*.78);
-    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper'].includes(person.role);
+    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper','frontierKeeper'].includes(person.role);
     const gray=['tea','grain','minister','doctor','portStamp','dockKeeper'].includes(person.role);
     const hair=gray ? colorMix(ink,rgb('9b9486'),.32+grain(3)*.32):scale(ink,.75+grain(2)*.45);
     const heightScale=.83+grain(11)*.17, build=.92+grain(7)*.20;
@@ -7599,6 +7653,31 @@ function start(gl) {
     }else if(cut==='helmet'||cut==='military'){
       tailored(head,[[2.038,.165,.159],[2.080,.169,.153],[2.172,.105,.095],[2.223,.031,.036]],cut==='helmet'?lining:rgb('595358'),0,12,22);
       oval(head,[0,2.234,.013],[.037,.039,.037],cut==='helmet'?rgb('a4463e'):lining,10,16);
+    }else if(cut==='windwrap'||cut==='windhood'){
+      const lookout=cut==='windhood', base=scale(fabric,lookout?.73:1.13);
+      const top=[[2.031,.144,.137,.017],[2.064,.157,.132,.015],[2.138,.135,.127,.023],[2.198,.094,.099,.029],[2.218,.038,.057,.036]];
+      tailored(head,top,base,.010,15,25);
+      for(let i=0;i<4;i++){
+        const y=2.043+i*.035;
+        const radius=[.154,.157,.145,.130][i],arc=[];
+        for(let j=0;j<=20;j++){
+          const a=-.15+j*Math.PI/10;
+          arc.push([Math.cos(a)*radius,y+.009*Math.sin(a+i*.43)+.006*Math.cos(a*2),.017+radius*.88*Math.sin(a)]);
+        }
+        cord(head,arc,arc.map((q,k)=>.0038+.0016*Math.sin(Math.PI*k/20)),scale(lining,lookout?.74:.82),6);
+      }
+      if(lookout){
+        const scarves=[[1.784,.077,.090,.010],[1.826,.086,.099,-.001],[1.866,.102,.112,-.013],[1.889,.102,.107,-.012]];
+        tailored(head,scarves,scale(base,.95),.008,10,23);
+        cord(head,[[-.089,1.891,-.055],[-.057,1.901,-.106],[.022,1.897,-.119],[.087,1.887,-.067]],
+          [.006,.006,.005,.005],scale(lining,.68),6);
+      }else{
+        for(const side of [-1,1]){
+          const a=side*.065,b=side*.057;
+          cord(head,[[a,2.098,.121],[b,2.021,.138],[a*.88,1.961,.125],[a*.63,1.895,.107]],
+            [.012,.011,.008,.004],scale(base,.87),8);
+        }
+      }
     }else if(cut==='cap'||cut==='wrap'){
       tailored(head,[[2.044,.143,.132],[2.098,.139,.121],[2.165,.101,.100],[2.178,.048,.049]],scale(fabric,.86),.008,12,26);
     }else if(cut==='band'){
@@ -15094,11 +15173,17 @@ function start(gl) {
   const illustratedSpeakers={
     '渡頭 · 何伯':{role:'望川渡 · 渡口',style:'keeper',colors:['263b35','9a7752','43666b','#9f8f68','#d3ac76','#6e7771']},
     '何掌櫃 · 清風客棧':{role:'清風客棧 · 掌櫃',style:'inn',colors:['423431','ba8a59','874d49','#c3947a','#e2ac81','#58434a']},
+    '逆風驛 · 盧掌驛':{role:'逆風驛 · 掌驛',style:'windkeeper',colors:['393c34','b08458','35566b','#8eaaac','#c6a17a','#675546']},
+    '赤燈關 · 戍卒':{role:'赤燈關 · 守關人',style:'windwatch',colors:['3e362c','956340','794637','#b58a64','#c2946f','#685347']},
     '煤火棚 · 伍掌窯':{role:'青砂寨 · 掌窯',style:'kiln',colors:['412c26','a67c56','644332','#aa886c','#bf8860','#4c3931']}
   };
   function engravedDialoguePortrait({style,colors}){
     const [dark,shade,cloth,lapel,skin,hair]=colors;
     const scenes={
+      windkeeper:`<path d="M0 68q15-14 36-14t36 14 37-10M0 78q26-13 52-5t56-8M0 85q26-12 60-6t58-9" fill="none" stroke="#d4ae76" opacity=".72"/>
+        <path d="M4 49 22 36l8 9 11 2-18 3H11v21H7V51z" fill="#856344" stroke="#c29560" stroke-width=".6"/><path d="M6 65h20m-4-14v18M80 64q11-7 21-4m-13 10 13-5" stroke="#dcc48d" fill="none"/>`,
+      windwatch:`<path d="M0 44h20v-6h4v6h8v-6h4v6h9v-6h4v6h10v-6h4v6h17v-6h4v6h20v40H0z" fill="#75533e" stroke="#ad8358" stroke-width=".9"/>
+        <path d="M5 70h94M0 59h39m21 0h44M12 47v9m16 3v10m55-23v15m10 7v10M87 28q-5-6 1-11-2 5 3 9zm-5 3h13l-2 4H84z" stroke="#d3a673" fill="none"/>`,
       keeper:`<path d="M0 72q23-11 55 0t49-2M0 79q28-12 59 0t48-2M0 83q21-3 39 2t47-4" fill="none" stroke="#658f83" opacity=".78"/>
         <path d="M1 54h28l-2 5H8zm14-2v-9q7 1 10 9z" fill="#90a195" opacity=".78"/>`,
       inn:`<path d="M0 27 19 14l19 13m43 0 15-14 12 14M4 34h19v33H4zm79-1h13v36H83z" fill="none" stroke="#a68155" opacity=".77"/><path d="M11 44q6-6 12 0v12q-6 5-12 0zm72-1q6-6 12 0v12q-6 5-12 0z" fill="#bd6f51"/>`,
@@ -15106,6 +15191,13 @@ function start(gl) {
         <path d="M8 81h21v-9q-10-11-21 0z" fill="#664d3c" stroke="#b6936f"/><path d="M17 78q-5-5 3-9-2 4 3 6" fill="none" stroke="#d7a462"/>`
     };
     const hats={
+      windkeeper:`<path d="M27 39q-5-19 10-26 16-9 35 3l7 16-5 8-7-7q-16-4-27 2l-5 11z" fill="#41616e" stroke="#bb9b71"/>
+        <path d="M29 31q22-13 47-4m-45-3q16-14 39-3m-44 18q28-15 51-9m-12 4q4 9 10 11l8-1-4-7" fill="none" stroke="#9daaa5" stroke-width="1.35"/>
+        <path d="M38 55l5 3m20-3-4 4m-15 4 4 3" fill="none" stroke="#9b7555" stroke-width=".65"/>`,
+      windwatch:`<path d="M29 39q-8-17 2-25 13-13 32-9 12 2 20 17l-3 19-8 12-2-16q-12-8-25-4l-8 12z" fill="#624538" stroke="#bb9567"/>
+        <path d="M29 29q11-14 30-15m-32 22q18-14 48-9m-4-12 7 15m-3 3 2 10" fill="none" stroke="#bf987a" stroke-width="1.1"/>
+        <path d="M36 55q16 3 32-4l2 12-6 8-16 1-8-5z" fill="#7b4e3f" stroke="#a8755a" stroke-width=".7"/>
+        <path d="M41 61q13 3 24-4m-21 8q10 2 18-2" fill="none" stroke="#d6a27e" stroke-width=".8"/>`,
       keeper:`<path d="M24 35q9-9 20-21 5-3 10-2 11 4 24 23l9 4q-33 8-69 1z" fill="#7b613c" stroke="#e1bd82" stroke-width=".9"/>
         <path d="M17 37q15-8 27-22 5-4 10-4 12 2 31 26-38 7-68 1z" fill="#bda273"/>
         <path d="M24 37Q44 26 52 13m-16 24 15-22m0 23 3-24m6 23-4-23m16 22-14-22m-26 14q22-3 41 2" fill="none" stroke="#685537" opacity=".74"/>
@@ -15116,7 +15208,7 @@ function start(gl) {
       kiln:`<path d="M30 34q5-14 10-18 14-8 26 1 8 7 12 19l-6 7-5-9q-10-5-19-4-7 3-11 12z" fill="#5c4944" stroke="#947456"/>
         <path d="M31 31q26-14 45 1l-1 6q-23-10-43 1z" fill="#85704c"/><path d="M36 34q17-8 32-2" fill="none" stroke="#c6a47c"/>`
     };
-    const beard=style==='inn'?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
+    const beard=['inn','windwatch'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
       <path d="M46 66l2 6m5-5v6m3-7-1 5" stroke="#d1b18b" stroke-width=".65"/>`;
     return `<defs><linearGradient id="dialogPaintSky" x2="0" y2="1"><stop stop-color="#${dark}"/><stop offset="1" stop-color="#${shade}"/></linearGradient></defs>
       <rect x="0" y="0" width="104" height="112" fill="url(#dialogPaintSky)"/><rect x="4" y="4" width="96" height="104" fill="none" stroke="#be9b67"/>
@@ -15142,6 +15234,7 @@ function start(gl) {
     const art=byId('jobCharacterPortrait');
     art.innerHTML=info?engravedDialoguePortrait(info):'';
     jobDialog.setAttribute('data-painted',String(Boolean(info)));
+    jobDialog.setAttribute('data-paint-style',info?.style??'');
   }
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     clearControls();
@@ -19617,7 +19710,7 @@ function start(gl) {
           drawCharacterPart(look.tradeSleeves.sleeve,10,forearm);
           if(trade){
             const propRotation=multiply(model(0,-.322,0,0,trade.bookTilt),model(0,.595,0));
-            drawCharacterPart(look.tradeProp.mesh,look.tradeProp.type==='stamp'?15:10,multiply(forearm,propRotation));
+            drawCharacterPart(look.tradeProp.mesh,['stamp','horn'].includes(look.tradeProp.type)?15:10,multiply(forearm,propRotation));
           }
         }else drawCharacterPart(look.arm,10,armM);
       }

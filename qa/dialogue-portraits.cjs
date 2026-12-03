@@ -148,3 +148,15 @@ assert.ok(el('jobCharacterCard').hidden);
 assert.equal(el('jobPortrait').attrs['data-visible'],'true');
 assert.equal(el('jobPortrait').attrs['data-expression'],'level');
 console.log('PASS each portrait unique, talk-only roles, route and original Tide portrait reset');
+
+const keeper=check('逆風驛 · 盧掌驛','逆風驛 · 掌驛');
+assert.equal(el('jobDialog').attrs['data-paint-style'],'windkeeper');
+const watch=check('赤燈關 · 戍卒','赤燈關 · 守關人');
+assert.equal(el('jobDialog').attrs['data-paint-style'],'windwatch');
+assert.equal(new Set([...pics,keeper,watch]).size,5);
+assert.ok(!keeper.includes('undefined')&&!watch.includes('undefined'));
+h.openJob('回舊谷','沿路行。',[],'','routes');
+assert.equal(el('jobDialog').attrs['data-paint-style'],'');
+assert.ok(el('jobCharacterCard').hidden);
+assert.equal(el('jobCharacterPortrait').innerHTML,'');
+console.log('PASS two frontier illustrated speakers and safe reset to route dialogue');
