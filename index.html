@@ -9078,11 +9078,12 @@ function start(gl) {
     updateHud();
   }
 
+  const scrollRewardXp=26;
   function collectScroll(page) {
     if (page.collected) return;
     page.collected = true;
     page.unlocked = true;
-    earnXp(26);
+    earnXp(scrollRewardXp);
     recalculateStats(true);
     const [name] = techniques[page.index];
     spawnParticles(page.x, (page.y ?? walkY(page.x, page.z)) + 1.2, page.z, rgb('ffe499'), 28, 5.5, .9);
@@ -11078,7 +11079,7 @@ function start(gl) {
   };
   const techniques = [
     ['聽竹吐納', '劍氣少耗 6 點內力'],
-    ['回龍反斬', '完美閃避後，下一式劍斬威力加強'],
+    ['回龍反斬', '完美格擋後立即出劍，可使回龍反斬'],
     ['飛泉落劍', '空中出劍可下墜斬擊，擴大下方命中範圍'],
     ['棲霞護體', '內力過半時減少所受傷害'],
     ['紅楓連環', '第三式連斬擴大範圍及威力'],
@@ -12146,11 +12147,15 @@ function start(gl) {
   let questSealUntil=0;
 
   function showWorldReward(key,silver,xp){
+    showQuestReceipt(worldJobs[key].title,silver,xp,worldRewardNext[key]??'江湖錄已記錄，可繼續其他委託。');
+  }
+
+  function showQuestReceipt(title,silver,xp,next){
     const seal=byId('questSeal');
-    byId('questSealName').textContent=worldJobs[key].title;
+    byId('questSealName').textContent=title;
     byId('questSealSilver').textContent='銀兩 ＋'+silver;
     byId('questSealXp').textContent='修為 ＋'+xp;
-    byId('questSealNext').textContent=worldRewardNext[key]??'江湖錄已記錄，可繼續其他委託。';
+    byId('questSealNext').textContent=next;
     questSealUntil=worldTime+5.3;
     byId('hud').classList.add('is-rewarding');
     seal.hidden=false;
@@ -16316,11 +16321,17 @@ function start(gl) {
           if (adventure.phase !== 'return') return;
           adventure.phase = 'done';
           syncTravelCompanion();
-          townState.silver += 36;
+          const silver=36, storyXp=64, page=scrolls[1], firstPage=!page.collected;
+          townState.silver += silver;
           grantGear('bridgeBlade');
-          earnXp(64);
-          collectScroll(scrolls[1]);
-          announce('回龍橋失蹤案完成 · 學會回龍反斬、兩張藥方');
+          earnXp(storyXp);
+          collectScroll(page);
+          clearTimeout(toastTimer);
+          byId('toast').classList.remove('show');
+          const next=scrolls.every(s=>s.collected)
+            ? '劍譜已齊，往承天宮向裴文正交代。'
+            : '兩張藥方已入手；江湖錄 → 裝備可換上回龍長鋒。';
+          showQuestReceipt(firstQuest,silver,storyXp+(firstPage?scrollRewardXp:0),next);
           saveAdventure();
         }]
       ]);
