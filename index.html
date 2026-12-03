@@ -6303,6 +6303,70 @@ function start(gl) {
     ]};
   }
 
+  function buildEastEstuary(){
+    const prior=seed,shores=new MeshData(),water=new MeshData(),props=new MeshData();
+    const shale=rgb('65786c'),far=rgb('758980'),reeds=rgb('79826c'),ground=rgb('8c8871'),cedar=rgb('5d5044');
+    const start=canalRegion.maxX,end=1250;
+    function verge(x,side){
+      let u=(x-start)/(end-start);
+      return canalChannel(x)+side*(canalWharfWidth(x)+7.2+8.6*Math.sin(u*4.4)**2);
+    }
+    for(let i=0;i<36;i++){
+      const a=mix(start,end,i/36),b=mix(start,end,(i+1)/36);
+      for(const side of [-1,1]){
+        const as=verge(a,side),bs=verge(b,side),lift=4.1+.83*Math.sin(i*.37+side)**2,z=12.2+.9*Math.sin(i*.63);
+        const line=(x,d,e)=>[x,d+side*z*e, .21+lift*e];
+        const at=(x,edge,e)=>{const v=line(x,edge,e);return [v[0],v[2],v[1]];};
+        const A=at(a,as,0),B=at(b,bs,0),C=at(b,bs,1),D=at(a,as,1);
+        const E=[b,C[1]+.75,C[2]+side*41],F=[a,D[1]+1.09,D[2]+side*41];
+        if(side>0){shores.quad(A,B,C,D,scale(ground,.83+.085*Math.cos(i*.73)**2),[0,1,0]);shores.quad(D,C,E,F,shale,[0,1,0]);}
+        else{shores.quad(D,C,B,A,scale(ground,.83+.085*Math.cos(i*.73)**2),[0,1,0]);shores.quad(F,E,C,D,shale,[0,1,0]);}
+      }
+      water.quad([a,.238,verge(a,-1)],[a,.238,verge(a,1)],[b,.238,verge(b,1)],[b,.238,verge(b,-1)],
+        scale(rgb('607e72'),.88+.05*Math.sin(i*.29)**2),[0,1,0]);
+    }
+    for(const [x,side,height,w,d] of [[1144,-1,13,17,13],[1156,1,18,19,16],[1175,-1,24,22,14],[1188,1,20,24,15],[1224,-1,14,32,18],[1229,1,20,28,20]]){
+      const z=verge(x,side)+side*31;
+      const rings=Array.from({length:7},(_,n)=>{
+        const t=n/6,H=1-.8*t**.85+.14*Math.sin(n*.83+x)**2;
+        return Array.from({length:17},(_,i)=>{
+          const a=TAU*i/17+n*.052,r=H*(1+.10*Math.cos(a*3+x)+.072*Math.sin(a*5+n*.68));
+          return [x+t*3.9+w*r*Math.cos(a),2.75+height*t+.93*Math.sin(n*.7+a*4),z+d*r*Math.sin(a)+t*side*2.6];
+        });
+      });
+      for(let n=0;n<6;n++)for(let i=0;i<17;i++){
+        const j=(i+1)%17,A=rings[n][i],B=rings[n][j],C=rings[n+1][j],D=rings[n+1][i];
+        const shade=scale(colorMix(shale,far,(x-start)/(end-start)*.8),.75+.23*Math.sin(n*.77+i*.56)**2);
+        shores.quad(A,D,C,B,shade,norm(cross(sub(D,A),sub(B,A))));
+      }
+      for(let n=0;n<17;n++)shores.tri([x+3.9,height+3.5,z+side*2.6],rings[6][(n+1)%17],rings[6][n],scale(shale,.92),[0,1,0]);
+    }
+    for(const side of [-1,1]){
+      const x=1138+side*12,z=verge(x,side)+side*15,y=4.7;
+      const h=4.84+side*.29;
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const px=x+a*.83,pz=z+b*.76;
+        post(props,[px,y-1.5,pz],[px,y+h,pz],.13,.09,cedar,7);
+      }
+      for(const a of [-1,1]){
+        tube(props,[x-.83,y+.6,z+a*.76],[x+.83,y+2.9,z+a*.76],.073,.068,scale(cedar,.76),6);
+        tube(props,[x-.83,y+2.9,z+a*.76],[x+.83,y+.6,z+a*.76],.073,.068,scale(cedar,.76),6);
+      }
+      bevelBox(props,x,y+h-.64,z,2.31,.3,2.01,cedar);
+      roof(x,y+h,z,1.46,1.32,.64,rgb('547469'));
+      lantern(x-.57,y+h-.54,z-.67,.60);
+    }
+    for(let i=0;i<56;i++){
+      const x=1110+i*1.92,side=i%2?1:-1,z=verge(x,side)+side*(.9+3.6*Math.sin(i*.71)**2),y=.37+.85*Math.sin(i*1.28)**2;
+      for(let k=0;k<4;k++){
+        const a=i*.71+k*1.9,dx=Math.cos(a),dz=Math.sin(a),h=.63+1.0*Math.sin(i*.92+k)**2;
+        props.tri([x-dz*.053,y,z+dx*.051],[x+dz*.056,y,z-dx*.061],[x+dx*.27,y+h,z+dz*.19],scale(reeds,.78+.14*k),[0,1,0]);
+      }
+    }
+    seed=prior;
+    return {shores:shores.uploadTiles(33,true),water:water.uploadTiles(35,true),props:props.uploadTiles(37,true)};
+  }
+
   function buildBridgeThreshold(){
     const rng=seed,joinery=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
     const cx=bridgeX,z=bridgeZ+bridgeHalf+3.05,y=height(cx,z);
@@ -6467,6 +6531,7 @@ function start(gl) {
   const trailArt=buildWetTrail();
   const mineArt=buildMineBasin();
   const skiffDrillArt=buildSkiffDrillArt();
+  const eastEstuary=buildEastEstuary();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -17936,7 +18001,7 @@ function start(gl) {
       weaponSockets[slot]=socket;
     }
     drawCharacterAsset(asset,root,pose,0,tint);
-    if(actor.builtIn&&actor.fullBody&&actor.playing?.name==='Skiff'&&skiffDrill?.phase==='slide')
+    if(actor.builtIn&&actor.fullBody&&actor.playing?.name==='Skiff'&&actor.fadeTime>=.129&&skiffDrill?.phase==='slide')
       drawSkiffHeroOar(root,pose,asset);
     const drawn=heroWeaponDrawn(), slot=drawn?'hand':'back';
     if(actor.builtIn&&!actor.fullBody) drawIndigoHeadAndAccessories(actor,root,pose);
@@ -18233,6 +18298,11 @@ function start(gl) {
       draw(canalArt.stone,20,identity,1,low?204:0);
       draw(canalArt.timber,0,identity,1,low?179:0);
       draw(skiffDrillArt.stage,0,identity,1,low?136:0);
+      if(player.x>945){
+        draw(eastEstuary.shores,6,identity,1,low?340:0);
+        draw(eastEstuary.props,0,identity,1,low?305:0);
+        if(!mirrored)draw(eastEstuary.water,21,identity,1,low?330:0);
+      }
       const boatDrill=skiffDrillBoatPose();
       draw(skiffDrillArt.hull,0,model(boatDrill.x,boatDrill.y,boatDrill.z,boatDrill.yaw,0,boatDrill.roll));
       for(const [i,b] of skiffDrillBuoys.entries()){
