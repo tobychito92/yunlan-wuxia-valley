@@ -51,6 +51,13 @@ button:active{transform:scale(.97)}
 #compass{position:absolute;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 16px;background:#132422cc;border:1px solid #e8c7914a;font-size:12px;letter-spacing:.14em;color:#f3e4c3;pointer-events:none;white-space:nowrap}
 #journeyCue{position:absolute;left:max(24px,env(safe-area-inset-left));top:195px;width:min(270px,35vw);pointer-events:none;padding:11px 13px 11px 15px;background:linear-gradient(117deg,#142020ed,#192522c9 81%,#213128ad);border:1px solid #ab895a95;border-left:3px solid #d9b887;color:#fff2d3;box-shadow:0 8px 29px #08131250}
 #journeyCue[hidden],.inspecting #journeyCue,.trial-mode #journeyCue{display:none}
+#journeyCue .journey-rail{display:flex;gap:5px;align-items:center;justify-content:space-between}
+#journeyMain{min-width:58px;min-height:44px;flex:0 0 auto;padding:0 4px;border:0!important;
+  background:transparent!important;color:#f2cea1;pointer-events:auto}
+#journeyMain span{display:inline-block;border:1px solid #b28b56;padding:3px 5px;background:#392c26;border-radius:2px;
+  font:600 11px/1.3 "Noto Serif TC",serif;white-space:nowrap}
+#journeyMain:focus-visible{outline:2px solid #ffe3a2;outline-offset:1px}
+#journeyMain[hidden]{display:none}
 #journeyCue .journey-seal{color:#e0bb82;font-size:10px;letter-spacing:.2em;line-height:1.2;font-weight:700}
 #journeyAction{display:block;font:700 15px/1.5 "Noto Serif CJK TC","PMingLiU",serif;margin:3px 0;color:#fff0cf}
 #journeyReason{display:block;font-size:11px;line-height:1.5;color:#ded0af}
@@ -773,7 +780,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   <div id="routeStack">
   <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
   <aside id="journeyCue" aria-label="江湖下一步" hidden>
-    <div id="journeyChapter" class="journey-seal"></div>
+    <div class="journey-rail">
+      <div id="journeyChapter" class="journey-seal"></div>
+      <button id="journeyMain" type="button" aria-label="返回主線追蹤，保留支線進度" hidden><span>返主線</span></button>
+    </div>
     <strong id="journeyAction" aria-live="polite"></strong>
     <span id="journeyReason"></span>
   </aside>
@@ -1192,6 +1202,12 @@ function heightInGrotto(x,z){
 }
 const grainRoadRegion=Object.freeze({minX:900,maxX:964,minZ:6,maxZ:130});
 const grainRoadAxis=z=>932+5.8*Math.sin((z-6)*.039)-1.6*Math.sin((z-6)*.110);
+function grainTerracePlots(){
+  return [
+    [-1,7.9,13,43,'tea'],[-1,11.29,16,53,'tea'],[-1,15.6,20,55,'tea'],[1,9.4,18,47,'tea'],[1,14.2,25,57,'tea'],
+    [1,7.8,79,106,'rice'],[1,11.6,78,112,'rice'],[1,16.3,85,117,'rice'],[-1,8.5,88,117,'rice'],[-1,12.1,92,122,'rice']
+  ].map(([side,offset,start,end,crop])=>({side,offset,start,end,crop}));
+}
 function inGrainRoad(x,z){
   return x>=grainRoadRegion.minX&&x<=grainRoadRegion.maxX&&z>6&&z<130;
 }
@@ -7543,6 +7559,40 @@ function start(gl) {
         stone.quad([x,a-.4,z],[x,b-.4,nz],[x+side*.66,b+height,nz],[x+side*.73,a+height,z],scale(rock,.80+.25*Math.sin(z*.338)**2));
       }
     }
+    const terracedPlants=new MeshData();
+    const hedge=rgb('59724a'),warm=rgb('9f9a58'),clayWall=rgb('747363'),topStone=rgb('9a957e');
+    for(const row of grainTerracePlots()){
+      const {side,start,end,offset,crop}=row,yShape=z=>side*(offset+.65*Math.sin(z*.12+offset));
+      const step=crop==='tea'?1.04:1.20;
+      for(let z=start,j=0;z+.9<end;z+=step,j++){
+        const x=grainRoadAxis(z)+yShape(z),v=z+step,u=grainRoadAxis(v)+yShape(v);
+        const P=(a,b,h=0)=>[a,grainRoadHeight(a,b)+h,b];
+        const ridge=crop==='tea'?.14:.075;
+        stone.quad(P(x-.48,z),P(u-.48,v),P(u+.48,v,ridge),P(x+.48,z,ridge),scale(clayWall,.81+.19*Math.sin(j*.8)**2));
+        const lip=side*.65;
+        stone.quad(P(x+lip,z,-.12),P(u+lip,v,-.12),P(u+lip,v,ridge+.14),P(x+lip,z,ridge+.14),scale(topStone,.83+.19*Math.sin(j*1.8)**2));
+        const y=grainRoadHeight(x,z);
+        if(crop==='tea'){
+          const sz=.23+.06*Math.cos(j*2.59);
+          ovoid(terracedPlants,x,y+.31,z,.49,sz,.52,scale(hedge,.85+.22*Math.sin(j*.91)**2),8,5);
+          for(let k=0;k<7;k++){
+            const a=(j+k)*2.399,c=Math.cos(a),q=Math.sin(a),h=.17+.12*Math.sin(k*2.12+j)**2;
+            const B=[x+c*.24,y+.31+h*.3,z+q*.25],T=[x+c*.53,y+.31+h,z+q*.53];
+            terracedPlants.tri([B[0]-q*.069,B[1],B[2]+c*.069],[B[0]+q*.07,B[1]+.023,B[2]-c*.07],T,scale(hedge,1.10+.20*Math.sin(k+j)**2));
+            terracedPlants.tri(B,[T[0]+.02,T[1]-.01,T[2]-.025],T,scale(hedge,.92));
+          }
+        }else{
+          for(let k=0;k<5;k++){
+            const a=(j+k)*2.399,c=Math.cos(a),q=Math.sin(a),h=.42+.17*Math.sin(1.23*j+k)**2;
+            const b=[x+c*.21,y+.05,z+q*.25],m=[b[0]+c*.16,y+h*.60,b[2]+q*.16],t=[m[0]+c*.14,y+h+.15,m[2]+q*.09];
+            terracedPlants.quad([b[0]-q*.026,b[1],b[2]+c*.026],b,m,[m[0]-q*.029,m[1],m[2]+c*.029],scale(warm,.87+.25*Math.sin(j+k)**2));
+            terracedPlants.tri(m,[m[0]-q*.029,m[1],m[2]+c*.029],t,warm);
+            tube(terracedPlants,m,t,.010,.008,scale(warm,.88),4);
+            tube(terracedPlants,t,[t[0]+c*.11,t[1]+.03,t[2]+q*.11],.017,.011,rgb('cdb878'),5);
+          }
+        }
+      }
+    }
     const sx=grainRoadAxis(67)-7.15,sz=67,sy=grainRoadHeight(sx,sz);
     for(const i of [-1,1])for(const j of [-1,1]){
       const x=sx+i*1.83,z=sz+j*1.19;
@@ -7564,7 +7614,7 @@ function start(gl) {
       signboard(label,x,y+1.51,z-.103,1.62,.37,Math.PI);
     }
     seed=saved;
-    return {ground:ground.uploadTiles(20,true),stone:stone.uploadTiles(20,true),props:props.uploadTiles(21,true),plants:plants.uploadTiles(22,true)};
+    return {ground:ground.uploadTiles(20,true),stone:stone.uploadTiles(20,true),props:props.uploadTiles(21,true),plants:plants.uploadTiles(22,true),terraces:terracedPlants.uploadTiles(22,true)};
   })();
   const saltRoadArt=buildSaltCaravanRoad();
   const saltTradeFlags=makeSaltFlags();
@@ -12332,7 +12382,7 @@ function start(gl) {
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','case','vault','off','tide','skywalk','training',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -13253,6 +13303,22 @@ function start(gl) {
     return {...(currentStop??destination),trailLeg:true,task:towardCanal?'循石徑落滄瀾外埠':'循石徑往雨林苔谷'};
   }
 
+  function storyReturnPoint(where){
+    const region=excursionsByRegion[where];
+    if(region)return {...region.exit,returnStory:true,task:'行去'+(region.exitLabel??'回谷門')+'，返舊谷續主線'};
+    const walk=where==='grainroad'?grainRouteObjective(where,player.z<68?'teaRoad':'riceCanal'):
+      where==='wettrail'?trailRouteObjective(where,player.z<585?'rainWalk':'canalCargo'):
+      where==='saltroad'?saltRouteObjective(where,player.z<-55?'frontierTorch':'mineCart'):null;
+    return walk?{...walk,returnStory:true}:null;
+  }
+
+  function followStoryHome(){
+    if(trial||adventure.vault.inside||teaSprint||skiffDrill)return;
+    district().tracking='storyHome';
+    saveAdventure();
+    updateHud();
+  }
+
   function visibleRouteObjective(){
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
@@ -13262,6 +13328,7 @@ function start(gl) {
     if(key==='off')return cloudObjective();
     if(key==='main'&&primary?.escortCue)return primary;
     const where=outlandRegion(player.x,player.z);
+    if(key==='storyHome')return storyReturnPoint(where)??primary;
     const trail=saltRouteObjective(where,key)??grainRouteObjective(where,key)??trailRouteObjective(where, key);
     if(trail)return trail;
     const districtRoute=excursionsByRegion[where];
@@ -13286,7 +13353,7 @@ function start(gl) {
     if(key==='tide') return expansion??{...tide.office,task:'到滄江船行接失鏢案'};
     if (key === 'case') return medicineObjective();
     if (key === 'vault') return vaultObjective() ?? (vaultAvailable()?{...vault.city,task:'到滄瀾西市入口查廢藥庫'}:null);
-    if (key === 'main') return currentObjective();
+    if (key === 'main'||key==='storyHome') return currentObjective();
     return worldObjective(key);
   }
 
@@ -15392,7 +15459,7 @@ function start(gl) {
     const section = byId('worldJournal');
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
-    const choices = [['main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
+    const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
@@ -15701,6 +15768,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(objective?.returnStory)return {chapter:'返回舊谷 · 續走主線',action:objective.task,reason:'支線進度會保留。沿羅盤指引返去，唔會即時傳送。'};
     if(objective?.saltLeg)return {chapter:'古鹽路 · 紅沙與青砂',action:objective.task,reason:'跟雙車轍行；到鹽井棚可以睇返兩邊方向。'};
     if(objective?.searchHerbs)return {chapter:'回龍橋失蹤案 · 崖下採藥',action:objective.task,reason:'認紅莖。唔想採，可以隨時直去阿禾身邊。'};
     if(objective?.firstRoad)return {chapter:'回龍橋失蹤案 · 步行起程',action:objective.task,reason:'跟羅盤同行路牌。到客棧向何掌櫃打聽。'};
@@ -15719,7 +15787,7 @@ function start(gl) {
     if(options.rice)return objective?.task?{chapter:'梯田河寨 · 稻雲水路',action:objective.task,reason:'依次開東堰同分水板；由回谷門返清風。'}:null;
     if(options.tea)return objective?.task?{chapter:'茶馬古道 · 聽松驛路',action:objective.task,reason:'喺歧路可揀北石棧或南茶圃；由回谷門可返清風。'}:null;
     if(options.practice)return null;
-    if (tracking!=='main'||merchant==='following'||(phase==='offer'&&options.sideCase)){
+    if ((tracking!=='main'&&tracking!=='storyHome')||merchant==='following'||(phase==='offer'&&options.sideCase)){
       return objective?.task ? {chapter:'行蹤 · 已追蹤',action:objective.task,reason:'睇羅盤方向，沿現有道路前往。'} : null;
     }
     if(phase==='bridge'&&options.bridgeGuide&&objective?.task){
@@ -15756,6 +15824,8 @@ function start(gl) {
       blocked:!storyStarted||!playOptions.hints||!started||gameOver||Boolean(trial)||adventure.vault.inside
     });
     cue.hidden=!value;
+    const track=district().tracking;
+    byId('journeyMain').hidden=!value||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
     if(!value){journeyCueKey='';return;}
     const key=value.chapter+'|'+value.action+'|'+value.reason;
     if(key===journeyCueKey)return;
@@ -17212,13 +17282,14 @@ function start(gl) {
     const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
     const pins=drawOverviewPins(current,follow);
     function setActiveRoute(){
-      for(const [key,button] of [...buttons,...pins])button.setAttribute('aria-pressed',String(district().tracking===key));
+      const track=district().tracking==='storyHome'?'main':district().tracking;
+      for(const [key,button] of [...buttons,...pins])button.setAttribute('aria-pressed',String(track===key));
       const route=excursionByJob[district().tracking];
       const delaying=teaSprint||cloudRun||trial||adventure.vault.inside;
       const next=route&&!delaying?visibleRouteObjective():null;
       byId('mapOverviewStatus').textContent=route
         ? '追蹤：'+route.name+' · '+(next?.task??'完成當前挑戰後開始指路')
-        : district().tracking==='main'?'追蹤：雲嵐舊谷主線 · '+(currentObjective()?.task??'沿舊谷行走'):'揀一個地區，睇下一段路點。';
+        : track==='main'?'追蹤：雲嵐舊谷主線 · '+((district().tracking==='storyHome'?visibleRouteObjective():currentObjective())?.task??'沿舊谷行走'):'揀一個地區，睇下一段路點。';
     }
     let completed=0;
     for(const {key,name,entry} of excursionRoutes){
@@ -17304,6 +17375,7 @@ function start(gl) {
   byId('interactPrompt').addEventListener('keydown',event=>{if(event.code==='Enter'||event.code==='Space'){event.preventDefault();activePromptAction?.();}});
   byId('interactPrompt').addEventListener('click', () => { if (activePromptAction) activePromptAction(); });
   byId('mapBtn').addEventListener('click', toggleMap);
+  byId('journeyMain').addEventListener('click',followStoryHome);
   byId('mapLocalTab').addEventListener('click',()=>setAtlasLayer(false));
   byId('mapOverviewTab').addEventListener('click',()=>setAtlasLayer(true));
   byId('mapImage').addEventListener('click', event => {
@@ -20641,6 +20713,7 @@ function start(gl) {
       draw(grainRoadArt.stone,20,identity,1,low?128:0);
       draw(grainRoadArt.props,0,identity,1,low?120:0);
       draw(grainRoadArt.plants,0,identity,1,low?110:0);
+      draw(grainRoadArt.terraces,0,identity,1,low?82:0);
     }
     if(player.x>861&&player.x<1035&&player.z>477&&player.z<692){
       draw(trailArt.ground,6,identity,1,low?154:0);
