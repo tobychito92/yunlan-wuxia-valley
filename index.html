@@ -1722,9 +1722,25 @@ function start(gl) {
   uniform mat4 uViewProj;
   uniform vec3 uFocus,uRight,uUp;
   uniform float uTime,uKind;
+  uniform vec4 uRoofs[3];
+  uniform vec3 uRoofHeight;
+  uniform int uRoofCount;
   out vec2 vShape;
   out float vFade;
   float rnd(float n){return fract(sin(n*43.517)*43758.521);}
+  float roofRainMask(vec3 p){
+    float intercepted=0.;
+    for(int j=0;j<3;j++){
+      if(j>=uRoofCount)break;
+      vec4 box=uRoofs[j];
+      vec2 inside=box.zw-abs(p.xz-box.xy);
+      float rim=smoothstep(0.,.47,min(inside.x,inside.y));
+      float eave=uRoofHeight[j];
+      float ymask=(1.-smoothstep(eave-.15,eave+.16,p.y))*smoothstep(eave-9.1,eave-7.0,p.y);
+      intercepted=max(intercepted,rim*ymask);
+    }
+    return 1.-intercepted;
+  }
   void main(){
     int id=gl_VertexID%6;
     vec2 e=id==0||id==3?vec2(-1.,-1.):id==1?vec2(1.,-1.):id==2||id==4?vec2(1.,1.):vec2(-1.,1.);
@@ -1739,6 +1755,7 @@ function start(gl) {
     vec3 center=uFocus+vec3(dx+sin(y*.48+c*6.)*.67,y,dz);
     gl_Position=uViewProj*vec4(center+uRight*shape.x+uUp*shape.y,1.);
     vShape=e; vFade=(1.-smoothstep(12.,28.,length(vec2(dx,dz))))*smoothstep(-4.,-2.,y)*(1.-smoothstep(11.,14.,y));
+    if(uKind==1.)vFade*=roofRainMask(center);
   }`;
   const weatherFragment=`#version 300 es
   precision highp float;
@@ -1765,10 +1782,60 @@ function start(gl) {
   const weatherProgram=program(weatherVertex,weatherFragment);
   const bloomUniforms=uniforms(bloomProgram,'Image Step Extract Threshold');
   const gradeUniforms=uniforms(gradeProgram,'Image Bloom SunAt Rush Night BossMood');
-  const weatherUniforms=uniforms(weatherProgram,'ViewProj Focus Right Up Time Kind Opacity LinearOutput');
+  const weatherUniforms=uniforms(weatherProgram,'ViewProj Focus Right Up Time Kind Opacity LinearOutput Roofs[0] RoofHeight RoofCount');
   const floatTargets=Boolean(gl.getExtension('EXT_color_buffer_float'));
   const multiDraw=gl.getExtension('WEBGL_multi_draw');
   let postFx=null, rainAmount=0, weatherKind=0, oldWeatherKind=0, weatherMix=1;
+
+  function newWeatherRoofIndex(){return new Map();}
+
+  function placeWeatherRoof(map,x,y,z,w,d,h){
+    if(![x,y,z,w,d,h].every(Number.isFinite)||w<=0||d<=0||h<=0)return null;
+    const roof={x,y,z,w,d,h};
+    // Register in the visual radius, so a player can see rain break against a
+    // neighbour's roof even when still outside both shelters.
+    for(let ix=Math.floor((x-w-24)/24);ix<=Math.floor((x+w+24)/24);ix++){
+      for(let iz=Math.floor((z-d-24)/24);iz<=Math.floor((z+d+24)/24);iz++){
+        const key=ix+','+iz;
+        if(!map.has(key))map.set(key,[]);
+        map.get(key).push(roof);
+      }
+    }
+    return roof;
+  }
+
+  function nearWeatherRoofs(map,x,y,z){
+    if(![x,y,z].every(Number.isFinite))return [];
+    const bundle=map.get(Math.floor(x/24)+','+Math.floor(z/24))??[];
+    return bundle.map(roof=>{
+      const dx=Math.max(0,Math.abs(x-roof.x)-roof.w),dz=Math.max(0,Math.abs(z-roof.z)-roof.d);
+      const dy=Math.abs(roof.y-y-1.8);
+      return {roof,rank:dx*dx+dz*dz+dy*dy*.28};
+    }).filter(q=>q.rank<670).sort((a,b)=>a.rank-b.rank).slice(0,3).map(item=>item.roof);
+  }
+
+  function weatherRoofCover(roofs,x,y,z){
+    let cover=0;
+    for(const roof of roofs){
+      const dy=roof.y-y,margin=Math.min(roof.w-Math.abs(roof.x-x),roof.d-Math.abs(roof.z-z));
+      if(dy<.42||dy>8||margin<=0)continue;
+      const coefficient=Math.min(1,margin/.65),height=Math.max(0,Math.min(1,(dy-.42)/.50,(8-dy)/1.50));
+      cover=Math.max(cover,coefficient*coefficient*(3-2*coefficient)*height);
+    }
+    return cover;
+  }
+
+  const weatherRoofMap=newWeatherRoofIndex(),weatherRoofBounds=new Float32Array(12),weatherRoofHeight=new Float32Array(3);
+  let weatherRoofs=[],roofProbeX=Infinity,roofProbeY=Infinity,roofProbeZ=Infinity;
+  function updateWeatherRoofs(){
+    if(Math.hypot(player.x-roofProbeX,player.y-roofProbeY,player.z-roofProbeZ)<.56)return;
+    roofProbeX=player.x;roofProbeY=player.y;roofProbeZ=player.z;
+    weatherRoofs=nearWeatherRoofs(weatherRoofMap,player.x,player.y,player.z);
+    for(const [i,r] of weatherRoofs.entries()){
+      weatherRoofBounds.set([r.x,r.z,r.w,r.d],i*4);
+      weatherRoofHeight[i]=r.y+.105;
+    }
+  }
 
   function stepWeather(dt) {
     const inSnow=inFrostRegion(player.x,player.z)||Math.hypot(player.x+18,player.z+153)<62;
@@ -1786,7 +1853,9 @@ function start(gl) {
     const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
     const harbor=active&&inCanalRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const wash=canalWash(harbor,Math.abs(player.z-canalChannel(player.x)),canalFerry.trip?.rider?1:0);
-    sfx.forest(forest?rainAmount:0,brook,wash);
+    if(forest)updateWeatherRoofs();
+    const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
+    sfx.forest(forest?rainAmount*(1-.74*cover):0,brook,wash);
   }
 
   function drawWeather(matrix,right,up) {
@@ -1797,6 +1866,14 @@ function start(gl) {
     gl.uniform3f(weatherUniforms.Focus,player.x,player.y+1,player.z);
     gl.uniform3fv(weatherUniforms.Right,right); gl.uniform3fv(weatherUniforms.Up,up);
     gl.uniform1f(weatherUniforms.Time,worldTime);
+    if(weatherKind===1||(oldWeatherKind===1&&weatherMix<1)){
+      updateWeatherRoofs();
+      gl.uniform1i(weatherUniforms.RoofCount,weatherRoofs.length);
+      if(weatherRoofs.length){
+        gl.uniform4fv(weatherUniforms['Roofs[0]'],weatherRoofBounds);
+        gl.uniform3fv(weatherUniforms.RoofHeight,weatherRoofHeight);
+      }
+    }else gl.uniform1i(weatherUniforms.RoofCount,0);
     gl.uniform1i(weatherUniforms.LinearOutput,Number(Boolean(postFx)));
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const budget=playOptions.graphics==='high'?1:playOptions.graphics==='auto'?.48:.14;
@@ -3277,6 +3354,7 @@ function start(gl) {
   }
 
   function roof(x, y, z, w, d, h, glazed = palette.roof) {
+    placeWeatherRoof(weatherRoofMap,x,y,z,w,d,h);
     const eaveColor=glazed===palette.roof?palette.edge:scale(glazed,1.19);
     const m = worldData;
     const prior=m.material;
@@ -4932,6 +5010,7 @@ function start(gl) {
     }
     bevelBox(trees,sx,sy+.06,sz-1.26,3.5,.74,.66,rgb('927b51'));
     lantern(sx+1.87,sy+2.07,sz+1.53,.70);
+    placeWeatherRoof(weatherRoofMap,sx,sy+2.61,sz,2.89,2.18,.78);
     signboard('聽雨棚',sx,sy+2.62,sz+1.56,1.91,.43);
     for(const [name,x,z] of [['回谷門',880,452.9],['雨林苔谷',32.6,222.9]]){
       const y=height(x,z);post(x<800?worldData:trees,[x,y,z],[x,y+2,z],.07,.053,bark);
@@ -5320,6 +5399,7 @@ function start(gl) {
     }
     function cargoAwning(x,z,key){
       const y=canalHeight(x,z),span=2.76,rise=2.48,canvas=rgb(key===0?'92664e':'5a7667');
+      placeWeatherRoof(weatherRoofMap,x,y+rise-.17,z,span,1.59,.33);
       for(const a of [-1,1])for(const b of [-1,1]){
         const px=x+span*a,pz=z+1.54*b;
         post(timber,[px,y-.06,pz],[px,y+rise+(b===-1?.33:0),pz],.084,.061,brown,6);
