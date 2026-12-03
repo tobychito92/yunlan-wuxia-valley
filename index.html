@@ -1306,6 +1306,24 @@ const sfx = (() => {
       tone(880, 0.36, 'triangle', 0.15, 1320);
       tone(1320, 0.42, 'sine', 0.12, 1760, 0.04);
     },
+    mineRailClack(strength,index,kind='wheel'){
+      const volume=Math.min(1,Math.max(0,strength));
+      if(!volume||!enabled)return;
+      if(kind==='lever'){
+        tone(116,.128,'triangle',.066*volume,63);
+        tone(284,.081,'sine',.024*volume,154,.041);
+        noise(.067,.029*volume,1070);
+      }else if(kind==='brake'){
+        tone(128,.212,'triangle',.036*volume,81);
+        tone(404,.156,'sine',.018*volume,288,.028);
+        noise(.130,.015*volume,920);
+      }else{
+        const pitch=154+((index*13)%41);
+        tone(pitch,.073,'triangle',.030*volume,pitch*.72);
+        tone(pitch*2.61,.057,'sine',.010*volume,pitch*2.23,.019);
+        noise(.044,.023*volume,680);
+      }
+    },
     grottoBell(){
       const partials=[[114,.096,2.78],[261,.051,1.88],[423,.031,1.39],[639,.022,.92],[927,.008,.53]];
       for(const [hz,gain,decay] of partials){
@@ -10607,9 +10625,24 @@ function start(gl) {
     const t=mineCartTrip.elapsed/mineTripSeconds;
     return {route:mineCartTrip.route,p:t<=1?mineFit(t,0,1):1-mineFit(t,1.18,2.04)};
   }
+  function mineTrackGain(active,dist){
+    if(!active||!Number.isFinite(dist)||dist<0||dist>=33)return 0;
+    return 1-smooth(3,33,dist);
+  }
+  function mineTrackCue(kind,index,state){
+    const p=mineRailAt(state.p,state.route);
+    if(document.hidden||trial||gameOver||!started||!inMineRegion(player.x,player.z))return 0;
+    const d=Math.hypot(player.x-p.x,player.y-p.y,player.z-p.z),gain=mineTrackGain(true,d);
+    if(gain<.013)return 0;
+    if(sfx.enabled)sfx.mineRailClack(gain,index,kind);
+    if(kind==='wheel'&&d<19&&index%2===0&&typeof spawnParticles==='function')
+      spawnParticles(p.x,p.y-.11,p.z,rgb('a8946c'),2,.61,.29,'dust');
+    return gain;
+  }
   function dispatchMineCart(route){
     if(jobStage('mineCart')!=='track'||mineCartTrip||!Object.hasOwn(mineRailKey,route))return false;
     mineCartTrip={route,elapsed:0};
+    mineTrackCue('lever',0,mineCartState());
     district().tracking='mineCart';
     toast(mineRailKey[route]+' · 礦車出發');
     return true;
@@ -10619,7 +10652,16 @@ function start(gl) {
     if(!ride)return;
     if(jobStage('mineCart')!=='track'){mineCartTrip=null;return;}
     if(!Number.isFinite(dt)||dt<=0)return;
+    const before=mineCartState(),progress=ride.elapsed;
     ride.elapsed+=dt;
+    const next=mineCartState();
+    // Sleep or tab suspension must never dump all missed wheel strikes into one frame.
+    const priorTie=Math.floor(before.p*28),tie=Math.floor(next.p*28);
+    if(dt<=.25){
+      if(progress<mineTripSeconds&&ride.elapsed>=mineTripSeconds)mineTrackCue('brake',0,next);
+      else if(progress<mineTripSeconds*2.04&&ride.elapsed>=mineTripSeconds*2.04)mineTrackCue('brake',1,next);
+      else if(tie!==priorTie)mineTrackCue('wheel',tie,next);
+    }
     if(ride.route==='kiln'&&ride.elapsed>=mineTripSeconds){
       mineCartTrip=null;
       setJob('mineCart','unload');
