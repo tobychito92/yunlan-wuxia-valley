@@ -1265,6 +1265,19 @@ function saltScaleAccept(round,mask){
     {round:m.round+1,mask:0,advance:true,payout:m.round===2};
 }
 
+function saltBreeze(t,z){
+  if(!Number.isFinite(t)||!Number.isFinite(z))return 0;
+  const narrow=saltSoft(z,-176,-116)*(1-saltSoft(z,-70,-37));
+  return Math.max(.11,Math.min(.87,frontierWind(t)*(.48+.31*narrow)+.074*Math.sin(z*.037+t*.91)**2));
+}
+const saltFlagSites=Object.freeze([
+  {z:-219,offset:6.4,yaw:-.68,color:'9a5140',height:3.82},
+  {z:-151,offset:-6.8,yaw:-.55,color:'a76547',height:4.29},
+  {z:-63,offset:6.1,yaw:-.83,color:'907348',height:3.81},
+  {z:37,offset:-7.9,yaw:-.72,color:'63796f',height:4.29},
+  {z:138,offset:7.1,yaw:-.35,color:'7e826c',height:3.97}
+]);
+
 function outlandRegion(x,z){
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
@@ -1621,11 +1634,23 @@ function start(gl) {
   layout(location=2) in vec3 aColor;
   layout(location=3) in vec2 aLeafUV;
   uniform mat4 uViewProj,uModel;
-  uniform float uTime,uMode;
+  uniform float uTime,uMode,uClothGust;
   out vec3 vPos,vNormal,vColor,vLocal;
   out vec2 vLeafUV;
   void main(){
-    vec3 local=aPos;
+    vec3 local=aPos,localNormal=aNormal;
+    if(uMode==25.){
+      float u=max(0.,aPos.x),g=clamp(uClothGust,0.,1.);
+      float a=5.4*u-uTime*(3.7+4.1*g)+.77*aPos.y;
+      float b=10.2*u-uTime*4.35+1.67*aPos.y;
+      float A=.075+.183*g,B=.025+.054*g;
+      float wave=A*sin(a)+B*sin(b);
+      float dx=A*5.4*cos(a)+B*10.2*cos(b),dy=A*.77*cos(a)+B*1.67*cos(b);
+      local.x=u*(.83+.17*g);
+      local.y-=u*u*(.097-.057*g);
+      local.z+=u*wave;
+      localNormal=normalize(vec3(-(wave+u*dx),-u*dy,1.))*sign(aNormal.z);
+    }
     if(uMode==16.){
       float phase=mod(uTime+1.15,4.7);
       float blink=smoothstep(0.,.066,phase)*(1.-smoothstep(.080,.174,phase));
@@ -1638,7 +1663,7 @@ function start(gl) {
     vLeafUV=aLeafUV;
     vLocal=aPos;
     vPos=p.xyz;
-    vNormal=(uMode>=17.&&uMode<=22.)?aNormal:normalize(mat3(uModel)*aNormal);
+    vNormal=(uMode>=17.&&uMode<=22.)?aNormal:normalize(mat3(uModel)*localNormal);
     vColor=aColor;
     gl_Position=uViewProj*p;
   }`;
@@ -1870,6 +1895,12 @@ function start(gl) {
         relief=.021;
       }
     }
+    if(uMode==25.){
+      vec2 weave=vLocal.xy*vec2(86.,92.);
+      float thread=.91+.09*sin(weave.x)*sin(weave.y);
+      albedo*=mix(1.,thread,1.-smoothstep(10.,37.,dist));
+      roughness=.87;
+    }
     if(uMode==24.){
       // Distant bedrock still needs a projected grain; the close-only atlas is too
       // soft here. Break bands with two differently pitched, irregular planes.
@@ -2088,7 +2119,7 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
   const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night OutlandAir LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
@@ -2282,9 +2313,11 @@ function start(gl) {
     const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
     sfx.forest(forest?rainAmount*(1-.74*cover):0,brook,wash);
     const frontier=active&&inFrontierRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
-    if(frontier)updateWeatherRoofs();
-    const shade=frontier?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
-    sfx.frontier(frontierWindGains(frontier,frontier?frontierWind(worldTime):0,shade));
+    const salt=active&&outlandRegion(player.x,player.z)==='saltroad'&&!trial&&!adventure.vault.inside;
+    if(frontier||salt)updateWeatherRoofs();
+    const shade=frontier||salt?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
+    const wind=frontier?frontierWind(worldTime):salt?saltBreeze(worldTime,player.z):0;
+    sfx.frontier(frontierWindGains(frontier||salt,wind,shade));
   }
 
   function drawWeather(matrix,right,up) {
@@ -6307,6 +6340,71 @@ function start(gl) {
     }
   }
 
+  function makeSaltFlags(){
+    const farRock=new MeshData(),posts=new MeshData();
+    const wood=rgb('6d5849'),paint=rgb('806848'),white=rgb('ccbea0'),char=rgb('6e5745');
+    // Strata rise into discontinuous buttresses behind the playable edge, so the narrow road reads against natural shapes.
+    for(let i=0;i<28;i++){
+      const z=-247+i*14.2,side=i%2?1:-1,x=saltRoadAxis(z)+side*(saltRoadHalf(z)+5.08);
+      const root=saltRoadHeight(saltRoadAxis(z)+side*(saltRoadHalf(z)-.72),z)-1.38;
+      const h=4.1+5.9*Math.sin(i*.89+side*.6)**2+2.22*Math.sin(i*.27)**2;
+      const w=4.2+3.04*Math.sin(i*1.87)**2,d=5.9+3.62*Math.sin(i*.62)**2;
+      const rings=[],count=13,levels=7;
+      for(let l=0;l<levels;l++){
+        const t=l/(levels-1),r=1-.69*t+.10*Math.sin(i+t*4.9)*t;
+        rings.push(Array.from({length:count},(_,k)=>{
+          const a=TAU*k/count+l*.067,jag=1+.12*Math.cos(a*3+i)+.08*Math.sin(a*5+i*.9);
+          return [x+Math.cos(a)*w*jag*r+side*t*1.2,root+h*t+.34*Math.sin(a*3.25+i)+.16*Math.sin(a*5+i),
+            z+Math.sin(a)*d*jag*r+t*(1.3*Math.sin(i*.67))];
+        }));
+      }
+      for(let l=0;l<levels-1;l++)for(let k=0;k<count;k++){
+        const v=(k+1)%count,a=rings[l][k],b=rings[l][v],c=rings[l+1][v],e=rings[l+1][k];
+        const fade=.18+.42*saltSoft(z,-180,124),pigment=scale(colorMix(char,white,fade+Math.sin(l*.99)**2*.14),
+          .81+.18*Math.sin(l*.81+k*.95+i)**2+.07*l/levels);
+        farRock.quad(a,e,c,b,pigment);
+      }
+      const ring=rings.at(-1),cap=[x+side*1.2,root+h+.17,z+1.3*Math.sin(i*.67)];
+      for(let k=0;k<count;k++)farRock.tri(cap,ring[(k+1)%count],ring[k],scale(white,.71),[0,1,0]);
+    }
+    const flags=saltFlagSites.map((spec,i)=>{
+      const {z,offset,height:h,yaw}=spec,x=saltRoadAxis(z)+offset,y=height(x,z);
+      const m=new MeshData(),base=rgb(spec.color),thread=scale(paint,1.43);
+      footing(posts,x,y-.14,z,.66,.25,.61,char,.17);
+      post(posts,[x,y,z],[x,y+h+.16,z],.083,.052,wood,9);
+      for(const u of [h,h-.34,h-1.01]){
+        tube(posts,[x,y+u,z],[x,y+u+.062,z],.085,.078,thread,10);
+      }
+      oval(posts,[x,y+h+.21,z],[.072,.085,.072],char,9,12);
+      const nx=17,ny=9;
+      const uv=(u,v)=>{
+        const end=.82+.12*Math.sin(v*2.5*Math.PI+.90*i)**2+.06*Math.sin(v*4.6*Math.PI+i);
+        return [1.72*u*end,1.13*(v-.5)-.08*Math.sin(Math.PI*u)*Math.sin(v*5),0];
+      };
+      const col=(u,v)=>{
+        const border=u<.09||v<.11||v>.88;
+        const insignia=Math.abs(u-.51)+Math.abs(v-.53)<.114||
+          (Math.abs(u-.54)<.11&&Math.abs(v-.53)<.022);
+        return scale(border||insignia?thread:base,.80+.24*Math.sin(u*43+v*30+i)**2+.06*v);
+      };
+      for(let j=0;j<ny;j++)for(let k=0;k<nx;k++){
+        const u=k/nx,v=j/ny,a=uv(u,v),b=uv((k+1)/nx,v),c=uv((k+1)/nx,(j+1)/ny),d=uv(u,(j+1)/ny);
+        const color=col((k+.5)/nx,(j+.5)/ny);
+        m.quad(a,b,c,d,color,[0,0,1]);m.quad(a,d,c,b,color,[0,0,-1]);
+      }
+      return {x,y:y+h-.55,z,yaw,mesh:m.upload()};
+    });
+    return {rock:farRock.uploadTiles(37,true),posts:posts.uploadTiles(33,true),flags};
+  }
+  function drawSaltFlags(){
+    const {x,z}=player;
+    for(const f of saltTradeFlags.flags){
+      if(Math.hypot(f.x-x,f.z-z)>91)continue;
+      gl.uniform1f(wu.ClothGust,saltBreeze(worldTime,f.z));
+      draw(f.mesh,25,model(f.x,f.y,f.z,f.yaw));
+    }
+  }
+
   function buildMineBasin(){
     const saved=seed,ground=new MeshData(),rock=new MeshData(),timber=new MeshData(),metal=new MeshData();
     const shale=rgb('736751'),ironOre=rgb('604942'),gravel=rgb('aa9471'),wood=rgb('5f4b3f'),dark=rgb('4b3d31');
@@ -7115,6 +7213,7 @@ function start(gl) {
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
   const saltRoadArt=buildSaltCaravanRoad();
+  const saltTradeFlags=makeSaltFlags();
   const saltScaleArt=buildSaltScaleArt();
   const mineArt=buildMineBasin();
   const skiffDrillArt=buildSkiffDrillArt();
@@ -19279,6 +19378,9 @@ function start(gl) {
       draw(saltRoadArt.ground,6,identity,1,low?193:0);
       draw(saltRoadArt.mineral,24,identity,1,low?147:0);
       draw(saltRoadArt.timber,0,identity,1,low?126:0);
+      draw(saltTradeFlags.rock,24,identity,1,low?148:0);
+      draw(saltTradeFlags.posts,0,identity,1,low?123:0);
+      drawSaltFlags();
       drawSaltScale(mirrored);
       if(!inFrontierRegion(player.x,player.z)&&player.z<-187){
         draw(frontierArt.land,6,identity,1,low?161:0);
