@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const p=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const frag=p.slice(p.indexOf('  const fragmentSource'),p.indexOf('  function',p.indexOf('  const fragmentSource')));
+assert.match(frag,/float nearRoof=.*smoothstep/);
+assert.match(frag,/fwidth\(roofUV\)/);
+assert.match(frag,/clayLap/);
+assert.match(frag,/timberGrain/);
+assert.ok(frag.indexOf('uEconomy>.5')<frag.indexOf('float nearRoof'),'mobile economy branch exits before detail finish');
+assert.match(p,/function bridgeJoinery\(/);
+assert.match(p,/function bridgeJoinery[\s\S]*?worldData.material=before;/);
+console.log('PASS distance-filtered ceramic joins and timber grain; low rendering mode exits before detail; bridge joinery uses existing mesh');

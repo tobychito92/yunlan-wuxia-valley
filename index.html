@@ -1111,6 +1111,26 @@ function start(gl) {
       float facingWear=fbm(uv*.33);
       albedo*=.84+.29*facingWear;
       strength=1.;relief=.016;
+      if(id==6.&&n.y>.38&&closeDetail>.01){
+        // Overlapping cylindrical clay courses, derivative-filtered so the roof
+        // doesn't glitter at grazing angles or change the existing mesh budget.
+        float nearRoof=1.-smoothstep(15.,41.,dist);
+        vec2 roofAxis=abs(n.x)>abs(n.z)?at.yx:at;
+        vec2 roofUV=roofAxis*vec2(3.4,2.65);
+        vec2 footprint=clamp(fwidth(roofUV),vec2(.012),vec2(.28));
+        vec2 local=fract(roofUV);
+        float clayLap=1.-smoothstep(.033,.031+footprint.y,min(local.y,1.-local.y));
+        float joint=1.-smoothstep(.014,.023+footprint.x,min(local.x,1.-local.x));
+        float glaze=pow(.5+.5*cos((local.x-.08)*6.283185),2.);
+        float kiln=.93+.14*hash(floor(roofUV));
+        albedo*=mix(1.,kiln*(.93+.17*glaze-.16*clayLap-.083*joint),nearRoof*.72);
+        relief*=mix(1.,1.22,nearRoof);
+      }
+      if((id==4.||id==11.)&&closeDetail>.07){
+        vec2 grainUV=surfaceProjection(vPos,n);
+        float timberGrain=noise(grainUV*vec2(12.,1.1)+vec2(0.,fbm(grainUV*.58)*2.13));
+        albedo*=mix(1.,.92+.17*timberGrain,closeDetail*.61);
+      }
       if(id==5.){
         float runoff=fbm(vec2(uv.x*6.8,uv.y*.65));
         albedo*=.83+.28*runoff;
@@ -3006,6 +3026,25 @@ function start(gl) {
 
   }
 
+  function bridgeJoinery(x,y,z,sign){
+    const before=worldData.material;
+    const timber=rgb('6b4736'), iron=rgb('655647'), brass=rgb('b08851');
+    worldData.material=4;
+    bevelBox(worldData,x,y-.361,z,.54,.21,1.12,timber);
+    for(const dx of [-.19,.19]){
+      bevelBox(worldData,x+dx,y-.173,z,.14,.034,1.09,scale(timber,1.29));
+      for(const dz of [-.34,.34]){
+        tube(worldData,[x+dx,y-.162,z+dz],[x+dx,y-.142,z+dz],.033,.030,iron,6);
+      }
+    }
+    const lip=x+sign*.249;
+    for(const mark of [-.29,.29]){
+      bevelBox(worldData,lip,y-.30,z+mark,.019,.15,.089,brass);
+      tube(worldData,[lip,y-.218,z+mark],[lip+sign*.021,y-.218,z+mark],.023,.020,iron,6);
+    }
+    worldData.material=before;
+  }
+
   function bridge() {
     const x = bridgeX, z = bridgeZ;
     const boardCount = 59;
@@ -3043,6 +3082,7 @@ function start(gl) {
         if (i % 5 === 2) {
           const floor = height(px, p);
           if (floor < bridgeY(p) - .18) structure(worldData, px, floor, p, .41, bridgeY(p) - floor, .56, palette.wood);
+          bridgeJoinery(px,bridgeY(p),p,a);
         }
       }
       for (const end of [-1, 1]) {
