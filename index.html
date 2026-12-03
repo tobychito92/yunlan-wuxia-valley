@@ -5698,7 +5698,8 @@ function start(gl) {
     grain:['855d43','b39b79','wrap'], tailor:['704c79','be8e9f','loops'],
     stable:['576e50','9e8569','band'], courier:['3e6078','ba9c66','cap'],
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
-    minister:['57686a','bfa981','scholar']
+    minister:['57686a','bfa981','scholar'],
+    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band']
   };
 
   const bridgeStones = [
@@ -5831,7 +5832,17 @@ function start(gl) {
   addTownNpc(-41,441,1.2,'merchant','黑市 · 邢三');
   function crowdAccessories(costume,role,cloth,lining,build){
     const copper=rgb('9e7951'), dark=rgb('40362d');
-    if(['merchant','banker','courier','grain'].includes(role)){
+    if(role==='portLedger'||role==='portStamp'){
+      const clerk=role==='portLedger',edge=clerk?rgb('bf9f6d'):rgb('51463c');
+      const path=clerk?[[.155,1.691,-.122],[.075,1.59,-.155],[-.028,1.490,-.163],[-.108,1.395,-.149],[-.157,1.311,-.139]]
+                      :[[-.164,1.681,-.118],[-.149,1.595,-.150],[-.142,1.497,-.161],[-.145,1.369,-.157],[-.141,1.205,-.138]];
+      cord(costume,path,[.017,.017,.017,.015,.015],edge,8);
+      bevelBox(costume,clerk?-.158:.137,1.164,-.144,.123,.168,.065,scale(cloth,.64),clerk?-.13:.26);
+      for(let i=0;i<4;i++){
+        const x=(clerk?-.158:.137)+(.023*i-.035);
+        tube(costume,[x,1.235,-.173],[x+.015,1.296,-.175],.006,.005,lining,5);
+      }
+    }else if(['merchant','banker','courier','grain'].includes(role)){
       const x=.170*build;
       oval(costume,[x,1.239,-.141],[.071,.085,.046],scale(cloth,.64),8,12);
       cord(costume,[[x-.035,1.283,-.169],[x,1.319,-.176],[x+.039,1.292,-.167]],[.012,.013,.011],lining,6);
@@ -5877,14 +5888,49 @@ function start(gl) {
     const stride=Math.sin(beat)*pace;
     return {facing,pace,glance,stride,breath,bob:.024*Math.abs(stride)+.008*(1-pace)*breath};
   }
+  addTownNpc(948.08,canalChannel(945)+52.48,-.51,'portLedger','驗貨棧 · 章實','封紙冇乾透就唔可以入庫。攞唔準，返嚟睇貨簿。');
+  addTownNpc(1033.42,canalChannel(1035)-50.31,2.79,'portStamp','福順行棧 · 洪師傅','橋腳部級已經修好。落雨時行石路穩陣過行草坡。');
+  addTownNpc(958.08,canalChannel(958)+40.8,-1.21,'portHand','滄瀾外埠 · 搬運腳夫', '',1);
+  addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
+
+  function portTradePose(role,time,phase,attentive){
+    const ledger=role==='portLedger',wave=Math.sin(time*(ledger?1.48:2.18)+phase);
+    return {pitch:(ledger?.40:.34)+(attentive?.12:0)+wave*(ledger?.044:.065),
+      bend:(ledger?.72:.47)+wave*(ledger?.063:.082),roll:ledger?-.28:.22,
+      turn:ledger?.106:-.125,bookTilt:ledger?-1.01-.087*wave:-.46+.10*wave};
+  }
+
+  function makePortTool(role){
+    if(!['portLedger','portStamp'].includes(role))return null;
+    const m=new MeshData(),clerk=role==='portLedger',cover=rgb('42554f'),paper=rgb('e4cfa0'),handle=rgb('8f6346');
+    if(clerk){
+      const z=-.089,x=0,y=-.607;
+      bevelBox(m,x,y,z,.261,.036,.225,cover,.043);
+      bevelBox(m,x,y+.033,z,.235,.026,.202,paper,.043);
+      tube(m,[x,y+.050,z-.1],[x,y+.050,z+.099],.010,.010,scale(cover,.65),6);
+      for(const a of [-1,1])for(let i=0;i<8;i++){
+        const px=x+a*(.023+.010*i);
+        tube(m,[px,y+.060,z-.080],[px+.006*a,y+.059,z+.055-.011*(i%4)],.0019,.0018,scale(cover,.80+.10*(i%2)),4);
+      }
+      tube(m,[.047,y+.044,z-.081],[.055,y-.009,z-.127],.005,.006,rgb('b87a5c'),5);
+    }else{
+      const x=.023,y=-.610,z=-.031;
+      bevelBox(m,x,y-.05,z,.095,.057,.092,rgb('b77a4c'),.26);
+      bevelBox(m,x,y-.056,z,.073,.028,.069,rgb('a24c3f'),.26);
+      tube(m,[x,y-.014,z],[x,y+.078,z],.038,.018,handle,9);
+      oval(m,[x,y+.086,z],[.028,.022,.027],handle,8,11);
+    }
+    return {type:clerk?'ledger':'stamp',vertexCount:m.vertices.length/m.stride,mesh:m.upload()};
+  }
+
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
     const fabric=colorMix(rgb(main),rgb(index%2?'6c7a8a':'a06c4b'),grain(1)*.19);
     const lining=rgb(trim), ink=rgb('25282a');
     const baseSkin=colorMix(rgb('b48262'),rgb('e0b096'),grain(4)*.78);
-    const whiskers=['banker','tea','doctor','official','minister'].includes(person.role);
-    const gray=['tea','grain','minister','doctor'].includes(person.role);
+    const whiskers=['banker','tea','doctor','official','minister','portStamp'].includes(person.role);
+    const gray=['tea','grain','minister','doctor','portStamp'].includes(person.role);
     const hair=gray ? colorMix(ink,rgb('9b9486'),.32+grain(3)*.32):scale(ink,.75+grain(2)*.45);
     const heightScale=.83+grain(11)*.17, build=.92+grain(7)*.20;
     const jaw=.81+grain(1)*.41, brow=.88+grain(2)*.25, length=.91+grain(3)*.22, depth=.86+grain(8)*.26;
@@ -5971,7 +6017,20 @@ function start(gl) {
     }else{
       addBlenderMesh(costume,'npc_pouch',0,0,0,build,1,build,0,scale(lining,1.27));
     }
-    return {head:head.upload(),costume:costume.upload(),arm:arm.upload(),heightScale,build};
+    const tradeProp=makePortTool(person.role);
+    let tradeSleeves=null;
+    if(tradeProp){
+      const shoulder=new MeshData(),sleeve=new MeshData(),dark=scale(fabric,.66);
+      tailored(shoulder,[[-.312,.052,.049],[-.267,.069,.064],[-.184,.083,.071],[-.053,.099,.083],[.029,.075,.068]],
+        fabric,.008,14,19);
+      tailored(sleeve,[[-.287,.057,.052],[-.226,.078,.065],[-.133,.070,.062],[-.047,.068,.065],[.021,.061,.057]],
+        fabric,.006,14,19);
+      tailored(sleeve,[[-.289,.058,.055],[-.262,.058,.053]],lining,.003,6,14);
+      oval(sleeve,[0,-.309,-.005],[.039,.062,.027],baseSkin,8,12);
+      cord(shoulder,[[.060,-.049,-.055],[.055,-.146,-.057],[.045,-.26,-.047]],[.006,.005,.004],dark,6);
+      tradeSleeves={shoulder:shoulder.upload(),sleeve:sleeve.upload()};
+    }
+    return {head:head.upload(),costume:costume.upload(),arm:arm.upload(),heightScale,build,tradeProp,tradeSleeves};
   });
 
   const shadow = new MeshData();
@@ -16683,8 +16742,19 @@ function start(gl) {
       for(const side of [-1,1]){
         const lift=Math.max(0,pose.stride*side)*.043;
         drawCharacterPart(buffers.leg,10,multiply(bodyM,model(side*.106,.75+lift,0,0,.40*pose.stride*side,-side*.024)));
-        drawCharacterPart(look.arm,10,multiply(bodyM,model(side*.22*look.build,1.60,.01,0,
-          -.29*pose.stride*side+.019*pose.breath,-side*(.125+.019*pose.pace))));
+        const carrying=look.tradeProp&&side===(look.tradeProp.type==='ledger'?1:-1);
+        const trade=carrying?portTradePose(n.role,worldTime,n.phase,jobDialog.open&&byId('jobSpeaker').textContent===n.name):null;
+        const armM=multiply(bodyM,model(side*.22*look.build,1.60,.01,trade?.turn??0,
+          trade?.pitch??(-.29*pose.stride*side+.019*pose.breath),trade?.roll??(-side*(.125+.019*pose.pace))));
+        if(look.tradeSleeves){
+          drawCharacterPart(look.tradeSleeves.shoulder,10,armM);
+          const forearm=multiply(armM,model(0,-.272,0,0,trade?.bend??.09,0));
+          drawCharacterPart(look.tradeSleeves.sleeve,10,forearm);
+          if(trade){
+            const propRotation=multiply(model(0,-.322,0,0,trade.bookTilt),model(0,.595,0));
+            drawCharacterPart(look.tradeProp.mesh,look.tradeProp.type==='ledger'?10:15,multiply(forearm,propRotation));
+          }
+        }else drawCharacterPart(look.arm,10,armM);
       }
     }
     endCharacterPass();
