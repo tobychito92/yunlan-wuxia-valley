@@ -470,6 +470,11 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .atlas-legend b{display:inline-block;min-width:15px;margin-right:3px;color:#f0cb82}
 .atlas-legend li:nth-child(3) b{color:#a8e8c8}
 .atlas-legend li:nth-child(4) b{color:#ec8a73}
+#enemyResponse{display:block;margin-top:7px;padding:4px 7px;border-left:2px solid #cfa66f;background:#1a2119;color:#ffe6bd;font-size:12px;line-height:1.38}
+#enemyResponse[hidden]{display:none}
+#enemyResponse[data-tone=danger]{border-color:#ef8a69;color:#ffe1c8;background:#512a23}
+#enemyResponse[data-tone=opening]{border-color:#9cc8a4;color:#ddf8d9;background:#23392d}
+@media(max-width:540px){#enemyResponse{font-size:11px;padding:3px 6px}}
 </style>
 </head>
 <body>
@@ -525,6 +530,7 @@ body:has(#enemyBar.show) #journeyCue{display:none}
     <div class="enemy-head"><strong id="enemyName">玄煞刺客</strong><span id="enemyState">戒備</span></div>
     <div class="enemy-track"><div id="enemyFill"></div></div>
     <div class="enemy-posture" aria-label="敵人架勢"><div id="poiseFill"></div></div>
+    <div id="enemyResponse" hidden></div>
   </div>
 
   <nav class="top" aria-label="場景選項">
@@ -4892,6 +4898,16 @@ function start(gl) {
     toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
   }
 
+  function combatResponse(enemy,mobile){
+    if(!enemy)return null;
+    if(enemy.poise===0||enemy.stunTimer>0)return {tone:'opening',text:'破綻已露 · 靠近接招'};
+    if(enemy.state!=='windup')return null;
+    const dodge=mobile?'「閃」':'V', guard=mobile?'「擋」':'B';
+    if(enemy.telegraphType==='nova')return {tone:'danger',text:'紅震圈 · 用 '+dodge+' 側閃；格擋擋唔住'};
+    if(enemy.telegraphType==='arrow')return {tone:'warn',text:'留意箭路 · 用 '+dodge+' 向側閃'};
+    if(enemy.telegraphType==='thrust')return {tone:'warn',text:'長槍直刺 · 側移，或等白光按 '+guard};
+    return {tone:'warn',text:'等白光按 '+guard+' 格擋，可接反斬'};
+  }
   function updateHud() {
     updateCombatHud();
     const hpPct = clamp(player.hp / player.maxHp * 100, 0, 100);
@@ -4959,7 +4975,13 @@ function start(gl) {
     }
     if (validLock(lockedEnemy)) focus=lockedEnemy;
     else focus=enemies.find(enemy=>bossKey(enemy)&&enemy.introduced&&enemyPresent(enemy)&&near(enemy,22))??focus;
-    const bar = byId('enemyBar');
+    const bar = byId('enemyBar'), response=byId('enemyResponse');
+    const cue=playOptions.hints?combatResponse(focus,touchMode):null;
+    response.hidden=!cue;
+    if(cue&&response.textContent!==cue.text){
+      response.textContent=cue.text;
+      response.setAttribute('data-tone',cue.tone);
+    }
     byId('targetBtn').title=currentSchool().name+' · 劍意 '+swordIntent+'%';
     byId('tMedicine').textContent=worldTime<medicineReady?String(Math.ceil(medicineReady-worldTime)):'藥';
     byId('tUltimate').textContent=swordIntent>=100?'絕':String(swordIntent);
@@ -4970,7 +4992,8 @@ function start(gl) {
       byId('poiseFill').style.width=(focus.poise/focus.maxPoise*100)+'%';
       const stage = bossKey(focus) && focus.bossStage===2 ? '二式 · ' : focus.id === duelId ? (focus.duelStage === 2 ? '斷楓 · ' : '試劍 · ') : '';
       const label = stage + (focus.poise===0?'架勢擊破！':focus.stunTimer > 0 ? '破招失衡' : focus.state === 'windup' ? ({nova:'震擊 · 閃避！',arrow:'引弓瞄準',thrust:'長槍蓄勢'}[focus.telegraphType]||'出招將至！') : focus.state === 'strike' ? '收招破綻' : focus.style === 'guard' ? '持盾戒備' : '交鋒中');
-      byId('enemyState').textContent = label;
+      const status=byId('enemyState');
+      if(status.textContent!==label)status.textContent=label;
       if (!trial && !adventure.vault.inside && focus.state==='windup' && adventure.phase!=='done') {
         showHint('firstTell',focus.telegraphType==='nova'?'紅圈震擊 · 會越過格擋，向側面閃開':
           touchMode?'敵人正起手 · 白光出現時點按「擋」，亦可側閃':'敵人正起手 · 出招前撳 B 精準格擋，亦可用 V 側閃',7);

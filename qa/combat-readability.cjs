@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const src=s.slice(s.indexOf('  function combatResponse('),s.indexOf('  function updateHud()'));
+const hint=new Function(src+'\nreturn combatResponse;')();
+const state={state:'windup',poise:40,stunTimer:0};
+assert.match(hint({...state,telegraphType:'nova'},false).text,/V.*格擋擋唔住/);
+assert.match(hint({...state,telegraphType:'nova'},true).text,/閃/);
+assert.equal(hint({...state,telegraphType:'nova'},false).tone,'danger');
+assert.match(hint({...state,telegraphType:'arrow'},false).text,/箭/);
+assert.match(hint({...state,telegraphType:'thrust'},true).text,/槍/);
+assert.match(hint({...state,telegraphType:'slash'},false).text,/B/);
+assert.equal(hint({...state,poise:0},true).tone,'opening');
+assert.equal(hint({...state,state:'idle'},true),null);
+assert.equal(hint(null,true),null);
+assert.match(s,/id="enemyResponse"/);
+console.log('PASS real telegraph response mapping, mobile keys, vulnerable openings and no idle cue');
