@@ -8405,7 +8405,33 @@ function start(gl) {
   };
   const bossKey=e=>e?.masterKey ? e.masterKey : e?.questKey==='governor'?'shen'
     : e?.boss&&e.group===3?'xiao':e?.boss&&e.group===7?'mo':'';
-  function freshExploration() { return {chests:[],stones:[],trails:[],titles:[],road:[]}; }
+  function freshExploration() { return {chests:[],stones:[],trails:[],titles:[],road:[],cloudRecords:{}}; }
+  function cloudMedals(route) {
+    let previous=route,length=0;
+    for(const gate of route.gates){length+=Math.hypot(gate.x-previous.x,gate.z-previous.z);previous=gate;}
+    const gold=Math.min(route.time*.52,Math.max(3.5,length/6+3.6));
+    const silver=Math.min(route.time*.72,Math.max(gold+1,length/3.8+5));
+    return {gold:Math.round(gold*1000),silver:Math.round(silver*1000)};
+  }
+  const cloudSeconds=ms=>(ms/1000).toFixed(2)+' 秒';
+  function cloudRank(route,ms) {
+    const {gold,silver}=cloudMedals(route);
+    return ms<=gold?'金印':ms<=silver?'銀印':'銅印';
+  }
+
+  function finishCloudRoute(route,left){
+    if(!Number.isFinite(left)||left<=0||left>route.time)return;
+    const state=adventure.exploration;
+    const duration=Math.max(1,Math.round((route.time-left)*1000));
+    const best=state.cloudRecords[route.id];
+    const record=!best||duration<best;
+    if(record)state.cloudRecords[route.id]=duration;
+    const first=!state.trails.includes(route.id);
+    if(first){state.trails.push(route.id);rewardMaterial('silver',45);earnXp(93);}
+    if(first||record)saveAdventure();
+    announce(cloudRank(route,duration)+' · '+cloudSeconds(duration)+(record?' · 個人新紀錄':' · 踏雲完成'));
+    return {duration,record,first};
+  }
   const chestOpening=new Map();
   let cloudRun=null, bossMood=0, introUntil=0;
 
@@ -8415,6 +8441,10 @@ function start(gl) {
       ['chests',secretChests.map(p=>p.id)],['stones',insightStones.map(p=>p.id)],['trails',jumpRoutes.map(p=>p.id)],
       ['titles',Object.keys(namedBosses).filter(id=>namedBosses[id].title)],['road',[0,1,2]]
     ]) if (Array.isArray(raw?.[key])) value[key]=[...new Set(raw[key].filter(id=>ids.includes(id)))];
+    for(const route of jumpRoutes){
+      const ms=raw?.cloudRecords?.[route.id];
+      if(value.trails.includes(route.id)&&Number.isSafeInteger(ms)&&ms>0&&ms<=route.time*1000)value.cloudRecords[route.id]=ms;
+    }
     return value;
   }
 
@@ -8460,9 +8490,12 @@ function start(gl) {
     const stone=insightStones.find(item=>!seen.stones.includes(item.id)&&reachable(item,2.55));
     if (stone) return ['參悟劍碑 · '+stone.name,()=>readInscription(stone)];
     const route=jumpRoutes.find(item=>!cloudRun&&reachable(item,2.8));
-    if (route) return ['踏雲試煉 · '+route.name,()=>openJob(route.name,'限時穿過三重青金靈環。已過關仍可再試時限。',[
-      ['起步',()=>{cloudRun={route,gate:0,left:route.time,airborne:false};announce('踏雲 · '+route.name);}]
-    ])];
+    if (route) return ['踏雲試煉 · '+route.name,()=>{
+      const limits=cloudMedals(route),best=adventure.exploration.cloudRecords[route.id];
+      const copy='須依序穿過三重青金靈環，途中至少用一次輕功。\n金印 '+cloudSeconds(limits.gold)+'｜銀印 '+cloudSeconds(limits.silver)+
+        (best?'\n個人最佳：'+cloudSeconds(best)+' · '+cloudRank(route,best):'\n成功完成即得首通獎勵。');
+      openJob(route.name,copy,[['開始計時',()=>{cloudRun={route,gate:0,left:route.time,airborne:false};announce('踏雲 · '+route.name);}]]);
+    }];
     return null;
   }
 
@@ -8479,10 +8512,7 @@ function start(gl) {
         sfx.parry();
         if (++run.gate===run.route.gates.length) {
           cloudRun=null;
-          if (!adventure.exploration.trails.includes(run.route.id)) {
-            adventure.exploration.trails.push(run.route.id); rewardMaterial('silver',45); earnXp(93); saveAdventure();
-          }
-          announce('踏雲成 · '+run.route.name);
+          finishCloudRoute(run.route,run.left);
         }
       }
     }
@@ -9403,6 +9433,11 @@ function start(gl) {
       renderGuide();
     });
     const clue = trackedObjective();
+    const records=document.createElement('ul');
+    for(const route of jumpRoutes){
+      const ms=adventure.exploration.cloudRecords[route.id];
+      if(ms)records.appendChild(rpgElement('li',route.name+' · '+cloudRank(route,ms)+' · '+cloudSeconds(ms)));
+    }
     const notes = document.createElement('ul');
     const found = discovery.map((_,index)=>index).filter(index=>world.notes.includes(index)||learnt(index));
     for (const index of found) notes.appendChild(rpgElement('li',discovery[index].join(' · ')));
@@ -9421,6 +9456,7 @@ function start(gl) {
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
       ...(vaultLead?[vaultLead]:[]),
       ...openJobs,
+      ...(records.children.length?[rpgElement('h3','踏雲個人紀錄'),records]:[]),
       ...(qingfengRecord?.children.length?[rpgElement('h3','清風借燈案 · 已知線索'),qingfengRecord]:[]),
       rpgElement('h3','見聞'),
       found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
