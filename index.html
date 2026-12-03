@@ -485,6 +485,22 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .loot-info small{font-size:11px;line-height:1.38;color:#ded2b0}
 .loot-info .loot-count{font-variant-numeric:tabular-nums;color:#efd091}
 @media(max-width:560px){#guideBag{grid-template-columns:1fr}}
+#practiceHud{position:absolute;right:max(18px,env(safe-area-inset-right));top:150px;display:grid;grid-template-columns:24px auto auto;align-items:center;gap:5px 8px;min-width:190px;padding:8px 10px;background:linear-gradient(138deg,#352e21f0,#18271fe8);border:1px solid #bc9a63;box-shadow:inset 0 0 0 2px #1d2017;color:#ffedc3;pointer-events:none}
+#practiceHud[hidden],.inspecting #practiceHud{display:none}
+#practiceHud progress{width:100%;height:8px;grid-column:1/3;accent-color:#caa96e}
+#practiceTime,#practiceCount{justify-self:end;color:#f2d395;font-size:12px;font-variant-numeric:tabular-nums}
+.practice-seal{display:grid;place-items:center;width:22px;height:22px;background:#773d2f;border:1px solid #c08a6c;color:#ffdabb;font:700 13px/1 serif}
+@media(max-width:700px){#practiceHud{top:max(195px,calc(env(safe-area-inset-top) + 186px));right:max(8px,env(safe-area-inset-right));padding:6px 8px;min-width:147px;font-size:12px}}
+#townDialog{padding:16px 20px 22px;max-width:min(92vw,492px)}
+.shop-crest{display:flex;gap:8px;align-items:center;color:#e2c899;letter-spacing:.22em;font-size:11px;padding:0 9px}
+.shop-crest b{padding:3px 5px;border:1px solid #d49770;background:#793e30;color:#ffe2b6;font:700 14px/1 serif}
+#townDialog #townIntro{padding:9px 12px;background:#211f18a8;border-left:2px solid #a98455;color:#f4e6c6;margin:8px 10px}
+#townDialog #townWallet{font-variant-numeric:tabular-nums;margin:8px 10px;color:#f2d08b}
+#townChoices{display:grid;gap:6px;padding:5px 10px}
+#townChoices button{display:flex;gap:10px;align-items:center;text-align:left;min-height:44px;padding:4px 7px;box-shadow:inset 0 0 0 2px #24231a;line-height:1.35}
+#townChoices button .loot-icon{order:-1;width:32px;height:32px}
+#townChoices button:disabled{opacity:.57}
+@media(max-width:430px){#townDialog{padding:13px 10px 17px}#townChoices{padding:5px}}
 </style>
 </head>
 <body>
@@ -529,6 +545,12 @@ body:has(#enemyBar.show) #journeyCue{display:none}
     </div>
   </header>
 
+  <aside id="practiceHud" aria-label="紅楓限時試招" hidden>
+    <div class="practice-seal" aria-hidden="true">試</div>
+    <strong id="practiceLabel"></strong><output id="practiceTime" aria-label="剩餘時間"></output>
+    <progress id="practiceProgress" aria-label="命中進度" max="1" value="0"></progress>
+    <output id="practiceCount" aria-label="已命中次數"></output>
+  </aside>
   <aside id="journeyCue" aria-label="江湖下一步" hidden>
     <div id="journeyChapter" class="journey-seal"></div>
     <strong id="journeyAction" aria-live="polite"></strong>
@@ -708,6 +730,7 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 </dialog>
 
 <dialog id="townDialog" aria-labelledby="townTitle">
+  <div class="shop-crest" aria-hidden="true"><b>市</b> 城坊往來</div>
   <div class="maphead"><h2 id="townTitle"></h2><button id="closeTown" type="button">關閉</button></div>
   <strong id="townKeeper"></strong><p id="townIntro"></p>
   <p id="townWallet"></p><div id="townChoices"></div><p id="townMessage" role="status"></p>
@@ -5199,6 +5222,7 @@ function start(gl) {
     byId('openTrials').hidden=Boolean(trial)||adventure.vault.inside;
     byId('openMaster').hidden=Boolean(trial)||adventure.palace!=='done';
     updateLessonHud();
+    updatePracticeHud();
     updateJourneyCue(objective, gotCount);
     byId('objectiveText').textContent = adventure.phase !== 'done' ? firstQuest
       : gotCount < 8 ? `尋回劍譜殘篇 ${gotCount} / 8` : adventure.palace === 'done' ? '承天宮問劍告捷' : '劍譜重圓 · 承天宮終章';
@@ -5734,6 +5758,7 @@ function start(gl) {
   }
 
   function resetGame(respawn = false) {
+    practiceUntil=0;practiceRun=null;
     if (!respawn && !canTravel()) { toast('完成正在進行嘅護送或對決先可以離開'); return; }
     setInspect(false);
     cloudRun=null;
@@ -7823,7 +7848,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main',
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0 };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, practiceBests: {} };
   }
 
   function restoreWorld(raw) {
@@ -7845,6 +7870,10 @@ function start(gl) {
     if(state.jobs.qingfeng==='inspect'&&state.qingfengClues===7)state.jobs.qingfeng='return';
     if(state.jobs.qingfeng==='return'&&state.qingfengClues!==7)state.jobs.qingfeng='inspect';
     if(state.jobs.qingfeng==='done')state.qingfengClues=7;
+    for(const key of ['cleanSix','doublePierce']){
+      const time=raw.practiceBests?.[key];
+      if(Number.isSafeInteger(time)&&time>0&&time<=25000)state.practiceBests[key]=time;
+    }
     for (const key of Object.keys(trustReasons)) if (raw.trust?.[key] === true) state.trust[key] = true;
     for (const stand of Object.keys(tradingGoods)) {
       const counts = {};
@@ -8208,7 +8237,7 @@ function start(gl) {
     if(inTeaRegion(player.x,player.z))return worldObjective('teaRoad')??primary;
     if(inRiceRegion(player.x,player.z))return worldObjective('riceCanal')??primary;
     if(inStoneRegion(player.x,player.z))return worldObjective('stoneEcho')??primary;
-    return tutorialObjective()??cloudObjective()??
+    return tutorialObjective()??cloudObjective()??practiceObjective()??
       (key==='main'?(encounterObjective()??economyObjective()??primary):(primary??encounterObjective()??economyObjective()));
   }
 
@@ -9340,7 +9369,51 @@ function start(gl) {
       '赤銅 '+adventure.economy.materials.copper+' · 寒玉 '+adventure.economy.materials.jade,walletText()].filter(Boolean).join('｜'),options);
   }
 
-  let practiceUntil=0;
+  let practiceUntil=0,practiceRun=null;
+  const practiceChallenges=Object.freeze({
+    cleanSix:{name:'控招六擊',limit:25,target:6,copy:'限時命中木靶六次，劍槍均可。留意用得準比亂斬快。'},
+    doublePierce:{name:'一槍雙靶',limit:20,target:1,copy:'裝練槍企正兩靶一線，在同一出槍命中雙靶。'}
+  });
+  function startPracticeChallenge(key){
+    const rules=practiceChallenges[key];
+    if(!rules)return false;
+    practiceUntil=worldTime+rules.limit;
+    practiceRun={key,started:worldTime,ends:practiceUntil,hits:0};
+    updatePracticeHud();
+    announce('紅楓木靶 · '+rules.name);
+    return true;
+  }
+  function practiceObjective(){
+    if(!practiceRun||worldTime>=practiceRun.ends||!near(trainingPost,20))return null;
+    const rules=practiceChallenges[practiceRun.key];
+    return {...trainingPost,task:rules.name+' · '+practiceRun.hits+'／'+rules.target+' · '+Math.ceil(practiceRun.ends-worldTime)+'秒'};
+  }
+  function updatePracticeHud(){
+    const view=byId('practiceHud'),shown=Boolean(practiceObjective());
+    view.hidden=!shown;
+    if(!shown)return;
+    const rules=practiceChallenges[practiceRun.key];
+    byId('practiceLabel').textContent=rules.name;
+    byId('practiceTime').textContent=Math.max(0,Math.ceil(practiceRun.ends-worldTime))+' 秒';
+    const progress=byId('practiceProgress');
+    progress.max=rules.target;progress.value=practiceRun.hits;
+    byId('practiceCount').textContent=practiceRun.hits+'／'+rules.target;
+  }
+  function scorePractice(hits,polearm){
+    if(!practiceRun)return;
+    if(worldTime>practiceRun.ends){practiceRun=null;return;}
+    const {key,started}=practiceRun,rules=practiceChallenges[key];
+    if(key==='doublePierce'&&(!polearm||hits<2))return;
+    practiceRun.hits+=key==='doublePierce'?1:hits;
+    if(practiceRun.hits<rules.target)return;
+    const elapsed=Math.max(1,Math.round((worldTime-started)*1000));
+    const old=district().practiceBests[key],record=!old||elapsed<old;
+    if(record){district().practiceBests[key]=elapsed;saveAdventure();}
+    practiceRun=null;
+    practiceUntil=0;
+    updatePracticeHud();
+    announce(rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'+(record?' · 最佳成績':''));
+  }
   function openTrainingPost() {
     openJob('紅楓木靶 · 對列試招','劍嘅橫斬照顧貼身兩側，槍前兩式可以刺穿一直線，按重攻會短退後再出槍。可即場試兩種兵器。',[
       ['領取練槍 · 給行囊',()=>{
@@ -9349,9 +9422,13 @@ function start(gl) {
         saveAdventure();
       },adventure.rpg.owned.includes('trainingSpear')],
       ['啟動雙木靶',()=>{
-        practiceUntil=worldTime+120;
+        practiceRun=null;practiceUntil=worldTime+120;
         announce('木靶準備妥當 · 試橫斬或穿刺');
-      }]
+      }],
+      ...Object.entries(practiceChallenges).map(([key,rules])=>[
+        rules.name+' · '+rules.copy+(district().practiceBests[key]?' 最佳 '+(district().practiceBests[key]/1000).toFixed(2)+'秒':''),
+        ()=>startPracticeChallenge(key)
+      ])
     ]);
   }
 
@@ -9366,7 +9443,10 @@ function start(gl) {
         spawnFlare(p.x,p.y+1,p.z,rgb('ffda8b'),.7,.2);
       }
     }
-    if (hits) combatNote('木靶命中 '+hits+'／2');
+    if(hits){
+      combatNote('木靶命中 '+hits+'／2');
+      scorePractice(hits,polearm);
+    }
   }
 
   const combatDifficulties = {
@@ -10147,6 +10227,11 @@ function start(gl) {
       renderGuide();
     });
     const clue = trackedObjective();
+    const drills=document.createElement('ul');
+    for(const [key,rules] of Object.entries(practiceChallenges)){
+      const elapsed=world.practiceBests[key];
+      if(elapsed)drills.appendChild(rpgElement('li',rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'));
+    }
     const records=document.createElement('ul');
     for(const route of jumpRoutes){
       const ms=adventure.exploration.cloudRecords[route.id];
@@ -10180,6 +10265,7 @@ function start(gl) {
       ...(vaultLead?[vaultLead]:[]),
       ...openJobs,
       ...(records.children.length?[rpgElement('h3','踏雲個人紀錄'),records]:[]),
+      ...(drills.children.length?[rpgElement('h3','紅楓試招紀錄'),drills]:[]),
       ...(qingfengRecord?.children.length?[rpgElement('h3','清風借燈案 · 已知線索'),qingfengRecord]:[]),
       rpgElement('h3','見聞'),
       found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
@@ -10395,6 +10481,7 @@ function start(gl) {
     if(options.stone)return objective?.task?{chapter:'石林裂谷 · 回音路',action:objective.task,reason:'順序係清、厚、遠；用回谷門可以返劍塚。'}:null;
     if(options.rice)return objective?.task?{chapter:'梯田河寨 · 稻雲水路',action:objective.task,reason:'依次開東堰同分水板；由回谷門返清風。'}:null;
     if(options.tea)return objective?.task?{chapter:'茶馬古道 · 聽松驛路',action:objective.task,reason:'喺歧路可揀北石棧或南茶圃；由回谷門可返清風。'}:null;
+    if(options.practice)return null;
     if (tracking!=='main'||merchant==='following'||(phase==='offer'&&options.sideCase)){
       return objective?.task ? {chapter:'行蹤 · 已追蹤',action:objective.task,reason:'睇羅盤方向，沿現有道路前往。'} : null;
     }
@@ -10420,7 +10507,7 @@ function start(gl) {
       phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),
       merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
-      tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),
+      tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
       blocked:!storyStarted||!playOptions.hints||!started||gameOver||Boolean(trial)||adventure.vault.inside
     });
     cue.hidden=!value;
@@ -11479,6 +11566,8 @@ function start(gl) {
     for(const [label,value] of lists[service.id]??[]){
       const btn=document.createElement('button');
       btn.type='button';btn.textContent=label;
+      const mark=Object.hasOwn(recipes,value)?value:({inn:'tonic',tea:'tonic',clinic:'bandage',cloth:'armor',bank:'charm',grain:'herb',stable:'pole',post:'scroll'}[service.id]||'ore');
+      btn.appendChild(lootIcon(mark));
       if (shortage && value === undefined) btn.disabled = true;
       btn.addEventListener('click',()=>{
         if(value==='route'){townDialog.close();toggleTp();return;}
@@ -11524,7 +11613,7 @@ function start(gl) {
     Object.assign(player, safeSpawn(s.x, s.z + (s.safeZone ? 2 : 0)),
       { vx: 0, vy: 0, vz: 0, grounded: true, jumpsLeft: maxJumps(), dodgeTimer: 0, attackTimer: 0 });
     clearControls();
-    lockedEnemy=null; cloudRun=null;
+    lockedEnemy=null; cloudRun=null; practiceUntil=0; practiceRun=null;
     camera.tx = player.x; camera.tz = player.z; camera.ty = player.y + 2.17;
     if (atlas.open) atlas.close();
     if (tpDialog.open) tpDialog.close();
