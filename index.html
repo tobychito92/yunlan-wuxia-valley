@@ -2170,6 +2170,26 @@ function start(gl) {
   };
   const colorMix = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
+  function canPackStaticVertices(vertices,step){
+    for(let i=0;i<vertices.length;i+=step){
+      for(let n=3;n<6;n++)if(!Number.isFinite(vertices[i+n])||Math.abs(vertices[i+n])>1.00004)return false;
+      for(let c=6;c<9;c++)if(!Number.isFinite(vertices[i+c])||vertices[i+c]<-.00004||vertices[i+c]>1.00004)return false;
+    }
+    return true;
+  }
+  function packStaticVertices(source,step,tex){
+    const count=source.length/step,size=tex?28:20;
+    const data=new ArrayBuffer(count*size),f=new Float32Array(data),n=new Int8Array(data),c=new Uint8Array(data);
+    for(let i=0,j=0;i<source.length;i+=step,j+=size){
+      const k=j>>>2;f[k]=source[i];f[k+1]=source[i+1];f[k+2]=source[i+2];
+      for(let s=0;s<3;s++){
+        n[j+12+s]=Math.max(-127,Math.min(127,Math.round(source[i+3+s]*127)));
+        c[j+16+s]=Math.max(0,Math.min(255,Math.round(source[i+6+s]*255)));
+      }
+      if(tex){f[k+5]=source[i+9];f[k+6]=source[i+10];}
+    }
+    return c;
+  }
   class MeshData {
     constructor(textured = false) { this.vertices = []; this.textured = textured; this.stride = textured ? 11 : 9; this.material = 0; }
     vertex(p, n, c, uv) {
@@ -2193,8 +2213,10 @@ function start(gl) {
       this.vertices.length = 0;
       return { vao, count, buffer };
     }
-    uploadTiles(cellSize) {
+    uploadTiles(cellSize,deferGpu=false,compactGpu=false) {
       const cells = new Map(), source = this.vertices, step = this.stride;
+      const compact=compactGpu&&!deferGpu&&canPackStaticVertices(source,step);
+      const wireStride=compact?(this.textured?28:20):step*4;
       for (let i = 0; i < source.length; i += step * 3) {
         const x = (source[i] + source[i + step] + source[i + step * 2]) / 3;
         const z = (source[i + 2] + source[i + step + 2] + source[i + step * 2 + 2]) / 3;
@@ -2214,20 +2236,38 @@ function start(gl) {
       }
       const total=this.vertices.length;
       this.vertices.length=0;
+      if(deferGpu){
+        const data=new Float32Array(total),tiles=[];
+        let at=0;
+        for(const {mesh,min,max} of cells.values()){
+          const count=mesh.vertices.length/step;
+          data.set(mesh.vertices,at*step);
+          tiles.push({first:at,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});
+          at+=count;
+        }
+        return {tiles,vao:null,buffer:null,pending:data,stride:step,textured:this.textured,
+          starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
+      }
       const vao=gl.createVertexArray(), buffer=gl.createBuffer();
       gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      gl.bufferData(gl.ARRAY_BUFFER,total*4,gl.STATIC_DRAW);
-      for (let i=0;i<3;i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i,3,gl.FLOAT,false,step*4,i*12); }
-      if (this.textured) { gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3,2,gl.FLOAT,false,step*4,36); }
+      gl.bufferData(gl.ARRAY_BUFFER,total/step*wireStride,gl.STATIC_DRAW);
+      for(let i=0;i<3;i++){
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i,3,compact&&i===1?gl.BYTE:compact&&i===2?gl.UNSIGNED_BYTE:gl.FLOAT,compact&&i>0,wireStride,compact?[0,12,16][i]:i*12);
+      }
+      if(this.textured){
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3,2,gl.FLOAT,false,wireStride,compact?20:36);
+      }
       let offset=0;
       const tiles=[];
       for (const {mesh,min,max} of cells.values()) {
         const count=mesh.vertices.length/step;
-        gl.bufferSubData(gl.ARRAY_BUFFER,offset*step*4,new Float32Array(mesh.vertices));
+        gl.bufferSubData(gl.ARRAY_BUFFER,offset*wireStride,compact?packStaticVertices(mesh.vertices,step,this.textured):new Float32Array(mesh.vertices));
         tiles.push({first:offset,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});
         offset+=count;
       }
-      return {tiles,vao,buffer,starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
+      return {tiles,vao,buffer,wireStride,compact,starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
     }
   }
 
@@ -5262,7 +5302,7 @@ function start(gl) {
       signboard(deck.name.split(' · ')[1],x+.93,y+.69,z-1.004,1.23,.27);
     }
     seed=memorySeed;
-    return {land:land.uploadTiles(30),canopy:trees.uploadTiles(26),plants:plants.uploadTiles(20),water:water.uploadTiles(25),falls:falls.upload()};
+    return {land:land.uploadTiles(30,true),canopy:trees.uploadTiles(26,true),plants:plants.uploadTiles(20,true),water:water.uploadTiles(25,true),falls:falls.upload()};
   }
 
   function buildFrostPass(){
@@ -5711,7 +5751,7 @@ function start(gl) {
     ferryWake.quad([-.23,.258,2.04],[-1.28,.266,5.34],[-1.13,.266,5.48],[-.14,.258,2.04],foam,[0,1,0]);
     ferryWake.quad([.14,.258,2.04],[1.13,.266,5.48],[1.28,.266,5.34],[.23,.258,2.04],foam,[0,1,0]);
     seed=saved;
-    return {land:bank.uploadTiles(24),water:water.upload(),stone:masonry.uploadTiles(27),timber:timber.uploadTiles(22),
+    return {land:bank.uploadTiles(24,true),water:water.upload(),stone:masonry.uploadTiles(27,true),timber:timber.uploadTiles(22,true),
       ferry:ferry.upload(),ferryWake:ferryWake.upload()};
   }
 
@@ -5835,7 +5875,7 @@ function start(gl) {
       signboard(msg,x,y+1.58,z+.09,1.56,.40);
     }
     seed=saved;
-    return {ground:ground.uploadTiles(18),stone:stone.uploadTiles(18),props:props.uploadTiles(22),needles:needles.uploadTiles(22),cliff:cliff.uploadTiles(22)};
+    return {ground:ground.uploadTiles(18,true),stone:stone.uploadTiles(18,true),props:props.uploadTiles(22,true),needles:needles.uploadTiles(22,true),cliff:cliff.uploadTiles(22,true)};
   }
 
   function buildMineBasin(){
@@ -6000,8 +6040,8 @@ function start(gl) {
       rail.quad([x,py+1.94,z],[x,py+1.64,z],[x+.66,py+1.59,z+.05],[x+.66,py+1.90,z+.04],shade,[0,0,1]);
     }
     seed=saved;
-    return {ground:ground.uploadTiles(23),rock:rock.uploadTiles(24),timber:timber.uploadTiles(24),metal:metal.uploadTiles(27),
-      rail:rail.uploadTiles(22),cart:cart.upload(),wheel:wheel.upload(),lever:lever.upload(),leverAt:{x:lx,y:ly,z:lz}};
+    return {ground:ground.uploadTiles(23,true),rock:rock.uploadTiles(24,true),timber:timber.uploadTiles(24,true),metal:metal.uploadTiles(27,true),
+      rail:rail.uploadTiles(22,true),cart:cart.upload(),wheel:wheel.upload(),lever:lever.upload(),leverAt:{x:lx,y:ly,z:lz}};
 
   }
 
@@ -6204,7 +6244,7 @@ function start(gl) {
     tube(shaft,[0,0,0],[0,0,-1],.043,.053,rgb('e4ce78'),7);
     tube(shaft,[0,0,0],[0,0,-1],.074,.102,rgb('afa56a'),6);
     ovoid(lit,0,0,0,.32,.35,.25,rgb('fff1a0'),9,6,.07);
-    return {ground:ground.uploadTiles(20),shell:shell.uploadTiles(24),carving:carving.uploadTiles(20),sockets:sockets.upload(),
+    return {ground:ground.uploadTiles(20,true),shell:shell.uploadTiles(24,true),carving:carving.uploadTiles(20,true),sockets:sockets.upload(),
       gate:gate.upload(),mirror:mirror.upload(),shaft:shaft.upload(),lit:lit.upload(),bellFrame:bellFrame.upload(),bellBody:bellBody.upload()};
   }
 
@@ -7258,8 +7298,8 @@ function start(gl) {
   const contactShadowProbe = {radius:0,tall:.05};
 
   const buffers = {
-    dressedStone: dressedStone.uploadTiles(30), poolWater: poolWater.uploadTiles(40),
-    ground: groundData.uploadTiles(48), terrain: worldData.uploadTiles(38), details: blenderWorldDetails.uploadTiles(22), foliage: foliage.uploadTiles(28),
+    dressedStone: dressedStone.uploadTiles(30,false,true), poolWater: poolWater.uploadTiles(40),
+    ground: groundData.uploadTiles(48,false,true), terrain: worldData.uploadTiles(38,false,true), details: blenderWorldDetails.uploadTiles(22,false,true), foliage: foliage.uploadTiles(28),
     leaves: leafMesh.uploadTiles(20), deck: bridgeDeck.upload(),
     water: water.upload(), falls: falls.upload(), foam: foam.upload(), lamps: lamps.uploadTiles(24),
     body: heroBody.upload(), face: heroFace.upload(), eyes: eyes.upload(), hair: heroHair.upload(), ornament: metalwork.upload(),
@@ -15863,6 +15903,23 @@ function start(gl) {
     }));
   }
 
+  function realizeDistrictBuffer(part){
+    if(!part.pending)return false;
+    const vao=gl.createVertexArray(),buffer=gl.createBuffer();
+    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,part.pending,gl.STATIC_DRAW);
+    const stride=part.stride*4;
+    for(let i=0;i<3;i++){
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride,i*12);
+    }
+    if(part.textured){
+      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.FLOAT,false,stride,36);
+    }
+    part.pending=null;part.vao=vao;part.buffer=buffer;
+    return true;
+  }
+
   function drawMesh(part, planes, focus, detailDistance = 0) {
     if (part.tiles) {
       let drawn=0;
@@ -15879,6 +15936,7 @@ function start(gl) {
         part.starts[drawn]=tile.first; part.counts[drawn++]=tile.count;
       }
       if (!drawn) return;
+      if(part.pending)realizeDistrictBuffer(part);
       gl.bindVertexArray(part.vao);
       if (multiDraw) multiDraw.multiDrawArraysWEBGL(gl.TRIANGLES,part.starts,0,part.counts,0,drawn);
       else for (let i=0;i<drawn;i++) gl.drawArrays(gl.TRIANGLES,part.starts[i],part.counts[i]);
