@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const a=s.indexOf('  function grottoBellSwing('),b=s.indexOf('  let grottoBellAt=',a);
+assert.ok(a>0&&b>a);
+const f=new Function(s.slice(a,b)+'\nreturn grottoBellSwing;')();
+assert.equal(f(NaN),0);assert.equal(f(-.02),0);assert.equal(f(4),0);
+const x=Array.from({length:96},(_,i)=>f(i*.035));
+assert.ok(Math.max(...x)>.10&&Math.min(...x)<-.09);
+assert.ok(Math.max(...x.slice(64).map(Math.abs))<.06);
+assert.match(s,/if\(rewardJob\('grottoLight',46\)\)ringGrottoBell\(\);/);
+assert.match(s,/再聽照壁鐘/);
+assert.match(s,/sfx\.grottoBell\(\)/);
+console.log('PASS suspended cave bell oscillation decays; first reward and replay use separate paths');

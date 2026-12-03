@@ -1216,6 +1216,15 @@ const sfx = (() => {
       tone(880, 0.36, 'triangle', 0.15, 1320);
       tone(1320, 0.42, 'sine', 0.12, 1760, 0.04);
     },
+    grottoBell(){
+      const partials=[[114,.096,2.78],[261,.051,1.88],[423,.031,1.39],[639,.022,.92],[927,.008,.53]];
+      for(const [hz,gain,decay] of partials){
+        tone(hz,decay,'sine',gain,hz*.986);
+        tone(hz*.995,decay*.56,'sine',gain*.164,hz*.981,.195);
+        tone(hz*1.006,decay*.43,'sine',gain*.092,hz,.423);
+      }
+      noise(.105,.018,2400);
+    },
     stoneNote(index,delay=0) {
       if(index===0){
         tone(659.25,.50,'sine',.106,null,delay);
@@ -5703,7 +5712,7 @@ function start(gl) {
     const portalX=149.4,portalZ=-92.3,portalY=height(portalX,portalZ);
     post(worldData,[portalX+1.27,portalY,portalZ],[portalX+1.27,portalY+2.02,portalZ],.090,.074,slate,8);
     signboard('梵影石窟',portalX+1.27,portalY+1.71,portalZ+.10,1.79,.42);
-    const gate=new MeshData(),mirror=new MeshData(),shaft=new MeshData(),lit=new MeshData();
+    const gate=new MeshData(),mirror=new MeshData(),shaft=new MeshData(),lit=new MeshData(),bellFrame=new MeshData(),bellBody=new MeshData();
     const gz=grottoChannel(grottoGateX),gy=grottoFloor(grottoGateX,gz),span=grottoWidth(grottoGateX)*2.05;
     const barrier=colliderBox(grottoGateX,gy-.60,gz,.69,11.4,span);
     barrier.section=()=>grottoGateOpen?null:[gy-.60,gy+10.8];
@@ -5721,6 +5730,28 @@ function start(gl) {
       lantern(grottoGateX-.61,gy+2.83,z,.62);
     }
     const bronze=rgb('aa7950'),glass=rgb('bfd6b3');
+    const bellGold=rgb('b99561'),blackWood=rgb('5c4536');
+    for(const a of [-1,1]){
+      bevelBox(bellFrame,a*.79,-.14,0,.85,.24,.76,slate);
+      tube(bellFrame,[a*.79,0,0],[a*.79,2.19,0],.133,.111,blackWood,10);
+      bevelBox(bellFrame,a*.79,2.08,0,.39,.20,.29,ruin);
+      tube(bellFrame,[a*.79,1.54,.02],[a*.46,2.13,.018],.082,.061,blackWood,8);
+    }
+    bevelBox(bellFrame,0,2.14,0,2.02,.19,.28,blackWood);
+    bevelBox(bellFrame,0,2.31,0,2.19,.10,.26,ruin);
+    const mould=[[.59,.49],[.67,.45],[.82,.405],[1.04,.351],[1.31,.306],[1.56,.239],[1.74,.142],[1.86,.102]];
+    for(let i=0;i<mould.length-1;i++){
+      const [a,r]=mould[i],[b,r2]=mould[i+1];
+      tube(bellBody,[0,a,0],[0,b,0],r,r2,scale(bronze,.86+.12*Math.sin(i*1.09)**2),24);
+    }
+    tube(bellBody,[0,.573,0],[0,.632,0],.508,.503,bellGold,24);
+    tube(bellBody,[0,.853,0],[0,.907,0],.415,.396,scale(bellGold,.82),24);
+    tube(bellBody,[0,1.29,0],[0,1.332,0],.312,.297,bellGold,24);
+    tube(bellBody,[0,1.841,0],[0,2.091,0],.093,.073,bronze,12);
+    for(let i=0;i<17;i++){
+      const q=i*TAU/17;
+      ovoid(bellBody,.343*Math.cos(q),1.053,.343*Math.sin(q),.034,.051,.034,scale(bellGold,.81),7,5,.08);
+    }
     tube(mirror,[0,0,0],[0,.76,0],.105,.076,bronze,10);
     ovoid(mirror,0,.70,-.002,.39,.40,.087,bronze,12,9);
     ovoid(mirror,0,.70,-.069,.336,.344,.056,glass,12,9);
@@ -5732,7 +5763,7 @@ function start(gl) {
     tube(shaft,[0,0,0],[0,0,-1],.074,.102,rgb('afa56a'),6);
     ovoid(lit,0,0,0,.32,.35,.25,rgb('fff1a0'),9,6,.07);
     return {ground:ground.uploadTiles(20),shell:shell.uploadTiles(24),carving:carving.uploadTiles(20),sockets:sockets.upload(),
-      gate:gate.upload(),mirror:mirror.upload(),shaft:shaft.upload(),lit:lit.upload()};
+      gate:gate.upload(),mirror:mirror.upload(),shaft:shaft.upload(),lit:lit.upload(),bellFrame:bellFrame.upload(),bellBody:bellBody.upload()};
   }
 
   function buildOpeningLanding(){
@@ -10019,6 +10050,18 @@ function start(gl) {
   }
 
   const grottoRiddle='兩頭都回照低壁，中鏡偏向中央壁。調完睇光路有冇接通。';
+  function grottoBellSwing(t){
+    if(!Number.isFinite(t)||t<0||t>=3.5)return 0;
+    const start=Math.min(1,t/.11),end=Math.min(1,(3.5-t)/.43);
+    return .31*Math.sin(t*8.8)*Math.exp(-t*.94)*start*end;
+  }
+  let grottoBellAt=-Infinity;
+  function ringGrottoBell(){
+    if(jobStage('grottoLight')!=='done'||worldTime-grottoBellAt<3.5)return false;
+    grottoBellAt=worldTime;
+    sfx.grottoBell();
+    return true;
+  }
   function grottoSetMirror(index,setting){
     if(jobStage('grottoLight')!=='reflect'||![0,1,2].includes(index)||![0,1,2].includes(setting))return;
     district().grottoAngles[index]=setting;
@@ -10055,8 +10098,10 @@ function start(gl) {
     }
     if(stage==='lit'&&reachable(grottoBell,2.74))return ['照壁壇 · 敲照壁鐘',()=>openJob('照壁壇 · 留聲',
       '光已照滿蓮紋。鐘聲穿過兩重石室，連入窟嗰時讀碑嘅地方都聽得清。',[
-        ['留印收錄',()=>rewardJob('grottoLight',46)]
+        ['留印收錄',()=>{if(rewardJob('grottoLight',46))ringGrottoBell();}]
       ])];
+    if(stage==='done'&&reachable(grottoBell,2.74)&&worldTime-grottoBellAt>=3.5)
+      return ['照壁壇 · 再聽照壁鐘',ringGrottoBell];
     return null;
   }
 
@@ -17000,7 +17045,10 @@ function start(gl) {
       for(const [i,p] of grottoMirrors.entries()){
         draw(grottoArt.mirror,0,model(p.mx,p.my+.81,p.mz,angles[i]*Math.PI*.68+(i%2===0?.065:-.12)));
       }
-      draw(questBellModel,0,model(grottoBell.x+.78,grottoBell.y,grottoBell.z-.26,.42));
+      const bellBase=model(grottoBell.x+.78,grottoBell.y,grottoBell.z-.26,.42);
+      draw(grottoArt.bellFrame,0,bellBase);
+      const pivot=multiply(model(0,2.09,0,0,0,grottoBellSwing(worldTime-grottoBellAt)),model(0,-2.09,0));
+      draw(grottoArt.bellBody,14,multiply(bellBase,pivot));
     }
     if(inCanalRegion(player.x,player.z)){
       draw(canalArt.land,6,identity,1,low?255:0);
