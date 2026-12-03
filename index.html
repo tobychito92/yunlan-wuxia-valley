@@ -6166,6 +6166,83 @@ function start(gl) {
       gate:gate.upload(),mirror:mirror.upload(),shaft:shaft.upload(),lit:lit.upload(),bellFrame:bellFrame.upload(),bellBody:bellBody.upload()};
   }
 
+  function buildBridgeThreshold(){
+    const rng=seed,joinery=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
+    const cx=bridgeX,z=bridgeZ+bridgeHalf+3.05,y=height(cx,z);
+    const timber=rgb('744e3e'),vermilion=rgb('874439'),deep=rgb('423329'),jade=rgb('3f625a'),
+      brown=rgb('675148'),gold=rgb('ab8954'),granite=rgb('848577'),jadeLight=rgb('88a38c');
+    joinery.material=4;
+
+    // Historic timber gate retained. Skin existing open jambs and lintel rather than shrinking the gap.
+    for(const a of [-1,1]){
+      const x=cx+a*2.62;
+      for(let i=0;i<4;i++){
+        bevelBox(stone,x,y-.35+i*.112,z+.02,.885-i*.086,.104,.87-i*.092,scale(granite,.77+i*.065),a*.016);
+      }
+      for(const h of [.29,.44,.58,2.65,2.75]){
+        const f=.265-.055*h/3.73;
+        tube(joinery,[x-a*.013,y+h,z],[x-a*.016,y+h+.035,z],f+.018,f+.018,scale(gold,.77+.14*Math.sin(h*2.6)**2),14);
+      }
+      for(let j=0;j<5;j++){
+        const py=y+.84+j*.33;
+        bevelBox(joinery,x+a*.028,py,z+.258,.24,.008,.016,scale(brown,.82+.09*j),a*.028);
+        tube(joinery,[x-.081,py+.035,z+.274],[x+.083,py+.035,z+.274],.021,.021,gold,6);
+      }
+      addBlenderMesh(joinery,'dougong',x,y+3.39,z-.07,.64,.61,.56,0,[.98,.88,.75]);
+      addBlenderMesh(joinery,'dougong',x,y+3.39,z+.16,.55,.56,.55,Math.PI,[.93,.82,.70]);
+      bevelBox(joinery,x,y+3.36,z+.32,.63,.226,.18,scale(timber,1.18));
+      bevelBox(joinery,x,y+3.65,z+.31,.53,.117,.15,gold);
+      for(const d of [-1,1])tube(joinery,[x+d*.17,y+3.71,z+.418],[x+d*.17,y+3.79,z+.418],.024,.024,scale(gold,.90),6);
+    }
+    bevelBox(joinery,cx,y+3.22,z+.248,5.67,.102,.16,scale(gold,.78));
+    bevelBox(joinery,cx,y+3.65,z+.299,6.2,.094,.30,vermilion);
+    bevelBox(joinery,cx,y+3.89,z+.347,5.92,.054,.18,scale(gold,.83));
+    bevelBox(joinery,cx,y+3.13,z+.42,3.22,.62,.17,deep);
+    signboard('回龍橋',cx,y+3.50,z+.69,2.96,.59);
+    signboard('回龍橋',cx,y+3.50,z-.62,2.96,.59,-1);
+    for(const side of [-1,1]){
+      for(let k=0;k<5;k++){
+        const x=cx+side*(1.54+k*.193),high=y+3.826;
+        const a=[x,high-.113,z+.39],b=[x+.109*side,high-.064,z+.443],c=[x-.044*side,high-.026,z+.453];
+        joinery.tri(a,b,c,scale(gold,.91+.07*k),[0,0,1]);
+      }
+    }
+    // Two side markers outside both the traverse and landing. Seen before reaching the choice prompt.
+    const signs=[];
+    for(const [tag,x,zz,isWest] of [['橋西石徑',cx-5.7,z+1.29,true],['正橋',cx+4.7,z+.94,false]]){
+      const py=height(x,zz),tint=isWest?jade:vermilion;
+      footing(stone,x,py-.166,zz,.63,.26,.64,granite);
+      post(joinery,[x,py,zz],[x,py+2.88,zz],.109,.077,deep,10);
+      bevelBox(joinery,x,py+2.70,zz,1.24,.12,.251,timber);
+      tube(joinery,[x-.49,py+2.67,zz+.11],[x+.49,py+2.67,zz+.11],.025,.025,gold,7);
+      for(let j=0;j<10;j++){
+        const a=j/10,b=(j+1)/10,from=u=>[x-.39+.78*u,py+2.58,zz+.21+.061*Math.sin(u*7)],to=u=>[x-.39+.78*u,py+1.82+.12*Math.sin(u*3.14)+.12*u,zz+.22+.066*Math.sin(u*7)];
+        const c=j===0||j===9?gold:scale(tint,.81+.21*Math.sin(j*.73)**2);
+        cloth.quad(from(a),to(a),to(b),from(b),c,[0,0,1]);
+        cloth.quad(from(b),to(b),to(a),from(a),scale(c,.74),[0,0,-1]);
+      }
+      for(const d of [-1,1])tube(joinery,[x+d*.33,py+2.61,zz+.21],[x+d*.33,py+2.34,zz+.33],.018,.014,scale(gold,1.08),6);
+      signboard(tag,x,py+2.40,zz+.52,1.32,.39);
+      signs.push({x,z:zz,name:tag});
+      for(let j=0;j<12;j++){
+        const rx=x+1.08+Math.sin(j*1.23)*.42,rz=zz-1.03+Math.sin(j*3)*.56,base=height(rx,rz);
+        const l=.42+.46*Math.sin(j*3.7)**2,a=.8*j;
+        const c=scale(jadeLight,.63+.09*(j%3));
+        cloth.tri([rx-.036,base,rz],[rx+.038,base,rz+.020],[rx+.19*Math.sin(a),base+l,rz+.16*Math.cos(a)],c,[.15,1,.1]);
+      }
+    }
+
+    // A handful of inset stone pavers line the approach, flush to the original collision surface.
+    for(let j=0;j<7;j++)for(const a of [-1,1]){
+      const pz=z+.60+j*.765,x=cx+a*(1.42+.09*Math.cos(j*1.12));
+      const py=height(x,pz);
+      bevelBox(stone,x,py-.065,pz,.56,.095,.48,scale(granite,.83+.15*Math.sin(j*1.53)**2),a*.11+j*.006);
+    }
+
+    seed=rng;
+    return {wood:joinery.uploadTiles(13),stone:stone.uploadTiles(15),cloth:cloth.uploadTiles(13),signs};
+  }
+
   function buildOpeningLanding(){
     const saved=seed,wood=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
     const cedar=rgb('6e4b35'),slate=rgb('5e6964'),amber=rgb('ab845b'),linen=rgb('ac9575');
@@ -6248,6 +6325,7 @@ function start(gl) {
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
   const openingLandingArt=buildOpeningLanding();
+  const bridgeThresholdArt=buildBridgeThreshold();
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
   const mineArt=buildMineBasin();
@@ -17798,6 +17876,11 @@ function start(gl) {
       draw(teaGround.terrain,6,identity,1,low?230:0);
       draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
       draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
+    }
+    if(Math.abs(player.x-bridgeX)<75&&Math.abs(player.z-bridgeZ)<70){
+      draw(bridgeThresholdArt.wood,0,identity,1,low?117:0);
+      draw(bridgeThresholdArt.stone,20,identity,1,low?122:0);
+      draw(bridgeThresholdArt.cloth,0,identity,1,low?112:0);
     }
     if(Math.abs(player.x)<76&&Math.abs(player.z-20)<80){
       draw(openingLandingArt.stone,20);
