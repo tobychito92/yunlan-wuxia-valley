@@ -776,6 +776,13 @@ function inStoneRegion(x,z){
   return x>=stoneRegion.minX&&x<=stoneRegion.maxX&&z>=stoneRegion.minZ&&z<=stoneRegion.maxZ;
 }
 function outlandRegion(x,z){return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':'';}
+// RGB shift and additional distance density. The original valley keeps its existing art direction.
+const outlandAir={
+  '':[0,0,0,0],
+  tea:[.083,.034,-.022,.0005],
+  rice:[.014,.076,.044,.0022],
+  stone:[-.044,.001,.081,.00125]
+};
 function stoneLandHeight(x,z){
   return 10.2+.65*Math.sin((x-867)*.072)*Math.cos((z+249)*.071)
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
@@ -1023,6 +1030,7 @@ function start(gl) {
   uniform vec3 uRobeTint;
   uniform vec2 uViewport;
   uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy,uRain,uHdr;
+  uniform vec4 uOutlandAir;
   out vec4 outColor;
   uniform bool uLinearOutput;
   vec4 sceneOutput(vec4 c){
@@ -1142,8 +1150,10 @@ function start(gl) {
         base*=.76+lambert*.41*shadow(n,lambert)+noise(at*.36)*.14;
       }
       base*=mix(vec3(1.),vec3(.45,.60,.82),uNight);
-      vec3 fog=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight);
-      outColor=sceneOutput(vec4(mix(base,fog,1.-exp(-dist*.0025)),uAlpha));
+      vec3 fog=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight)
+        +uOutlandAir.rgb*mix(1.,.45,uNight);
+      float localDensity=uOutlandAir.w*smoothstep(14.,52.,dist);
+      outColor=sceneOutput(vec4(mix(base,fog,1.-exp(-dist*(.0025+localDensity))),uAlpha));
       return;
     }
     float closeDetail=1.-smoothstep(21.,49.,dist);
@@ -1327,11 +1337,12 @@ function start(gl) {
       if(vLeafUV.x>8.5)col*=.92+.076*n.y+.13*noise(vPos.xz*21.+vPos.y*12.);
     }
     if(uMode==5.)col=vColor;
-    float aerial=1.-exp(-dist*(mix(.0027,.0036,uNight)+uRain*.0021)*mix(.86,1.24,exp(-max(vPos.y,0.)*.04)));
+    float localDensity=uOutlandAir.w*smoothstep(14.,52.,dist);
+    float aerial=1.-exp(-dist*(mix(.0027,.0036,uNight)+uRain*.0021+localDensity)*mix(.86,1.24,exp(-max(vPos.y,0.)*.04)));
     float bank=exp(-max(vPos.y,.0)*.097)*smoothstep(18.,180.,dist)*(.10+.12*noise(at*.016));
     float glow=pow(max(0.,dot(-view,uSun)),4.)*smoothstep(30.,190.,dist);
     vec3 mist=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight);
-    mist+=vec3(.24,.13,.035)*glow*(1.-uNight);
+    mist+=vec3(.24,.13,.035)*glow*(1.-uNight)+uOutlandAir.rgb*mix(1.,.45,uNight);
     col=mix(col,mist,clamp(aerial+bank,0.,.96));
     outColor=sceneOutput(vec4(col,uAlpha));
   }`;
@@ -1361,6 +1372,7 @@ function start(gl) {
   uniform vec3 uRight,uUp,uForward,uSun;
   uniform vec2 uTangent;
   uniform float uTime,uNight;
+  uniform vec4 uOutlandAir;
   out vec4 outColor;
   uniform bool uLinearOutput;
   vec4 sceneOutput(vec4 c){
@@ -1389,7 +1401,8 @@ function start(gl) {
     float cloud=smoothstep(.43,.69,clouds)*smoothstep(.018,.17,elev);
     sky=mix(sky,mix(vec3(.65,.70,.72),vec3(1.,.93,.76),smoothstep(.43,.74,clouds)+.14*exp(-ds*3.)),cloud*.82);
     dark=mix(dark,vec3(.43,.51,.66),cloud*.30);
-    outColor=sceneOutput(vec4(mix(sky,dark,uNight),1.));
+    vec3 horizonTint=uOutlandAir.rgb*mix(.88,.39,uNight)*(1.-smoothstep(.012,.54,elev));
+    outColor=sceneOutput(vec4(max(mix(sky,dark,uNight)+horizonTint,0.),1.));
   }`;
 
   function program(vSource, fSource) {
@@ -1411,9 +1424,9 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr LinearOutput');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
-  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night LinearOutput');
+  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night OutlandAir LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
 
   // Scene color, reduced-resolution bloom and final color grading.
@@ -4206,6 +4219,7 @@ function start(gl) {
 
   function buildRiceTerraces(){
     const saved=seed,surface=new MeshData(),water=new MeshData(),fence=rgb('7e6c45');
+    const fieldBeds=new MeshData(),crops=new MeshData();
     const rice=rgb('798d46'), soft=rgb('6b7a40'), bank=rgb('79785a'), clay=rgb('9d8758');
     const point=(i,j)=>{const x=riceRegion.minX+i*4,z=riceRegion.minZ+j*4;return [x,riceLandHeight(x,z),z];};
     for(let j=0;j<32;j++)for(let i=0;i<32;i++){
@@ -4225,12 +4239,40 @@ function start(gl) {
         bevelBox(dressedStone,x,y-.12,z,4.92,.162,.28,scale(bank,.87+.10*(i%3)));
       }
     }
-    const color=rgb('4e8259');
-    for(let j=0;j<12;j++)for(let i=0;i<12;i++){
-      const x=920+i*4.7,z=147+j*7.4,y=riceLandHeight(x,z);
-      for(const a of [-1,1]){
-        const base=[x+a*.18,y+.02,z];
-        tube(worldData,base,[base[0]+a*.12,base[1]+.47,base[2]+.16],.032,.006,scale(color,1+.08*(i%4)),4);
+    // The lower slopes and all existing footpaths remain clear. Use the level shelves
+    // for four low planting beds; an irrigation state changes the surface, not collision.
+    const paddies=[[142,151],[169,181],[199,211],[229,238]];
+    const bladeA=rgb('577d3a'),bladeB=rgb('a3ac52'),grain=rgb('b3a463');
+    const soilA=rgb('7b6948'),soilB=rgb('5f5b40');
+    for(const [band,[lo,hi]] of paddies.entries()){
+      for(let j=0;j<4;j++)for(let i=0;i<10;i++){
+        const x=922.8+i*4.91,z=lo+(hi-lo)*j/4;
+        const right=x+4.91,back=lo+(hi-lo)*(j+1)/4;
+        const p=(x,z)=>[x,riceLandHeight(x,z)+.062,z];
+        const mud=colorMix(soilA,soilB,.32+.23*Math.sin(i*1.31+j*1.9+band*.6));
+        fieldBeds.quad(p(x,z),p(x,back),p(right,back),p(right,z),mud,[0,1,0]);
+      }
+      for(let j=0;j<6;j++)for(let i=0;i<33;i++){
+        const x=923.8+i*1.43+Math.sin(i*1.73+j*1.06)*.22;
+        const z=lo+(j+.58)*(hi-lo)/6+.13*Math.sin(i*.49+band);
+        if(Math.abs(x-932.1)<1.95&&Math.abs(z-205.9)<1.95)continue;
+        const y=riceLandHeight(x,z)+.02;
+        for(let k=0;k<3;k++){
+          const a=k*TAU/3+.42*Math.sin(i*.91+j+k);
+          const dx=Math.cos(a),dz=Math.sin(a),w=.037+.010*(k%2);
+          const h=.36+.23*Math.sin(i*.44+j*.7+k*2.07)**2;
+          const c=colorMix(bladeA,bladeB,.24+.63*Math.sin(i*.33+j*.91+k*.77)**2);
+          const A=[x,y,z];
+          const M=[x+dx*.09-dz*w,y+h*.65,z+dz*.09+dx*w];
+          const N=[x+dx*.09+dz*w,y+h*.65,z+dz*.09-dx*w];
+          const T=[x+dx*.25,y+h,z+dz*.25];
+          crops.tri(A,M,N,scale(c,.88));
+          crops.tri(M,T,N,c);
+          if(k===0&&(i+j*7+band*3)%11===0){
+            const U=[T[0]+dx*.022,T[1]+.043,T[2]+dz*.022];
+            tube(crops,T,U,.026,.007,grain,4);
+          }
+        }
       }
     }
     for(const z of [159,188,217,238]){
@@ -4299,7 +4341,8 @@ function start(gl) {
       post(worldData,[px,y,axisZ],[px,axisY+.16,axisZ],.154,.116,scale(fence,.86));
     }
     tube(wheel,[-.64,0,0],[.64,0,0],.106,.10,scale(fence,.57),9);
-    return {surface:surface.uploadTiles(32),water:water.uploadTiles(22),wheel:wheel.upload(),axisX,axisY,axisZ};
+    return {surface:surface.uploadTiles(32),water:water.uploadTiles(22),wheel:wheel.upload(),
+      fieldBeds:fieldBeds.uploadTiles(24),crops:crops.uploadTiles(18),axisX,axisY,axisZ};
   }
 
   function bakeStoneBasin(){
@@ -12977,12 +13020,14 @@ function start(gl) {
   }
 
   function beginView(eye, forward, right, up, projection, tx, ty, w, h, mirrored) {
+    const air=outlandAir[outlandRegion(player.x,player.z)];
     gl.viewport(0, 0, w, h);
     gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     gl.useProgram(sky); gl.bindVertexArray(skyVAO);
     gl.uniform3fv(su.Right, right); gl.uniform3fv(su.Up, up); gl.uniform3fv(su.Forward, forward);
     gl.uniform3fv(su.Sun, sunDirection);
+    gl.uniform4fv(su.OutlandAir,air);
     gl.uniform2f(su.Tangent, tx, ty); gl.uniform1f(su.Time, worldTime); gl.uniform1f(su.Night, night);
     const linear=Boolean(postFx)&&!mirrored;
     gl.uniform1i(su.LinearOutput,Number(linear));
@@ -12997,7 +13042,7 @@ function start(gl) {
     gl.uniform1i(wu.LinearOutput,Number(linear));
     gl.uniformMatrix4fv(wu.ViewProj, false, matrix);
     gl.uniformMatrix4fv(wu.LightMatrix, false, lighting.matrix);
-    gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection);
+    gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection); gl.uniform4fv(wu.OutlandAir,air);
     gl.uniform4fv(lanternUniform, lanternLocations);
     gl.uniform1f(wu.Time, worldTime); gl.uniform1f(wu.Night, night); gl.uniform1f(wu.Clip, Number(mirrored));
     gl.uniform1f(wu.Economy, Number(playOptions.graphics === 'low'));
@@ -14463,6 +14508,11 @@ function start(gl) {
     return .68 * (1-smooth(0,5,rise));
   }
 
+  function ricePaddySurface() {
+    const flowing=['flow','done'].includes(jobStage('riceCanal'));
+    return {mesh:riceArt.fieldBeds,mode:flowing?21:0,flowing};
+  }
+
   function drawLandscape(mirrored) {
     const low=playOptions.graphics==='low';
     draw(buffers.ground,6,identity,1,low?435:0);
@@ -14474,9 +14524,11 @@ function start(gl) {
     }
     if(inRiceRegion(player.x,player.z)){
       draw(riceArt.surface,6,identity,1,low?230:0);
-      const flowing=['flow','done'].includes(jobStage('riceCanal'));
-      if(flowing)draw(riceArt.water,0,identity,.90,low?170:0);
-      draw(riceArt.wheel,0,model(riceArt.axisX,riceArt.axisY,riceArt.axisZ,0,flowing?worldTime*.62:0));
+      const paddy=ricePaddySurface();
+      draw(paddy.mesh,paddy.mode,identity,1,low?128:0);
+      draw(riceArt.crops,0,identity,1,mirrored?52:low?72:104);
+      if(paddy.flowing)draw(riceArt.water,0,identity,.90,low?170:0);
+      draw(riceArt.wheel,0,model(riceArt.axisX,riceArt.axisY,riceArt.axisZ,0,paddy.flowing?worldTime*.62:0));
     }
     draw(buffers.terrain,0,identity,1,mirrored?315:low?410:0);
     draw(buffers.details,0,identity,1,touchMode?52:77);

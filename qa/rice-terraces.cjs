@@ -59,7 +59,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
-    chapterGuardsCleared, riceCanalPrompt, riceGateway, riceArrival, riceBoard, riceWeir, riceFork, riceHall, riceRegion, inRiceRegion, outlandRegion, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
+    chapterGuardsCleared, riceCanalPrompt, riceGateway, riceArrival, riceBoard, riceWeir, riceFork, riceHall, riceRegion, riceArt, ricePaddySurface: typeof ricePaddySurface==='function'?ricePaddySurface:null, inRiceRegion, outlandRegion, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
     collectScroll, saveAdventure, walkY, blockedAt, reachable, nearbyTownInteraction,
     stepPlayer, stepEnemies, stepEscort, earnXp, triggerDodge, triggerAttack, hurtPlayer,
     damageEnemy, triggerQiWave, resetGame, teleportToSpot, temperSteel, collectMaterial,
@@ -124,6 +124,13 @@ function walkTo(game,x,z){
 }
 prompt(g,g.riceGateway)[1]();go(g,0);
 assert.ok(g.inRiceRegion(g.player.x,g.player.z));assert.equal(g.outlandRegion(g.player.x,g.player.z),'rice');
+const cropTiles=g.riceArt.crops?.tiles||[],bedTiles=g.riceArt.fieldBeds?.tiles||[];
+const count=tiles=>tiles.reduce((total,chunk)=>total+chunk.count,0);
+assert.ok(count(cropTiles)>6200&&count(cropTiles)<18500,'need visible but bounded rice crop mesh');
+assert.ok(count(bedTiles)>650&&count(bedTiles)<2400,'need geometric shallow paddy plots');
+assert.ok(cropTiles.every(tile=>tile.min[0]>920&&tile.max[0]<979),'keep crop geometry off the main path');
+assert.equal(g.ricePaddySurface()?.mode,0,'the unsolved paddy is dry');
+
 walkTo(g,g.riceBoard.x,g.riceBoard.z);
 prompt(g,g.riceBoard)[1]();go(g,0);
 assert.equal(g.state.world.jobs.riceCanal,'learned');
@@ -133,18 +140,22 @@ moveTo(g,g.riceBoard);
 walkTo(g,g.riceWeir.x,g.riceWeir.z);
 prompt(g,g.riceWeir)[1]();
 assert.equal(g.state.world.jobs.riceCanal,'east');
+assert.equal(g.ricePaddySurface()?.mode,0,'one valve cannot flood the plots');
 assert.equal(g.visibleRouteObjective().name,g.riceFork.name);
 walkTo(g,g.riceFork.x,g.riceFork.z);
 prompt(g,g.riceFork)[1]();
 assert.equal(g.state.world.jobs.riceCanal,'flow');
+assert.equal(g.ricePaddySurface()?.mode,21,'both valves flood the same plots');
 const snapshot=g.snapshot();
 assert.ok(snapshot.position[0]<780);
 assert.ok(g.inRiceRegion(snapshot.ricePosition[0],snapshot.ricePosition[1]));
 const reload=boot(store,true);assert.ok(reload.inRiceRegion(reload.player.x,reload.player.z));assert.equal(reload.state.world.jobs.riceCanal,'flow');
+assert.equal(reload.ricePaddySurface()?.mode,21,'saved water stays visible');
 walkTo(reload,reload.riceHall.x,reload.riceHall.z);
 const silver=reload.townState.silver;
 prompt(reload,reload.riceHall)[1]();go(reload,0);
 assert.equal(reload.state.world.jobs.riceCanal,'done');assert.equal(reload.townState.silver,silver+36);
 assert.equal(reload.riceCanalPrompt(),null);
+assert.equal(reload.ricePaddySurface()?.mode,21,'finishing the quest does not drain the fields');
 prompt(reload,reload.riceArrival)[1]();assert.ok(reload.player.x<780);
 console.log('PASS terrace entry/return, physical ramps, two-valve order/timing, crop water state, saved region bookmark and reward once');
