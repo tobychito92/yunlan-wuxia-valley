@@ -576,6 +576,20 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 @media(max-width:385px){.outland-card{grid-template-columns:39px minmax(0,1fr);gap:3px 8px;padding:8px}.outland-seal{width:38px;height:47px}.outland-seal svg{width:30px;height:30px}}
 #skiffHud{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(284px,82vw);padding:9px 12px;border:1px solid #c49b65;background:#182e28ed;color:#ffebc4;pointer-events:auto;box-shadow:inset 0 0 0 2px #52452f;z-index:10}
 #skiffHud[hidden]{display:none}
+#shoreFishingHud{position:absolute;z-index:4;top:29%;left:50%;transform:translateX(-50%);
+  width:min(258px,85vw);padding:8px 12px;background:linear-gradient(105deg,#213a32ed,#322e22ec);
+  color:#fbebc5;border:1px solid #cfad75;box-shadow:inset 0 0 0 2px #182726,0 4px 18px #12282775;
+  pointer-events:none;text-align:left}
+#shoreFishingHud[hidden]{display:none}
+#shoreFishingHud strong{font:700 15px/1.3 "PMingLiU",serif;letter-spacing:.13em}
+#shoreFishingCount{float:right;color:#e8be7d;font-size:13px}
+#shoreFishingNote{margin:4px 0 0;color:#f1e1bb;font-size:13px;line-height:1.35}
+#shoreFishingHud[data-phase="bite"]{border-color:#ffe5a1;background:linear-gradient(100deg,#745526f5,#3b382cf0)}
+#shoreFishingHud[data-phase="bite"] #shoreFishingNote{color:#fff8da;font-weight:800}
+#hud.shore-fishing #journeyCue,#hud.shore-fishing #introLesson,#hud.shore-fishing #playHint{visibility:hidden}
+@media(max-width:700px) and (orientation:portrait){#shoreFishingHud{top:max(26%,185px);width:min(242px,81vw)}}
+@media(max-height:420px) and (orientation:landscape){#shoreFishingHud{left:46%;top:33%;width:min(240px,43vw)}}
+
 .skiff-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font:700 16px/1.35 "PMingLiU",serif}
 #skiffCue{font-size:13px;line-height:1.4;margin:5px 0 7px}
 #skiffLeave{min-height:38px;padding:5px 10px;font-size:13px}
@@ -748,6 +762,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     </div>
   </header>
 
+  <aside id="shoreFishingHud" hidden aria-label="望川渡釣魚">
+    <strong>望川垂釣</strong><span id="shoreFishingCount" aria-label="釣獲數"></span>
+    <p id="shoreFishingNote" role="status"></p>
+  </aside>
   <aside id="skiffHud" hidden aria-label="滄瀾試舟">
     <div class="skiff-top"><strong>滄瀾試舟</strong><output id="skiffBuoys" aria-label="已過浮標"></output></div>
     <p id="skiffCue" role="status"></p><button id="skiffLeave" type="button">返回渡頭</button>
@@ -9193,6 +9211,7 @@ function start(gl) {
   }
 
   function resetGame(respawn = false) {
+    if(shoreFishing)stopShoreFishing();
     practiceUntil=0;practiceRun=null;teaSprint=null;
     if (!respawn && !canTravel()) { toast('完成正在進行嘅護送、搭船或對決先可以離開'); return; }
     canalFerry.trip=null;canalFerry.bank=0;skiffDrill=null;skiffDockedX=skiffDrillEntryX;skiffDrillHud();heroReaction=null;
@@ -11580,6 +11599,7 @@ function start(gl) {
   const introTargetPlinth=introPostFoot.upload(),introTargetPost=introPostBody.upload();
   const trainingTargets = [placeAt('近木靶',126,18.4),placeAt('遠木靶',126,16.3)];
   const worldJobs = {
+    shoreFishing:{title:'望川渡 · 三尾試釣',stages:['open','done']},
     missing: { title: '渡口未歸', stages: ['open','search','return','done'] },
     freight: { title: '渡口護運', stages: ['open','road','bank','return','done'] },
     proof: { title: '兩張貨帖', stages: ['open','inspect','return','done'] },
@@ -11610,6 +11630,103 @@ function start(gl) {
   ];
   const worldNpc = name => cityNpcs.find(npc => npc.name === name);
   const dockKeeper = worldNpc('渡頭 · 何伯');
+  const shoreFishSpot=(()=>{
+    const x=14.3,r=river(x),w=channelWidth(x);
+    let z=r+w+3.45;
+    for(let h=1.95;h<5.8;h+=.20){
+      const q=r+w+h,y=height(x,q);
+      if(y>waterLevel+.75&&roadAmount(x,q)<.14&&!blockedAt(x,y,q,playerBody)){z=q;break;}
+    }
+    return {...placeAt('望川渡 · 淺灣釣座',x,z),bobX:x+.29,bobZ:r+w-1.5};
+  })();
+  let shoreFishing=null;
+  const shoreFishDelay=[2.15,2.78,2.37,2.62,2.05];
+  const shoreFishWindow=.85;
+  const shoreFishPhase=q=>q.time>=q.delay+shoreFishWindow?'late':q.time>=q.delay?'bite':q.time>=q.delay-.61?'nibble':'waiting';
+  function shoreFishAllowed(range=3.35){
+    return started&&!gameOver&&near(shoreFishSpot,range)&&player.grounded&&!trial&&!adventure.vault.inside&&!isEscorting()&&!inBattle()
+      &&reachable(shoreFishSpot,range);
+  }
+  function updateShoreFishingHud(){
+    const panel=byId('shoreFishingHud'),q=shoreFishing;
+    if(panel.hidden===Boolean(q))panel.hidden=!q;
+    byId('hud').classList.toggle('shore-fishing',Boolean(q));
+    if(!q)return;
+    const phase=shoreFishPhase(q),count=q.caught+'／3';
+    const guide=phase==='bite'?'浮標沉咗 · 而家收線！'
+      :phase==='nibble'?'浮標輕點 · 等佢沉落去。'
+      :q.notice||'等浮標沉，唔好急住收線。';
+    if(panel.getAttribute?.('data-phase')!==phase)panel.setAttribute('data-phase',phase);
+    if(byId('shoreFishingCount').textContent!==count)byId('shoreFishingCount').textContent=count;
+    if(byId('shoreFishingNote').textContent!==guide)byId('shoreFishingNote').textContent=guide;
+  }
+  function castShoreLine(caught,attempt,notice=''){
+    shoreFishing={caught,attempt,delay:shoreFishDelay[attempt%shoreFishDelay.length],time:0,notice,last:'waiting'};
+    activePromptAction=checkShoreLine;
+    const prompt=byId('interactPrompt');prompt.textContent=(touchMode?'':'[F] ')+'收線 · 等浮標沉';prompt.classList.add('show');
+    updateShoreFishingHud();
+  }
+  function stopShoreFishing(){
+    shoreFishing=null;
+    if(activePromptAction===checkShoreLine){activePromptAction=null;byId('interactPrompt').classList.remove('show');}
+    updateShoreFishingHud();
+  }
+  function checkShoreLine(){
+    const q=shoreFishing;
+    if(!q||!shoreFishAllowed(4.05)){if(q)stopShoreFishing();return 'none';}
+    if(shoreFishPhase(q)!=='bite'){
+      castShoreLine(q.caught,q.attempt+1,'太早收線 · 已重新下竿。');
+      return 'early';
+    }
+    sfx.scroll();
+    if(q.caught<2){
+      castShoreLine(q.caught+1,q.attempt+1,'魚已入簍 · 再等下一口。');
+    }else{
+      stopShoreFishing();
+      if(!rewardJob('shoreFishing',18))announce('三尾試釣完成 · 練習唔重派銀兩');
+    }
+    return 'caught';
+  }
+  function stepShoreFishing(dt){
+    const q=shoreFishing;if(!q)return;
+    if(!shoreFishAllowed(4.05)){stopShoreFishing();return;}
+    if(jobDialog.open||atlas.open||guideDialog.open||townDialog.open||tpDialog.open)return;
+    q.time+=Math.max(0,dt);
+    const p=shoreFishPhase(q);
+    if(p==='late'){castShoreLine(q.caught,q.attempt+1,'魚游走咗 · 可以再試。');return;}
+    if(q.last!==p){
+      if(p==='bite'||p==='nibble')spawnRing(shoreFishSpot.bobX,waterLevel+.035,shoreFishSpot.bobZ,.13,p==='bite'?1.05:.56,rgb('afcbb6'),.4,.61,true);
+      q.last=p;updateShoreFishingHud();
+    }
+  }
+  function shoreFishingPrompt(){
+    if(shoreFishing&&shoreFishAllowed(4.05))
+      return [shoreFishPhase(shoreFishing)==='bite'?'浮標已沉 · 收線':'收線 · 等浮標沉',checkShoreLine];
+    if(!shoreFishAllowed(2.7))return null;
+    return ['淺灣釣座 · 借竿試釣',()=>openJob('望川渡 · 三尾試釣',
+      '望住浮標。輕點唔使急，浮標真係沉落水嗰刻先收線。三尾入簍就算完成；失手唔扣錢，行開就收竿。',[
+        ['拋下釣線',()=>{if(shoreFishAllowed(2.8))castShoreLine(0,0);},false,
+          jobStage('shoreFishing')==='done'?'自由練習 · 唔重派腳錢。':'第一次釣滿三尾，何伯會畀謝銀。']
+      ],'渡頭 · 何伯')];
+  }
+  function drawShoreFishing(){
+    if(!near(shoreFishSpot,42))return;
+    const a=shoreFishSpot;
+    draw(shoreFishingMesh,0,model(a.x,a.y,a.z));
+    const q=shoreFishing;
+    if(!q)return;
+    const phase=shoreFishPhase(q),bob=waterLevel+.011+.022*Math.sin(worldTime*6.8)
+      -(phase==='bite'?.115:phase==='nibble'?.035:0);
+    const tip=[a.x+.27,a.y+1.22,a.z-1.07],end=[a.bobX,bob+.12,a.bobZ];
+    const line=skiffOarMatrix(tip,end);
+    if(line){
+      const d=Math.hypot(end[0]-tip[0],end[1]-tip[1],end[2]-tip[2]);
+      for(let i=8;i<11;i++)line[i]*=d;
+      draw(shoreFishingThread,0,line);
+    }
+    draw(shoreFishingBobber,0,model(a.bobX,bob,a.bobZ,.18,phase==='nibble'?.13:0));
+  }
+
   const qingTeaHosts={
     shed:{actor:worldNpc('茶棚 · 謝伯'),label:'竹影茶棚 · 謝伯',clue:'多謝呢壺茶。回龍橋西有四塊踏石，橋頭木牌會指正橋同西徑。唔想同守橋人打，可以沿踏石過。'},
     dock:{actor:dockKeeper,label:'望川渡 · 何伯',clue:'茶香仲喺度。阿水條纜繩未收齊，有閒就返嚟聽下渡口嘅消息。你要過橋嘅話，可以由南岸石徑繞過正門。'}
@@ -12160,6 +12277,7 @@ function start(gl) {
     freight:'鏢旗已入手，望川渡同南邊驗票處可以通行。',
     proof:'兩張貨帖已入江湖錄，可再查滄瀾線索。',
     qingfeng:'借燈案已記低，可返江湖錄睇其他委託。',
+    shoreFishing:'何伯已收魚；釣座可再練習，首通謝銀只領一次。',
     qingTeaRun:'茶包送到，熟客嘅路況可留心；羅盤返主線。',
     teaRoad:'想再試路，可到歧路牌接北棧或南圃急腳。',
     riceCanal:'田水已接通，沿田埂嘅回谷門可以返清風。',
@@ -12242,6 +12360,8 @@ function start(gl) {
     );
     if (jobStage('missing') === 'return') options.push(['交代船伕去向', () => rewardJob('missing',22)]);
     if (district().dockPass) options.push(['持鏢旗去官道路棚', () => moveByRoute(freightRoutes.road.at(-1),'渡頭快線')]);
+    options.push(['問淺灣釣座',()=>{district().tracking='shoreFishing';saveAdventure();announce('望川渡 · 羅盤已指向淺灣釣座');},
+      false,'沿坡行到岸上竹竿同魚簍，唔使落水。']);
     openJob('望川渡 · 何伯','未歸嘅係船伕阿水。茶棚有人見過佢借麻繩，但下游乾堤有人聽過敲纜樁。交代去向後，可向旁邊方青接護運。',options,'渡頭 · 何伯');
   }
 
@@ -12846,6 +12966,7 @@ function start(gl) {
 
   function worldObjective(key) {
     if(key==='qingTeaRun')return qingTeaObjective();
+    if(key==='shoreFishing')return {...shoreFishSpot,task:'沿斜坡往淺灣釣座 · 河邊看浮標'};
     if(key==='frontierTorch'){
       if(!inFrontierRegion(player.x,player.z)){
         if(player.z>-21&&player.z<-9&&player.x>8&&player.x<24.9)
@@ -15131,6 +15252,7 @@ function start(gl) {
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [['main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
+    choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
     if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
@@ -15188,6 +15310,7 @@ function start(gl) {
       ...(records.children.length?[rpgElement('h3','踏雲個人紀錄'),records]:[]),
       ...(drills.children.length?[rpgElement('h3','紅楓試招紀錄'),drills]:[]),
       ...(courierRecords.children.length?[rpgElement('h3','茶馬急腳紀錄'),courierRecords]:[]),
+      ...(jobStage('shoreFishing')==='done'?[rpgElement('p','望川垂釣：首通三尾已收訖，可返回淺灣自由練習。')]:[]),
       ...(qingfengRecord?.children.length?[rpgElement('h3','清風借燈案 · 已知線索'),qingfengRecord]:[]),
       rpgElement('h3','見聞'),
       found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
@@ -15328,6 +15451,7 @@ function start(gl) {
   }
 
   function loadAdventure() {
+    if(shoreFishing)stopShoreFishing();
     try {
       const data = saveJournal.slots[saveJournal.active];
       if (!validSnapshot(data)) return false;
@@ -16478,6 +16602,7 @@ function start(gl) {
 
   function questPrompt() {
     if (trial) return null;
+    const fishing=shoreFishingPrompt();if(fishing)return fishing;
     const frontierPrompt=frontierTorchPrompt();
     if(frontierPrompt)return frontierPrompt;
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
@@ -16674,7 +16799,38 @@ function start(gl) {
       draw(riverReedBank.art[q.kind],28,model(q.x,q.y,q.z,q.yaw,0,0,q.size));
     }
   }
+  const [shoreFishingMesh,shoreFishingBobber,shoreFishingThread]=(()=>{
+    const m=new MeshData(),bob=new MeshData(),thread=new MeshData();
+    const wood=rgb('6b4a31'),tan=rgb('ae864b'),green=rgb('72764a'),braid=rgb('997c55');
+    bevelBox(m,.22,.13,.12,.68,.13,.36,wood,.028);
+    for(const x of [-.02,.44])tube(m,[x,-.028,.12],[x,.14,.12],.052,.055,tan,7);
+    const c=[-.48,0,.25];
+    tube(m,c,[c[0],.33,c[2]],.183,.238,rgb('806241'),15);
+    for(let i=0;i<17;i++){
+      const a=i*TAU/17,point=(r,y)=>[c[0]+Math.cos(a)*r,y,c[2]+Math.sin(a)*r];
+      tube(m,point(.182,.027),point(.236,.32),.013,.011,braid,4);
+    }
+    for(const y of [.09,.19,.31]){
+      const rad=.19+.15*y;
+      for(let i=0;i<18;i++){
+        const a=i*TAU/18,b=(i+1)*TAU/18;
+        tube(m,[c[0]+Math.cos(a)*rad,y,c[2]+Math.sin(a)*rad],
+          [c[0]+Math.cos(b)*rad,y,c[2]+Math.sin(b)*rad],.017,.016,tan,5);
+      }
+    }
+    tube(m,[.27,-.03,-.26],[.27,.63,-.26],.028,.023,wood,7);
+    for(const side of [-1,1])tube(m,[.27,.57,-.26],[.27+side*.11,.77,-.29],.022,.018,wood,6);
+    const rod=[[.27,.36,.57],[.27,.60,-.06],[.27,.94,-.60],[.27,1.22,-1.07]];
+    for(let i=1;i<rod.length;i++)tube(m,rod[i-1],rod[i],.024-(i-1)*.006,.019-(i-1)*.006,green,7);
+    tube(bob,[0,-.11,0],[0,-.02,0],.015,.031,rgb('7a4134'),8);
+    tube(bob,[0,-.02,0],[0,.065,0],.031,.023,rgb('bf5136'),9);
+    tube(bob,[0,.065,0],[0,.112,0],.024,.014,rgb('e9ddb9'),8);
+    tube(bob,[0,.112,0],[0,.164,0],.014,.008,rgb('ae513c'),6);
+    tube(thread,[0,0,0],[0,0,1],.008,.006,rgb('b0aa89'),3);
+    return [m.upload(),bob.upload(),thread.upload()];
+  })();
   function drawAdventureProps() {
+    drawShoreFishing();
     drawRiverReeds();
     if(adventure.phase==='search'||adventure.phase==='escort'){
       const n=contacts.apprentice;
@@ -20905,6 +21061,7 @@ function start(gl) {
       for (let i = 0; i < nearest.length; i++) lanternLocations.set(nearest[i].l, i * 4);
     }
     worldTime += environmentDt;
+    stepShoreFishing(environmentDt);
     stepWeather(environmentDt);
     stepMineCart(environmentDt);
     if (worldTime>=ambientAt) {
