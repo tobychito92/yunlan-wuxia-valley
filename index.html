@@ -487,6 +487,19 @@ body.compact-hud .brand .vitals{margin:0}
 body.compact-hud #journeyCue{padding:6px 9px 7px}
 body.compact-hud #journeyAction{margin-bottom:0}
 #atlas{width:min(94vw,650px)}
+.atlas-layers{display:flex;gap:7px;margin:2px 0 9px}
+.atlas-layers button{min-height:44px;padding:5px 12px;color:#eddfbb;border-color:#9e8f626e}
+.atlas-layers button[aria-pressed=true]{color:#ffe6b4;background:#493820;border-color:#d0ae69}
+.atlas-network{position:relative;isolation:isolate;overflow:hidden;padding:13px;border:1px solid #9e865a;background:#323b2b;box-shadow:inset 0 0 0 3px #1b291f}
+.atlas-network-decor{width:100%;height:100%;position:absolute;inset:0;z-index:-1;color:#b99b68;opacity:.24}
+.atlas-hub{display:table;margin:0 auto 14px;padding:5px 14px;color:#fff0c9;background:#453922;border:1px solid #c3a470;letter-spacing:.12em;font:700 16px/1.5 "PMingLiU",serif}
+.atlas-route-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.atlas-route{display:grid;gap:3px;justify-items:start;min-height:66px;padding:7px 9px;text-align:left;background:#263328f5;color:#ffe6bd;border-color:#bd9c6770}
+.atlas-route strong{font-size:15px;line-height:1.34}.atlas-route small{font-size:11px;font-weight:normal;color:#e5d1a5;line-height:1.45}
+.atlas-route[aria-pressed=true]{border-color:#ffcf83;background:#554129}.atlas-route:focus-visible,.atlas-layers button:focus-visible{outline:2px solid #ffdf94;outline-offset:2px}
+#mapOverviewHere,#mapOverviewStatus{margin:7px 0 0;color:#efdfb6;line-height:1.48;font-size:12px}
+#atlas .atlas-overview-note{margin:7px 0 0;color:#e1d7bb;font-size:12px;line-height:1.5}
+@media(max-width:380px){.atlas-network{padding:9px}.atlas-route{padding:6px}.atlas-route strong{font-size:14px}}
 .atlas-legend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0;list-style:none;margin:10px 0 3px;font-size:11px;color:#eadbbf}
 .atlas-legend b{display:inline-block;min-width:15px;margin-right:3px;color:#f0cb82}
 .atlas-legend li:nth-child(3) b{color:#a8e8c8}
@@ -767,9 +780,28 @@ body.compact-hud #journeyAction{margin-bottom:0}
 
 <dialog id="atlas" aria-labelledby="mapTitle">
   <div class="maphead"><h2 id="mapTitle">江湖地圖</h2><button id="closeMap">關閉</button></div>
+  <div class="atlas-layers" role="group" aria-label="選擇地圖圖層">
+    <button type="button" id="mapLocalTab" aria-pressed="true" aria-controls="mapLocalLayer">本地圖</button>
+    <button type="button" id="mapOverviewTab" aria-pressed="false" aria-controls="mapOverviewLayer">遠遊全圖</button>
+  </div>
+  <div id="mapLocalLayer">
   <canvas id="mapImage" width="780" height="478" aria-label="江湖路線圖" aria-describedby="mapNote"></canvas>
   <ul class="atlas-legend" aria-label="地圖圖例"><li><b aria-hidden="true">◆</b>你的位置</li><li><b aria-hidden="true">■</b>追蹤目標</li><li><b aria-hidden="true">○</b><span id="atlasLandmarkLabel">已到地標</span></li><li id="atlasEnemyLegend"><b aria-hidden="true">●</b>附近敵蹤</li></ul>
   <p id="mapNote">點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。</p>
+  </div>
+  <section id="mapOverviewLayer" aria-label="遠遊路網" hidden>
+    <div class="atlas-network">
+      <svg class="atlas-network-decor" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="1.4" d="M0 56l36-16 22 12 37-31 29 25 23-13 34 24m41-8 34-24 25 16 19-13 28 21 24-7 28 12"/>
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" d="M200 30v25m0 0L93 68m107-13 107 13m-107-13v57m0 0-107 25m107-25 107 25"/>
+      </svg>
+      <strong class="atlas-hub">雲嵐舊谷</strong>
+      <div id="mapOverviewRoutes" class="atlas-route-grid"></div>
+    </div>
+    <p id="mapOverviewHere"></p>
+    <p id="mapOverviewStatus" role="status"></p>
+    <p class="atlas-overview-note">此圖只顯示已開放路線，並非按比例。撳地名只設定羅盤，唔會傳送。</p>
+  </section>
 </dialog>
 
 <div id="failure" role="alert" hidden></div>
@@ -859,7 +891,7 @@ const optionRanges = { masterGain:[0,1,.8], musicGain:[0,1,.45], effectsGain:[0,
 const sfx = (() => {
   let ctx = null;
   let enabled = true;
-  let master, effects, melody, percussion;
+  let master, effects, melody, percussion, forestVoices=null;
   let nextBeat=0, beat=0;
   const scaleNotes=[146.83,164.81,196,220,246.94,293.66,329.63,392,440,493.88];
   const theme=[2,4,5,4,1,2,4,0,1,4,6,5,4,2,1,0];
@@ -916,7 +948,41 @@ const sfx = (() => {
     src.connect(filt); filt.connect(g); g.connect(effects);
     src.start();
   }
+  function mixForest(rain,brook){
+    if(!ctx)return;
+    if(!enabled)rain=brook=0;
+    if(!forestVoices&&(rain>.002||brook>.002)){
+      const n=Math.floor(ctx.sampleRate*3.8),loop=ctx.createBuffer(1,n,ctx.sampleRate),data=loop.getChannelData(0);
+      let state=0x67ca8dd3,smooth=0;
+      for(let i=0;i<n;i++){
+        state=(Math.imul(state,1664525)+1013904223)>>>0;
+        const white=state/2147483648-1;
+        smooth=.91*smooth+.09*white;
+        data[i]=(.54*white+.50*smooth)*(.82+.105*Math.sin(i*28.27433388/n)+.064*Math.sin(i*53.40707511/n));
+      }
+      // Bring the two loop edges together with a short symmetric blend.
+      const seam=Math.min(640,Math.floor(n/10));
+      for(let i=0;i<seam;i++){
+        const blend=(1-i/seam)*.50,last=n-1-i,v=data[i],w=data[last];
+        data[i]=v+(w-v)*blend;data[last]=w+(v-w)*blend;
+      }
+      forestVoices=[['lowpass',1590,.96,.54],['bandpass',420,.71,.61]].map(([kind,hz,rate,q])=>{
+        const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain();
+        source.buffer=loop;source.loop=true;source.playbackRate.value=rate;
+        filter.type=kind;filter.frequency.value=hz;filter.Q.value=q;
+        amp.gain.value=0;
+        source.connect(filter);filter.connect(amp);amp.connect(effects);source.start();
+        return amp.gain;
+      });
+    }
+    if(forestVoices){
+      const now=ctx.currentTime;
+      forestVoices[0].setTargetAtTime(.082*rain,now,.20);
+      forestVoices[1].setTargetAtTime(.104*brook,now,.24);
+    }
+  }
   return {
+    forest:mixForest,
     get enabled() { return enabled; },
     configure(options) {
       levels = [options.masterGain, options.musicGain, options.effectsGain];
@@ -926,6 +992,7 @@ const sfx = (() => {
     toggle() {
       enabled = !enabled;
       if (enabled) ensure();
+      else mixForest(0,0);
       if (master) master.gain.value = enabled ? levels[0] : 0;
       return enabled;
     },
@@ -1577,6 +1644,12 @@ function start(gl) {
     if (kind!==weatherKind) { oldWeatherKind=weatherKind; weatherKind=kind; weatherMix=0; }
     weatherMix=Math.min(1,weatherMix+dt*.7);
     rainAmount=mix(rainAmount,Number(kind===1),1-Math.exp(-dt*1.1));
+  }
+
+  function updateForestAudio(active){
+    const forest=active&&inRainRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
+    const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
+    sfx.forest(forest?rainAmount:0,brook);
   }
 
   function drawWeather(matrix,right,up) {
@@ -12205,9 +12278,41 @@ function start(gl) {
     if (tpDialog.open) tpDialog.close();
     else { clearControls(); renderTpList(); tpDialog.showModal(); }
   }
+  function setAtlasLayer(overview){
+    byId('mapLocalLayer').hidden=overview;
+    byId('mapOverviewLayer').hidden=!overview;
+    byId('mapLocalTab').setAttribute('aria-pressed',String(!overview));
+    byId('mapOverviewTab').setAttribute('aria-pressed',String(overview));
+    if(!overview){drawAtlas();return;}
+    const current=outlandRegion(player.x,player.z);
+    byId('mapOverviewHere').textContent='你在：'+(excursionsByRegion[current]?.name??'雲嵐舊谷');
+    const list=byId('mapOverviewRoutes'),buttons=[];
+    function setActiveRoute(){
+      for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(district().tracking===key));
+      const route=excursionByJob[district().tracking];
+      const delaying=teaSprint||cloudRun||trial||adventure.vault.inside;
+      const next=route&&!delaying?visibleRouteObjective():null;
+      byId('mapOverviewStatus').textContent=route
+        ? '追蹤：'+route.name+' · '+(next?.task??'完成當前挑戰後開始指路')
+        : '揀一個地區，睇下一段路點。';
+    }
+    for(const {key,name,entry} of excursionRoutes){
+      const button=makeChoice('',()=>{
+        district().tracking=key;saveAdventure();setActiveRoute();
+      });
+      button.className='atlas-route';
+      button.setAttribute('aria-label','追蹤'+name+'，入口 '+entry);
+      button.appendChild(rpgElement('strong',name));
+      button.appendChild(rpgElement('small','入口 · '+entry));
+      buttons.push([key,button]);
+    }
+    list.replaceChildren(...buttons.map(([,button])=>button));
+    setActiveRoute();
+  }
+
   function toggleMap() {
     if (atlas.open) atlas.close();
-    else { clearControls(); drawAtlas(); atlas.showModal(); }
+    else { clearControls(); setAtlasLayer(false); atlas.showModal(); }
   }
 
   // Title, HUD, keyboard and independent pointer controls.
@@ -12261,7 +12366,10 @@ function start(gl) {
   byId('interactPrompt').addEventListener('keydown',event=>{if(event.code==='Enter'||event.code==='Space'){event.preventDefault();activePromptAction?.();}});
   byId('interactPrompt').addEventListener('click', () => { if (activePromptAction) activePromptAction(); });
   byId('mapBtn').addEventListener('click', toggleMap);
+  byId('mapLocalTab').addEventListener('click',()=>setAtlasLayer(false));
+  byId('mapOverviewTab').addEventListener('click',()=>setAtlasLayer(true));
   byId('mapImage').addEventListener('click', event => {
+    if(byId('mapLocalLayer').hidden)return;
     if(outlandRegion(player.x,player.z)){toast('當地圖只作指引 · 請從回谷門返舊谷。');return;}
     const map = byId('mapImage'), rect = map.getBoundingClientRect();
     const cx = (event.clientX - rect.left) * (map.width / rect.width);
@@ -15453,7 +15561,7 @@ function start(gl) {
     if (!started) return;
     const frameSeconds = (now - last) * .001;
     let dt = clamp(frameSeconds, 0, .043); last = now;
-    if (document.hidden) { sfx.ambient(false,false,targetNight); requestAnimationFrame(frame); return; }
+    if (document.hidden) { sfx.ambient(false,false,targetNight); updateForestAudio(false); requestAnimationFrame(frame); return; }
     const environmentDt=dt;
     if (hitPause > 0) { hitPause = Math.max(0, hitPause - dt); dt *= .25; }
     renderHint();
@@ -15490,7 +15598,9 @@ function start(gl) {
     stepWeather(environmentDt);
     if (worldTime>=ambientAt) {
       ambientAt=worldTime+.075;
-      sfx.ambient(!gameOver&&!guideDialog.open&&!atlas.open&&landing.hidden,inBattle(),targetNight);
+      const ambientActive=!gameOver&&!guideDialog.open&&!atlas.open&&landing.hidden;
+      sfx.ambient(ambientActive,inBattle(),targetNight);
+      updateForestAudio(ambientActive);
     }
     byId('stampNotice').hidden = worldTime >= stampUntil;
     if (worldTime >= autosaveDue && safeToSave() && !guideDialog.open && !jobDialog.open && !townDialog.open
