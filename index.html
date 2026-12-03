@@ -4406,6 +4406,54 @@ function start(gl) {
   addTownNpc(132,-97,-.28,'monk','雲隱禪寺 · 無相');
   addTownNpc(0,477,.05,'guard','城主府 · 路正');
   addTownNpc(-41,441,1.2,'merchant','黑市 · 邢三');
+  function crowdAccessories(costume,role,cloth,lining,build){
+    const copper=rgb('9e7951'), dark=rgb('40362d');
+    if(['merchant','banker','courier','grain'].includes(role)){
+      const x=.170*build;
+      oval(costume,[x,1.239,-.141],[.071,.085,.046],scale(cloth,.64),8,12);
+      cord(costume,[[x-.035,1.283,-.169],[x,1.319,-.176],[x+.039,1.292,-.167]],[.012,.013,.011],lining,6);
+      for(const offset of [-.021,.025])tube(costume,[x+offset,1.280,-.181],[x+offset*.78,1.193,-.187],.009,.006,copper,5);
+    }else if(['scholar','official','minister'].includes(role)){
+      const x=-.159*build;
+      bevelBox(costume,x,1.18,-.141,.121,.225,.096,scale(cloth,.67),-.06);
+      bevelBox(costume,x,1.404,-.146,.132,.046,.106,copper);
+      for(const z of [-.185,-.121])tube(costume,[x-.05,1.416,z],[x+.054,1.437,z],.008,.008,lining,5);
+    }else if(role==='doctor'){
+      const x=.158*build;
+      bevelBox(costume,x,1.188,-.143,.123,.161,.101,dark);
+      bevelBox(costume,x,1.337,-.147,.127,.033,.096,lining);
+      bevelBox(costume,x,1.234,-.196,.066,.069,.006,rgb('c3a879'));
+    }else if(role==='monk'){
+      for(let i=0;i<9;i++){
+        const t=(i-4)/4;
+        oval(costume,[.142*t,1.613+.132*t*t,-.151+.043*t*t],[.017,.017,.013],scale(copper,.78+.14*(i%2)),7,8);
+      }
+    }else if(['guard','imperial'].includes(role)){
+      for(const sign of [-1,1]){
+        const x=sign*.191*build;
+        bevelBox(costume,x,1.574,-.107,.113,.095,.082,scale(cloth,.74),sign*.13);
+        bevelBox(costume,x,1.640,-.114,.124,.046,.087,lining,sign*.13);
+      }
+    }
+  }
+  function crowdMotion(actor,time,dt,observer){
+    const speed=Math.hypot(actor.vx||0,actor.vz||0);
+    const deltaX=actor.x-observer.x,deltaZ=actor.z-observer.z;
+    const quietLook=speed<.17&&deltaX*deltaX+deltaZ*deltaZ<22;
+    const want=speed>.12?Math.atan2(-actor.vx,-actor.vz):actor.facing;
+    const start=actor.visualFacing??actor.facing;
+    const step=Math.min(.09,Math.max(0,dt));
+    const wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
+    const facing=start+wrap(want-start)*(1-Math.exp(-7.3*step));
+    const pace=mix(actor.visualPace??0,clamp(speed/2.3,0,1),1-Math.exp(-10*step));
+    const breath=Math.sin(time*2.05+actor.phase);
+    const beat=actor.stride||0;
+    const glance=(actor.visualGlance??0)+( (quietLook?clamp(wrap(Math.atan2(deltaX,deltaZ)-facing),-.49,.49):0)
+      -(actor.visualGlance??0))*(1-Math.exp(-5.5*step));
+    actor.visualFacing=facing;actor.visualPace=pace;actor.visualGlance=glance;
+    const stride=Math.sin(beat)*pace;
+    return {facing,pace,glance,stride,breath,bob:.024*Math.abs(stride)+.008*(1-pace)*breath};
+  }
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -4433,6 +4481,7 @@ function start(gl) {
     }else if(['banker','courier','tailor','doctor'].includes(person.role)){
       oval(costume,[.157,1.151,.037],[.048,.075,.041],lining,8,12);
     }
+    crowdAccessories(costume,person.role,fabric,lining,build);
     tailored(arm,[[-.548,.061,.049],[-.43,.075,.060],[-.26,.086,.066],[.027,.098,.080]],fabric,.008,14,16);
     tailored(arm,[[-.562,.063,.052],[-.527,.064,.052]],lining,0,4,18);
     oval(arm,[0,-.586,-.005],[.046,.067,.029],baseSkin,8,12);
@@ -14027,18 +14076,17 @@ function start(gl) {
       if (n === contacts.dojo && adventure.duel === 'active' || n === porter && !adventure.medicine.accepted) continue;
       if (Math.hypot(n.x - player.x, n.z - player.z) > 86 || !actorInView(n)) continue;
       const look=townAppearances[i];
-      const speed = Math.hypot(n.vx, n.vz);
-      const stride = Math.sin(n.stride) * clamp(speed / 1.9, 0, 1);
-      const facing = speed > .08 ? Math.atan2(-n.vx, -n.vz) : n.facing;
-      const bodyM = model(n.x, n.y + Math.abs(stride) * .025, n.z, facing, 0, 0, look.heightScale * (n === contacts.apprentice ? .82 : 1));
+      const pose=crowdMotion(n,worldTime,dt,player);
+      const bodyM=model(n.x,n.y+pose.bob,n.z,pose.facing,-.056*pose.pace,-.027*pose.stride,
+        look.heightScale*(n===contacts.apprentice?.82:1));
       drawCharacterPart(look.costume,10,bodyM);
-      const speaking=n.name==='船行 · 沈蘆'&&near(n,6);
-      const faceTurn=speaking?clamp(Math.atan2(Math.sin(Math.atan2(n.x-player.x,n.z-player.z)-facing),
-        Math.cos(Math.atan2(n.x-player.x,n.z-player.z)-facing)),-.43,.43):0;
-      drawCharacterPart(look.head,13,faceTurn?multiply(bodyM,model(0,0,0,faceTurn,.035*Math.sin(worldTime*3))):bodyM);
-      for (const a of [-1, 1]) {
-        drawCharacterPart(buffers.leg, 10, multiply(bodyM, model(a * .11, .75, 0, 0, stride * 0.35 * a, -a * .05)));
-        drawCharacterPart(look.arm, 10, multiply(bodyM, model(a * .22 * look.build, 1.60, .01, 0, -stride * 0.3 * a, -a * .14)));
+      const neck=multiply(model(0,1.74,0,pose.glance,.012*pose.breath),model(0,-1.74,0));
+      drawCharacterPart(look.head,13,multiply(bodyM,neck));
+      for(const side of [-1,1]){
+        const lift=Math.max(0,pose.stride*side)*.043;
+        drawCharacterPart(buffers.leg,10,multiply(bodyM,model(side*.106,.75+lift,0,0,.40*pose.stride*side,-side*.024)));
+        drawCharacterPart(look.arm,10,multiply(bodyM,model(side*.22*look.build,1.60,.01,0,
+          -.29*pose.stride*side+.019*pose.breath,-side*(.125+.019*pose.pace))));
       }
     }
     endCharacterPass();
