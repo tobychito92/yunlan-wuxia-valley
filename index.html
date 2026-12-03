@@ -467,7 +467,7 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 @media(max-width:390px){#worldJournal .adventure-paths{grid-template-columns:1fr}}
 #worldJournal .outland-ledger{display:grid;gap:8px;margin:7px 0 16px}
 .outland-card{--seal:#d5ad70;display:grid;grid-template-columns:48px minmax(0,1fr);gap:3px 12px;position:relative;border:1px solid #a587536e;padding:9px 12px;background:linear-gradient(113deg,#292e25,#242a23 60%,#342d22);box-shadow:inset 0 0 0 2px #141d16}
-.outland-card.rice{--seal:#a8c47f}.outland-card.stone{--seal:#a7c5b9}
+.outland-card.rice{--seal:#a8c47f}.outland-card.stone{--seal:#a7c5b9}.outland-card.rain{--seal:#aac797}
 .outland-seal{grid-row:1/4;display:grid;place-items:center;width:47px;height:54px;margin:3px 0;color:var(--seal);border:1px solid currentColor;outline:1px solid #171b14;outline-offset:-4px;background:#191f18}
 .outland-seal svg{width:37px;height:37px}
 .outland-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
@@ -789,14 +789,24 @@ const stoneRegion=Object.freeze({minX:866,maxX:994,minZ:-286,maxZ:-158});
 function inStoneRegion(x,z){
   return x>=stoneRegion.minX&&x<=stoneRegion.maxX&&z>=stoneRegion.minZ&&z<=stoneRegion.maxZ;
 }
-function outlandRegion(x,z){return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':'';}
+const rainRegion=Object.freeze({minX:866,maxX:994,minZ:390,maxZ:518});
+function inRainRegion(x,z){return x>=rainRegion.minX&&x<=rainRegion.maxX&&z>=rainRegion.minZ&&z<=rainRegion.maxZ;}
+function outlandRegion(x,z){return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':inRainRegion(x,z)?'rain':'';}
+const rainBrook=x=>438+15*Math.sin((x-881)*.017);
+function rainLandHeight(x,z){
+  const v=z-rainBrook(x);
+  return 7.8+.029*(x-866)+.51*Math.cos((x-900)*.072)*Math.sin((z-412)*.052)
+    +1.64*Math.exp(-((x-950)**2+(z-422)**2)/688)-.61*Math.exp(-v*v/54);
+}
 // RGB shift and additional distance density. The original valley keeps its existing art direction.
 const outlandAir={
   '':[0,0,0,0],
   tea:[.083,.034,-.022,.0005],
   rice:[.014,.076,.044,.0022],
-  stone:[-.044,.001,.081,.00125]
+  stone:[-.044,.001,.081,.00125],
+  rain:[-.044,.063,.046,.00245]
 };
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路'};
 function stoneLandHeight(x,z){
   return 10.2+.65*Math.sin((x-867)*.072)*Math.cos((z+249)*.071)
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
@@ -1553,7 +1563,7 @@ function start(gl) {
     const inSnow=Math.hypot(player.x+18,player.z+153)<62;
     const inMaple=Math.hypot(player.x-115,player.z-38)<59;
     const quayStorm=targetNight&&player.x<-82&&player.x>-174&&player.z>426&&player.z<519;
-    const rain=(quayStorm||Math.sin(worldTime*.014+1.7)>.43) && player.z>75 && !trial && !adventure.vault.inside;
+    const rain=(inRainRegion(player.x,player.z)||quayStorm||Math.sin(worldTime*.014+1.7)>.43) && player.z>75 && !trial && !adventure.vault.inside;
     const kind=inSnow?2:inMaple?3:rain?1:0;
     if (kind!==weatherKind) { oldWeatherKind=weatherKind; weatherKind=kind; weatherMix=0; }
     weatherMix=Math.min(1,weatherMix+dt*.7);
@@ -1883,6 +1893,7 @@ function start(gl) {
     if(inTeaRegion(x,z))return teaLandHeight(x,z);
     if(inRiceRegion(x,z))return riceLandHeight(x,z);
     if(inStoneRegion(x,z))return stoneLandHeight(x,z);
+    if(inRainRegion(x,z))return rainLandHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -1978,6 +1989,7 @@ function start(gl) {
     if(inTeaRegion(x,z))return teaLandHeight(x,z);
     if(inRiceRegion(x,z))return riceLandHeight(x,z);
     if(inStoneRegion(x,z))return stoneLandHeight(x,z);
+    if(inRainRegion(x,z))return rainLandHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -4571,11 +4583,143 @@ function start(gl) {
     return {ground:mesh.uploadTiles(32),leaf:stoneLeaf.upload(),gateX,gateY,gateZ};
   }
 
+  function buildRainHollow(){
+    const memorySeed=seed,land=new MeshData(),trees=new MeshData(),plants=new MeshData(),water=new MeshData(),falls=new MeshData();
+    const moss=rgb('526c47'),soil=rgb('8f805a'),mulch=rgb('374e39'),banks=rgb('67776a'),bark=rgb('594b35');
+    const ribbons=[[[880,450],[895.8,451.8],[917.8,428.7]],[[895.8,451.8],[948.2,465.4]]];
+    function distFromTrack(x,z){
+      let d=100;
+      for(const line of ribbons)for(let n=1;n<line.length;n++){
+        const [a,b]=line[n-1],[c,e]=line[n],dx=c-a,dz=e-b;
+        const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
+        d=Math.min(d,Math.hypot(x-a-t*dx,z-b-t*dz));
+      }
+      return d;
+    }
+    const point=(i,j)=>{
+      const x=rainRegion.minX+i*4,z=rainRegion.minZ+j*4,y=rainLandHeight(x,z);
+      const n=norm([rainLandHeight(x-.5,z)-rainLandHeight(x+.5,z),1,rainLandHeight(x,z-.5)-rainLandHeight(x,z+.5)]);
+      const base=colorMix(moss,mulch,.27+.24*Math.sin(x*.16+z*.08));
+      const c=colorMix(base,soil,1-smooth(2.1,5.1,distFromTrack(x,z)));
+      return [[x,y,z],n,colorMix(c,banks,Math.max(0,1-Math.abs(z-rainBrook(x))/4.7)*.48)];
+    };
+    for(let j=0;j<32;j++)for(let i=0;i<32;i++){
+      const q=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)];
+      for(const k of [0,3,1,1,3,2])land.vertex(...q[k]);
+    }
+    for(let i=0;i<32;i++){
+      const x=rainRegion.minX+i*4,n=x+4;
+      const a=rainBrook(x),b=rainBrook(n);
+      const p=(x,z)=>[x,rainLandHeight(x,z)+.075,z];
+      water.quad(p(x,a-1.36),p(x,a+1.36),p(n,b+1.36),p(n,b-1.36),rgb('478777'),[0,1,0]);
+    }
+
+    function banyan(x,z,h,r,i){
+      const y=rainLandHeight(x,z),bend=Math.sin(i*2.36)*1.15;
+      const shade=rgb('3f674a'),mid=rgb('5f8455'),tip=rgb('7b955b');
+      const trunkBase=[[x,y-.24,z],[x-.10,y+h*.29,z+.11],[x+bend*.43,y+h*.58,z-.37],[x+bend,y+h*.82,z+.18]];
+      for(let k=1;k<trunkBase.length;k++)
+        tube(trees,trunkBase[k-1],trunkBase[k],r*(1.1-k*.27),r*(.86-k*.20),scale(bark,.81+k*.078),9);
+      colliderBox(x,y-.27,z,r*1.32,h*.83,r*1.32);
+      for(let k=0;k<7;k++){
+        const a=k*TAU/7+i*.28,dx=Math.sin(a),dz=Math.cos(a);
+        const from=[x+dx*.12,y+1.29,z+dz*.11];
+        const mid=[x+dx*(r+.73),y+.27,z+dz*(r+.73)];
+        const fx=x+dx*(r+1.87),fz=z+dz*(r+1.87),end=[fx,rainLandHeight(fx,fz)+.044,fz];
+        tube(trees,from,mid,r*.42,.32,bark,7);
+        tube(trees,mid,end,.31,.034,scale(bark,.86),7);
+      }
+      for(let k=0;k<7;k++){
+        const a=k*TAU/7+i*.55,dx=Math.sin(a),dz=Math.cos(a),reach=h*(.30+.049*Math.sin(k*.93));
+        const from=[x+bend*.45,y+h*.56,z-.21],to=[x+dx*reach+bend,y+h*(.73+.045*(k%3)),z+dz*reach];
+        tube(trees,from,to,.23,.046,scale(bark,1.13),7);
+        const c=colorMix(shade,mid,.13+.52*Math.sin(k*.59+i)**2);
+        ovoid(trees,to[0],to[1]+h*.065,to[2],h*.43,h*.20,h*.33,c,10,6,.24);
+        if(k%2===0)ovoid(trees,to[0]+dx*.58,to[1]+h*.15,to[2]+dz*.30,h*.30,h*.15,h*.27,
+          scale(tip,.88+.11*(k%3)),9,5,.26);
+        if(k%3===0){
+          const x2=to[0]+.23,z2=to[2]-.15;
+          tube(trees,[x2,to[1],z2],[x2-.14,y+2.34,z2+.35],.033,.017,scale(bark,1.15),5);
+        }
+      }
+    }
+    [[893,480,13.0,.74],[908,456,13.4,.76],[905,420,14.1,.82],[927,416,12.2,.69],
+     [937,478,14.1,.81],[954,471,13.7,.80],[954,417,13.0,.76],[972,469,12.2,.71],
+     [974,409,15.1,.80],[984,487,13.8,.81],[912,500,13.7,.80],[881,410,12.2,.66],
+     [967,501,13.6,.80],[880,483,10.9,.60],[982,437,11.7,.63]]
+      .forEach(([x,z,h,r],i)=>banyan(x,z,h,r,i));
+
+    function fern(x,z,size,accent){
+      const h=rainLandHeight(x,z),c=accent||rgb('668b4c');
+      for(let n=0;n<5;n++){
+        const a=n*TAU/5+x*.091+z*.073,dx=Math.sin(a),dz=Math.cos(a);
+        const root=[x,h+.015,z],m=[x+dx*size*.38,h+size*.70,z+dz*size*.38];
+        const tip=[x+dx*size,h+size*.46,z+dz*size];
+        plants.tri(root,[m[0]-dz*size*.15,m[1],m[2]+dx*size*.15],[m[0]+dz*size*.15,m[1],m[2]-dx*size*.15],scale(c,.83));
+        plants.tri([m[0]-dz*size*.15,m[1],m[2]+dx*size*.15],tip,[m[0]+dz*size*.15,m[1],m[2]-dx*size*.15],scale(c,1.13));
+        if(n%2===0)tube(plants,root,m,.022,.014,scale(c,.76),4);
+      }
+    }
+    for(let row=0;row<17;row++)for(let k=0;k<14;k++){
+      const x=876+k*7.67+2*Math.sin(row*1.37+k*.28),z=399+row*6.7+1.7*Math.cos(k*.45+row);
+      if(Math.abs(z-rainBrook(x))<3.4||distFromTrack(x,z)<3.4)continue;
+      fern(x,z,.53+.33*Math.sin(row*1.7+k*.51)**2,scale(rgb('668b4c'),.87+.16*Math.cos(k*1.27)**2));
+    }
+    for(const [i,x,z,color] of [[0,917.8,428.7,'ac99bc'],[1,948.2,465.4,'9fb866']]){
+      const y=rainLandHeight(x,z);
+      ovoid(trees,x+.81,y+.28,z+.71,.91,.55,.65,rgb('6b7960'),9,6,.27);
+      for(let j=0;j<4;j++)fern(x-.87+j*.54,z+.75,.86-.092*j,rgb(color));
+      post(trees,[x+.94,y+.06,z+.09],[x+.94,y+1.94,z+.09],.063,.047,bark);
+      signboard(i?'雨珠蕨':'月紋葉',x+.94,y+1.76,z+.16,1.37,.34);
+    }
+
+    // Shallow rock-step waterfall separates the far side without blocking either route.
+    const fallX=975,fallZ=rainBrook(fallX),floor=rainLandHeight(fallX,fallZ);
+    for(let j=0;j<7;j++){
+      const z=fallZ-6+j*1.9,h=3.09+.66*Math.sin(j*.86);
+      ovoid(trees,fallX+.73,floor+.58,z,2.36,h,1.77,scale(banks,.84+j*.024),9,6,.21);
+    }
+    for(let j=0;j<7;j++){
+      const z=fallZ-3.57+j*1.02, b=z+1.05;
+      falls.quad([fallX-.42,floor+3.87,z],[fallX-.42,floor+3.87,b],[fallX-2.92,floor+.12,b],
+        [fallX-2.92,floor+.12,z],rgb('a7cfc0'),[-1,0,0]);
+    }
+    for(const [x,z,h,sx,d] of [[989,413,18,12,21],[1006,436,21,21,20],[1005,480,27,19,22],[985,516,24,21,19],[943,530,26,20,19]]){
+      ovoid(trees,x,4+h*.35,z,sx,h,d,scale(rgb('456a57'),.87+.14*Math.sin(x*.03)**2),11,7,.27);
+    }
+
+    const sx=895.8,sz=447.3,sy=rainLandHeight(sx,sz);
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const x=sx+a*2.03,z=sz+b*1.35,y=rainLandHeight(x,z);
+      bevelBox(trees,x,y-.08,z,.53,.28,.54,banks);
+      post(trees,[x,y+.15,z],[x,sy+2.71,z],.102,.087,bark,8);
+    }
+    for(let i=0;i<15;i++){
+      const x=sx-2.86+i*.38;
+      for(const side of [-1,1]){
+        const x2=x+.39,z=sz+side*2.18;
+        trees.quad([x,sy+3.39,sz],[x2,sy+3.39,sz],[x2,sy+2.61,z],[x,sy+2.61,z],
+          scale(rgb('495b3b'),.81+.32*Math.sin(i*.77)**2));
+        tube(trees,[x,sy+3.39,sz],[x,sy+2.59,z],.044,.034,rgb('7a6c4b'),5);
+      }
+    }
+    bevelBox(trees,sx,sy+.06,sz-1.26,3.5,.74,.66,rgb('927b51'));
+    lantern(sx+1.87,sy+2.07,sz+1.53,.70);
+    signboard('聽雨棚',sx,sy+2.62,sz+1.56,1.91,.43);
+    for(const [name,x,z] of [['回谷門',880,452.9],['雨林苔谷',32.6,222.9]]){
+      const y=height(x,z);post(x<800?worldData:trees,[x,y,z],[x,y+2,z],.07,.053,bark);
+      signboard(name,x,y+1.73,z+.08,1.82,.41);
+    }
+    seed=memorySeed;
+    return {land:land.uploadTiles(30),canopy:trees.uploadTiles(26),plants:plants.uploadTiles(20),water:water.uploadTiles(25),falls:falls.upload()};
+  }
+
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
+  const rainArt=buildRainHollow();
   buildWaysidePavilion(14, 265);
   buildCanglanCity(0, 440);
   buildCityServices();
@@ -5287,7 +5431,7 @@ function start(gl) {
   let totalDefeated = 0;
   let slowMo = 0;
   let screenShake = 0;
-  let targetNight = 0, night = 0, last = performance.now(), worldTime = 0, displayedSpot = 0, bannerTimer, toastTimer;
+  let targetNight = 0, night = 0, last = performance.now(), worldTime = 0, displayedSpot = 0, displayedDistrict='', bannerTimer, toastTimer;
   let width = 0, heightPixels = 0;
 
   function makeEnemies() {
@@ -6067,6 +6211,30 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fcd48b';ctx.fill();ctx.stroke();
   }
+  function drawRainAtlas(ctx,w,h,target){
+    const x=v=>36+(v-rainRegion.minX)/(rainRegion.maxX-rainRegion.minX)*(w-72);
+    const z=v=>51+(v-rainRegion.minZ)/(rainRegion.maxZ-rainRegion.minZ)*(h-102);
+    ctx.fillStyle='#7a8b6b';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#433d2c';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#213628';ctx.font='700 20px serif';ctx.fillText('雨林苔谷 · 雙葉路',30,37);
+    ctx.strokeStyle='#375c53';ctx.lineWidth=11;ctx.beginPath();
+    for(let i=0;i<=16;i++){
+      const px=rainRegion.minX+i*8;ctx[i?'lineTo':'moveTo'](x(px),z(rainBrook(px)));
+    }
+    ctx.stroke();
+    ctx.strokeStyle='#3b3426';ctx.lineWidth=2;ctx.setLineDash([4,4]);
+    for(const plant of rainPlants){
+      ctx.beginPath();[rainArrival,rainShelter,plant].forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));ctx.stroke();
+    }
+    ctx.setLineDash([]);ctx.font='700 14px serif';
+    for(const p of [rainArrival,rainShelter,...rainPlants]){
+      ctx.beginPath(); ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
+      ctx.strokeStyle='#293830';ctx.stroke();ctx.fillStyle='#182b24';ctx.fillText(p.name.split(' · ').at(-1),x(p.x)+8,z(p.z)-9);
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    const a=x(player.x),b=z(player.z);
+    ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fbc478';ctx.fill();ctx.stroke();
+  }
   function drawAtlas() {
     const map = byId('mapImage'), ctx = map.getContext('2d');
     if (!ctx) return;
@@ -6082,6 +6250,7 @@ function start(gl) {
     if(region==='tea'){drawTeaAtlas(ctx,w,h,localTarget);return;}
     if(region==='rice'){drawRiceAtlas(ctx,w,h,localTarget);return;}
     if(region==='stone'){drawStoneAtlas(ctx,w,h,localTarget);return;}
+    if(region==='rain'){drawRainAtlas(ctx,w,h,localTarget);return;}
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
@@ -6135,7 +6304,7 @@ function start(gl) {
       ctx.fillStyle = safeZone ? '#a8fae0' : (cleared ? '#9de5cb' : '#fcf1d6'); ctx.fillText(name, px + 10, py - 9);
     });
     // Mark the reachable outland gates. The chart is a signpost, not an unlocked teleport.
-    for(const [gate,label,offset] of [[teaGateway,'古道',-10],[riceGateway,'梯田',14],[stoneGateway,'石林',-12]]){
+    for(const [gate,label,offset] of [[teaGateway,'古道',-10],[riceGateway,'梯田',14],[stoneGateway,'石林',-12],[rainGateway,'雨林',13]]){
       const x=ux(gate.x),z=uz(gate.z);
       ctx.beginPath();ctx.arc(x,z,3.2,0,TAU);ctx.fillStyle='#6d342b';ctx.fill();
       ctx.strokeStyle='#ead7a9';ctx.lineWidth=1.3;ctx.stroke();
@@ -7974,7 +8143,8 @@ function start(gl) {
     qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] },
     teaRoad: { title: '茶馬古道 · 驛信', stages: ['open','ridge','gardens','deliver','done'] },
     riceCanal: { title: '梯田河寨 · 尋水', stages: ['open','learned','east','flow','done'] },
-    stoneEcho: { title: '石林裂谷 · 聽音牒', stages: ['open','listening','first','second','return','done'] }
+    stoneEcho: { title: '石林裂谷 · 聽音牒', stages: ['open','listening','first','second','return','done'] },
+    rainWalk: { title:'雨林苔谷 · 雙葉路記',stages:['open','find','return','done'] }
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -8027,10 +8197,15 @@ function start(gl) {
     gardens:{name:'南圃急腳',limit:38,stamp:teaGardens}
   };
   let teaSprint=null;
+  const rainGateway=placeAt('南道竹坡 · 雨林苔谷',32,222);
+  const rainArrival=placeAt('雨林苔谷 · 回谷門',880,450);
+  const rainShelter=placeAt('聽雨棚 · 尋葉人',895.8,451.8);
+  const rainPlants=[placeAt('苔石 · 月紋葉',917.8,428.7),placeAt('榕根 · 雨珠蕨',948.2,465.4)];
   const excursionsByRegion={
     tea:{key:'teaRoad',name:'茶馬古道',entry:'清風東口',exit:teaArrival},
     rice:{key:'riceCanal',name:'梯田河寨',entry:'清風南郊',exit:riceArrival},
-    stone:{key:'stoneEcho',name:'石林裂谷',entry:'劍塚山口',exit:stoneArrival}
+    stone:{key:'stoneEcho',name:'石林裂谷',entry:'劍塚山口',exit:stoneArrival},
+    rain:{key:'rainWalk',name:'雨林苔谷',entry:'南道竹坡',exit:rainArrival}
   };
   const excursionRoutes=Object.values(excursionsByRegion);
   const excursionByJob=Object.fromEntries(excursionRoutes.map(route=>[route.key,route]));
@@ -8053,7 +8228,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main',
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, practiceBests: {}, teaSprintBests: {} };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, practiceBests: {}, teaSprintBests: {} };
   }
 
   function restoreWorld(raw) {
@@ -8072,6 +8247,12 @@ function start(gl) {
       if (job.stages.includes(raw.jobs?.[key])) state.jobs[key] = raw.jobs[key];
     }
     state.qingfengClues=Number.isInteger(raw.qingfengClues)?clamp(raw.qingfengClues,0,7):0;
+    if(['find','return','done'].includes(state.jobs.rainWalk)){
+      state.rainHerbs=Number.isInteger(raw.rainHerbs)?clamp(raw.rainHerbs,0,3):0;
+      if(state.jobs.rainWalk==='return'&&state.rainHerbs!==3)state.jobs.rainWalk='find';
+      if(state.jobs.rainWalk==='find'&&state.rainHerbs===3)state.jobs.rainWalk='return';
+      if(state.jobs.rainWalk==='done')state.rainHerbs=3;
+    }
     if(state.jobs.qingfeng==='inspect'&&state.qingfengClues===7)state.jobs.qingfeng='return';
     if(state.jobs.qingfeng==='return'&&state.qingfengClues!==7)state.jobs.qingfeng='inspect';
     if(state.jobs.qingfeng==='done')state.qingfengClues=7;
@@ -8136,6 +8317,7 @@ function start(gl) {
     if (key === 'freight') district().freightStep = 0;
     if (key === 'proof') district().proofSeen = [];
     if (key === 'qingfeng') district().qingfengClues = 0;
+    if (key === 'rainWalk') district().rainHerbs = 0;
     if (district().tracking === key) district().tracking = 'main';
     setJob(key,'open');
   }
@@ -8262,6 +8444,38 @@ function start(gl) {
     if (district().proofSeen.length === 2) setJob('proof','return');
     announce(index === 0 ? '箱底有三點漆。' : '簿上寫住「三點漆轉西倉」。');
     saveAdventure();
+  }
+
+  function rainWalkPrompt(){
+    if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
+    if(reachable(rainGateway,3.10))return ['南道竹坡 · 入雨林苔谷',()=>openJob('雨林苔谷 · 入谷',
+      '由竹坡入去係一條濕林小徑。聽雨棚喺溪邊，出去就返回谷門。',[
+        ['前往雨林',()=>{moveByRoute(rainArrival,'雨林苔谷 · 回谷門');if(inRainRegion(player.x,player.z))camera.yaw=player.facing=-Math.PI*.5;}]
+      ])];
+    if(!inRainRegion(player.x,player.z))return null;
+    if(reachable(rainArrival,3.10))return ['回谷門 · 返回南道竹坡',()=>moveByRoute(rainGateway,'南道竹坡 · 已返舊谷')];
+    const stage=jobStage('rainWalk');
+    if(reachable(rainShelter,3.3)){
+      if(stage==='open')return ['聽雨棚 · 接雙葉路記',()=>openJob('聽雨棚 · 雙葉路記',
+        '瀑左苔石有月形葉紋，榕根低窪有雨珠蕨。唔使掘草根，記低兩幅葉印就好，行邊邊先都得。',[
+          ['接路記並追蹤',()=>{district().rainHerbs=0;district().tracking='rainWalk';setJob('rainWalk','find');}]
+        ],'聽雨棚 · 畫葉人 阿蕖')];
+      if(stage==='return')return ['聽雨棚 · 交兩幅葉印',()=>openJob('聽雨棚 · 對葉印',
+        '兩幅都對。苔石上留住月紋，榕根下留得住水。呢頁路記可以留俾下一個入谷嘅人。',[
+          ['收好手札同腳錢',()=>rewardJob('rainWalk',38)]
+        ],'聽雨棚 · 畫葉人 阿蕖')];
+    }
+    if(stage==='find'){
+      const idx=rainPlants.findIndex((point,i)=>!(district().rainHerbs&(1<<i))&&reachable(point,2.82));
+      if(idx>=0)return ['記低葉印 · '+rainPlants[idx].name,()=>{
+        if(jobStage('rainWalk')!=='find'||district().rainHerbs&(1<<idx))return;
+        district().rainHerbs|=1<<idx;
+        if(district().rainHerbs===3){
+          setJob('rainWalk','return');announce('兩幅葉印已齊 · 返聽雨棚');
+        }else{saveAdventure();announce('已記一幅葉印 · 去另一邊察看');}
+      }];
+    }
+    return null;
   }
 
   function stoneEchoPrompt(){
@@ -8433,6 +8647,13 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='rainWalk'){
+      const stage=jobStage(key);
+      if(!inRainRegion(player.x,player.z))return {...rainGateway,task:'南道竹坡 · 前往雨林苔谷'};
+      if(stage==='done')return {...rainArrival,task:'沿溪邊路返回谷門'};
+      const dest=stage==='find'?rainPlants.find((_,i)=>!(district().rainHerbs&(1<<i))):rainShelter;
+      return dest?{...dest,task:'雙葉路記 · '+dest.name}:null;
+    }
     if(key==='stoneEcho'){
       const stage=jobStage(key);
       if(stage==='done')return inStoneRegion(player.x,player.z)?{...stoneArrival,task:'返石林回谷門'}:{...stoneGateway,task:'劍塚山口 · 重遊石林裂谷'};
@@ -10486,6 +10707,7 @@ function start(gl) {
   const excursionInsignia={
     tea:{copy:'行石棧近路，或者穿過茶圃。蓋路印，再送驛信去聽松驛。',path:'M2 28 13 14l5 7 5-5 9 12M7 25l6-7 4 6M15 32q5-4 11-4M20 13q0-5 8-8 0 6-8 8m0 0 4-4'},
     rice:{copy:'先開東堰，再調分水板。睇水逐級流入田畦。',path:'M4 11h15v6H8m4 0h17v6H16m4 0h12v7H4m4-24v5m8-7v7m9 14h7m-5 2h5'},
+    rain:{copy:'沿雨溪同老榕分頭搵兩幅葉印，再返聽雨棚。',path:'M17 32V15m0 5-6 8m6-9 8 8M4 17q0-6 6-7 1-7 7-7 7 0 8 7 6 1 7 8H4m2 11q3-3 7 0m11-7 2-3m3 11 2-3'},
     stone:{copy:'先試聽回音，再依清、厚、遠敲三聲石解開石門。',path:'M4 29 7 12l4-4 4 21m2 0 3-20 3-3 5 23m2 0 2-13M2 31h32M13 12q4-4 7-2m-9-4q6-5 13-4'}
   };
 
@@ -10529,6 +10751,7 @@ function start(gl) {
     if(!hasJob('teaRoad'))choices.push(['teaRoad','茶馬驛路']);
     if(!hasJob('riceCanal'))choices.push(['riceCanal','梯田尋水']);
     if(!hasJob('stoneEcho'))choices.push(['stoneEcho','石林聽音']);
+    if(!hasJob('rainWalk'))choices.push(['rainWalk','雨林雙葉']);
     if (!choices.some(([id])=>id===world.tracking)) world.tracking='main';
     for (const [id,label] of choices) {
       const option = document.createElement('option');
@@ -10692,12 +10915,13 @@ function start(gl) {
     const teaPosition=inTeaRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const ricePosition=inRiceRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const stonePosition=inStoneRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const rainPosition=inRainRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -10762,7 +10986,9 @@ function start(gl) {
       const canResumeRice=Array.isArray(riceBookmark)&&riceBookmark.length===3&&riceBookmark.every(Number.isFinite)&&inRiceRegion(riceBookmark[0],riceBookmark[1]);
       const stoneBookmark=data.stonePosition;
       const canResumeStone=Array.isArray(stoneBookmark)&&stoneBookmark.length===3&&stoneBookmark.every(Number.isFinite)&&inStoneRegion(stoneBookmark[0],stoneBookmark[1]);
-      const [x,z,facing] = canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : data.position;
+      const rainBookmark=data.rainPosition;
+      const canResumeRain=Array.isArray(rainBookmark)&&rainBookmark.length===3&&rainBookmark.every(Number.isFinite)&&inRainRegion(rainBookmark[0],rainBookmark[1]);
+      const [x,z,facing] = canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -10793,6 +11019,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.rain)return objective?.task?{chapter:'雨林苔谷 · 雙葉路記',action:objective.task,reason:'苔石同榕根可先後自由行；沿溪搵回谷門。'}:null;
     if(options.stone)return objective?.task?{chapter:'石林裂谷 · 回音路',action:objective.task,reason:'順序係清、厚、遠；用回谷門可以返劍塚。'}:null;
     if(options.rice)return objective?.task?{chapter:'梯田河寨 · 稻雲水路',action:objective.task,reason:'依次開東堰同分水板；由回谷門返清風。'}:null;
     if(options.tea)return objective?.task?{chapter:'茶馬古道 · 聽松驛路',action:objective.task,reason:'喺歧路可揀北石棧或南茶圃；由回谷門可返清風。'}:null;
@@ -10820,7 +11047,7 @@ function start(gl) {
     const cue=byId('journeyCue');
     if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
-      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),
       merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
@@ -11745,7 +11972,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? rainWalkPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -12472,9 +12699,10 @@ function start(gl) {
       return;
     }
     const found = spots.findIndex(p => Math.hypot(player.x - p.x, player.z - p.z) < p.r);
-    if (found !== displayedSpot) {
-      displayedSpot = found;
-      byId('place').textContent = inTeaRegion(player.x,player.z) ? '茶馬古道 · 聽松驛路' : inRiceRegion(player.x,player.z)?'梯田河寨 · 稻雲水路':inStoneRegion(player.x,player.z)?'石林裂谷 · 回音路':found < 0 ? '雲嵐大江湖' : spots[found].name;
+    const region=outlandRegion(player.x,player.z);
+    if (found !== displayedSpot||region!==displayedDistrict) {
+      displayedSpot = found;displayedDistrict=region;
+      byId('place').textContent = region?outlandTitles[region]:(found<0?'雲嵐大江湖':spots[found].name);
       if (found >= 0) {
         const firstVisit = !adventure.explored.has(found);
         visited.add(found);
@@ -14765,6 +14993,13 @@ function start(gl) {
       draw(teaGround.terrain,6,identity,1,low?230:0);
       draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
       draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
+    }
+    if(inRainRegion(player.x,player.z)){
+      draw(rainArt.land,6,identity,1,low?230:0);
+      draw(rainArt.canopy,0,identity,1,low?214:0);
+      draw(rainArt.plants,0,identity,1,mirrored?58:low?88:138);
+      draw(rainArt.water,21,identity,1,low?180:0);
+      draw(rainArt.falls,3);
     }
     if(inStoneRegion(player.x,player.z)){
       draw(stoneGround.ground,6,identity,1,low?220:0);
