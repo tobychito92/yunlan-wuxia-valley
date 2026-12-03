@@ -56,7 +56,7 @@ class Canvas extends Element {
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
   capture({ get state() { return adventure; }, get enemies() { return enemies; },
-    saltScaleSite,saltScaleBase,saltScaleRead,restoreWorld,
+    saltScaleSite,saltScaleBase,saltScaleRead,restoreWorld,openJob,
     saltRoadAxis, saltRoadHalf, saltRoadBounds, inSaltRoad, saltRoadHeight, terrainHeight,
     saltMineMouth,saltFrontMouth,saltMineGuide,saltFrontGuide,saltNoticeSites,mineArrival,mineGateway,mineRoadZ,frontierArrival,frontierGateway,
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
@@ -137,12 +137,18 @@ const wallet=g.townState.silver;
 moveTo(g,g.saltScaleSite,0,.83);
 interact(g,'試舊秤');
 equal(0,0);assertSealDisabled(true);
+assert.equal(el('jobScaleVisual').hidden,false);
+assert.equal(el('jobScaleVisual').attrs['data-scale-state'],'light');
+assert.equal(el('jobCrestKind').textContent,'白鹽對秤');
+assert.match(el('jobScaleVisual').innerHTML,/<svg/);
 assert.match(el('jobCopy').textContent,/鹽袋嗰邊較重/);
 g.choose('放上銅');g.choose('放上鐵');
 equal(0,6);assertSealDisabled(true);
+assert.equal(el('jobScaleVisual').attrs['data-scale-state'],'heavy');
 assert.match(el('jobCopy').textContent,/砝碼嗰邊較重/);
 g.choose('拎走銅');g.choose('放上木');
 assertSealDisabled(false);
+assert.equal(el('jobScaleVisual').attrs['data-scale-state'],'level');
 assert.match(el('jobCopy').textContent,/兩邊平衡/);
 g.choose('落印');equal(1,0);
 g.choose('放上鐵');equal(1,4);
@@ -153,9 +159,14 @@ g.choose('放上木');g.choose('放上銅');g.choose('落印');equal(3,0);
 assert.equal(g.townState.silver,wallet+24);
 interact(g,'看舊貨單');assert.equal(el('jobChoices').children.length,0);
 assert.equal(g.townState.silver,wallet+24);
+assert.equal(el('jobScaleVisual').attrs['data-scale-state'],'closed');
+assert.equal((el('jobScaleVisual').innerHTML.match(/data-stamped="true"/g)||[]).length,3);
+g.openJob('普通路牌','返舊谷',[],'','routes');
+assert.equal(el('jobScaleVisual').hidden,true);
+assert.equal(el('jobScaleVisual').innerHTML,'');
 assert.ok(g.loadAdventure());
 equal(3,0);assert.equal(g.townState.silver,wallet+24);
 assert.equal(g.restoreWorld({saltScaleRound:2,saltScaleMask:99}).saltScaleMask,0);
 assert.equal(g.restoreWorld({saltScaleRound:'3'}).saltScaleRound,0);
 const old=g.restoreWorld({});assert.equal(old.saltScaleRound,0);assert.equal(old.saltScaleMask,0);
-console.log('PASS actual scale prompts, missed and level choices, three physical rounds, save reload and one-time 24-silver prize');
+console.log('PASS actual scale prompts, missed and level choices, three physical rounds, illustrated pan states, receipt marks, dialog reset and one-time prize');

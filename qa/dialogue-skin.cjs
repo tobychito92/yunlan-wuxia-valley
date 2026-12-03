@@ -6,7 +6,7 @@ assert.equal((html.match(/class="wuxia-corner"/g)||[]).length,4);
 assert.match(html,/<strong id="jobSpeaker" hidden>/);
 assert.match(html,/aria-labelledby="jobTitle"/);
 assert.match(page,/#jobChoices button\{[^}]*min-height:44px/);
-const source=page.slice(page.indexOf('  function openJob('),page.indexOf('  function advanceInn()'));
+const source=page.slice(page.indexOf('  const illustratedSpeakers='),page.indexOf('  function advanceInn()'));
 const attrs=new Map();
 const nodes={jobDialog:{open:false,setAttribute(k,v){attrs.set(k,v)},showModal(){this.open=true},close(){this.open=false}}};
 const node=(id)=>nodes[id]??=(id==='jobChoices'?{replaceChildren(...x){this.choices=x}}:{style:{setProperty(){}},classList:{remove(){}},setAttribute(k,v){attrs.set(id+':'+k,v)},appendChild(child){(this.children??=[]).push(child)}});
@@ -29,6 +29,10 @@ assert.match(node('jobCrestKind').textContent,/路牌/);
 assert.match(node('jobChoices').choices[0].children[0].text,/格擋/);
 open('尋路','對白');
 assert.equal(attrs.get('data-kind'),'info');
+if(html.includes('id="jobScaleVisual"')){
+  assert.equal(node('jobScaleVisual').hidden,true);
+  assert.equal(node('jobScaleVisual').innerHTML,'');
+}
 assert.match(node('jobCrestKind').textContent,/見聞/);
 assert.match(page,/#jobPortrait:not\(\[data-visible="true"\]\)\{display:none\}/);
 console.log('PASS decorated native dialogue semantics, accessible choices, known speaker and reset between dialogues');

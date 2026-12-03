@@ -424,6 +424,15 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobSpeaker[hidden]{display:none}
 #jobDialog #jobCopy{margin:13px 11px 16px;font-size:16px;line-height:1.72;color:#f7e8c5;white-space:pre-line;overflow-wrap:anywhere}
 #jobDialog #jobPortrait{margin:13px 8px 4px 11px;filter:drop-shadow(0 2px 5px #100e09a1)}
+#jobScaleVisual{display:grid;grid-template-columns:minmax(112px,1fr) auto;align-items:center;justify-items:center;gap:0 10px;margin:0 11px 9px;padding:3px 7px 6px;border:1px solid #ad8b57a6;background:radial-gradient(ellipse at 55% 58%,#6857322b,transparent 74%),#28342a;color:#f5dbab}
+#jobScaleVisual[hidden]{display:none}
+#jobScaleVisual svg{display:block;width:min(100%,220px);height:60px;grid-row:span 2}
+.job-scale-state{align-self:end;line-height:1.4;font-size:11px;letter-spacing:.12em}
+#jobScaleVisual[data-scale-state=level] .job-scale-state,#jobScaleVisual[data-scale-state=closed] .job-scale-state{color:#c8ebc2}
+.job-scale-receipts{display:flex;gap:4px;align-self:start;margin-top:5px}
+.job-scale-receipts b{display:grid;place-items:center;width:20px;height:19px;border:1px solid #ac8a5c7a;color:#dbc49b;font:750 10px/1 serif;border-radius:1px}
+.job-scale-receipts b[data-stamped=true]{color:#fce0a8;background:#844940;border-color:#d5a462}
+@media(max-width:410px){#jobScaleVisual svg{height:53px}}
 #jobChoices{clear:both;display:grid;gap:7px;margin:12px 11px 0}
 #jobChoices:not(:empty){padding-top:11px;border-top:1px solid #9a79514d}
 #jobChoices button{width:100%;text-align:left;min-height:44px;padding:8px 12px 8px 27px;position:relative;line-height:1.4}
@@ -921,7 +930,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <svg id="jobCharacterPortrait" viewBox="0 0 104 112" aria-hidden="true" focusable="false"></svg>
     <span id="jobCharacterRole"></span>
   </div>
-  <p id="jobCopy"></p><div id="jobChoices" class="guide-choices"></div>
+  <p id="jobCopy"></p><div id="jobScaleVisual" hidden aria-hidden="true"></div><div id="jobChoices" class="guide-choices"></div>
 </dialog>
 
 <dialog id="townDialog" aria-labelledby="townTitle">
@@ -11471,9 +11480,37 @@ function start(gl) {
   const saltScaleBase=placeAt('白鹽臺 · 木秤基座',saltRoadAxis(61)+5.6,61);
   const saltScaleSite=placeAt('白鹽臺 · 舊秤',saltScaleBase.x-.75,saltScaleBase.z+.82);
   colliderBox(saltScaleBase.x,saltScaleBase.y-.09,saltScaleBase.z,.33,1.56,.34,.21);
+  function showSaltScaleDrawing(v){
+    const art=byId('jobScaleVisual'),actual=v.complete?0:v.mass;
+    const tilt=v.complete?0:v.tilt;
+    const dim=v.complete?'closed':v.level?'level':tilt>0?'heavy':'light';
+    const money=v.complete?'兩邊已記入':v.level?'兩邊平衡':tilt>0?'砝碼較重':'鹽袋較重';
+    const theta=-tilt,x=66*Math.cos(theta),dy=66*Math.sin(theta);
+    const left=[110-x,22-dy],right=[110+x,22+dy];
+    const cable=(p,label,active)=>`
+      <path d="M${p[0]} ${p[1]}l-16 20m16-20 16 20" fill="none" stroke="#a2835a" stroke-width="1.3"/>
+      <path d="M${p[0]-17} ${p[1]+20}h34q-3 7-17 7t-17-7Z" fill="${active?'#d0ac65':'#8d7956'}" stroke="#e0bc7a"/>
+      <text x="${p[0]}" y="${p[1]+17}" text-anchor="middle" fill="#f9e7b6" font-size="10">${label}</text>`;
+    art.hidden=false;
+    art.setAttribute('data-scale-state',dim);
+    art.innerHTML=`<svg viewBox="0 0 220 75" aria-hidden="true" focusable="false" width="220" height="75">
+      <path d="M110 22v43m-16 3h32" stroke="#a88054" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M${left[0]} ${left[1]}L${right[0]} ${right[1]}" stroke="#e4c082" stroke-width="3.4" stroke-linecap="round"/>
+      ${cable(left,v.complete?'鹽':v.need,tilt<0)}${cable(right,v.complete?'衡':actual,tilt>0)}
+      <circle cx="110" cy="22" r="5" stroke="#e2c17d" fill="#5b4731"/>
+    </svg><span class="job-scale-state">${money}</span><span class="job-scale-receipts" aria-hidden="true">
+      ${[0,1,2].map(i=>'<b data-stamped="'+(i<v.round)+'">'+(i<v.round?'印':String(i+1))+'</b>').join('')}
+    </span>`;
+    byId('jobCrestSeal').textContent='秤';
+    byId('jobCrestKind').textContent='白鹽對秤';
+  }
+
   function saltScalePanel(){
     const d=district(),v=saltScaleRead(d.saltScaleRound,d.saltScaleMask);
-    if(v.complete)return openJob('白鹽臺 · 三袋已秤','貨單同實重已對好，謝銀已經記入路簿。',[],'','shipping');
+    if(v.complete){
+      openJob('白鹽臺 · 三袋已秤','貨單同實重已對好，謝銀已經記入路簿。',[],'','shipping');
+      showSaltScaleDrawing(v);return;
+    }
     const read=v.level?'兩邊平衡。':v.tilt>0?'砝碼嗰邊較重。':'鹽袋嗰邊較重。';
     const actions=saltWeights.map((w,i)=>[
       (v.mask&(1<<i)?'拎走':'放上')+w.name+'（'+w.units+' 斤）',()=>{
@@ -11491,9 +11528,10 @@ function start(gl) {
       else announce('白鹽臺 · 已對 '+m.round+'／3 袋');
       saveAdventure();saltScalePanel();
     },!v.level,v.level?'已平衡，可落印。':'用兩粒砝碼秤平先可以落印。']);
-    openJob('白鹽臺 · 對秤貨單 '+(v.round+1)+'／3',
+    openJob('白鹽臺 · 對秤 '+(v.round+1)+'／3',
       saltSacks[v.round].name+'，貨單寫住 '+v.need+' 斤。依舊規只用兩粒砝碼。\n砝碼現重 '+v.mass+' 斤。'+read,
       actions,'','shipping');
+    showSaltScaleDrawing(v);
   }
   function saltScalePrompt(){
     if(trial||!inSaltRoad(player.x,player.z)||inBattle()||!reachable(saltScaleSite,2.65))return null;
@@ -15746,6 +15784,8 @@ function start(gl) {
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
+    const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.innerHTML='';
+    scaleVisual.setAttribute('data-scale-state','');
     const [seal,label]=kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
