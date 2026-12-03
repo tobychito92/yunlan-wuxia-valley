@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const page=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const html=page.slice(page.indexOf('<dialog id="jobDialog"'),page.indexOf('<dialog id="townDialog"'));
+assert.equal((html.match(/class="wuxia-corner"/g)||[]).length,4);
+assert.match(html,/<strong id="jobSpeaker" hidden>/);
+assert.match(html,/aria-labelledby="jobTitle"/);
+assert.match(page,/#jobChoices button\{[^}]*min-height:44px/);
+const source=page.slice(page.indexOf('  function openJob('),page.indexOf('  function advanceInn()'));
+const nodes={jobDialog:{open:false,showModal(){this.open=true},close(){this.open=false}}};
+const node=(id)=>nodes[id]??=(id==='jobChoices'?{replaceChildren(...x){this.choices=x}}:{style:{setProperty(){}},classList:{remove(){}},setAttribute(){}});
+let actions=0,clears=0;
+const open=new Function('clearControls','byId','makeChoice','jobDialog',source+'\nreturn openJob;')(
+  ()=>clears++,node,(label,fn,disabled)=>({label,fn,disabled}),nodes.jobDialog);
+open('委託','對白',[['接受',()=>actions++],['未開放',()=>{},true]],'何掌櫃');
+assert.equal(clears,1);assert.equal(nodes.jobDialog.open,true);
+assert.equal(node('jobSpeaker').textContent,'何掌櫃');assert.equal(node('jobSpeaker').hidden,false);
+assert.equal(node('jobTitle').textContent,'委託');assert.equal(node('jobCopy').textContent,'對白');
+assert.equal(node('jobChoices').choices[1].disabled,true);
+node('jobChoices').choices[0].fn();
+assert.equal(actions,1);assert.equal(nodes.jobDialog.open,false);
+open('路標','另一段對白');
+assert.equal(node('jobSpeaker').hidden,true);assert.equal(node('jobChoices').choices.length,0);
+console.log('PASS decorated native dialogue semantics, accessible choices, known speaker and reset between dialogues');

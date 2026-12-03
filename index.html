@@ -49,6 +49,13 @@ button:active{transform:scale(.97)}
 .top button{padding:8px 11px;font-size:13px;letter-spacing:.08em;box-shadow:0 4px 14px #0f191b38}
 
 #compass{position:absolute;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 16px;background:#132422cc;border:1px solid #e8c7914a;font-size:12px;letter-spacing:.14em;color:#f3e4c3;pointer-events:none;white-space:nowrap}
+#journeyCue{position:absolute;left:max(24px,env(safe-area-inset-left));top:182px;width:min(270px,35vw);pointer-events:none;padding:11px 13px 11px 15px;background:linear-gradient(117deg,#142020ed,#192522c9 81%,#213128ad);border:1px solid #ab895a95;border-left:3px solid #d9b887;color:#fff2d3;box-shadow:0 8px 29px #08131250}
+#journeyCue[hidden],.inspecting #journeyCue,.trial-mode #journeyCue{display:none}
+#journeyCue .journey-seal{color:#e0bb82;font-size:10px;letter-spacing:.2em;line-height:1.2;font-weight:700}
+#journeyAction{display:block;font:700 15px/1.5 "Noto Serif CJK TC","PMingLiU",serif;margin:3px 0;color:#fff0cf}
+#journeyReason{display:block;font-size:11px;line-height:1.5;color:#ded0af}
+@media (max-width:690px){#journeyCue{top:max(145px,calc(env(safe-area-inset-top) + 127px));left:max(10px,env(safe-area-inset-left));width:min(270px,67vw);padding:6px 9px}#journeyAction{font-size:12px;line-height:1.35}#journeyReason{display:none}}
+@media (max-height:490px) and (orientation:landscape){#journeyCue{top:max(115px,calc(env(safe-area-inset-top) + 100px));width:185px}#journeyReason{display:none}}
 #compassDir{font-weight:700;color:#ffe6aa;min-width:26px;text-align:center}
 #compassHint{color:#a8e5cf;font-size:11px;letter-spacing:.1em}
 #enemyBar{position:absolute;top:max(58px,calc(env(safe-area-inset-top) + 38px));left:50%;transform:translateX(-50%);width:min(320px,54vw);background:#132422d6;border:1px solid #e8c7915c;padding:8px 12px;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:0 8px 28px #08121470}
@@ -339,6 +346,57 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #trialExitBar[hidden]{display:none}
 .trial-mode .top #home,.trial-mode .top #light,.trial-mode .top #tpBtn,.trial-mode .top #mapBtn{display:none}
 .trial-mode #compassDir{display:none}
+/* Lacquer, aged brass and ink. Native dialogs still own focus and Escape. */
+dialog{
+ --frame-gold:#a48754;--frame-light:#dbc294;--frame-ink:#18201d;
+ --corner:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='45' height='45' viewBox='0 0 45 45'%3E%3Cpath fill='none' stroke='%23c5a777' stroke-width='1.3' d='M2 43V3h41M6 37V7h31M10 28V11h17m-8 6h-4v6h11v-8h10M6 19h5M19 6v5'/%3E%3Cpath fill='%23c5a777' d='M11 31l2 2-2 2-2-2zM32 11l2 2-2 2-2-2z'/%3E%3C/svg%3E");
+ border:1px solid var(--frame-gold)!important;border-radius:1px;color:#fff2d5;
+ background:radial-gradient(ellipse at 64% 4%,#5a483550,transparent 61%),repeating-linear-gradient(113deg,#c8b18a06 0 1px,transparent 1px 7px),linear-gradient(140deg,#28241f,#192521 67%,#13201d);
+ box-shadow:inset 0 0 0 4px #161913,inset 0 0 0 5px #af946c6e,0 18px 70px #0b110fcb;
+ padding:19px 21px 23px;scrollbar-color:#98784c #1d2521
+}
+dialog::backdrop{background:#101612a8;backdrop-filter:blur(4px) saturate(.75)}
+dialog .maphead{position:relative;gap:9px;padding:6px 11px 13px;border-bottom:1px solid #a4824d75;min-height:50px}
+dialog .maphead h2{letter-spacing:.11em;color:#ffecc4;text-shadow:0 2px 1px #100d09;margin:0}
+dialog .maphead button{min-height:36px;flex-shrink:0}
+dialog button:not(.tp-item),.top>button{
+ border-color:#a58754a1;background:linear-gradient(#3d3c30,#202b24);color:#fff0d0
+}
+dialog button:focus-visible,.top>button:focus-visible{outline:2px solid #f6d99f;outline-offset:2px}
+dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{background:linear-gradient(#5b4e36,#3d4738);border-color:#efd09a}
+#jobDialog{padding:23px 28px 25px;width:min(92vw,610px);max-height:min(87dvh,690px)}
+#jobDialog .wuxia-corner{position:absolute;width:45px;height:45px;background:var(--corner) center / contain no-repeat;pointer-events:none;z-index:1;opacity:.8}
+#jobDialog .wuxia-corner:nth-of-type(1){top:5px;left:5px}
+#jobDialog .wuxia-corner:nth-of-type(2){top:5px;right:5px;transform:scaleX(-1)}
+#jobDialog .wuxia-corner:nth-of-type(3){bottom:5px;left:5px;transform:scaleY(-1)}
+#jobDialog .wuxia-corner:nth-of-type(4){bottom:5px;right:5px;transform:scale(-1)}
+#jobDialog .dialog-crest{display:flex;align-items:center;gap:9px;padding:0 11px;color:#e3bf87;font-size:10px;letter-spacing:.26em;font-weight:700}
+#jobDialog .dialog-crest b{border:1px solid #bb7462;color:#ffd6b0;background:#73392e;padding:4px 6px;font:700 13px/1 "Noto Serif CJK TC","PMingLiU",serif;letter-spacing:.12em}
+#jobDialog .dialog-crest:after{content:"";height:1px;background:linear-gradient(90deg,#b797656d,transparent);flex:1}
+#jobSpeaker{color:#e7c693;font-weight:700;font-size:12px;letter-spacing:.15em;margin:12px 11px 0;display:block}
+#jobSpeaker[hidden]{display:none}
+#jobDialog #jobCopy{margin:13px 11px 16px;font-size:16px;line-height:1.72;color:#f7e8c5;white-space:pre-line;overflow-wrap:anywhere}
+#jobDialog #jobPortrait{margin:13px 8px 4px 11px;filter:drop-shadow(0 2px 5px #100e09a1)}
+#jobChoices{clear:both;display:grid;gap:7px;margin:12px 11px 0}
+#jobChoices:not(:empty){padding-top:11px;border-top:1px solid #9a79514d}
+#jobChoices button{width:100%;text-align:left;min-height:44px;padding:8px 12px 8px 27px;position:relative;line-height:1.4}
+#jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
+#jobChoices button:disabled:before{background:#776f59}
+#guideTabs button{border-bottom-color:#9d8154}
+#guideTabs button[aria-pressed=true]{border-color:#d2ad71;color:#fff1cb;box-shadow:inset 0 -2px #cfaa72}
+#guideDialog .rpg-card{border-color:#ac905e70;background:#282d26}
+#guideQuest{padding:8px 11px;border-left:2px solid #b99961;background:#3b3327;color:#fff2cf}
+#townKeeper{display:block;color:#e0bd83;letter-spacing:.09em;padding:0 10px}
+@media(max-width:540px){
+ dialog{padding:12px 12px 17px}
+ dialog .maphead{padding:5px 7px 9px}
+ dialog .maphead button{min-height:40px}
+ #jobDialog{padding:17px 14px 20px;width:95vw}
+ #jobDialog #jobCopy{font-size:14px;line-height:1.61}
+ #jobDialog h2{font-size:20px}
+ #jobDialog .wuxia-corner{width:34px;height:34px}
+}
+@media(prefers-reduced-motion:reduce){dialog button,.top>button{transition:none}}
 </style>
 </head>
 <body>
@@ -381,6 +439,11 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
     </div>
   </header>
 
+  <aside id="journeyCue" aria-label="江湖下一步" hidden>
+    <div id="journeyChapter" class="journey-seal"></div>
+    <strong id="journeyAction" aria-live="polite"></strong>
+    <span id="journeyReason"></span>
+  </aside>
   <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
 
   <div id="enemyBar" aria-live="polite">
@@ -536,7 +599,11 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
   </div>
 </dialog>
 <dialog id="jobDialog" aria-labelledby="jobTitle">
+  <span class="wuxia-corner" aria-hidden="true"></span><span class="wuxia-corner" aria-hidden="true"></span>
+  <span class="wuxia-corner" aria-hidden="true"></span><span class="wuxia-corner" aria-hidden="true"></span>
+  <div class="dialog-crest" aria-hidden="true"><b>江湖</b><span>人物對話</span></div>
   <div class="maphead"><h2 id="jobTitle"></h2><button id="closeJob" type="button">關閉</button></div>
+  <strong id="jobSpeaker" hidden></strong>
   <svg id="jobPortrait" hidden viewBox="0 0 76 76" width="74" height="74" aria-hidden="true">
     <circle class="portrait-back" cx="38" cy="38" r="33" fill="#23483d" stroke="#a59568"/>
     <path d="M13 64q2-13 15-17l7-3 1-7q-6-3-6-12 0-10 10-11 10 1 10 13l-1 7-4 2-2 9 10 5q9 4 12 14z" fill="#d0ba8a"/>
@@ -3069,6 +3136,68 @@ function start(gl) {
     }
   }
 
+  // Clear silhouettes and distinct shop trades at the first southern waypoint.
+  function qingfengShutters(x,y,z,w,h,pigment) {
+    const frame=rgb('51362c'), edge=rgb('b68c58');
+    bevelBox(worldData,x,y,z,w+.12,h+.10,.14,frame);
+    bevelBox(worldData,x,y+.041,z+.066,w-.07,h-.079,.067,pigment);
+    for(const side of [-1,1]){
+      const center=x+side*w*.265;
+      addBlenderMesh(worldData,'lattice',center,y+h*.48,z+.153,w*.41,h*.64,.65,Math.PI);
+      for(const ht of [.19,.77])
+        bevelBox(worldData,x+side*w*.42,y+h*ht,z+.173,.145,.037,.035,edge);
+    }
+    bevelBox(worldData,x,y-.034,z+.124,w+.24,.066,.29,scale(frame,1.15));
+  }
+
+  function qingfengTradeProps(kind,x,y,z,w) {
+    const saved=seed, timber=rgb('71513c'), dark=rgb('382e2a'), brass=rgb('aa8956');
+    const tint=[rgb('8f3e35'),rgb('537061'),rgb('314856'),rgb('857550')][kind];
+    // The model sits against the facade; the travelled lane stays exactly as before.
+    const a=x-w*.44,b=x+w*.44,front=z+.67;
+    for(let i=0;i<7;i++){
+      const u=i/7,v=(i+1)/7,l=mix(a,b,u),r=mix(a,b,v);
+      const dye=scale(tint,i%2?.82:1.11);
+      worldData.quad([l,y+2.32,z],[l,y+1.98,front],[r,y+1.98,front],[r,y+2.32,z],dye,[0,1,0]);
+      worldData.quad([r,y+1.98,front],[l,y+1.98,front],[l,y+1.86,front],[r,y+1.86,front],scale(dye,.92),[0,0,1]);
+      if(i<6)box(worldData,r,y+1.87,front+.008,.014,.107,.016,scale(dye,1.13));
+    }
+    tube(worldData,[a,y+1.98,front],[b,y+1.98,front],.026,.026,timber,5);
+    for(const side of [-1,1]){
+      const px=x+side*w*.43;
+      tube(worldData,[px,y+1.54,z],[px,y+1.99,front],.028,.023,timber,5);
+      qingfengShutters(x+side*w*.292,y+.71,z-.035,w*.205,.91,scale(tint,.64));
+    }
+    const px=x+w*.325,pz=z+.258;
+    bevelBox(worldData,px,y+.03,pz,.87,.46,.42,timber);
+    bevelBox(worldData,px,y+.476,pz,.95,.059,.49,scale(timber,1.26));
+    if(kind===0){
+      // Tea service: pot, a handle/spout, and three glazed cups.
+      oval(worldData,[px-.19,y+.619,pz],[.152,.117,.14],rgb('a68964'),8,12);
+      oval(worldData,[px-.19,y+.725,pz],[.096,.038,.087],rgb('745743'),7,10);
+      tube(worldData,[px-.075,y+.611,pz],[px+.035,y+.686,pz+.015],.045,.022,rgb('8c7156'),6);
+      for(const off of [.12,.26,.37]) oval(worldData,[px+off,y+.566,pz+.064],[.047,.041,.045],rgb('d3bc8e'),6,9);
+    }else if(kind===1){
+      for(const [dx,size,c] of [[-.29,.142,'607965'],[0,.124,'999078'],[.27,.152,'5c6755']]){
+        goodsJar(px+dx,y+.535,pz,size,rgb(c));
+        bevelBox(worldData,px+dx,y+.533,pz+.083,.085,.074,.009,rgb('ceb98a'));
+      }
+    }else if(kind===2){
+      // Dark anvil profile and a short laid-down hammer on the shop counter.
+      bevelBox(worldData,px-.15,y+.51,pz,.36,.086,.29,dark);
+      bevelBox(worldData,px-.15,y+.58,pz,.24,.15,.16,dark);
+      bevelBox(worldData,px-.13,y+.71,pz,.51,.09,.22,scale(dark,1.33));
+      tube(worldData,[px+.14,y+.543,pz+.09],[px+.37,y+.568,pz-.085],.026,.024,timber,6);
+      bevelBox(worldData,px+.38,y+.52,pz-.06,.127,.07,.084,scale(dark,1.45),.31);
+    }else{
+      goodsJar(px-.22,y+.537,pz,.142,rgb('77634f'));
+      bevelBox(worldData,px+.18,y+.521,pz,.29,.071,.22,rgb('536858'));
+      bevelBox(worldData,px+.18,y+.572,pz,.26,.066,.19,rgb('a38356'));
+    }
+    for(const side of [-1,1])bevelBox(worldData,px+side*.31,y+.392,pz+.227,.068,.056,.017,brass);
+    seed=saved;
+  }
+
   // Region 4: 南域 · 清風客棧古鎮 (32, 138)
   function buildQinfengTown(cx, cz) {
     const y = height(cx, cz);
@@ -3093,6 +3222,20 @@ function start(gl) {
     roof(ix, y + 3.65, iz, 6.8, 4.7, 1.7);
     structure(worldData, ix, y + 4.6, iz, 8.8, 2.7, 5.6, scale(palette.white, 0.94));
     roof(ix, y + 7.25, iz, 5.6, 3.8, 1.8);
+    const innShutter=rgb('654835'), innBrass=rgb('a88857'), innBeam=rgb('704033');
+    for(const i of [-2,-1,0,1,2]){
+      const sx=ix+i*1.56;
+      qingfengShutters(sx,y+5.21,iz+2.855,1.02,1.10,innShutter);
+      bevelBox(worldData,sx,y+4.82,iz+3.016,1.50,.097,.14,innBeam);
+      for(const side of [-1,1])bevelBox(worldData,sx+side*.53,y+4.88,iz+3.067,.034,.254,.033,innBrass);
+    }
+    for(const x of [ix-4.22,ix+4.22]){
+      box(worldData,x,y+4.83,iz+3.025,.09,.43,.109,innBeam);
+      addBlenderMesh(worldData,'dougong',x,y+6.93,iz+2.87,.71,.73,.69,Math.PI);
+    }
+    bevelBox(worldData,ix,y+4.77,iz+3.043,8.64,.083,.135,innBeam);
+    bevelBox(worldData,ix,y+5.14,iz+3.079,8.58,.053,.08,innBrass);
+
     for (const sx of [-1, 1]) {
       lantern(ix + sx * 4.4, y + 2.7, iz + 4.1, 1.15);
       lantern(ix + sx * 3.2, y + 6.1, iz + 3.1, 0.85);
@@ -3106,13 +3249,16 @@ function start(gl) {
       [cx - 12, cz + 16, 5.8, 4.4, 2.9],
       [cx + 12, cz + 17, 6.0, 4.6, 3.1]
     ];
-    for (const [hx, hz, hw, hd, hh] of houses) {
+    for (const [kind,[hx, hz, hw, hd, hh]] of houses.entries()) {
       const hy = height(hx, hz);
       footing(dressedStone, hx, hy - 0.6, hz, hw + 0.8, 0.7, hd + 0.8, palette.rock);
       structure(worldData, hx, hy + 0.1, hz, hw, hh, hd, scale(palette.white, 0.92));
       facade(hx,hy+.13,hz+hd*.5+.026,hw*.94,hh-.06);
       roof(hx, hy + hh, hz, hw * 0.64, hd * 0.64, 1.5);
       lantern(hx, hy + hh * 0.75, hz + hd * 0.56, 0.78);
+      qingfengTradeProps(kind,hx,hy+.09,hz+hd*.5+.075,hw);
+      signboard(['清風茶寮','百草藥房','鐵衣鍛坊','竹影民居'][kind],
+        hx,hy+hh-.44,hz+hd*.5+.165,hw*.51,.43);
 
     }
     // Village stone courtyard & North entrance gate
@@ -4471,6 +4617,7 @@ function start(gl) {
     byId('openTrials').hidden=Boolean(trial)||adventure.vault.inside;
     byId('openMaster').hidden=Boolean(trial)||adventure.palace!=='done';
     updateLessonHud();
+    updateJourneyCue(objective, gotCount);
     byId('objectiveText').textContent = adventure.phase !== 'done' ? firstQuest
       : gotCount < 8 ? `尋回劍譜殘篇 ${gotCount} / 8` : adventure.palace === 'done' ? '承天宮問劍告捷' : '劍譜重圓 · 承天宮終章';
     for (let i = 0; i < 8; i++) {
@@ -9242,6 +9389,47 @@ function start(gl) {
     saveAdventure();
   }
 
+  function journeyDescription(objective, options) {
+    const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
+    if (tracking==='off'||tutorial||options.blocked) return null;
+    if (tracking!=='main'||merchant==='following'||(phase==='offer'&&options.sideCase)){
+      return objective?.task ? {chapter:'行蹤 · 已追蹤',action:objective.task,reason:'睇羅盤方向，沿現有道路前往。'} : null;
+    }
+    const acts={
+      offer:['01／05 · 接委託','去清風客棧搵何掌櫃','阿禾失蹤。由起點石陣傳送去客棧最快。'],
+      bridge:['02／05 · 過回龍橋','闖橋哨，或者沿西邊石台繞路','你可以擊退守衛，亦可以用輕功避戰。'],
+      search:['03／05 · 尋阿禾','去飛泉崖搵受傷嘅阿禾','睇羅盤方向。帶上草藥可以先替佢止血。'],
+      escort:['04／05 · 護送','帶阿禾到山路歇腳處','佢行得慢，走幾步就回頭睇佢有冇跟上。'],
+      return:['05／05 · 回客棧','返何掌櫃度交代案情','完成可以領藥方、劍譜同學到回龍反斬。']
+    };
+    const act=acts[phase];
+    if(act) return {chapter:'回龍橋失蹤案 · '+act[0],action:act[1],reason:act[2]};
+    if(objective?.task) return {chapter:'江湖行蹤',action:objective.task,reason:'到達後用互動鍵向人物查問。'};
+    if(scrolls<8) return {chapter:'江湖主線 · 劍譜 '+scrolls+'／8',action:'循羅盤搵最近一頁劍譜',reason:'集齊八頁後，去承天宮開啟終章。'};
+    if(allDone) return {chapter:'終章已完成',action:'繼續遊歷江湖',reason:'可到紅楓演武場、鏢路試煉、滄瀾古城支線。'};
+    return null;
+  }
+
+  let journeyCueKey='';
+  function updateJourneyCue(objective, gotCount){
+    const cue=byId('journeyCue');
+    const value=journeyDescription(objective,{
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,
+      merchant:adventure.merchant, allDone:adventure.palace==='done',
+      sideCase:adventure.medicine.accepted&&!adventure.followUp,
+      tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),
+      blocked:!storyStarted||!playOptions.hints||!started||gameOver||Boolean(trial)||adventure.vault.inside
+    });
+    cue.hidden=!value;
+    if(!value){journeyCueKey='';return;}
+    const key=value.chapter+'|'+value.action+'|'+value.reason;
+    if(key===journeyCueKey)return;
+    journeyCueKey=key;
+    byId('journeyChapter').textContent=value.chapter;
+    byId('journeyAction').textContent=value.action;
+    byId('journeyReason').textContent=value.reason;
+  }
+
   function currentObjective() { 
     const endgame=trialObjective()??vaultObjective()??(district().tracking==='tide'?tideObjective():null);
     if (endgame) return endgame;
@@ -9559,7 +9747,7 @@ function start(gl) {
   };
 
   function openTideDialogue(key,title,copy,options=[]) {
-    openJob(tideSpeakers[key][0]+' · '+title,copy,options);
+    openJob(title,copy,options,tideSpeakers[key][0]);
     const portrait=byId('jobPortrait');
     const [,background,robe,expression]=tideSpeakers[key];
     portrait.style.setProperty('--portrait-bg',background);
@@ -9994,8 +10182,11 @@ function start(gl) {
     return objective?{...objective[0],task:objective[1]}:null;
   }
 
-  function openJob(title, copy, options = []) {
+  function openJob(title, copy, options = [], speaker = '') {
     clearControls();
+    const speakerNode=byId('jobSpeaker');
+    speakerNode.textContent=speaker;
+    speakerNode.hidden=!speaker;
     byId('jobTitle').textContent = title;
     byId('jobCopy').textContent = copy;
     const portrait=byId('jobPortrait');
@@ -10015,7 +10206,7 @@ function start(gl) {
     if (adventure.phase === 'offer') {
       openJob(firstQuest, '阿禾去飛泉崖搵藥，到而家都未返。回龍橋畀玄煞門封咗，橋西仲有條舊石徑可以跳過去。', [
         ['接下委託', () => setChapter('bridge', '已接委託 · 往回龍橋打聽', 10)]
-      ]);
+      ],'何掌櫃 · 清風客棧');
       return;
     }
     if (adventure.phase === 'return') {

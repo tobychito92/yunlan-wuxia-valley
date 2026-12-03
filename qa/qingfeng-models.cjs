@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const game=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const required=['清風茶寮','百草藥房','鐵衣鍛坊','竹影民居'];
+for(const sign of required)assert.ok(game.includes(sign),'Missing distinct landmark sign: '+sign);
+assert.match(game,/function qingfengShutters\(/);
+assert.match(game,/function qingfengTradeProps\(/);
+assert.match(game,/function qingfengTradeProps[\s\S]+?seed=saved/,'ornament must preserve generator seed');
+new Function(game.split('<script>',2)[1].split('</script>',1)[0]);
+console.log('PASS Qingfeng signs, visible asset contracts, stable seed and valid JavaScript');
