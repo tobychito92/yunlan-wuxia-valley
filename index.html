@@ -5410,8 +5410,88 @@ function start(gl) {
       ferry:ferry.upload(),ferryWake:ferryWake.upload()};
   }
 
+  function buildOpeningLanding(){
+    const saved=seed,wood=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
+    const cedar=rgb('6e4b35'),slate=rgb('5e6964'),amber=rgb('ab845b'),linen=rgb('ac9575');
+    const plinth=(x,z,w,d)=>{
+      const y=height(x,z);
+      footing(stone,x,y-.25,z,w,.35,d,slate);
+      for(let i=0;i<Math.floor(w/.53);i++){
+        const u=x-w/2+.265+i*.53;
+        bevelBox(stone,u,y-.07,z+d*.46,.483,.203,.37,scale(slate,.85+.19*Math.sin(i*2.59)**2),.031*Math.sin(i*4.73));
+        bevelBox(stone,u,y+.102,z+d*.46,.49,.033,.364,scale(rgb('9d9681'),.88+.16*Math.sin(i*.47)**2));
+      }
+      return y+.1;
+    };
+    const shedX=-8.9,shedZ=20.9,deck=plinth(shedX,shedZ,6.46,4.63);
+    wood.material=4;
+    for(let i=0;i<15;i++){
+      const x=shedX-2.86+i*.405;
+      bevelBox(wood,x,deck+.022,shedZ,.382,.13,4.13,scale(cedar,.72+.28*Math.sin(i*2.88)**2));
+      for(const a of [-1,1])box(wood,x,deck+.153,shedZ+a*1.86,.027,.023,.048,scale(slate,.63));
+    }
+    footing(stone,shedX,deck-.035,shedZ,6.09,.18,4.01,slate);
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const x=shedX+a*2.69,z=shedZ+b*1.73;
+      post(wood,[x,deck+.137,z],[x,deck+3.01,z],.15,.117,cedar,8);
+      bevelBox(stone,x,deck+.13,z,.422,.16,.392,slate);
+      bevelBox(wood,x,deck+2.64,z,.40,.164,.332,scale(cedar,1.19));
+      addBlenderMesh(wood,'dougong',x,deck+2.79,z,.62,.65,.61,b>0?0:Math.PI);
+    }
+    for(const a of [-1,1]){
+      bevelBox(wood,shedX,deck+2.67,shedZ+a*1.72,5.75,.247,.24,scale(cedar,.92));
+      bevelBox(wood,shedX+a*2.70,deck+2.67,shedZ,.25,.231,3.66,scale(cedar,.84));
+      lantern(shedX+a*1.89,deck+2.16,shedZ+1.89,.78);
+    }
+    roof(shedX,deck+2.93,shedZ,3.26,2.27,1.38,rgb('3c5354'));
+    for(let j=0;j<11;j++){
+      const x=shedX-2.48+j*.485;
+      bevelBox(wood,x,deck+.13,shedZ-1.65,.461,2.35,.136,scale(cedar,.67+.209*Math.sin(j*2.90)**2));
+      box(wood,x,deck+1.69,shedZ-1.54,.055,.13,.037,scale(amber,.88+.06*(j%3)));
+    }
+    // Open working side, with folded bundles and shallow woven baskets, not new quest collision volumes.
+    for(const [x,z,w,d] of [[-10.2,21.16,1.17,.54],[-7.3,20.50,1.35,.56]]){
+      const y=deck+.15;
+      bevelBox(wood,x,y+.54,z,w,.14,d,amber);
+      for(const a of [-1,1])for(const b of [-1,1])
+        bevelBox(wood,x+a*w*.41,y,z+b*d*.39,.087,.55,.087,scale(cedar,.78));
+      for(let i=0;i<4;i++)bevelBox(cloth,x-.30+i*.163,y+.689,z+.09,.148,.060+.016*(i%3),.23,scale(linen,.76+.12*(i%4)),.13*i);
+    }
+    signboard('望川渡 · 歇腳棚',shedX,deck+2.60,shedZ+1.90,2.12,.44);
+    const postX=8.45,postZ=19.06,py=height(postX,postZ);
+    footing(stone,postX,py-.18,postZ,2.84,.32,1.98,slate);
+    for(const a of [-1,1]){
+      const x=postX+a*1.11;
+      post(wood,[x,py+.135,postZ],[x,py+2.37,postZ],.115,.080,cedar,8);
+      bevelBox(stone,x,py+.08,postZ,.39,.21,.37,scale(slate,.91));
+      for(const h of [.61,.69,.76])tube(wood,[x,py+h,postZ],[x,py+h+.05,postZ],.141,.141,amber,8);
+    }
+    bevelBox(wood,postX,py+2.31,postZ,2.54,.18,.25,scale(cedar,1.12));
+    signboard('渡頭 · 何伯',postX,py+2.18,postZ+.117,1.68,.36);
+    lantern(postX+.73,py+1.60,postZ+.28,.60);
+    for(const [x,z,c] of [[-6.07,20.99,.41],[-10.85,23.3,.36],[6.96,18.26,.51],[9.4,18.42,.47],[9.68,19.13,.39]]){
+      const y=height(x,z),rim=.87*c;
+      tube(wood,[x,y+.064,z],[x,y+.52,z],c*.73,rim,amber,15);
+      for(const h of [.13,.25,.42,.515])tube(wood,[x,y+h,z],[x,y+h+.037,z],c*(.72+h*.30),c*(.725+h*.30),scale(cedar,.76),15);
+      ovoid(cloth,x-.017,y+.49,z+.04,c*.68,.084,c*.66,linen,10,5,.18);
+    }
+    for(let i=0;i<22;i++){
+      const x=6.91+i*.465,z=12.0+1.3*Math.cos(i*.56),y=height(x,z);
+      if(y<waterLevel+.26)continue;
+      for(let j=0;j<5;j++){
+        const angle=j*TAU/5+i*.49,dx=Math.cos(angle),dz=Math.sin(angle),k=.41+.66*Math.sin(i*.67+j)**2;
+        const base=[x+.12*dx,y,z+.12*dz],tip=[x+.18*dx,y+k,z+.18*dz];
+        cloth.tri([base[0]-.039*dz,y,base[2]+.039*dx],[base[0]+.039*dz,y,base[2]-.039*dx],
+          tip,scale(rgb('5d7a49'),.76+.24*Math.sin(j+i*.8)**2),[dx,.2,dz]);
+      }
+    }
+    seed=saved;
+    return {wood:wood.upload(),stone:stone.upload(),cloth:cloth.upload()};
+  }
+
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
+  const openingLandingArt=buildOpeningLanding();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -16381,6 +16461,11 @@ function start(gl) {
       draw(teaGround.terrain,6,identity,1,low?230:0);
       draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
       draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
+    }
+    if(Math.abs(player.x)<76&&Math.abs(player.z-20)<80){
+      draw(openingLandingArt.stone,20);
+      draw(openingLandingArt.wood,0);
+      draw(openingLandingArt.cloth,0);
     }
     if(inCanalRegion(player.x,player.z)){
       draw(canalArt.land,6,identity,1,low?255:0);
