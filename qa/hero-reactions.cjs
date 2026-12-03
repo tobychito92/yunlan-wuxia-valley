@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const page=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const a=page.indexOf('  function heroReactionFrame('),b=page.indexOf('  let heroReaction=',a);
+assert.ok(a>0&&b>a,'missing visual reaction timing contract');
+const f=new Function(page.slice(a,b)+'\nreturn heroReactionFrame;')();
+const r={key:'guardcatch',elapsed:0,duration:.30};
+assert.equal(f(r,.1,false),null);
+assert.equal(r.elapsed,.1);
+const event=f(r,.10,true);
+assert.ok(event.key==='guardcatch'&&Math.abs(event.phase-2/3)<1e-6);
+assert.equal(f(r,.111,true),null);
+assert.equal(f({key:'hitreact',elapsed:0,duration:.35},-.1,true).phase,0);
+assert.equal(f(null,.1,true),null);
+assert.match(page,/armHeroReaction\('parrycatch'\)/);
+assert.match(page,/armHeroReaction\('guardcatch'\)/);
+assert.match(page,/if\(player.hp>0\)armHeroReaction\('hitreact'\)/);
+console.log('PASS hit reaction timer and runtime events without stealing higher-priority moves');

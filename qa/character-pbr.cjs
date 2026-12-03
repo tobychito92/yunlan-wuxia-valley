@@ -423,7 +423,7 @@ async function gpuChecks() {
   activeHeroRig();
   const fullTraveler=await yunlanTravelerLoad;
   check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
-  check(fullTraveler.asset.clips.length===24,'full-body traveler retains existing clips and adds the three saber motions');
+  check(fullTraveler.asset.clips.length===27&&['GuardCatch','ParryCatch','HitReact'].every(name=>fullTraveler.asset.clips.some(clip=>clip.name===name)),'full-body traveler retains 24 clips and adds three distinct recoil or deflect poses');
   assets.push(fullTraveler.asset);
   for(const joint of ['Waist','Neck','LeftClavicle','RightClavicle','LeftCoat','RightCoat']) {
     check(findCharacterNode(fullTraveler.asset,joint)!==undefined,'fitted motion joint '+joint);
