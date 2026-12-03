@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const first=s.indexOf('  function solveGroundedLeg('),next=s.indexOf('  function groundedHeroPose(',first);
+assert.ok(first>0&&next>first,'grounding should expose a private pure IK solve next to its consumer');
+const fields=s.slice(first,next);
+const {solveGroundedLeg,groundedBootDelta,legMatrixAim}=new Function(fields+'\nreturn {solveGroundedLeg,groundedBootDelta,legMatrixAim};')();
+const dist=(u,v)=>Math.hypot(...u.map((x,i)=>x-v[i]));
+const hip=[-.12,.80,0],knee=[-.12,.48,-.10],ankle=[-.12,.19,0];
+const angle=value=>Math.atan2(value[0],value[1]),unit=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+for(const d of [-.15,-.10,-.05,.04,.08,.12,.15]){
+  const p=solveGroundedLeg(hip,knee,ankle,d);
+  assert.ok(p,JSON.stringify({p,d}));
+  assert.ok(Math.abs(dist(hip,p.knee)-dist(hip,knee))<1e-6);
+  assert.ok(Math.abs(dist(p.knee,p.ankle)-dist(knee,ankle))<1e-6);
+  assert.ok(p.knee[2]<-.035,'do not reverse anatomical bend');
+  assert.equal(p.ankle[0],ankle[0]);
+  assert.equal(p.ankle[2],ankle[2]);
+  const before=Math.abs(d), after=Math.abs(ankle[1]+d-p.ankle[1]);
+  assert.ok(after<before,JSON.stringify({p,d}));
+}
+const M=legMatrixAim(unit,[0,1,0],[1,0,0],[2,3,4]);
+assert.ok(Math.abs(M[4]-1)<1e-6&&Math.abs(M[5])<1e-6);
+assert.deepEqual(Array.from(M.slice(12,15)),[2,3,4]);
+const standing=groundedBootDelta(.14,.012,false);
+assert.ok(standing>.08&&standing<=.15);
+assert.equal(groundedBootDelta(.01,.13,true),0,'flat same as authored');
+assert.equal(groundedBootDelta(.13,.27,true),0,'swing foot should stay authored');
+assert.equal(groundedBootDelta(.46,.01,false),0,'no cliff stretching');
+assert.ok(groundedBootDelta(-.14,.018,true)<-.065);
+console.log('PASS IK maintains lengths and anatomy, caps reach, aligns joint rotation and ignores authored swing and unsupported cliffs');

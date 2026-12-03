@@ -15966,12 +15966,101 @@ function start(gl) {
     return player.swordDrawn>0;
   }
 
+  // Presentation-only: invert the hip/knee/ankle triangle, without changing
+  // the player's collision shape or the Blender action being sampled.
+  function solveGroundedLeg(hip,knee,ankle,delta){
+    const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    const ab=dist(hip,knee),bc=dist(knee,ankle);
+    if(!Number.isFinite(delta)||!Number.isFinite(ab+bc)||ab<.1||bc<.1||Math.abs(delta)<.003)return null;
+    const max=.9915*(ab+bc),min=Math.abs(ab-bc)+.002;
+    const h=Math.hypot(ankle[0]-hip[0],ankle[2]-hip[2]);
+    if(h>=max||ankle[1]>=hip[1]-.09)return null;
+    const dy=Math.max(.065,Math.sqrt(Math.max(0,min*min-h*h)));
+    const maxDy=Math.sqrt(Math.max(0,max*max-h*h));
+    if(maxDy<=dy)return null;
+    const x=ankle[0],z=ankle[2],y=Math.max(hip[1]-maxDy,Math.min(hip[1]-dy,ankle[1]+delta));
+    const target=[x,y,z],d=dist(hip,target);
+    if(Math.abs(y-ankle[1])<.003||d<=min)return null;
+    const u=target.map((v,i)=>(v-hip[i])/d);
+    const hinge=knee.map((v,i)=>v-hip[i]);
+    const p=hinge[0]*u[0]+hinge[1]*u[1]+hinge[2]*u[2];
+    let side=hinge.map((v,i)=>v-p*u[i]);
+    let bend=Math.hypot(...side);
+    if(bend<.012){
+      // The anatomical front (-Z) provides a stable pole when the knee is nearly straight.
+      side=u.map((v,i)=>(i===2?-1:0)+u[2]*v);
+      bend=Math.hypot(...side);
+      if(bend<.1)return null;
+    }
+    const along=(ab*ab-bc*bc+d*d)/(2*d);
+    const out=Math.sqrt(Math.max(0,ab*ab-along*along))/bend;
+    return {knee:hip.map((v,i)=>v+u[i]*along+side[i]*out),ankle:target};
+  }
+
+  function groundedBootDelta(floor,sole,walking){
+    const abs=Math.abs(floor);
+    if(!Number.isFinite(floor+sole)||abs<=.027||abs>.31)return 0;
+    const smoothUnit=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+    const floorWeight=smoothUnit((abs-.027)/.058)*(1-smoothUnit((abs-.235)/.075));
+    const contact=walking?1-smoothUnit((sole-.041)/.108):1;
+    if(contact<.0001)return 0;
+    return Math.max(-.15,Math.min(.14,floor-sole+.009))*floorWeight*contact;
+  }
+
+  function legMatrixAim(matrix,initial,target,newOrigin){
+    const rawA=Math.hypot(...initial),rawB=Math.hypot(...target),m=new Float32Array(matrix);
+    if(rawA>1e-5&&rawB>1e-5){
+      const [a,b,c]=initial.map(v=>v/rawA),[x,y,z]=target.map(v=>v/rawB);
+      const [k,l,n]=[b*z-c*y,c*x-a*z,a*y-b*x];
+      const cosine=Math.max(-1,Math.min(1,a*x+b*y+c*z));
+      const s2=k*k+l*l+n*n;
+      if(s2>1e-9&&cosine>-.98){
+        const factor=(1-cosine)/s2;
+        for(let column=0;column<12;column+=4){
+          const u=matrix[column],v=matrix[column+1],w=matrix[column+2],q=(k*u+l*v+n*w)*factor;
+          m[column]=u*cosine+l*w-n*v+k*q;
+          m[column+1]=v*cosine+n*u-k*w+l*q;
+          m[column+2]=w*cosine+k*v-l*u+n*q;
+        }
+      }
+    }
+    for(let i=0;i<3;i++)m[12+i]=newOrigin[i];
+    return m;
+  }
+
+  function groundedHeroPose(actor,overrides=null){
+    if(actor.worldPose)return actor.worldPose;
+    const pose=actor.worldPose=buildCharacterPose(actor.asset,overrides,actor.matrices);
+    if(!actor.fullBody||!player.grounded||inspectView.active||player.dead||player.meditating
+       ||player.attackTimer>.04||player.dodgeTimer>.04||canalFerry.trip?.rider)return pose;
+    const clip=actor.playing,actions=actor.actions,walking=clip&&clip===actions.get('walk');
+    const standing=clip&&(clip===actions.get('idle')||clip===actions.get('ready'));
+    if(!standing&&!walking)return pose;
+    const c=Math.cos(player.facing),s=Math.sin(player.facing);
+    for(const shoe of actor.feet){
+      const foot=pose[shoe.node],upper=pose[shoe.upper],lower=pose[shoe.lower];
+      if(!foot||!upper||!lower)continue;
+      const x=player.x+c*foot[12]+s*(foot[14]-.056),z=player.z-s*foot[12]+c*(foot[14]-.056);
+      const floor=supportAt(x,z,player.y+.30,contactShadowProbe);
+      if(floor<=waterLevel+.035)continue;
+      const delta=groundedBootDelta(floor-player.y,foot[13]-shoe.sole,walking);
+      const hip=Array.from(upper.subarray(12,15)),knee=Array.from(lower.subarray(12,15)),ankle=Array.from(foot.subarray(12,15));
+      const solve=solveGroundedLeg(hip,knee,ankle,delta);
+      if(!solve)continue;
+      pose[shoe.upper]=legMatrixAim(upper,sub(knee,hip),sub(solve.knee,hip),hip);
+      pose[shoe.lower]=legMatrixAim(lower,sub(ankle,knee),sub(solve.ankle,solve.knee),solve.knee);
+      const planted=new Float32Array(foot);
+      planted.set(solve.ankle,12);pose[shoe.node]=planted;
+    }
+    return pose;
+  }
+
   function drawImportedHero(body,tint=ivory) {
     const actor=activeHeroRig();
     const {asset,transform,spine,hand}=actor;
     const root=multiply(body,transform);
     const overrides=actor===importedHero?importedHeroPose:null;
-    const pose=actor.worldPose??=buildCharacterPose(asset,overrides,actor.matrices);
+    const pose=groundedHeroPose(actor,overrides);
     const names={back:[spine,'Spine2','Chest'],hand:[hand,'RightHand']};
     for(const [slot,choices] of Object.entries(names)) {
       const node=choices.map(name=>findCharacterNode(asset,name)).find(value=>value!==undefined);
@@ -16040,7 +16129,9 @@ function start(gl) {
     }
     const feet=fullBody?['LeftFoot','RightFoot'].map(name=>{
       const node=findCharacterNode(asset,name);
-      return node===undefined?null:{node,sole:rest[node][13]};
+      const limb=name.slice(0,-4);
+      return node===undefined?null:{node,sole:rest[node][13],
+        upper:findCharacterNode(asset,limb+'Leg'),lower:findCharacterNode(asset,limb+'Shin')};
     }).filter(Boolean):[];
     return {
       asset,transform:identity,builtIn:true,fullBody,feet,actions:characterActionClips(asset,{}),
@@ -16160,7 +16251,7 @@ function start(gl) {
     for(let i=0;i<count;i++)vertices[i*9+6]*=bodyStrength;
     const actor=activeHeroRig();
     if(!actor?.feet?.length||importedHero)return count;
-    const pose=actor.worldPose??=buildCharacterPose(actor.asset,null,actor.matrices);
+    const pose=groundedHeroPose(actor);
     const c=Math.cos(player.facing),s=Math.sin(player.facing);
     for(const shoe of actor.feet){
       const foot=pose[shoe.node];
