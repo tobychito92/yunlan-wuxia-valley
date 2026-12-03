@@ -1050,10 +1050,10 @@ const sfx = (() => {
     src.connect(filt); filt.connect(g); g.connect(effects);
     src.start();
   }
-  function mixForest(rain,brook){
+  function mixForest(rain,brook,harbor=0){
     if(!ctx)return;
-    if(!enabled)rain=brook=0;
-    if(!forestVoices&&(rain>.002||brook>.002)){
+    if(!enabled)rain=brook=harbor=0;
+    if(!forestVoices&&(rain>.002||brook>.002||harbor>.002)){
       const n=Math.floor(ctx.sampleRate*3.8),loop=ctx.createBuffer(1,n,ctx.sampleRate),data=loop.getChannelData(0);
       let state=0x67ca8dd3,smooth=0;
       for(let i=0;i<n;i++){
@@ -1068,7 +1068,7 @@ const sfx = (() => {
         const blend=(1-i/seam)*.50,last=n-1-i,v=data[i],w=data[last];
         data[i]=v+(w-v)*blend;data[last]=w+(v-w)*blend;
       }
-      forestVoices=[['lowpass',1590,.96,.54],['bandpass',420,.71,.61]].map(([kind,hz,rate,q])=>{
+      forestVoices=[['lowpass',1590,.96,.54],['bandpass',420,.71,.61],['bandpass',288,.49,.44]].map(([kind,hz,rate,q])=>{
         const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain();
         source.buffer=loop;source.loop=true;source.playbackRate.value=rate;
         filter.type=kind;filter.frequency.value=hz;filter.Q.value=q;
@@ -1081,6 +1081,7 @@ const sfx = (() => {
       const now=ctx.currentTime;
       forestVoices[0].setTargetAtTime(.082*rain,now,.20);
       forestVoices[1].setTargetAtTime(.104*brook,now,.24);
+      forestVoices[2].setTargetAtTime(.088*harbor,now,.29);
     }
   }
   return {
@@ -1781,7 +1782,9 @@ function start(gl) {
   function updateForestAudio(active){
     const forest=active&&inRainRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
-    sfx.forest(forest?rainAmount:0,brook);
+    const harbor=active&&inCanalRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
+    const wash=canalWash(harbor,Math.abs(player.z-canalChannel(player.x)),canalFerry.trip?.rider?1:0);
+    sfx.forest(forest?rainAmount:0,brook,wash);
   }
 
   function drawWeather(matrix,right,up) {
@@ -6102,6 +6105,47 @@ function start(gl) {
     return {head:head.upload(),costume:costume.upload(),arm:arm.upload(),heightScale,build,tradeProp,tradeSleeves};
   });
 
+  const canalPaddleData=new MeshData();
+  {
+    const wood=rgb('815d43'),board=rgb('966e48');
+    tube(canalPaddleData,[0,.285,0],[0,-1.42,0],.027,.034,wood,8);
+    tube(canalPaddleData,[0,.244,0],[0,.273,0],.034,.035,rgb('bb9162'),9);
+    const contour=[[0,-1.38],[-.055,-1.48],[-.100,-1.66],[-.075,-1.90],[0,-1.965],[.075,-1.90],[.100,-1.66],[.055,-1.48]];
+    for(const d of [-1,1]){
+      for(let i=0;i<contour.length;i++){
+        const [x,y]=contour[i],[u,v]=contour[(i+1)%contour.length];
+        const a=[x,y,d*.019],b=[u,v,d*.019],c=[0,-1.665,d*.037];
+        if(d===1)canalPaddleData.tri(a,b,c,scale(board,.86+.11*(i%3)),[0,0,1]);
+        else canalPaddleData.tri(c,b,a,scale(board,.78+.11*(i%3)),[0,0,-1]);
+      }
+    }
+  }
+  const canalPaddle=canalPaddleData.upload();
+  const pilotLook=townAppearances[cityNpcs.findIndex(person=>person.role==='portHand')];
+  function drawCanalPilot(){
+    if(!pilotLook||!inCanalRegion(player.x,player.z))return;
+    const boat=canalFerryPose(),journey=canalFerry.trip;
+    if(!near(boat,61))return;
+    const posture=canalPilotPose(journey?.elapsed??0,boat.phase,Boolean(journey?.rider),worldTime);
+    const bob=boat.phase>0&&boat.phase<1?.029*Math.sin(worldTime*2.3)*Math.sin(Math.PI*boat.phase):0;
+    const ferryRoot=model(boat.x,bob,boat.z,boat.yaw,0,.035*Math.sin(boat.phase*Math.PI)*Math.sin(worldTime*1.92));
+    const root=multiply(ferryRoot,model(.075,canalFerryDeck,-2.11,-.71+posture.turn,posture.lean,-posture.lean*.42,.89));
+    drawCharacterPart(pilotLook.costume,10,root);
+    drawCharacterPart(pilotLook.head,13,multiply(root,model(0,0,0)));
+    for(const side of [-1,1]){
+      drawCharacterPart(buffers.leg,10,multiply(root,model(side*.114,.75,0,0,.041*side,-.031*side)));
+      const carrying=side===-1;
+      const arm=multiply(root,model(side*.214*pilotLook.build,1.60,.007,-.14,
+        carrying?posture.armPitch:posture.offArm,carrying?posture.armRoll:-.095));
+      drawCharacterPart(pilotLook.arm,10,arm);
+      if(carrying){
+        const grip=multiply(arm,model(0,-.591,-.017));
+        const oar=model(grip[12],grip[13],grip[14],boat.yaw-.31,posture.paddlePitch,posture.paddleRoll);
+        drawCharacterPart(canalPaddle,10,oar);
+      }
+    }
+  }
+
   const shadow = new MeshData();
   for (let i = 0; i < 28; i++) {
     const a = i * TAU / 28, b = (i + 1) * TAU / 28, up = [0, 1, 0];
@@ -9057,6 +9101,23 @@ function start(gl) {
     const a=from===0?canalFerryHullDock:-canalFerryHullDock,b=to===0?canalFerryHullDock:-canalFerryHullDock;
     const z=canalFerryZ+mix(a,b,t),yaw=flight?Math.sin(TAU*t)*-.12:0;
     return {x,z,yaw,heading,bank,phase:t,mode:flight?(flight.rider?'riding':'summon'):'docked'};
+  }
+
+  function canalPilotPose(elapsed,phase,riding,idleTime){
+    const power=Math.max(0,Math.sin(Math.PI*Math.max(0,Math.min(1,phase))));
+    const stroke=Math.sin(elapsed*(riding?4.54:3.68)-.12);
+    const recover=Math.cos(elapsed*(riding?4.54:3.68)-.12);
+    const breath=Math.sin(idleTime*1.53);
+    return {power,lean:.083*stroke*power,turn:.105*stroke*power,armPitch:.42+.28*stroke*power+.014*breath,
+      armRoll:-.17-.063*recover*power,offArm:.24-.10*stroke*power,
+      paddlePitch:-.26+.34*stroke*power,paddleRoll:-.81+.25*recover*power};
+  }
+
+  function canalWash(active,distance,rider){
+    if(!active||!Number.isFinite(distance))return 0;
+    const t=Math.max(0,Math.min(1,(Math.abs(distance)-7)/42));
+    const close=1-t*t*(3-2*t);
+    return close*(.42+.48*Math.max(0,Math.min(1,rider)));
   }
 
   function requestCanalFerry(bank){
@@ -16927,6 +16988,7 @@ function start(gl) {
     beginCharacterPass();
     drawHero();
     drawEnemies(dt);
+    drawCanalPilot();
     if(adventure.tide.stage==='rescue'&&!trial&&!adventure.vault.inside&&near(tide.prisoner,45)) {
       const captive=model(tide.prisoner.x+.65,tide.prisoner.y,tide.prisoner.z,Math.PI,0,.09,.9);
       drawCharacterPart(buffers.foeBody,10,captive);
