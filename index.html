@@ -547,6 +547,14 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #guideDialog .outland-track[aria-pressed=true]{background:#503421;border-color:#ebc07a}
 #guideDialog .outland-track:focus-visible{outline:2px solid #ffe5a9;outline-offset:2px}
 @media(max-width:385px){.outland-card{grid-template-columns:39px minmax(0,1fr);gap:3px 8px;padding:8px}.outland-seal{width:38px;height:47px}.outland-seal svg{width:30px;height:30px}}
+#skiffHud{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(284px,82vw);padding:9px 12px;border:1px solid #c49b65;background:#182e28ed;color:#ffebc4;pointer-events:auto;box-shadow:inset 0 0 0 2px #52452f;z-index:10}
+#skiffHud[hidden]{display:none}
+.skiff-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font:700 16px/1.35 "PMingLiU",serif}
+#skiffCue{font-size:13px;line-height:1.4;margin:5px 0 7px}
+#skiffLeave{min-height:38px;padding:5px 10px;font-size:13px}
+body.skiff-running #journeyCue,body.skiff-running #introLesson,body.skiff-running .touch-actions{display:none!important}
+body.touchmode #skiffHud{bottom:max(12px,env(safe-area-inset-bottom));left:auto;right:max(8px,env(safe-area-inset-right));transform:none;width:min(192px,53vw)}
+body.touchmode #skiffLeave{min-height:42px}
 body.compact-hud .brand{width:min(198px,44vw);padding:8px 10px;background:#172521ce}
 body.compact-hud .brand h1,body.compact-hud .brand #objectiveText,
 body.compact-hud .brand .scroll-tracker,body.compact-hud .bottom .keys,
@@ -674,6 +682,10 @@ body.compact-hud #journeyAction{margin-bottom:0}
     <div id="journeyChapter" class="journey-seal"></div>
     <strong id="journeyAction" aria-live="polite"></strong>
     <span id="journeyReason"></span>
+  </aside>
+  <aside id="skiffHud" hidden aria-label="滄瀾試舟">
+    <div class="skiff-top"><strong>滄瀾試舟</strong><output id="skiffBuoys" aria-label="已過浮標"></output></div>
+    <p id="skiffCue" role="status"></p><button id="skiffLeave" type="button">返回渡頭</button>
   </aside>
   <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
 
@@ -980,6 +992,36 @@ function canalPierY(z){
   const dz=z-canalFerryZ,edge=canalFerryZ+Math.sign(dz)*canalPierOuter;
   return mix(canalFerryDeck+.05,canalHeight(canalFerryX,edge)+.07,smooth(canalPierInner,canalPierOuter,Math.abs(dz)));
 }
+const skiffDrillEntryX=1017,skiffDrillExitX=1090,skiffDrillSpeed=6.65;
+const skiffDrillBuoys=Object.freeze([
+  {x:1030,zOff:-5.8,code:'墨青'}, {x:1046,zOff:6.4,code:'杏黃'},
+  {x:1063,zOff:-6.4,code:'墨青'}, {x:1079,zOff:5.8,code:'杏黃'}
+]);
+const skiffDrillEase=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+function skiffDrillStep(phase,axis,dt,net=canalWharfWidth){
+  if(!Number.isFinite(dt)||dt<=0)return phase;
+  let {x,lane,steer,buoy,score,hit}=phase;
+  dt=Math.min(.075,dt);
+  const oldX=x,desired=Math.max(-1,Math.min(1,Number(axis)||0))*8.6;
+  steer+=(desired-steer)*(1-Math.exp(-dt*6.8));
+  x=Math.min(skiffDrillExitX,x+skiffDrillSpeed*dt);
+  const depth=Math.min(11.9,Math.max(8.8,net(x)-4));
+  const move=lane+steer*dt,oldLane=lane;
+  lane=Math.max(-depth,Math.min(depth,move));
+  if(move!==lane)steer*=.44;
+  while(buoy<skiffDrillBuoys.length&&x>=skiffDrillBuoys[buoy].x){
+    const target=skiffDrillBuoys[buoy],local=oldLane+(lane-oldLane)*Math.max(0,Math.min(1,(target.x-oldX)/Math.max(.00001,x-oldX)));
+    hit=Math.abs(local-target.zOff)<=3.2;
+    if(hit)score++;
+    buoy++;
+  }
+  return {x,lane,steer,buoy,score,hit};
+}
+function skiffDrillPierZ(x){return canalChannel(x)+Math.min(36,canalWharfWidth(x)+15.3);}
+function skiffDrillHullAt(x,offset){
+  return {x,z:canalChannel(x)+offset,y:canalFerryDeck-.68};
+}
+
 const canalBridgeX=992,canalBridgeSpan=35.5;
 const canalBridgeZ=canalChannel(canalBridgeX);
 function canalBridgeY(z){
@@ -6166,6 +6208,61 @@ function start(gl) {
       gate:gate.upload(),mirror:mirror.upload(),shaft:shaft.upload(),lit:lit.upload(),bellFrame:bellFrame.upload(),bellBody:bellBody.upload()};
   }
 
+  function buildSkiffDrillArt(){
+    const prior=seed,hull=new MeshData(),stage=new MeshData(),rim=rgb('92704a'),inner=rgb('745441'),wet=rgb('443a37');
+    const endProfile=[[0,-2.07,.38],[.29,-1.81,.20],[.52,-1.33,.32],[.66,-.47,.53],
+      [.69,.49,.62],[.61,1.30,.36],[.37,1.83,.21],[0,2.07,.35]];
+    const point=(row,a,height)=>[row[0]*a,height,row[1]];
+    for(let i=0;i<endProfile.length-1;i++){
+      const a=endProfile[i],b=endProfile[i+1];
+      for(const side of [-1,1]){
+        hull.quad(point(a,side,.63+a[2]*.38),point(b,side,.63+b[2]*.38),
+          point(b,side*.65,.09),point(a,side*.65,.09),scale(inner,.79+.16*Math.sin(i*.93+side)**2),[side,.17,0]);
+        hull.quad(point(a,side*.67,.10),point(b,side*.67,.10),
+          point(b,side*.94,.61+b[2]*.38),point(a,side*.94,.61+a[2]*.38),scale(wet,1.22),[-side,.48,0]);
+        tube(hull,point(a,side,.65+a[2]*.38),point(b,side,.65+b[2]*.38),.043,.043,rim,7);
+        tube(hull,point(a,side*.96,.50+a[2]*.38),point(b,side*.96,.50+b[2]*.38),.029,.027,scale(rim,.72),6);
+      }
+      hull.quad(point(a,-.64,.31),point(b,-.64,.31),point(b,.64,.31),point(a,.64,.31),scale(inner,1.06),[0,1,0]);
+    }
+    for(const z of [-1.10,.16,1.07]){
+      bevelBox(hull,0,.433,z,1.04,.107,.155,rim);
+      for(const side of [-1,1])bevelBox(hull,side*.40,.529,z,.085,.027,.117,scale(wet,.79));
+    }
+    for(const x of [skiffDrillEntryX,skiffDrillExitX]){
+      const shore=skiffDrillPierZ(x),heightAt=canalHeight(x,shore),water=canalChannel(x)+17.7;
+      const start=Math.min(water,shore),end=Math.max(water,shore),extent=end-start;
+      const deck=pz=>mix(1.45,heightAt+.08,skiffDrillEase((pz-start)/extent));
+      const floor=colliderBox(x,-3,(start+end)*.5,3.04,0,extent,0,true);
+      floor.section=(_,local)=>{const top=deck((start+end)*.5+local);return [top-.10,top];};
+      for(let i=0;i<21;i++){
+        const a=mix(start,end,i/21),b=mix(start,end,(i+1)/21),shade=scale(rim,.80+.16*Math.sin(i*1.06)**2);
+        stage.quad([x-1.51,deck(a),a],[x-1.51,deck(b),b],[x+1.51,deck(b),b],[x+1.51,deck(a),a],shade,[0,1,0]);
+        if(i%6===2)for(const pole of [-1,1]){
+          const dx=x+pole*1.34;
+          post(stage,[dx,Math.min(canalHeight(dx,a),-.4),a],[dx,deck(a)+.61,a],.138,.086,inner,9);
+          bevelBox(stage,dx,deck(a)+.59,a,.22,.071,.22,rim);
+        }
+      }
+      signboard(x===skiffDrillEntryX?'試舟渡頭':'試舟泊位',x-1.92,heightAt+2.2,shore-.19,1.98,.42);
+      post(stage,[x-1.92,heightAt,shore-.23],[x-1.92,heightAt+2.42,shore-.23],.099,.075,inner,8);
+      lantern(x-1.44,heightAt+1.75,shore-.31,.67);
+    }
+    const mark=(dark,warm)=>{
+      const box=new MeshData();
+      tube(box,[0,-.05,0],[0,.38,0],.39,.35,dark,12);
+      tube(box,[0,.11,0],[0,.19,0],.405,.405,warm,12);
+      post(box,[0,.32,0],[0,1.25,0],.052,.036,inner,8);
+      box.quad([0,1.24,0],[0,.74,0],[-.63,.84,.06],[-.63,1.31,.08],warm,[0,0,1]);
+      box.quad([-.63,1.31,.08],[-.63,.84,.06],[0,.74,0],[0,1.24,0],dark,[0,0,-1]);
+      return box.upload();
+    };
+    seed=prior;
+    return {stage:stage.uploadTiles(23),hull:hull.upload(),marks:[
+      mark(rgb('547f72'),rgb('b2d7b7')),mark(rgb('a76b41'),rgb('e5c37b'))
+    ]};
+  }
+
   function buildBridgeThreshold(){
     const rng=seed,joinery=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
     const cx=bridgeX,z=bridgeZ+bridgeHalf+3.05,y=height(cx,z);
@@ -6329,6 +6426,7 @@ function start(gl) {
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
   const mineArt=buildMineBasin();
+  const skiffDrillArt=buildSkiffDrillArt();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -7430,6 +7528,7 @@ function start(gl) {
   }
 
   function triggerAttack(heavy = false) {
+    if(skiffDrill)return;
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
         || tpDialog.open || townDialog.open || player.dead || combat.guard || combat.broken > 0 || combat.cast || player.dodgeTimer > 0) return;
     if (player.attackTimer > .09) {
@@ -7517,6 +7616,7 @@ function start(gl) {
   }
 
   function triggerQiWave() {
+    if(skiffDrill)return;
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
         || tpDialog.open || townDialog.open || player.dead || combat.cast || combat.guard || combat.broken>0 || player.dodgeTimer>0) return;
     const school=currentSchool();
@@ -7554,6 +7654,7 @@ function start(gl) {
   }
 
   function triggerDodge() {
+    if(skiffDrill)return;
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
         || tpDialog.open || townDialog.open || player.dead) return;
     if (player.dodgeCd > 0 || combat.broken>.3 || !defenseReady(triggerDodge) || !spendStamina(hasManual('step')?7.5:15)) return;
@@ -7586,6 +7687,7 @@ function start(gl) {
   }
 
   function triggerMeditate() {
+    if(skiffDrill)return;
     if (trial) return toast('鏢場限補給 · 可以用已有丹藥。');
     if (!started || gameOver || inspectView.active || atlas.open || player.dead) return;
     if (combat.guard || combat.broken>0 || combat.cast || player.attackTimer>.12 || guideDialog.open || jobDialog.open || tpDialog.open || townDialog.open) return;
@@ -7875,7 +7977,7 @@ function start(gl) {
   function resetGame(respawn = false) {
     practiceUntil=0;practiceRun=null;teaSprint=null;
     if (!respawn && !canTravel()) { toast('完成正在進行嘅護送、搭船或對決先可以離開'); return; }
-    canalFerry.trip=null;canalFerry.bank=0;heroReaction=null;
+    canalFerry.trip=null;canalFerry.bank=0;skiffDrill=null;skiffDockedX=skiffDrillEntryX;skiffDrillHud();heroReaction=null;
     setInspect(false);
     cloudRun=null;
     lockedEnemy=null;
@@ -8133,7 +8235,7 @@ function start(gl) {
     ctx.lineWidth=2;ctx.strokeStyle='#624b36';ctx.setLineDash([5,4]);ctx.beginPath();
     [canalArrival,canalDispatch,canalBridgeSouth,canalBridgeNorth,canalReceipt].forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));
     ctx.stroke();ctx.setLineDash([]);ctx.font='700 14px serif';
-    for(const p of [canalArrival,canalDispatch,canalReceipt,...canalMoorings,trailCanalEntry]){
+    for(const p of [canalArrival,canalDispatch,canalReceipt,...canalMoorings,trailCanalEntry,skiffDrillStart]){
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
       ctx.strokeStyle='#65503d';ctx.stroke();
       ctx.fillStyle='#412b24';ctx.fillText(p===trailCanalEntry?'棧道往雨林':p.name.split(' · ')[0],x(p.x)+8,z(p.z)-8);
@@ -8451,6 +8553,7 @@ function start(gl) {
   }
 
   function ultimate() {
+    if(skiffDrill)return;
     if (!started||gameOver||guideDialog.open||jobDialog.open||townDialog.open||atlas.open||tpDialog.open||trialDialog.open
         ||inspectView.active||combat.cast||player.attackTimer>.10||player.dodgeTimer) return;
     if (swordIntent<100) return toast('命中敵人或化勁可累積劍意。');
@@ -8614,6 +8717,7 @@ function start(gl) {
   }
 
   function setGuard(active) {
+    if(skiffDrill&&active)return;
     if (!active) { combat.guard=false; combat.window=0; return; }
     if (!started || gameOver || combat.guard || combat.broken > 0 || combat.stamina < 5 || player.dodgeTimer > 0 || player.attackTimer > .10) return;
     combat.guard=true;
@@ -8694,6 +8798,7 @@ function start(gl) {
   }
 
   function activateSkill(index) {
+    if(skiffDrill)return false;
     if (!started || gameOver || guideDialog.open || jobDialog.open || atlas.open || tpDialog.open || townDialog.open
         || inspectView.active || player.dead || combat.guard || combat.broken > 0 || player.dodgeTimer > 0
         || player.attackTimer > (reversalLink > 0 ? .22 : .12) || combat.cast) return;
@@ -9610,6 +9715,7 @@ function start(gl) {
   }
 
   function deflect() {
+    if(skiffDrill)return;
     if (!started || gameOver || player.dead || inspectView.active || combat.broken>0 || player.dodgeTimer>0
         || guideDialog.open || jobDialog.open || townDialog.open || atlas.open || tpDialog.open) return;
     if (!defenseReady(deflect) || !spendStamina(6)) return;
@@ -10184,6 +10290,90 @@ function start(gl) {
     ...safeSpawn(canalFerryX,canalFerryZ+side*(canalPierInner+.44))
   }));
   const canalFerry={bank:0,trip:null};
+  const skiffDrillStart=placeAt('試舟渡頭 · 小艇',skiffDrillEntryX,skiffDrillPierZ(skiffDrillEntryX)-.19);
+  const skiffDrillFinish=placeAt('試舟泊位 · 東碼頭',skiffDrillExitX,skiffDrillPierZ(skiffDrillExitX)-.16);
+  let skiffDrill=null,skiffHudLast='',skiffDockedX=skiffDrillEntryX;
+  const skiffDrillClock=.88;
+  function skiffDrillHud(){
+    const q=skiffDrill,m=byId('skiffHud');
+    m.hidden=!q;
+    document.body.classList.toggle('skiff-running',Boolean(q));
+    if(!q){skiffHudLast='';return;}
+    const now=q.motion.buoy,score=q.motion.score,next=skiffDrillBuoys[now];
+    const key=q.phase+'|'+now+'|'+score;
+    if(key===skiffHudLast)return;
+    skiffHudLast=key;
+    byId('skiffBuoys').textContent=score+'／4 浮標';
+    byId('skiffCue').textContent=q.phase==='board'?'正在離岸 · 用左／右控制船頭':
+      q.phase==='dock'?'已過最後水道 · 正在靠岸':
+      next?'下一個：'+next.code+'浮標 · '+(next.zOff<0?'靠左':'靠右'):'最後一段 · 小艇將自動靠岸';
+  }
+  function beginSkiffDrill(){
+    if(skiffDrill||canalFerry.trip?.rider||!reachable(skiffDrillStart,2.75)||!canTravel()||inBattle())return false;
+    const motion={x:skiffDrillEntryX,lane:0,steer:0,buoy:0,score:0,hit:null};
+    skiffDockedX=skiffDrillEntryX;
+    skiffDrill={phase:'board',time:0,motion,entrance:[player.x,player.y,player.z]};
+    clearControls();Object.assign(player,{grounded:true,vx:0,vy:0,vz:0,pace:0,meditating:false,attackTimer:0,dodgeTimer:0});
+    combat.guard=false;combat.cast=null;queuedAttack=null;queuedDefense=null;
+    activePromptAction=null;byId('interactPrompt').classList.remove('show');
+    skiffDrillHud();
+    return true;
+  }
+  function finishSkiffDrill(won){
+    if(!skiffDrill)return false;
+    const prior=skiffDrill,target=won?skiffDrillFinish:skiffDrillStart,score=prior.motion.score,best=district().skiffDrillBest;
+    if(won&&score>best)district().skiffDrillBest=score;
+    skiffDockedX=won?skiffDrillExitX:skiffDrillEntryX;
+    skiffDrill=null;clearControls();
+    Object.assign(player,safeSpawn(target.x,target.z),{grounded:true,vx:0,vy:0,vz:0,facing:-Math.PI*.5,jumpsLeft:maxJumps()});
+    Object.assign(camera,{tx:player.x,ty:player.y+2.17,tz:player.z});
+    skiffDrillHud();syncTravelCompanion();
+    if(won)announce('試舟靠岸 · '+score+'／4 浮標'+(score>best?' · 新紀錄':''));
+    else toast('已返回試舟渡頭 · 可再試');
+    saveAdventure();
+    return true;
+  }
+  function skiffDrillBoatPose(){
+    const q=skiffDrill,phase=q?.phase;
+    const drift=phase==='board'?mix(17.7,0,skiffDrillEase((q.time-.33)/.55)):
+      phase==='dock'?mix(q.motion.lane,17.7,skiffDrillEase(q.time/.67)):q?.motion.lane??17.7;
+    const p=skiffDrillHullAt(q?.motion.x??skiffDockedX,drift);
+    return {...p,y:p.y+.024*Math.sin(worldTime*3.6),yaw:-Math.PI*.5+(q?.motion.steer??0)*.033,roll:(q?.motion.steer??0)*.007};
+  }
+  function stepSkiffDrill(dt){
+    if(!skiffDrill||gameOver)return false;
+    const q=skiffDrill;dt=Math.max(0,Math.min(.075,dt));
+    q.time+=dt;
+    if(q.phase==='slide'){
+      const axis=clamp(Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))+controls.dx,-1,1);
+      const before=q.motion.buoy;
+      q.motion=skiffDrillStep(q.motion,axis,dt);
+      if(q.motion.buoy>before&&q.motion.hit)sfx.stoneNote(q.motion.buoy%2);
+      if(q.motion.x>=skiffDrillExitX){q.phase='dock';q.time=0;}
+    }
+    const pose=skiffDrillBoatPose(),target=skiffDrillFinish;
+    const onto=q.phase==='board'?skiffDrillEase(q.time/.44):1,off=q.phase==='dock'?skiffDrillEase((q.time-.53)/.35):0;
+    const y=pose.y+.538;
+    Object.assign(player,{x:mix(mix(q.entrance[0],pose.x,onto),target.x,off),y:mix(mix(q.entrance[1],y,onto),target.y,off),
+      z:mix(mix(q.entrance[2],pose.z,onto),target.z,off),grounded:true,facing:pose.yaw,vx:0,vy:0,vz:0,pace:0});
+    controls.jump=false;
+    if(q.phase==='board'&&q.time>=skiffDrillClock){q.phase='slide';q.time=0;}
+    const cb=1-Math.exp(-dt*10),aim=-Math.PI*.5;
+    camera.tx=mix(camera.tx,player.x,cb);camera.tz=mix(camera.tz,player.z,cb);camera.ty=mix(camera.ty,player.y+1.87,cb);
+    camera.yaw+=Math.atan2(Math.sin(aim-camera.yaw),Math.cos(aim-camera.yaw))*cb;
+    if(q.phase==='dock'&&q.time>=skiffDrillClock)finishSkiffDrill(true);
+    else skiffDrillHud();
+    return true;
+  }
+  function skiffDrillPrompt(){
+    if(!inCanalRegion(player.x,player.z)||skiffDrill||trial||!reachable(skiffDrillStart,2.75)||!canTravel()||inBattle())return null;
+    const best=district().skiffDrillBest;
+    return ['試舟渡頭 · 操舵過浮標',()=>openJob('滄瀾試舟 · 四浮標',
+      '小艇離岸之後會一直向前。鍵盤 A／D 或左右鍵、手機向左／右推搖桿，輪流穿過兩色浮標。漏過都可以完成，唔扣錢。'+
+      (best?' 最佳紀錄：'+best+'／4。':''),[
+        ['上船試舵',beginSkiffDrill,false,'到東碼頭自動靠岸；半途可按「返回渡頭」。']
+      ],'','routes')];
+  }
 
   function canalFerryPose(){
     const flight=canalFerry.trip,{bank}=canalFerry;
@@ -10340,13 +10530,14 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {} };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0 };
   }
 
   function restoreWorld(raw) {
     const state = freshWorld();
     if (!raw || typeof raw !== 'object') return state;
     for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec']) state[key] = raw[key] === true;
+    state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
@@ -13367,7 +13558,7 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
+  const canTravel = () => !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
@@ -13427,11 +13618,11 @@ function start(gl) {
     }
   }
 
-  const safeToSave = () => started && !canalFerry.trip?.rider && !trial && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
+  const safeToSave = () => started && !skiffDrill && !canalFerry.trip?.rider && !trial && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
 
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
-    const safe = canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
+    const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
     const teaPosition=inTeaRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const ricePosition=inRiceRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const stonePosition=inStoneRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
@@ -14538,6 +14729,7 @@ function start(gl) {
 
   function questPrompt() {
     if (trial) return null;
+    const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
     const trailPrompt=wetTrailPrompt();
@@ -14817,7 +15009,7 @@ function start(gl) {
     stoneEcho:['聽聲解謎','M5 17V9h4v8m2 0V5h4v12m2 0V9h3v8M3 18h19'],
     rainWalk:['尋藥輕功','M18 5C9 5 6 10 7 16c7 1 11-3 11-11ZM5 19 15 9m-5 5-2-2m1 3 4 1'],
     frostPass:['風雪尋路','M12 3v18M4 7l16 10M4 17 20 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 11l3-2V6m10 12v-3l3-2'],
-    canalCargo:['辨封運貨','M3 15h18l-3 4H6L3 15Zm8 0V4l7 8h-7M4 22c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1'],
+    canalCargo:['辨封運貨 · 試舟','M3 15h18l-3 4H6L3 15Zm8 0V4l7 8h-7M4 22c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1'],
     mineCart:['扳道運礦','M4 5l4 15m12-15-4 15M5 9h14M7 14h10M8 18h8M12 5v5'],
     grottoLight:['調鏡開石門','M3 19h18V9l-9-4-9 4Zm5 0v-8l4-2 4 2v8m-4-7v5m-2-2 4-2']
   });
@@ -14918,6 +15110,7 @@ function start(gl) {
   bindOptions();
   bindTrials();
   byId('closeJob').addEventListener('click', () => jobDialog.close());
+  byId('skiffLeave').addEventListener('click',()=>finishSkiffDrill(false));
   byId('saveGuide').addEventListener('click', () => {
     renderGuide(saveAdventure() ? '已儲存進度。' : '無法儲存進度，請檢查瀏覽器設定。');
   });
@@ -15159,7 +15352,7 @@ function start(gl) {
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   function stepPlayer(dt) {
-    if (gameOver || stepCanalFerry(dt)) return;
+    if (gameOver || stepSkiffDrill(dt) || stepCanalFerry(dt)) return;
     counterTime = Math.max(0, counterTime - dt);
     const wasGrounded = player.grounded;
     if (player.comboReset > 0) player.comboReset -= dt;
@@ -17943,6 +18136,13 @@ function start(gl) {
       draw(canalArt.land,6,identity,1,low?255:0);
       draw(canalArt.stone,20,identity,1,low?204:0);
       draw(canalArt.timber,0,identity,1,low?179:0);
+      draw(skiffDrillArt.stage,0,identity,1,low?136:0);
+      const boatDrill=skiffDrillBoatPose();
+      draw(skiffDrillArt.hull,0,model(boatDrill.x,boatDrill.y,boatDrill.z,boatDrill.yaw,0,boatDrill.roll));
+      for(const [i,b] of skiffDrillBuoys.entries()){
+        const env=.037*Math.sin(worldTime*3.4+i*.9);
+        draw(skiffDrillArt.marks[i%2],0,model(b.x,.27+env,canalChannel(b.x)+b.zOff,.36+i*.34,0,env*.61));
+      }
       if(!mirrored)draw(canalArt.water,21);
       const boat=canalFerryPose();
       const bob=boat.phase>0&&boat.phase<1?.029*Math.sin(worldTime*2.3)*Math.sin(Math.PI*boat.phase):0;
