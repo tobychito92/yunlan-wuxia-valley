@@ -1017,7 +1017,49 @@ function wetTrailHeight(x,z){
   const fade=16*u2*(1-u)*(1-u),off=Math.abs(x-wetTrailAxis(z)),shoulder=Math.min(1,Math.max(0,(off-8)/20));
   return hermite+fade*(.27*Math.sin((z-518)*.133+x*.016)+shoulder*shoulder*(1.58+.41*Math.sin(x*.38+z*.09)));
 }
+// 西南礦谷: a genuinely separate western district, bounded by traversable geography.
+const mineRegion=Object.freeze({minX:-1160,maxX:-904,minZ:146,maxZ:402});
+const mineRoadZ=x=>278+9.5*Math.sin((-x-905)*.029)-13*Math.sin((-x-905)*.058);
+const mineBasinZ=x=>340+11*Math.sin((-x-905)*.022)+4*Math.sin((-x-905)*.056);
+const mineFit=(x,a,b)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+function inMineRegion(x,z){
+  if(x<mineRegion.minX||x>mineRegion.maxX)return false;
+  const a=157+12*Math.sin(x*.016)**2+11*mineFit(x,-985,-904);
+  const b=390-13*Math.sin(x*.024)**2-14*mineFit(x,-970,-904);
+  return z>=a&&z<=b;
+}
+function mineLandHeight(x,z){
+  const u=-x-904,cross=z-mineRoadZ(x),basin=z-mineBasinZ(x);
+  const base=7.0+.034*u+1.49*Math.sin(u*.041)+1.05*Math.cos(z*.08+u*.018);
+  const plaza=Math.exp(-((x+938)**2/202+(z-286)**2/180));
+  const slopeRidge=mineFit(Math.abs(cross),19,61)*(4.5+4.4*Math.sin(u*.035+z*.02)**2);
+  const trench=mineFit(19-Math.abs(basin),0,19)*(8.4+2.7*Math.sin(u*.025)**2);
+  const oldCut=mineFit(u,176,247)*mineFit(254-z,0,75)*8.2;
+  const rubble=Math.sin(x*.19)*Math.cos(z*.17)*.28*(1-plaza)*(1-mineFit(12-Math.abs(cross),0,12));
+  return base+slopeRidge-trench+oldCut+rubble;
+}
+const mineSiteData=Object.freeze([
+  ['青砂寨 · 回谷牌',-930,281],
+  ['煤火棚 · 篩砂戶',-976,278],
+  ['礦契牌 · 山路',-1012,271],
+  ['新索棧 · 懸崖前',-1072,271],
+  ['舊窯臺 · 問火工',-1098,255],
+  ['山腳溪眼 · 冷泉推車',-1051,326]
+]);
+const mineRailKey=Object.freeze({kiln:'青旗 · 舊窯線',heap:'白旗 · 廢砂線'});
+function mineRailAt(t,route){
+  t=Math.min(1,Math.max(0,t));
+  const x=-1043-54*t, bend=mineFit(t,.25,.89);
+  const z=260-4*Math.sin(Math.PI*t)+(route==='heap'?38:-4.7)*bend;
+  return {x,y:mineLandHeight(x,z)+.32,z};
+}
+function mineRailPose(t,route){
+  const p=mineRailAt(t,route),lo=mineRailAt(t-.008,route),hi=mineRailAt(t+.008,route);
+  return {...p,yaw:Math.atan2(lo.x-hi.x,lo.z-hi.z),pitch:Math.atan2(hi.y-lo.y,Math.hypot(hi.x-lo.x,hi.z-lo.z))};
+}
+
 function outlandRegion(x,z){
+  if(inMineRegion(x,z))return "mine";
   if(inWetTrail(x,z))return 'wettrail';
   if(inGrottoRegion(x,z))return 'grotto';
   if(inCanalRegion(x,z))return "canal";
@@ -1042,9 +1084,9 @@ const outlandAir={
   rain:[-.044,.063,.046,.00245],
   frost:[-.023,.029,.098,.00193],
   canal:[.041,.034,.013,.00128],
-  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165]
+  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],mine:[.076,.041,-.013,.00135]
 };
-const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向'};
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',mine:'西南礦谷 · 青砂寨'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -2299,6 +2341,7 @@ function start(gl) {
     if(inCanalRegion(x,z))return canalHeight(x,z);
     if(inGrottoRegion(x,z))return heightInGrotto(x,z);
     if(inWetTrail(x,z))return wetTrailHeight(x,z);
+    if(inMineRegion(x,z))return mineLandHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -2399,6 +2442,7 @@ function start(gl) {
     if(inCanalRegion(x,z))return canalHeight(x,z);
     if(inGrottoRegion(x,z))return heightInGrotto(x,z);
     if(inWetTrail(x,z))return wetTrailHeight(x,z);
+    if(inMineRegion(x,z))return mineLandHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -5722,6 +5766,173 @@ function start(gl) {
     return {ground:ground.uploadTiles(18),stone:stone.uploadTiles(18),props:props.uploadTiles(22),needles:needles.uploadTiles(22),cliff:cliff.uploadTiles(22)};
   }
 
+  function buildMineBasin(){
+    const saved=seed,ground=new MeshData(),rock=new MeshData(),timber=new MeshData(),metal=new MeshData();
+    const shale=rgb('736751'),ironOre=rgb('604942'),gravel=rgb('aa9471'),wood=rgb('5f4b3f'),dark=rgb('4b3d31');
+    const {minX,maxX,minZ,maxZ}=mineRegion;
+    const y=(x,z)=>mineLandHeight(x,z);
+    const floor=(x,z)=>{
+      const v=y(x,z),normal=norm([y(x-.4,z)-y(x+.4,z),.8,y(x,z-.4)-y(x,z+.4)]);
+      const byRoad=1-smooth(2.5,8,Math.abs(z-mineRoadZ(x)));
+      const nearGully=1-smooth(13,23,Math.abs(z-mineBasinZ(x)));
+      const tint=scale(colorMix(colorMix(shale,gravel,.14+byRoad*.54),ironOre,nearGully*.26),.86+.14*Math.sin(x*.17+z*.26)**2);
+      return [[x,v,z],normal,tint];
+    };
+    // Keep four-unit land tiles and crop to the same bounds the physics uses.
+    for(let x=minX;x<maxX;x+=4)for(let z=minZ;z<maxZ;z+=4){
+      if(!inMineRegion(x+2,z+2))continue;
+      const points=[floor(x,z),floor(x,z+4),floor(x+4,z+4),floor(x+4,z)];
+      for(const k of [0,1,2,0,2,3])ground.vertex(...points[k]);
+    }
+    function ledge(x,z,height,width,depth,steps,phase){
+      const base=y(x,z)-.56,big=height>5.0,rings=[],bands=big?8:5;
+      if(big)steps+=5;
+      for(let k=0;k<bands;k++){
+        const t=k/(bands-1),ab=(1-.73*t**.83)+.056*Math.cos(k*2.13+phase);
+        rings.push(Array.from({length:steps},(_,i)=>{
+          const a=i*TAU/steps+.04*t,flute=1+.14*Math.cos(a*3+phase)+.054*Math.cos(a*7+phase+k*.29);
+          return [x+t*(big?2.08:1.24)*Math.cos(phase)+Math.cos(a)*width*ab*flute,
+            base+height*t+(.17+(big?.51:.18)*t)*Math.sin(a*3+phase+k*.47),
+            z+t*.62*Math.sin(phase)+Math.sin(a)*depth*ab*flute];
+        }));
+      }
+      for(let k=0;k<bands-1;k++)for(let i=0;i<steps;i++){
+        const j=(i+1)%steps,A=rings[k][i],B=rings[k][j],C=rings[k+1][j],D=rings[k+1][i];
+        const tone=scale(colorMix(shale,ironOre,.16+.18*Math.sin(i*.74+phase)**2),
+          .75+.22*Math.sin(k*1.96+i*.23)**2+.095*k/bands);
+        const normal=norm(cross(sub(D,A),sub(B,A)));
+        rock.quad(A,D,C,B,tone,normal);
+        if(big&&k%2===1){
+          const a=i*TAU/steps,q=norm([Math.cos(a),0,Math.sin(a)]),c=scale(tone,.76+.13*Math.sin(k*.70)**2);
+          const geo=(t,h,l)=>A.map((v,k)=>mix(mix(v,B[k],t),mix(D[k],C[k],t),h)+q[k]*l);
+          const F=geo(0,.38,.027),G=geo(1,.23,.027),H=geo(1,.33,.028),J=geo(0,.49,.028);
+          rock.quad(F,G,H,J,c,normal);
+        }
+      }
+      const top=[x+(big?2.08:1.24)*Math.cos(phase),base+height+(big?.65:.18),z+.62*Math.sin(phase)];
+      for(let i=0;i<steps;i++)rock.tri(top,rings[bands-1][(i+1)%steps],rings[bands-1][i],scale(shale,.92+.10*Math.cos(i)**2),[0,1,0]);
+      colliderRock([x,base+.43*height,z],[width*.85,height*.55,depth*.85]);
+    }
+    const approaches=[[-930,281],[-942,292],[-976,278],[-1047,259],[-1072,271],[-1098,255]];
+    const clutterAt=(x,z,buffer)=>!approaches.some(([u,v])=>Math.hypot(u-x,v-z)<buffer);
+    for(let k=0;k<58;k++){
+      const x=-921-k*3.79,z=mineRoadZ(x)+((k%2)*2-1)*(11.2+4.6*Math.sin(k*2.03)**2);
+      const width=.87+2.21*Math.sin(k*1.05)**2;
+      if(clutterAt(x,z,8.8))ledge(x,z,1.05+2.24*Math.sin(k*.42+.70)**2,width,1.06+width*.61,8,k*.66);
+    }
+    for(let k=0;k<17;k++){
+      const x=-921-k*13.0,z=mineBasinZ(x)+16+10*Math.sin(k*1.77)**2;
+      if(clutterAt(x,z,10.5))ledge(x,z,3.0+5.1*Math.sin(k*.77)**2,4.1+2.1*Math.sin(k*2.11)**2,4.1,11,k*.77);
+    }
+    for(let k=0;k<12;k++){
+      const x=-920-k*18.2,z=mineRoadZ(x)-40-14*Math.sin(k*.92)**2;
+      if(clutterAt(x,z,12.0))ledge(x,z,7.4+11.8*Math.sin(k*.41)**2,7.9+2.6*Math.sin(k*2.11)**2,7.8,13,k*.77);
+    }
+    for(let i=0;i<37;i++){
+      const x=-918-6.14*i,z=mineRoadZ(x)+((i%2)*2-1)*(6.3+2.4*Math.sin(i*4.16)**2),gy=y(x,z);
+      if(!clutterAt(x,z,3.8))continue;
+      const tones=[rgb('77672e'),rgb('6e6d3d'),rgb('8b784f')];
+      for(let j=0;j<6;j++){
+        const a=i*2.88+j*2.4,dx=Math.cos(a),dz=Math.sin(a),travel=.24+.32*Math.sin(j*2.11+i)**2;
+        const H=.26+.53*Math.sin(i*.89+j*1.98)**2;
+        const base=[x+dx*.08,gy-.022,z+dz*.08],mid=[x+dx*travel,gy+H*.51,z+dz*travel],end=[x+dx*(travel+.19),gy+H,z+dz*(travel+.19)];
+        const L=[mid[0]-dz*.060,mid[1],mid[2]+dx*.060],R=[mid[0]+dz*.059,mid[1],mid[2]-dx*.059];
+        rock.tri(base,mid,L,tones[j%3],[0,1,0]);rock.tri(base,R,mid,scale(tones[j%3],.76),[0,1,0]);
+        rock.tri(mid,end,L,scale(tones[j%3],1.13),[0,1,0]);rock.tri(mid,R,end,tones[j%3],[0,1,0]);
+      }
+    }
+    function workedHouse(x,z,w,d,role,accent){
+      const base=y(x,z),slate=scale(shale,.82);
+      footing(rock,x,base-.205,z,w*2+.28,.37,d*2+.26,slate);
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const px=x+a*(w-.30),pz=z+b*(d-.25);
+        post(timber,[px,Math.min(y(px,pz),base),pz],[px,base+3.21,pz],.165,.117,wood,8);
+        colliderBox(px,Math.min(y(px,pz),base),pz,.26,base+3.21-Math.min(y(px,pz),base),.26);
+      }
+      for(const a of [-1,1]){
+        bevelBox(timber,x,base+2.90,z+a*(d-.18),w*2,.17,.19,dark);
+        for(let j=0;j<8;j++){
+          const px=x+w*((j-3.5)/4),sz=z+a*(d-.54);
+          tube(timber,[px,base+2.65,sz],[px,base+3.16,z+a*(d+.07)],.038,.035,dark,5);
+        }
+      }
+      const roofTint=role==='煤火棚'?rgb('66634e'):rgb('52635b');
+      roof(x,base+3.18,z,w+.42,d+.46,1.11,roofTint);
+      for(const dir of [-1,1]){
+        lantern(x+dir*(w-.76),base+2.31,z+d-.28,.73);
+      }
+      signboard(role,x,base+2.79,z+d+.075,2.02,.44);
+      for(let i=0;i<6;i++){
+        const px=x+w*(.47+.16*Math.sin(i*2.11))-1.1,pz=z-d*.60+.30*i;
+        if(i<3){
+          tube(timber,[px,base+.11,pz],[px,base+.66+.14*i,pz],.18,.22,scale(wood,.87+i*.06),9);
+          for(let k=0;k<2;k++)tube(metal,[px,base+.15+k*.35,pz],[px,base+.185+k*.35,pz],.211,.216,scale(accent,.73),9);
+        }else bevelBox(timber,px,base+.06,pz,.53,.43,.55,scale(wood,.79+.08*i));
+      }
+    }
+    workedHouse(-942,292,4.6,3.3,'青砂寨',rgb('9f8057'));
+    workedHouse(-976,278,4.4,3.02,'煤火棚',rgb('b19772'));
+    workedHouse(-1098,255,4.81,2.86,'舊窯臺',rgb('ae7e59'));
+    const fx=-976,fz=274,fy=y(fx,fz);
+    for(let j=0;j<21;j++){
+      const a=j*TAU/21,w=.89+.09*Math.sin(j*2.2)**2;
+      bevelBox(rock,fx+Math.cos(a)*w,fy+.055,fz+Math.sin(a)*w,.28,.47,.42,scale(ironOre,.69+.19*Math.sin(j*.91)**2),a+.07);
+    }
+    for(let j=0;j<27;j++){
+      const a=j*TAU/27,r=.60*Math.sin(j*1.7)**2;
+      ovoid(rock,fx+Math.cos(a)*r,fy+.18+.14*Math.sin(j*1.2)**2,fz+Math.sin(a)*r,.126,.098,.151,scale(ironOre,.37+.20*Math.sin(j*.87)**2),7,5,.25);
+    }
+    for(const [name,x,z] of mineSiteData){
+      const floor=y(x+.9,z+.92);
+      footing(rock,x+.9,floor-.08,z+.92,.5,.31,.47,shale);
+      post(timber,[x+.9,floor+.08,z+.92],[x+.9,floor+2.27,z+.92],.071,.052,wood,7);
+      signboard(name.split(' · ').at(-1),x+.9,floor+1.98,z+.985,1.73,.38);
+    }
+    const rail=new MeshData(),cart=new MeshData(),wheel=new MeshData(),lever=new MeshData();
+    for(const key of ['kiln','heap']){
+      for(let i=key==='heap'?16:0;i<57;i++){
+        const a=mineRailPose(i/57,key),b=mineRailPose((i+1)/57,key);
+        const ax=Math.cos(a.yaw)*.59,az=-Math.sin(a.yaw)*.59;
+        const bx=Math.cos(b.yaw)*.59,bz=-Math.sin(b.yaw)*.59;
+        if(i%2===0)bevelBox(rail,a.x,a.y-.25,a.z,1.58,.137,.19,scale(wood,.72+.25*Math.sin(i*2.18)**2),a.yaw);
+        for(const side of [-1,1])tube(rail,[a.x+side*ax,a.y-.13,a.z+side*az],[b.x+side*bx,b.y-.13,b.z+side*bz],.045,.045,scale(ironOre,.90),5);
+      }
+    }
+    bevelBox(cart,0,.13,0,1.33,.23,1.84,scale(wood,.81));
+    for(const side of [-1,1]){
+      bevelBox(cart,side*.62,.49,0,.13,.50,1.87,wood);
+      bevelBox(cart,0,.59,side*.85,1.13,.49,.13,wood);
+      for(let i=0;i<6;i++){
+        bevelBox(cart,side*.685,.52,-.73+i*.292,.049,.49,.079,scale(ironOre,.77+.07*(i%2)));
+        tube(cart,[side*.72,.68,-.73+i*.292],[side*.749,.68,-.73+i*.292],.035,.028,gravel,6);
+      }
+    }
+    for(let j=0;j<29;j++){
+      const q=j*2.39,x=.46*Math.sin(q),z=.70*Math.cos(q*.791);
+      ovoid(cart,x,.34+.18*Math.sin(q*.378)**2,z,.14+.07*Math.sin(q*.81)**2,.165,.20,scale(ironOre,.76+.21*Math.sin(j*.71)**2),8,5,.23);
+    }
+    tube(wheel,[-.051,0,0],[.051,0,0],.245,.245,ironOre,14);
+    tube(wheel,[-.058,0,0],[.058,0,0],.17,.17,wood,12);
+    for(let j=0;j<6;j++){
+      const a=j*TAU/6;
+      tube(wheel,[.063,0,0],[.063,.183*Math.sin(a),.183*Math.cos(a)],.015,.015,gravel,5);
+    }
+    post(lever,[0,.06,0],[0,1.13,0],.081,.052,wood,9);
+    bevelBox(lever,0,1.12,0,.21,.12,.13,ironOre,.09);
+    const point=mineRailAt(.11,'kiln'),lx=point.x+1.66,lz=point.z-.62,ly=y(lx,lz);
+    footing(rock,lx,ly-.075,lz,.61,.265,.61,shale);
+    for(const [key,dx,dz,shade] of [['kiln',-1.05,1.0,rgb('6d9f83')],['heap',.6,.9,rgb('e0d5b7')]]){
+      const x=lx+dx,z=lz+dz,py=y(x,z);
+      post(rail,[x,py,z],[x,py+1.94,z],.073,.049,wood,7);
+      signboard(mineRailKey[key],x,py+1.58,z+.085,1.75,.37);
+      rail.quad([x,py+1.94,z],[x,py+1.64,z],[x+.66,py+1.59,z+.05],[x+.66,py+1.90,z+.04],shade,[0,0,1]);
+    }
+    seed=saved;
+    return {ground:ground.uploadTiles(23),rock:rock.uploadTiles(24),timber:timber.uploadTiles(24),metal:metal.uploadTiles(27),
+      rail:rail.uploadTiles(22),cart:cart.upload(),wheel:wheel.upload(),lever:lever.upload(),leverAt:{x:lx,y:ly,z:lz}};
+
+  }
+
   function buildGrottoArt(){
     const saved=seed,ground=new MeshData(),shell=new MeshData(),carving=new MeshData(),sockets=new MeshData();
     const stone=rgb('726659'),slate=rgb('514a42'),ruin=rgb('8d7f69'),gold=rgb('bca478'),plum=rgb('a07d62');
@@ -6009,6 +6220,7 @@ function start(gl) {
   const openingLandingArt=buildOpeningLanding();
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
+  const mineArt=buildMineBasin();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -6580,6 +6792,8 @@ function start(gl) {
   addTownNpc(948.08,canalChannel(945)+52.48,-.51,'portLedger','驗貨棧 · 章實','封紙冇乾透就唔可以入庫。攞唔準，返嚟睇貨簿。');
   addTownNpc(1033.42,canalChannel(1035)-50.31,2.79,'portStamp','福順行棧 · 洪師傅','橋腳部級已經修好。落雨時行石路穩陣過行草坡。');
   addTownNpc(958.08,canalChannel(958)+40.8,-1.21,'portHand','滄瀾外埠 · 搬運腳夫', '',1);
+  addTownNpc(-972.5,283.7,-.42,'smith','煤火棚 · 伍掌窯');
+  addTownNpc(-1098.0,257.7,.15,'grain','舊窯臺 · 馮窯工');
   addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
 
   function portTradePose(role,time,phase,attentive){
@@ -7683,6 +7897,31 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fcd48b';ctx.fill();ctx.stroke();
   }
+  function drawMineAtlas(ctx,w,h,target){
+    const x=v=>36+(v-mineRegion.minX)/256*(w-72),z=v=>51+(v-mineRegion.minZ)/256*(h-102);
+    ctx.fillStyle='#9a8870';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#543b2d';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#422e24';ctx.font='700 21px serif';ctx.fillText('西南礦谷 · 雙旗岔口',30,37);
+    for(const [shade,fn,width] of [['#bbaa82',mineRoadZ,6],['#7c7862',mineBasinZ,3]]){
+      ctx.beginPath();ctx.strokeStyle=shade;ctx.lineWidth=width;
+      for(let n=0;n<=64;n++){const u=mineRegion.minX+4*n;ctx[n?'lineTo':'moveTo'](x(u),z(fn(u)));}
+      ctx.stroke();
+    }
+    for(const [route,shade] of [['kiln','#294f45'],['heap','#b6aa9b']]){
+      ctx.strokeStyle=shade;ctx.lineWidth=3;ctx.beginPath();
+      for(let n=0;n<=28;n++){const q=mineRailAt(n/28,route);ctx[n?'lineTo':'moveTo'](x(q.x),z(q.z));}
+      ctx.stroke();
+    }
+    ctx.font='700 14px serif';
+    for(const [i,p] of [mineArrival,mineForeman,mineSwitch,mineKiln].entries()){
+      ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8d899';ctx.fill();
+      ctx.strokeStyle='#342b1f';ctx.stroke();ctx.fillStyle='#3b2c26';
+      ctx.fillText(p.name.split(' · ')[0],x(p.x)-12,z(p.z)+(i%2?-16:24));
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    const a=x(player.x),b=z(player.z);ctx.beginPath();ctx.moveTo(a,b-7);ctx.lineTo(a+5,b);
+    ctx.lineTo(a,b+7);ctx.lineTo(a-5,b);ctx.closePath();ctx.fillStyle='#fce4a9';ctx.fill();ctx.stroke();
+  }
   function drawWetTrailAtlas(ctx,w,h,target){
     const x=v=>42+(v-wetTrailRegion.minX)/60*(w-84);
     const z=v=>86+(v-wetTrailRegion.minZ)/134*(h-154);
@@ -7844,6 +8083,7 @@ function start(gl) {
     if(region==='frost'){drawFrostAtlas(ctx,w,h,localTarget);return;}
     if(region==='canal'){drawCanalAtlas(ctx,w,h,localTarget);return;}
     if(region==='grotto'){drawGrottoAtlas(ctx,w,h,localTarget);return;}
+    if(region==='mine'){drawMineAtlas(ctx,w,h,localTarget);return;}
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
@@ -9768,7 +10008,8 @@ function start(gl) {
     rainCanopy: { title:'雨林苔谷 · 雨棧三印',stages:['open','first','second','third','return','done'] },
     frostPass:{title:'白雪古關 · 關燈路簿',stages:['open','ridge','sheltered','office','done']},
     canalCargo:{title:'滄瀾外埠 · 貨簿辨封',stages:['open','inspect','deliver','done']},
-    grottoLight:{title:'梵影石窟 · 三鏡照壁',stages:['open','reflect','lit','done']}
+    grottoLight:{title:'梵影石窟 · 三鏡照壁',stages:['open','reflect','lit','done']},
+    mineCart:{title:'西南礦谷 · 青旗礦車',stages:['open','track','unload','done']}
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -9935,6 +10176,12 @@ function start(gl) {
     return {...approach,mx:x,my:y,mz:z};
   });
   const grottoSettings=['直照','偏中壁','回照低壁'],grottoGoal=[2,1,2];
+  const mineGateway=placeAt('劍塚南坡 · 青砂路牌',-128.4,62.6);
+  const mineArrival=placeAt('青砂寨 · 回谷牌',-930,281);
+  const mineForeman=placeAt('煤火棚 · 伍掌窯',-972.5,283.7);
+  const mineSwitch=placeAt('岔口 · 掰道扳桿',mineArt.leverAt.x+.74,mineArt.leverAt.z+.42);
+  const sentOre=mineRailAt(1,'kiln');
+  const mineKiln=placeAt('舊窯臺 · 收礦',sentOre.x-.94,sentOre.z+1.30);
   const excursionsByRegion={
     tea:{key:'teaRoad',name:'茶馬古道',entry:'清風東口',exit:teaArrival},
     rice:{key:'riceCanal',name:'梯田河寨',entry:'清風南郊',exit:riceArrival},
@@ -9942,7 +10189,8 @@ function start(gl) {
     rain:{key:'rainWalk',name:'雨林苔谷',entry:'南道竹坡',exit:rainArrival},
     frost:{key:'frostPass',name:'白雪古關',entry:'玄雪山麓',exit:frostArrival},
     canal:{key:'canalCargo',name:'滄瀾外埠',entry:'滄瀾東關',exit:canalArrival,exitLabel:'回城門'},
-    grotto:{key:'grottoLight',name:'梵影石窟',entry:'雲隱禪寺東麓',exit:grottoArrival,exitLabel:'回寺門'}
+    grotto:{key:'grottoLight',name:'梵影石窟',entry:'雲隱禪寺東麓',exit:grottoArrival,exitLabel:'回寺門'},
+    mine:{key:'mineCart',name:'西南礦谷',entry:'劍塚南坡',exit:mineArrival,exitLabel:'回谷牌'}
   };
   const trailRainEntry=placeAt('雨林苔谷 · 棧道口',wetTrailAxis(515),515);
   const trailCanalEntry=placeAt('滄瀾外埠 · 棧道口',wetTrailAxis(655),655);
@@ -10078,7 +10326,8 @@ function start(gl) {
     rainCanopy:'三印已齊，沿溪邊回谷門可以返南道。',
     frostPass:'關燈已亮，可以由回谷門返回玄雪山麓。',
     canalCargo:'貨箱已入庫。行橋或搭船返南岸，再經回城門。',
-    grottoLight:'光門已開，可留低睇石壁，或者沿原路返回寺門。'
+    grottoLight:'光門已開，可留低睇石壁，或者沿原路返回寺門。',
+    mineCart:'礦車已送入舊窯；可沿車軌欣賞山谷，回寨後再由回谷牌離開。'
   };
   let questSealUntil=0;
 
@@ -10125,6 +10374,7 @@ function start(gl) {
     if (key === 'qingfeng') district().qingfengClues = 0;
     if (key === 'rainWalk') district().rainHerbs = 0;
     if (key === 'frostPass') district().frostRoute='';
+    if(key==='mineCart')mineCartTrip=null;
     if(key==='grottoLight'){
       district().grottoAngles=[0,0,0];
       grottoGateOpen=false;
@@ -10336,6 +10586,63 @@ function start(gl) {
     return null;
   }
 
+  let mineCartTrip=null;
+  const mineTripSeconds=7.8;
+  function mineCartState(){
+    const stage=jobStage('mineCart');
+    if(stage==='unload'||stage==='done')return {route:'kiln',p:1};
+    if(!mineCartTrip)return {route:'kiln',p:0};
+    const t=mineCartTrip.elapsed/mineTripSeconds;
+    return {route:mineCartTrip.route,p:t<=1?mineFit(t,0,1):1-mineFit(t,1.18,2.04)};
+  }
+  function dispatchMineCart(route){
+    if(jobStage('mineCart')!=='track'||mineCartTrip||!Object.hasOwn(mineRailKey,route))return false;
+    mineCartTrip={route,elapsed:0};
+    district().tracking='mineCart';
+    toast(mineRailKey[route]+' · 礦車出發');
+    return true;
+  }
+  function stepMineCart(dt){
+    const ride=mineCartTrip;
+    if(!ride)return;
+    if(jobStage('mineCart')!=='track'){mineCartTrip=null;return;}
+    if(!Number.isFinite(dt)||dt<=0)return;
+    ride.elapsed+=dt;
+    if(ride.route==='kiln'&&ride.elapsed>=mineTripSeconds){
+      mineCartTrip=null;
+      setJob('mineCart','unload');
+      if(inMineRegion(player.x,player.z))announce('青旗礦車到站 · 去舊窯臺交單');
+    }else if(ride.route==='heap'&&ride.elapsed>=mineTripSeconds*2.04){
+      mineCartTrip=null;
+      if(inMineRegion(player.x,player.z))toast('廢砂線已拉返礦車 · 可調另一條線');
+    }
+  }
+  function mineRailPrompt(){
+    const inside=inMineRegion(player.x,player.z);
+    if(!inside&&!near(mineGateway,3.2))return null;
+    if(adventure.vault.inside||isEscorting()||inBattle())return null;
+    if(reachable(mineGateway,3.05))return ['青砂路牌 · 入西南礦谷',()=>openJob('青砂寨 · 西南礦谷',
+      '礦谷沿山腰一路有火棚同舊窯。如果迷路，入寨處原路返得返。',[
+        ['沿山路入青砂寨',()=>moveByRoute(mineArrival,'西南礦谷 · 青砂寨')]
+      ],'','routes')];
+    if(!inside)return null;
+    if(reachable(mineArrival,2.7))return ['回谷牌 · 返回劍塚南坡',()=>moveByRoute(mineGateway,'劍塚南坡 · 已返舊谷')];
+    const stage=jobStage('mineCart');
+    if(reachable(mineForeman,3.1)&&['open','track'].includes(stage))return ['煤火棚 · 問青旗礦車',()=>openJob('青旗礦車 · 伍掌窯',
+      '窯火已起，缺嘅係青砂。扳桿旁兩面旗：青旗線落舊窯，白旗線只落廢砂場。送啱後，去窯臺交收。',stage==='open'?[
+        ['接手礦車',()=>{district().tracking='mineCart';setJob('mineCart','track');}]
+      ]:[],'煤火棚 · 伍掌窯')];
+    if(stage==='track'&&reachable(mineSwitch,3.2))return ['岔口 · 操作掰道扳桿',()=>openJob('雙旗岔口 · 掰道扳桿',
+      mineCartTrip?'礦車喺車軌上行緊，暫時唔可以掰道。':'而家未開車。睇兩面旗同窯工口信，再揀礦車送去邊。',mineCartTrip?[]:[
+        ['送往白旗線',()=>dispatchMineCart('heap'),false,'沿白旗落廢砂線。'],
+        ['送往青旗線',()=>dispatchMineCart('kiln'),false,'沿青旗往舊窯線。']
+      ],'','routes')];
+    if(stage==='unload'&&reachable(mineKiln,3.0))return ['舊窯臺 · 交收青砂',()=>openJob('舊窯臺 · 馮窯工',
+      '青砂到喇，呢爐可以開。返寨途中沿石坡走就得，唔使再開空車。',[
+        ['交收礦單',()=>rewardJob('mineCart',34)]
+      ],'舊窯臺 · 馮窯工')];
+    return null;
+  }
   const grottoRiddle='兩頭都回照低壁，中鏡偏向中央壁。調完睇光路有冇接通。';
   function grottoBellSwing(t){
     if(!Number.isFinite(t)||t<0||t>=3.5)return 0;
@@ -10620,6 +10927,14 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='mineCart'){
+      if(!inMineRegion(player.x,player.z))return {...mineGateway,task:'劍塚南坡 · 從青砂路牌入礦谷'};
+      const stage=jobStage(key);
+      if(stage==='done')return {...mineArrival,task:'舊窯已收礦 · 回青砂寨回谷牌'};
+      if(stage==='unload')return {...mineKiln,task:'青旗礦車到站 · 去舊窯臺交單'};
+      if(stage==='track')return {...mineSwitch,task:mineCartTrip?'礦車滑行中 · 沿軌睇佢去邊':'去掰道扳桿 · 送青旗車去舊窯'};
+      return {...mineForeman,task:'去煤火棚問伍掌窯 · 青旗礦車'};
+    }
     if(key==='grottoLight'){
       if(!inGrottoRegion(player.x,player.z))return {...grottoGateway,task:'雲隱禪寺東麓 · 沿古石階入石窟'};
       const stage=jobStage(key);
@@ -12993,13 +13308,14 @@ function start(gl) {
     const canalPosition=inCanalRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const grottoPosition=inGrottoLane(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const wetTrailPosition=inWetTrail(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const minePosition=inMineRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const trailFallback=safe.z<585?rainGateway:canalGateway;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(minePosition?{minePosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -13077,7 +13393,10 @@ function start(gl) {
       const trailBookmark=data.wetTrailPosition;
       const canResumeTrail=Array.isArray(trailBookmark)&&trailBookmark.length===3&&trailBookmark.every(Number.isFinite)&&
         inWetTrail(trailBookmark[0],trailBookmark[1]);
-      const [x,z,facing] = canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const mineBook=data.minePosition;
+      const resumeMine=Array.isArray(mineBook)&&mineBook.length===3&&mineBook.every(Number.isFinite)&&inMineRegion(mineBook[0],mineBook[1]);
+      mineCartTrip=null;
+      const [x,z,facing] = resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -13108,6 +13427,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.mine)return objective?.task?{chapter:'西南礦谷 · 青旗礦車',action:objective.task,reason:'青旗去舊窯；白旗落廢砂場，揀錯等礦車返岔口再試。'}:null;
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
     if(options.grotto)return objective?.task?{chapter:'梵影石窟 · 三鏡照壁',action:objective.task,reason:'按碑文調鏡；想離開可由回寺門返舊谷。'}:null;
     if(options.canal)return objective?.task?{chapter:'滄瀾外埠 · 貨簿辨封',action:objective.task,reason:'荷花封、福順行棧、封紙完整乾爽。'}:null;
@@ -13147,7 +13467,7 @@ function start(gl) {
     const cue=byId('journeyCue');
     if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
-      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),mine:inMineRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
@@ -14033,6 +14353,8 @@ function start(gl) {
 
   function questPrompt() {
     if (trial) return null;
+    const minePrompt=mineRailPrompt();
+    if(minePrompt)return minePrompt;
     const trailPrompt=wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const intro=tutorialPrompt();
@@ -14311,6 +14633,7 @@ function start(gl) {
     rainWalk:['尋藥輕功','M18 5C9 5 6 10 7 16c7 1 11-3 11-11ZM5 19 15 9m-5 5-2-2m1 3 4 1'],
     frostPass:['風雪尋路','M12 3v18M4 7l16 10M4 17 20 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 11l3-2V6m10 12v-3l3-2'],
     canalCargo:['辨封運貨','M3 15h18l-3 4H6L3 15Zm8 0V4l7 8h-7M4 22c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1'],
+    mineCart:['扳道運礦','M4 5l4 15m12-15-4 15M5 9h14M7 14h10M8 18h8M12 5v5'],
     grottoLight:['調鏡開石門','M3 19h18V9l-9-4-9 4Zm5 0v-8l4-2 4 2v8m-4-7v5m-2-2 4-2']
   });
   function atlasProgress(key){
@@ -17374,6 +17697,18 @@ function start(gl) {
       draw(openingLandingArt.wood,0);
       draw(openingLandingArt.cloth,0);
     }
+    if(inMineRegion(player.x,player.z)){
+      draw(mineArt.ground,6,identity,1,low?205:0);
+      draw(mineArt.rock,24,identity,1,low?163:0);
+      draw(mineArt.timber,0,identity,1,low?129:0);
+      draw(mineArt.metal,20,identity,1,low?129:0);
+      draw(mineArt.rail,0,identity,1,low?135:0);
+      const state=mineCartState(),cart=mineRailPose(state.p,state.route),at=mineArt.leverAt;
+      const root=model(cart.x,cart.y,cart.z,cart.yaw,cart.pitch);
+      draw(mineArt.cart,0,root);
+      for(const a of [-1,1])for(const b of [-1,1])draw(mineArt.wheel,0,multiply(root,model(a*.636,-.05,b*.61,0,-state.p*134)));
+      draw(mineArt.lever,0,model(at.x,at.y,at.z,.12,0,state.route==='heap'?-.32:.25));
+    }
     if(player.x>861&&player.x<1035&&player.z>477&&player.z<692){
       draw(trailArt.ground,6,identity,1,low?154:0);
       draw(trailArt.stone,20,identity,1,low?130:0);
@@ -17926,6 +18261,7 @@ function start(gl) {
     }
     worldTime += environmentDt;
     stepWeather(environmentDt);
+    stepMineCart(environmentDt);
     if (worldTime>=ambientAt) {
       ambientAt=worldTime+.075;
       const ambientActive=!gameOver&&!guideDialog.open&&!atlas.open&&landing.hidden;
