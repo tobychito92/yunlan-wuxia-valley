@@ -465,6 +465,20 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #guideDialog .adventure-path p{grid-column:1/-1;color:#e1d4b1;font-size:12px;line-height:1.42;margin:2px 0 4px}
 .adventure-path button{grid-column:1/-1;justify-self:start;min-height:40px;padding:5px 9px;letter-spacing:.05em}
 @media(max-width:390px){#worldJournal .adventure-paths{grid-template-columns:1fr}}
+#worldJournal .outland-ledger{display:grid;gap:8px;margin:7px 0 16px}
+.outland-card{--seal:#d5ad70;display:grid;grid-template-columns:48px minmax(0,1fr);gap:3px 12px;position:relative;border:1px solid #a587536e;padding:9px 12px;background:linear-gradient(113deg,#292e25,#242a23 60%,#342d22);box-shadow:inset 0 0 0 2px #141d16}
+.outland-card.rice{--seal:#a8c47f}.outland-card.stone{--seal:#a7c5b9}
+.outland-seal{grid-row:1/4;display:grid;place-items:center;width:47px;height:54px;margin:3px 0;color:var(--seal);border:1px solid currentColor;outline:1px solid #171b14;outline-offset:-4px;background:#191f18}
+.outland-seal svg{width:37px;height:37px}
+.outland-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.outland-heading h4{margin:0;color:#ffdfab;font-size:15px;letter-spacing:.08em}
+.outland-state{font-size:11px;letter-spacing:.08em;color:#eac88c;border-bottom:1px solid #c79b515f;white-space:nowrap}
+.outland-card.done .outland-state{color:#a9d0a6;border-color:#a9d0a65f}
+#guideDialog .outland-card p{margin:0;color:#e6d8b6;font-size:12px;line-height:1.55}
+#guideDialog .outland-track{justify-self:start;min-height:44px;padding:6px 10px;margin-top:3px;font-size:12px;color:#ffdeaa;background:#392f21;border-color:#ba925780}
+#guideDialog .outland-track[aria-pressed=true]{background:#503421;border-color:#ebc07a}
+#guideDialog .outland-track:focus-visible{outline:2px solid #ffe5a9;outline-offset:2px}
+@media(max-width:385px){.outland-card{grid-template-columns:39px minmax(0,1fr);gap:3px 8px;padding:8px}.outland-seal{width:38px;height:47px}.outland-seal svg{width:30px;height:30px}}
 #atlas{width:min(94vw,650px)}
 .atlas-legend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0;list-style:none;margin:10px 0 3px;font-size:11px;color:#eadbbf}
 .atlas-legend b{display:inline-block;min-width:15px;margin-right:3px;color:#f0cb82}
@@ -10289,6 +10303,38 @@ function start(gl) {
     return list;
   }
 
+  const excursionInsignia={
+    tea:{copy:'行石棧近路，或者穿過茶圃。蓋路印，再送驛信去聽松驛。',path:'M2 28 13 14l5 7 5-5 9 12M7 25l6-7 4 6M15 32q5-4 11-4M20 13q0-5 8-8 0 6-8 8m0 0 4-4'},
+    rice:{copy:'先開東堰，再調分水板。睇水逐級流入田畦。',path:'M4 11h15v6H8m4 0h17v6H16m4 0h12v7H4m4-24v5m8-7v7m9 14h7m-5 2h5'},
+    stone:{copy:'先試聽回音，再依清、厚、遠敲三聲石解開石門。',path:'M4 29 7 12l4-4 4 21m2 0 3-20 3-3 5 23m2 0 2-13M2 31h32M13 12q4-4 7-2m-9-4q6-5 13-4'}
+  };
+
+  function renderExcursionLedger(tracking){
+    const list=rpgElement('div','','outland-ledger');
+    for(const [region,{key,name,entry}] of Object.entries(excursionsByRegion)){
+      const stage=jobStage(key),attire=excursionInsignia[region];
+      const card=rpgElement('article','','outland-card '+region+(stage==='done'?' done':''));
+      const seal=rpgElement('span','','outland-seal');
+      seal.setAttribute('aria-hidden','true');
+      seal.innerHTML='<svg viewBox="0 0 36 36" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="'+attire.path+'"/></svg>';
+      const header=rpgElement('div','','outland-heading');
+      header.appendChild(rpgElement('h4',name));
+      header.appendChild(rpgElement('span',stage==='done'?'已完成':stage==='open'?'待啟程':'委託進行中','outland-state'));
+      const label=name+' · '+entry;
+      const choice=makeChoice(label,()=>{
+        district().tracking=key;saveAdventure();
+        if(guideDialog.open)guideDialog.close();
+        announce('遠遊 · '+label);
+      });
+      choice.className='outland-track';
+      choice.setAttribute('aria-pressed',String(tracking===key));
+      choice.setAttribute('aria-label','追蹤'+label);
+      for(const node of [seal,header,rpgElement('p',attire.copy),choice])card.appendChild(node);
+      list.appendChild(card);
+    }
+    return list;
+  }
+
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
@@ -10341,18 +10387,8 @@ function start(gl) {
     const vaultLead=!adventure.vault.claimed&&(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done')
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
-    const excursions=rpgElement('div','','guide-choices');
-    for(const {key,name,entry} of excursionRoutes){
-      const label=name+' · '+entry;
-      const choice=makeChoice(label,()=>{
-        district().tracking=key;saveAdventure();
-        if(guideDialog.open)guideDialog.close();
-        announce('遠遊 · '+label);
-      });
-      choice.setAttribute('aria-pressed',String(world.tracking===key));
-      excursions.appendChild(choice);
-    }
-    section.replaceChildren(rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),rpgElement('h3','遠遊'),excursions,
+    section.replaceChildren(rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),
+      rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
       ...(vaultLead?[vaultLead]:[]),

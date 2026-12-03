@@ -18,7 +18,7 @@ class Element {
   }
   appendChild(child) { this.children.push(child); }
   replaceChildren(...children) { this.children = children; }
-  setAttribute() {}
+  setAttribute(key,value) { (this.attrs ??= {})[key]=value; }
   addEventListener(name, fn) { (this.events[name] ??= []).push(fn); }
   click() { if (!this.disabled) for (const fn of this.events.click ?? []) fn({}); }
   showModal() { this.open = true; }
@@ -180,6 +180,16 @@ prompt(trail,trail.stoneClue)[1]();pick(trail);
 trail.document.getElementById('guideBtn').click();
 trail.document.getElementById('guideTab-quest').click();
 const dig=(el,match)=>match(el)?el:el.children.map(c=>dig(c,match)).find(Boolean);
+const journal=trail.document.getElementById('worldJournal');
+const routes=dig(journal,el=>el.className==='outland-ledger');
+assert.ok(routes&&routes.children.length===3,'three actual travel destinations have ledger cards');
+const state=(card)=>dig(card,el=>el.className==='outland-state')?.textContent;
+assert.deepEqual(routes.children.map(state),['待啟程','待啟程','委託進行中']);
+assert.equal(dig(routes.children[2],el=>el.attrs?.['aria-pressed']!==undefined)?.attrs['aria-pressed'],'true','progress and tracked state each visible');
+again.document.getElementById('guideBtn').click();
+again.document.getElementById('guideTab-quest').click();
+const completed=dig(again.document.getElementById('worldJournal'),el=>el.className==='outland-ledger');
+assert.equal(state(completed.children[2]),'已完成');
 const excursion=dig(trail.document.getElementById('worldJournal'),el=>el.textContent==='茶馬古道 · 清風東口'&&el.events.click?.length);
 assert.ok(excursion,'Tea route button in journal');
 excursion.click();
