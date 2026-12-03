@@ -430,6 +430,13 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
 #jobChoices button:disabled:before{background:#776f59}
 #jobPortrait:not([data-visible="true"]){display:none}
+#jobCharacterCard{float:left;display:grid;justify-items:center;width:94px;margin:13px 13px 6px 11px;padding:4px 4px 0;border:1px solid #b48d53;background:#3a3024;box-shadow:inset 0 0 0 2px #57432c,0 3px 12px #16160d8a}
+#jobCharacterCard[hidden]{display:none}
+#jobCharacterPortrait{display:block;width:100%;height:auto}
+#jobCharacterRole{margin:3px 3px 5px;padding-top:4px;width:100%;border-top:1px solid #bd925d95;text-align:center;color:#f3d6a3;font:700 11px/1.2 "PMingLiU",serif;letter-spacing:.09em}
+#jobDialog[data-painted="true"] #jobCopy{min-height:132px}
+@media(max-width:410px){#jobCharacterCard{width:73px;margin:12px 11px 5px 11px}#jobDialog[data-painted="true"] #jobCopy{min-height:106px}}
+
 #jobDialog[data-kind="info"] .dialog-crest b,#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) .dialog-crest b{background:#455445;border-color:#889475}
 #jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobCopy{margin-bottom:9px}
 #jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -870,7 +877,12 @@ body.compact-hud #journeyAction{margin-bottom:0}
     <path class="portrait-brows" d="M33 30l3 1m6 0l3-1" stroke="#493029" stroke-linecap="round"/>
     <path class="portrait-mouth" d="M36 40q3 1 6-1" stroke="#82483b" fill="none" stroke-linecap="round"/>
     <path d="M23 63h32m-27 4h20" stroke="#815347" fill="none"/>
-  </svg><p id="jobCopy"></p><div id="jobChoices" class="guide-choices"></div>
+  </svg>
+  <div id="jobCharacterCard" hidden>
+    <svg id="jobCharacterPortrait" viewBox="0 0 104 112" aria-hidden="true" focusable="false"></svg>
+    <span id="jobCharacterRole"></span>
+  </div>
+  <p id="jobCopy"></p><div id="jobChoices" class="guide-choices"></div>
 </dialog>
 
 <dialog id="townDialog" aria-labelledby="townTitle">
@@ -11793,7 +11805,7 @@ function start(gl) {
   const jianghuDone=key=>questEnds.has(questStages(key));
   function questDialogue(key,who,line,options=[]) {
     openJob(who+' · '+jianghuQuests[key].name,line,options,who);
-    byId('jobPortrait').setAttribute('data-visible','true');
+    if(byId('jobCharacterCard').hidden)byId('jobPortrait').setAttribute('data-visible','true');
   }
   function questStep(key,stage) {
     adventure.jianghu.quests[key]=stage;
@@ -14235,6 +14247,58 @@ function start(gl) {
     return objective?{...objective[0],task:objective[1]}:null;
   }
 
+  const illustratedSpeakers={
+    '渡頭 · 何伯':{role:'望川渡 · 渡口',style:'keeper',colors:['263b35','9a7752','43666b','#9f8f68','#d3ac76','#6e7771']},
+    '何掌櫃 · 清風客棧':{role:'清風客棧 · 掌櫃',style:'inn',colors:['423431','ba8a59','874d49','#c3947a','#e2ac81','#58434a']},
+    '煤火棚 · 伍掌窯':{role:'青砂寨 · 掌窯',style:'kiln',colors:['412c26','a67c56','644332','#aa886c','#bf8860','#4c3931']}
+  };
+  function engravedDialoguePortrait({style,colors}){
+    const [dark,shade,cloth,lapel,skin,hair]=colors;
+    const scenes={
+      keeper:`<path d="M0 72q23-11 55 0t49-2M0 79q28-12 59 0t48-2M0 83q21-3 39 2t47-4" fill="none" stroke="#658f83" opacity=".78"/>
+        <path d="M1 54h28l-2 5H8zm14-2v-9q7 1 10 9z" fill="#90a195" opacity=".78"/>`,
+      inn:`<path d="M0 27 19 14l19 13m43 0 15-14 12 14M4 34h19v33H4zm79-1h13v36H83z" fill="none" stroke="#a68155" opacity=".77"/><path d="M11 44q6-6 12 0v12q-6 5-12 0zm72-1q6-6 12 0v12q-6 5-12 0z" fill="#bd6f51"/>`,
+      kiln:`<path d="M2 55 19 24l15 25 14-15 16 18m8 9 14-26 17 20" fill="none" stroke="#b18265" opacity=".68"/>
+        <path d="M8 81h21v-9q-10-11-21 0z" fill="#664d3c" stroke="#b6936f"/><path d="M17 78q-5-5 3-9-2 4 3 6" fill="none" stroke="#d7a462"/>`
+    };
+    const hats={
+      keeper:`<path d="M24 35q9-9 20-21 5-3 10-2 11 4 24 23l9 4q-33 8-69 1z" fill="#7b613c" stroke="#e1bd82" stroke-width=".9"/>
+        <path d="M17 37q15-8 27-22 5-4 10-4 12 2 31 26-38 7-68 1z" fill="#bda273"/>
+        <path d="M24 37Q44 26 52 13m-16 24 15-22m0 23 3-24m6 23-4-23m16 22-14-22m-26 14q22-3 41 2" fill="none" stroke="#685537" opacity=".74"/>
+        <path d="M29 39q18-6 50-3" fill="none" stroke="#e5c98f"/>`,
+      inn:`<path d="M31 38q-9-9-3-18 5-7 14-8 7-5 17-3 9 2 13 11 7 4 7 16l-10 7-4-9q-13-2-17-8-4 6-10 7l-1 14z" fill="#46353b" stroke="#b89079"/>
+        <path d="M37 24Q49 7 61 13m-12 12q4-6 13-9m-2 9q9-1 12-5M30 28l-5-3m45-5 12 2" stroke="#cfa183" fill="none" stroke-width="1.25"/>
+        <circle cx="78" cy="22" r="3" fill="#daa473"/>`,
+      kiln:`<path d="M30 34q5-14 10-18 14-8 26 1 8 7 12 19l-6 7-5-9q-10-5-19-4-7 3-11 12z" fill="#5c4944" stroke="#947456"/>
+        <path d="M31 31q26-14 45 1l-1 6q-23-10-43 1z" fill="#85704c"/><path d="M36 34q17-8 32-2" fill="none" stroke="#c6a47c"/>`
+    };
+    const beard=style==='inn'?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
+      <path d="M46 66l2 6m5-5v6m3-7-1 5" stroke="#d1b18b" stroke-width=".65"/>`;
+    return `<defs><linearGradient id="dialogPaintSky" x2="0" y2="1"><stop stop-color="#${dark}"/><stop offset="1" stop-color="#${shade}"/></linearGradient></defs>
+      <rect x="0" y="0" width="104" height="112" fill="url(#dialogPaintSky)"/><rect x="4" y="4" width="96" height="104" fill="none" stroke="#be9b67"/>
+      <path d="M4 18V4h14M86 4h14v14M4 94v14h14m68 0h14V94" fill="none" stroke="#e0b878" stroke-width="2"/>
+      <circle cx="57" cy="39" r="27" stroke="#f0cd8f" fill="none" opacity=".56"/>
+      ${scenes[style]}
+      <path d="M13 107q4-20 22-27l12-5 2-11 11-2 2 13 21 8q9 4 14 24z" fill="#${cloth}" stroke="#d1ae72"/>
+      <path d="M38 78l14 17 11-20 8 5-13 27h-8L30 82z" fill="${lapel}" stroke="#dfbc8d" stroke-width=".75"/>
+      <path d="M38 39q2-9 14-10 14 0 18 11l-2 16q-5 13-14 14-13-2-17-11l-1-16z" fill="${skin}" stroke="#58433c"/>
+      <path d="M55 35q12 1 15 6l-2 15q-3 10-9 12l-2-6 3-8-1-10z" fill="#a87559" opacity=".52"/>
+      <path d="M38 45q-5-3-6 3 0 6 5 8m31-12q6-3 6 3 0 5-5 8" fill="none" stroke="#9b6c50"/>
+      <path d="M42 43q4-2 9 0m7-1q4-2 8 0m-25 5q5-2 8 0m10 0q3-2 7 0m-12 2-2 6 4 1" fill="none" stroke="#594037" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M48 61q6 2 12-2" fill="none" stroke="#9c5f50"/>
+      ${beard}${hats[style]}
+      <path d="M17 103q9-7 23-8m23 4q16-4 29 2" fill="none" stroke="#dfbc87" opacity=".60"/>
+      <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
+  }
+  function bindIllustratedSpeaker(speaker,kind){
+    const info=kind==='talk'&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
+    const card=byId('jobCharacterCard');
+    card.hidden=!info;
+    byId('jobCharacterRole').textContent=info?.role??'';
+    const art=byId('jobCharacterPortrait');
+    art.innerHTML=info?engravedDialoguePortrait(info):'';
+    jobDialog.setAttribute('data-painted',String(Boolean(info)));
+  }
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
@@ -14252,6 +14316,7 @@ function start(gl) {
     portrait.classList.remove('portrait-tide');
     portrait.style.setProperty('--portrait-bg','');
     portrait.style.setProperty('--portrait-robe','');
+    bindIllustratedSpeaker(speaker,kind);
     byId('jobChoices').replaceChildren(...options.map(([label, action, disabled, detail]) => {
       const choice=makeChoice(label,()=>{jobDialog.close();action();},disabled);
       if(detail)choice.appendChild(rpgElement('span',detail,'job-choice-detail'));
