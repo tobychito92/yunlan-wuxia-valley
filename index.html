@@ -1287,6 +1287,18 @@ const saltFlagSites=Object.freeze([
   {z:138,offset:7.1,yaw:-.35,color:'7e826c',height:3.97}
 ]);
 
+function dustStepDecision(wasArmed,lift,speed){
+  if(!Number.isFinite(lift)||!Number.isFinite(speed)||speed<.28)return {armed:false,landed:false};
+  if(lift>=.078)return {armed:true,landed:false};
+  if(lift<=.043&&lift>=-.098&&wasArmed)return {armed:false,landed:true};
+  return {armed:Boolean(wasArmed&&lift>-.098),landed:false};
+}
+function dustSoleFade(age,span=10.5){
+  if(!Number.isFinite(age)||age<0||age>=span)return 0;
+  const t=1-age/span;
+  return t*t*(3-2*t);
+}
+
 function outlandRegion(x,z){
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
@@ -1782,6 +1794,11 @@ function start(gl) {
     if(uMode==11.){
       float glow=vColor.r*vColor.r*(.2+uNight*.65)*exp(-dist*.025);
       outColor=sceneOutput(vec4(vec3(1.,.59,.24)*(1.+uHdr*.96),uAlpha*glow));
+      return;
+    }
+    if(uMode==26.){
+      vec3 ink=mix(vec3(.155,.116,.079),vec3(.205,.169,.115),vColor.g);
+      outColor=sceneOutput(vec4(ink*mix(.95,.47,uNight),vColor.r));
       return;
     }
     if(uMode==17.){
@@ -18224,6 +18241,88 @@ function start(gl) {
     actor.worldPose = null;
   }
 
+  const dustSoles=[];
+  let lastDustRegion='',lastDustX=Infinity,lastDustZ=Infinity;
+  const dustBootMesh=new MeshData().upload(gl.DYNAMIC_DRAW);
+  const dustBootBatch=new Float32Array(24*3*9*3*9);
+  const dustBootPatches=[
+    {z:.085,len:.088,width:.061,alpha:1},
+    {z:-.047,len:.100,width:.071,alpha:.81},
+    {z:-.114,len:.032,width:.058,alpha:.88}
+  ];
+  function stepDustSoles(){
+    const region=outlandRegion(player.x,player.z);
+    const dust=region==='frontier'||region==='saltroad';
+    let actor=activeHeroRig();const speed=Math.hypot(player.vx,player.vz);
+    if(region!==lastDustRegion||Math.hypot(player.x-lastDustX,player.z-lastDustZ)>8){
+      dustSoles.length=0;
+      if(actor)actor.dustSoleClip=null;
+    }
+    lastDustRegion=region;lastDustX=player.x;lastDustZ=player.z;
+    if(!dust||!actor?.builtIn||!actor.fullBody||!actor.feet?.length||!player.grounded||player.dead||
+        player.attackTimer>.03||player.dodgeTimer>.03||player.meditating||inspectView.active||trial){
+      if(actor)actor.dustSoleClip=null;
+      return;
+    }
+    const clip=actor.playing;
+    if(!['Walk','Stroll','Run','StrafeLeft','StrafeRight','Retreat'].includes(clip?.name)||speed<.28){
+      actor.dustSoleClip=null;return;
+    }
+    if(actor.dustSoleClip!==clip){
+      actor.dustSoleClip=clip;actor.dustSoleArmed=[false,false];actor.dustSoleTime=-Infinity;
+    }
+    const pose=groundedHeroPose(actor),s=Math.sin(player.facing),c=Math.cos(player.facing);
+    for(const [i,shoe] of actor.feet.entries()){
+      const foot=pose[shoe.node];if(!foot)continue;
+      const x=player.x+c*foot[12]+s*(foot[14]-.033),z=player.z-s*foot[12]+c*(foot[14]-.033);
+      const floor=supportAt(x,z,player.y+.29,contactShadowProbe),soil=terrainHeight(x,z);
+      const settled=floor<=waterLevel+.028||Math.abs(floor-soil)>.16||
+        outlandRegion(x,z)!==region?{armed:false,landed:false}:
+        dustStepDecision(actor.dustSoleArmed[i],player.y+foot[13]-shoe.sole-floor,speed);
+      actor.dustSoleArmed[i]=settled.armed;
+      if(!settled.landed||worldTime-actor.dustSoleTime<.104)continue;
+      const prior=dustSoles.at(-1);
+      if(prior&&Math.hypot(prior.x-x,prior.z-z)<.168)continue;
+      actor.dustSoleTime=worldTime;
+      const f=player.facing+(i===0?.082:-.082);
+      dustSoles.push({x,z,s:Math.sin(f),c:Math.cos(f),stamp:worldTime,side:i,region});
+      if(dustSoles.length>24)dustSoles.shift();
+    }
+  }
+
+  function drawDustSoles(){
+    const verts=dustBootBatch;let count=0;
+    while(dustSoles.length&&worldTime-dustSoles[0].stamp>=10.5)dustSoles.shift();
+    for(const mark of dustSoles){
+      const dist=Math.hypot(mark.x-player.x,mark.z-player.z);
+      if(dist>16)continue;
+      const alpha=dustSoleFade(worldTime-mark.stamp)*.43*(1-smooth(12,16,dist));
+      if(alpha<.015)continue;
+      const put=(wx,wz,opacity)=>{
+        const x=mark.x+wx*mark.c+wz*mark.s,z=mark.z-wx*mark.s+wz*mark.c,y=terrainHeight(x,z)+.056;
+        const i=count++*9;
+        verts[i]=x;verts[i+1]=y;verts[i+2]=z;
+        verts[i+3]=0;verts[i+4]=1;verts[i+5]=0;
+        verts[i+6]=opacity;verts[i+7]=mark.region==='saltroad'?1:0;verts[i+8]=0;
+      };
+      for(const patch of dustBootPatches)for(let k=0;k<9;k++){
+        const a=TAU*k/9,b=TAU*(k+1)/9;
+        const bias=(mark.side===0?1:-1)*(patch.z<0?.008:-.007);
+        put(bias,patch.z,alpha*patch.alpha);
+        const ra=.89+.09*Math.sin(k*2.41+patch.z),rb=.89+.09*Math.sin((k+1)%9*2.41+patch.z);
+        put(bias+Math.sin(a)*patch.width*ra,patch.z+Math.cos(a)*patch.len,0);
+        put(bias+Math.sin(b)*patch.width*rb,patch.z+Math.cos(b)*patch.len,0);
+      }
+    }
+    if(!count)return;
+    dustBootMesh.count=count;
+    gl.bindBuffer(gl.ARRAY_BUFFER,dustBootMesh.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,verts.subarray(0,count*9),gl.DYNAMIC_DRAW);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    draw(dustBootMesh,26);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
+
   function stepGaitSound(){
     const actor=activeHeroRig();
     if(!actor?.fullBody)return;
@@ -20074,6 +20173,7 @@ function start(gl) {
       stepFrontierTorch(dt);
       stepImportedHeroAnimation(dt);
       stepGaitSound();
+      stepDustSoles();
       stepEnemies(dt);
       stepCombat(dt);
       stepTide(dt);
@@ -20294,6 +20394,7 @@ function start(gl) {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     drawLanternHalos(eye, right, up);
     gl.depthMask(true); gl.disable(gl.BLEND);
+    drawDustSoles();
     drawWeather(multiply(projection,viewMatrix(eye,forward,right,up)),right,up);
     if (postFx) finishPost(width,heightPixels,forward,right,up,tx,ty);
     finishInspectionPhoto();

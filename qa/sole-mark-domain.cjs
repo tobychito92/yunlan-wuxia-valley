@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const html=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const a=html.indexOf('function dustStepDecision('),b=html.indexOf('function outlandRegion(',a);
+assert.ok(a>0&&b>a,'boot contact hysteresis is present');
+const {dustStepDecision:test,dustSoleFade:fade}=new Function(html.slice(a,b)+';return {dustStepDecision,dustSoleFade};')();
+assert.deepEqual(test(false,.02,2),{armed:false,landed:false});
+assert.deepEqual(test(false,.1,2),{armed:true,landed:false});
+assert.deepEqual(test(true,.067,2),{armed:true,landed:false});
+assert.deepEqual(test(true,.025,2),{armed:false,landed:true});
+assert.deepEqual(test(true,-.47,2),{armed:false,landed:false});
+assert.deepEqual(test(true,.04,0),{armed:false,landed:false});
+assert.deepEqual(test(true,NaN,9),{armed:false,landed:false});
+assert.equal(fade(0),1);assert.ok(fade(2)>fade(7));assert.equal(fade(10.5),0);
+assert.match(html,/if\(dustSoles\.length>24\)dustSoles\.shift\(\)/);
+console.log('PASS dust bootmarks trigger at downward contact only, fade, and stay inside the render budget');
