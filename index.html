@@ -409,16 +409,18 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
 #jobChoices button:disabled:before{background:#776f59}
 #jobPortrait:not([data-visible="true"]){display:none}
-#jobDialog[data-kind="info"] .dialog-crest b,#jobDialog[data-kind="routes"] .dialog-crest b{background:#455445;border-color:#889475}
-#jobDialog[data-kind="routes"] #jobCopy{margin-bottom:9px}
-#jobDialog[data-kind="routes"] #jobChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-#jobDialog[data-kind="routes"] #jobChoices button{min-height:95px;min-width:0;padding:14px 12px 13px 53px;border-color:#b98b6979;background:linear-gradient(135deg,#534131,#252825 71%);font-weight:700}
-#jobDialog[data-kind="routes"] #jobChoices button+button{border-color:#9a9d6888;background:linear-gradient(135deg,#384b3d,#242c25 71%)}
-#jobDialog[data-kind="routes"] #jobChoices button:hover,#jobDialog[data-kind="routes"] #jobChoices button:focus-visible{border-color:#f0d69c;box-shadow:inset 0 0 0 1px #e7b97066}
-#jobDialog[data-kind="routes"] #jobChoices button:before{border:1px solid #ceb1828c;transform:translateY(-50%);width:30px;height:35px;left:12px;background:#241d18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23e1bd8a' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M7 26 23 8l.7 4-14 15m11-8L9 8 9 13l10 10m-11 0 5 5m6-5 5 5'/%3E%3C/g%3E%3C/svg%3E") center/cover}
-#jobDialog[data-kind="routes"] #jobChoices button+button:before{background:#1d2b22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23ddcf98' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 27q6-2 11 0t12 0M7 24l5-5 5 4m-1-5 5-5 5 4M8 15q3-7 11-6m-3-3 5 3-4 3'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#jobDialog[data-kind="info"] .dialog-crest b,#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) .dialog-crest b{background:#455445;border-color:#889475}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobCopy{margin-bottom:9px}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button{min-height:95px;min-width:0;padding:14px 12px 13px 53px;border-color:#b98b6979;background:linear-gradient(135deg,#534131,#252825 71%);font-weight:700}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button+button{border-color:#9a9d6888;background:linear-gradient(135deg,#384b3d,#242c25 71%)}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button:hover,#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button:focus-visible{border-color:#f0d69c;box-shadow:inset 0 0 0 1px #e7b97066}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button:before{border:1px solid #ceb1828c;transform:translateY(-50%);width:30px;height:35px;left:12px;background:#241d18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23e1bd8a' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M7 26 23 8l.7 4-14 15m11-8L9 8 9 13l10 10m-11 0 5 5m6-5 5 5'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button+button:before{background:#1d2b22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23ddcf98' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 27q6-2 11 0t12 0M7 24l5-5 5 4m-1-5 5-5 5 4M8 15q3-7 11-6m-3-3 5 3-4 3'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#jobDialog[data-kind="shipping"] #jobChoices button:before{background:#241d18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23e1bd8a' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 25h24M6 22h20M7 21q9-15 18 0M5 15h22M8 15v3m8-3v1m8-1v3M4 29q6-3 12 0t12 0'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#jobDialog[data-kind="shipping"] #jobChoices button+button:before{background:#1d2b22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23ddcf98' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 22h24l-5 6H10l-6-6m3 9q5-3 10 0 5 2 10 0M9 21l5-9h6l5 9m-10-3h6m-9-9 4-5m0 0 4 5'/%3E%3C/g%3E%3C/svg%3E") center/cover}
 .job-choice-detail{display:block;color:#e4d4af;font-size:.82em;font-weight:400;margin-top:4px}
-@media(max-width:520px){#jobDialog[data-kind="routes"] #jobChoices{grid-template-columns:1fr}#jobDialog[data-kind="routes"] #jobChoices button{min-height:70px;padding-top:10px;padding-bottom:10px}}
+@media(max-width:520px){#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices{grid-template-columns:1fr}#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button{min-height:70px;padding-top:10px;padding-bottom:10px}}
 
 #guideTabs button{border-bottom-color:#9d8154}
 #guideTabs button[aria-pressed=true]{border-color:#d2ad71;color:#fff1cb;box-shadow:inset 0 -2px #cfaa72}
@@ -9206,7 +9208,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '',
+    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '',
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {} };
   }
@@ -9220,6 +9222,7 @@ function start(gl) {
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
     state.tracking = ['main','case','vault','off','tide','skywalk','training',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
+    state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
     state.freightStep = Number.isInteger(raw.freightStep) ? clamp(raw.freightStep,0,3) : 0;
     state.proofSeen = Array.isArray(raw.proofSeen) ? [...new Set(raw.proofSeen.filter(id => id === 0 || id === 1))] : [];
@@ -9228,6 +9231,8 @@ function start(gl) {
       if (job.stages.includes(raw.jobs?.[key])) state.jobs[key] = raw.jobs[key];
     }
     state.qingfengClues=Number.isInteger(raw.qingfengClues)?clamp(raw.qingfengClues,0,7):0;
+    if(!['deliver','done'].includes(state.jobs.canalCargo))state.canalDelivery='';
+    else state.canalDelivery ||= 'bridge';
     if(['ridge','sheltered'].includes(state.jobs.frostPass))state.frostRoute=state.jobs.frostPass;
     else if(['office','done'].includes(state.jobs.frostPass))
       state.frostRoute=['ridge','sheltered'].includes(raw.frostRoute)?raw.frostRoute:'sheltered';
@@ -9458,6 +9463,25 @@ function start(gl) {
     return null;
   }
 
+  function canalManifestRoutes(onChoose,prefix){
+    return [
+      [prefix+'行雙潮橋',()=>onChoose('bridge'),false,'沿河南岸向東，過石橋去福順行棧。'],
+      [prefix+'乘渡船',()=>onChoose('ferry'),false,'去南岸渡頭；船未到可先招船。']
+    ];
+  }
+
+  function setCanalDelivery(route,crate){
+    const stage=jobStage('canalCargo');
+    if(crate!==undefined){
+      if(stage!=='inspect')return;
+      if(crate!==2){toast('唔啱貨簿。再查其他箱，冇扣錢。');return;}
+    }else if(stage!=='deliver')return;
+    district().canalDelivery=route;
+    district().tracking='canalCargo';
+    if(stage==='inspect')setJob('canalCargo','deliver');else saveAdventure();
+    announce(route==='ferry'?'羅盤已標南岸渡頭 · 封箱後送往福順':'羅盤已標雙潮橋 · 封箱後送往福順');
+  }
+
   function canalCargoPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(canalGateway,3.2))return ['外埠水門 · 出門往外埠',()=>openJob('滄瀾 · 外埠水門',
@@ -9476,17 +9500,13 @@ function start(gl) {
       if(i>=0){
         const crate=canalSeals[i];
         return ['查驗 · '+crate.name,()=>openJob(crate.name,
-          ['封印：'+crate.mark+'。','收貨：'+crate.dock+'。','箱況：'+crate.condition,'','貨簿要荷花封、福順收、封紙完整乾爽。'].join(String.fromCharCode(10)),[
-            ['試領此箱',()=>{
-              if(jobStage('canalCargo')!=='inspect')return;
-              if(i!==2){toast('唔啱貨簿。再查其他箱，冇扣錢。');return;}
-              setJob('canalCargo','deliver');
-              announce('丙號箱已驗 · 行橋或搭船送去福順行棧');
-            }]
-          ])];
+          ['封印：'+crate.mark+'。','收貨：'+crate.dock+'。','箱況：'+crate.condition,'','貨簿要荷花封、福順收、封紙完整乾爽。'].join(String.fromCharCode(10)),
+          canalManifestRoutes(route=>setCanalDelivery(route,i),'試領此箱 · '),'','shipping')];
       }
       if(reachable(canalDispatch,2.45))return ['覆閱驗貨簿',()=>openJob('驗貨簿 · 福順貨單','荷花封、福順行棧收、封紙完整乾爽。三個條件都要啱。')];
     }
+    if(stage==='deliver'&&reachable(canalDispatch,2.45))return ['驗貨棧 · 覆核貨路',()=>openJob('貨簿辨封 · 改指路方式',
+      '驗封已完成。揀想睇嘅羅盤指路，唔會鎖死另一條路。',canalManifestRoutes(route=>setCanalDelivery(route),'追蹤 · '),'驗貨棧 · 章實','shipping')];
     if(stage==='deliver'&&reachable(canalReceipt,2.8))return ['福順行棧 · 交貨',()=>openJob('福順行棧 · 丙箱入庫',
       '封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
         ['交貨入庫',()=>rewardJob('canalCargo',38)]
@@ -9729,7 +9749,11 @@ function start(gl) {
       if(stage==='done')return {...canalArrival,task:'貨簿已結 · 可由回城門返滄瀾'};
       if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
       if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
-      if(player.z<canalBridgeZ-32)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+      if(player.z<canalChannel(player.x)-20.21)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+      if(district().canalDelivery==='ferry'){
+        const task=canalFerry.trip?'等南岸渡船靠岸':canalFerry.bank===0?'搭船去北岸':'未有船 · 去南岸招船';
+        return {...canalMoorings[0],task:'南岸渡頭 · '+task};
+      }
       if(player.z>canalBridgeZ+25&&Math.abs(player.x-canalBridgeX)>3.1)return {...canalBridgeSouth,task:'送往福順行棧 · 先去雙潮橋南橋腳'};
       return {...canalBridgeNorth,task:'送往福順行棧 · 走雙潮橋到北岸'};
     }
@@ -12973,7 +12997,7 @@ function start(gl) {
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
-    const [seal,label]=kind==='routes'?['路','山河路牌']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
