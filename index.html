@@ -6360,7 +6360,7 @@ function start(gl) {
   }));
   const townWardrobe = {
     guard:['533946','7e6555','military'], imperial:['783733','bd925b','helmet'],
-    citizen:['5a7251','a68d64','knot'], merchant:['855748','aa8c63','cap'],
+    citizen:['5a7251','a68d64','knot'],dockKeeper:['435e5d','968a6c','wovenHat'], merchant:['855748','aa8c63','cap'],
     host:['66455b','b997a0','loops'], smith:['5d4434','68554a','band'],
     banker:['42594a','d0ad69','cap'], innkeeper:['914f53','c4a382','loops'],
     tea:['6d7049','887966','band'], doctor:['526a63','baae8a','scholar'],
@@ -6483,7 +6483,7 @@ function start(gl) {
 
   addTownNpc(-8, 447, Math.PI, 'merchant', '藥貨腳夫 · 阿樹');
   addTownNpc(-13, 415, .1, 'citizen', '舟人 · 梁伯');
-  addTownNpc(4.5,30,.25,'citizen','渡頭 · 何伯');
+  addTownNpc(4.5,30,.25,'dockKeeper','渡頭 · 何伯');
   addTownNpc(7,33,.25,'merchant','鏢師 · 方青');
   addTownNpc(38,452,Math.PI,'merchant','藥販 · 沈七');
   addTownNpc(-12,477,.8,'merchant','振威鏢局 · 方青');
@@ -6501,7 +6501,25 @@ function start(gl) {
   addTownNpc(-41,441,1.2,'merchant','黑市 · 邢三');
   function crowdAccessories(costume,role,cloth,lining,build){
     const copper=rgb('9e7951'), dark=rgb('40362d');
-    if(role==='portLedger'||role==='portStamp'){
+    if(role==='dockKeeper'){
+      const apron=rgb('726351'),hem=rgb('9f8a67');
+      tailored(costume,[[.68,.25*build,.181],[.89,.246*build,.188],[1.05,.222*build,.170],
+        [1.13,.202*build,.154]],apron,.006,13,23);
+      cord(costume,[[-.142,1.61,-.138],[-.165,1.43,-.149],[-.159,1.235,-.160],[-.145,1.099,-.158]],
+        [.016,.016,.015,.015],hem,7);
+      cord(costume,[[.144,1.61,-.143],[.170,1.39,-.157],[.158,1.214,-.161],[.145,1.099,-.158]],
+        [.016,.016,.015,.015],hem,7);
+      for(const side of [-1,1]){
+        const x=side*.103;
+        bevelBox(costume,x,.910,-.174,.147,.133,.031,scale(apron,.84),side*.12);
+        for(let i=0;i<6;i++){
+          const px=x+(i-2.5)*.019;
+          tube(costume,[px,.964,-.193],[px+.009,.971,-.194],.003,.002,hem,5);
+        }
+      }
+      cord(costume,[[-.171,1.06,-.178],[-.047,1.047,-.192],[.096,1.057,-.184],[.17,1.085,-.156]],
+        [.012,.013,.012,.010],hem,7);
+    }else if(role==='portLedger'||role==='portStamp'){
       const clerk=role==='portLedger',edge=clerk?rgb('bf9f6d'):rgb('51463c');
       const path=clerk?[[.155,1.691,-.122],[.075,1.59,-.155],[-.028,1.490,-.163],[-.108,1.395,-.149],[-.157,1.311,-.139]]
                       :[[-.164,1.681,-.118],[-.149,1.595,-.150],[-.142,1.497,-.161],[-.145,1.369,-.157],[-.141,1.205,-.138]];
@@ -6563,6 +6581,11 @@ function start(gl) {
   addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
 
   function portTradePose(role,time,phase,attentive){
+    if(role==='dockKeeper'){
+      const wave=Math.sin(time*.91+phase);
+      return {pitch:.27+(attentive?.14:0)+.027*wave,bend:.30+(attentive?.32:0)+.043*wave,
+        roll:.277,turn:-.105,bookTilt:.065+.049*wave};
+    }
     const ledger=role==='portLedger',wave=Math.sin(time*(ledger?1.48:2.18)+phase);
     return {pitch:(ledger?.40:.34)+(attentive?.12:0)+wave*(ledger?.044:.065),
       bend:(ledger?.72:.47)+wave*(ledger?.063:.082),roll:ledger?-.28:.22,
@@ -6570,8 +6593,25 @@ function start(gl) {
   }
 
   function makePortTool(role){
-    if(!['portLedger','portStamp'].includes(role))return null;
+    if(!['portLedger','portStamp','dockKeeper'].includes(role))return null;
     const m=new MeshData(),clerk=role==='portLedger',cover=rgb('42554f'),paper=rgb('e4cfa0'),handle=rgb('8f6346');
+    if(role==='dockKeeper'){
+      const rope=rgb('b29867');
+      for(let ring=0;ring<4;ring++){
+        const points=Array.from({length:26},(_,i)=>{
+          const a=TAU*i/25, sway=.014*Math.sin(a*2.0+ring*.62);
+          return [.018+(.075+ring*.017)*Math.cos(a)+sway,-.738+(.137+ring*.013)*Math.sin(a),-.025+ring*.014+.019*Math.cos(a)];
+        });
+        for(let i=0;i<points.length-1;i++){
+          const shade=scale(rope,.81+.21*Math.sin(i*2.04+ring*.84)**2);
+          tube(m,points[i],points[i+1],.010,.010,shade,6);
+        }
+      }
+      cord(m,[[-.032,-.585,-.025],[.011,-.617,-.018],[.058,-.654,-.012],[.059,-.742,-.028],[.078,-.849,-.092]],
+        [.012,.012,.012,.011,.010],scale(rope,.82),8);
+      cord(m,[[.055,-.849,-.091],[.083,-.875,-.092],[.112,-.901,-.070]],[.010,.009,.008],scale(rope,.92),7);
+      return {type:'rope',vertexCount:m.vertices.length/m.stride,mesh:m.upload()};
+    }
     if(clerk){
       const z=-.089,x=0,y=-.607;
       bevelBox(m,x,y,z,.261,.036,.225,cover,.043);
@@ -6598,8 +6638,8 @@ function start(gl) {
     const fabric=colorMix(rgb(main),rgb(index%2?'6c7a8a':'a06c4b'),grain(1)*.19);
     const lining=rgb(trim), ink=rgb('25282a');
     const baseSkin=colorMix(rgb('b48262'),rgb('e0b096'),grain(4)*.78);
-    const whiskers=['banker','tea','doctor','official','minister','portStamp'].includes(person.role);
-    const gray=['tea','grain','minister','doctor','portStamp'].includes(person.role);
+    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper'].includes(person.role);
+    const gray=['tea','grain','minister','doctor','portStamp','dockKeeper'].includes(person.role);
     const hair=gray ? colorMix(ink,rgb('9b9486'),.32+grain(3)*.32):scale(ink,.75+grain(2)*.45);
     const heightScale=.83+grain(11)*.17, build=.92+grain(7)*.20;
     const jaw=.81+grain(1)*.41, brow=.88+grain(2)*.25, length=.91+grain(3)*.22, depth=.86+grain(8)*.26;
@@ -6649,6 +6689,14 @@ function start(gl) {
       const v=features.vertices;
       head.vertex(point(v[i],v[i+1],v[i+2]),v.slice(i+3,i+6),v.slice(i+6,i+9));
     }
+    if(person.role==='dockKeeper'){
+      const crease=scale(baseSkin,.71);
+      for(const side of [-1,1]){
+        facePatch(head,side*.077,1.948,.018,.0023,crease,.0032,side*.008);
+        facePatch(head,side*.088,1.938,.012,.0018,crease,.0029,side*.005);
+        facePatch(head,side*.060,1.909,.012,.0024,crease,.0030,side*.009);
+      }
+    }
     if(whiskers){
       for(const a of [-1,1]){
         const m=point(a*.010,1.897,faceZ(a*.010,1.897)-.009);
@@ -6666,6 +6714,30 @@ function start(gl) {
         tube(head,[a*.113,1.923,.012],[a*.117,1.873,.017],.006,.008,lining,6);
       }
       tube(head,[-.154,2.135,.041],[.140,2.167,.051],.008,.008,lining,8);
+    }else if(cut==='wovenHat'){
+      const straw=rgb('b9a475'),darkWeave=rgb('8b7b55');
+      const brim=[ [2.049,.286,.238],[2.065,.279,.234],[2.091,.254,.213],[2.142,.196,.164],
+        [2.202,.125,.107],[2.229,.055,.049],[2.234,.008,.008] ];
+      const point=(p,a)=>{const [y,rx,rz]=p;return [rx*Math.cos(a),y+.015*Math.sin(a)+.009*Math.cos(a*2),.014+rz*Math.sin(a)];};
+      for(let i=0;i<52;i++){
+        const a=i*TAU/52,b=(i+1)*TAU/52;
+        for(let k=0;k<brim.length-1;k++){
+          const A=point(brim[k],a),B=point(brim[k],b),C=point(brim[k+1],b),D=point(brim[k+1],a);
+          const c=scale(straw,.79+.117*Math.sin(i*1.93+k*.51)**2+k*.021);
+          head.quad(A,D,C,B,c,norm(cross(sub(D,A),sub(B,A))));
+          if(k<2)head.quad(A,B,C,D,scale(darkWeave,.75),[0,-1,0]);
+        }
+        const edgeA=point(brim[0],a),edgeB=point(brim[0],b);
+        tube(head,edgeA,edgeB,.009,.009,scale(darkWeave,.78+.12*(i%2)),5);
+        if(i%3===0){
+          const rib=brim.map((p,k)=>{const q=point(p,a+.007*k);return [q[0],q[1]+.004,q[2]];});
+          cord(head,rib,[.0038,.0041,.0038,.0035,.0032,.0028,.0023],scale(darkWeave,.85),5);
+        }
+      }
+      for(const side of [-1,1]){
+        cord(head,[[side*.157,2.067,.031],[side*.120,1.965,-.018],[side*.085,1.860,-.038],[side*.044,1.811,-.064]],
+          [.005,.005,.005,.005],darkWeave,6);
+      }
     }else if(cut==='scholar'){
       tailored(head,[[2.053,.149,.125],[2.108,.122,.107],[2.201,.119,.103],[2.225,.087,.082]],rgb('31353e'),0,9,22);
       tube(head,[-.183,2.13,.052],[.180,2.13,.052],.009,.009,lining,8);
@@ -10068,7 +10140,7 @@ function start(gl) {
     );
     if (jobStage('missing') === 'return') options.push(['交代船伕去向', () => rewardJob('missing',22)]);
     if (district().dockPass) options.push(['持鏢旗去官道路棚', () => moveByRoute(freightRoutes.road.at(-1),'渡頭快線')]);
-    openJob('望川渡 · 何伯','未歸嘅係船伕阿水。茶棚有人見過佢借麻繩，但下游乾堤有人聽過敲纜樁。交代去向後，可向旁邊方青接護運。',options);
+    openJob('望川渡 · 何伯','未歸嘅係船伕阿水。茶棚有人見過佢借麻繩，但下游乾堤有人聽過敲纜樁。交代去向後，可向旁邊方青接護運。',options,'渡頭 · 何伯');
   }
 
   function setSeekLead(index) {
@@ -18013,7 +18085,7 @@ function start(gl) {
           drawCharacterPart(look.tradeSleeves.sleeve,10,forearm);
           if(trade){
             const propRotation=multiply(model(0,-.322,0,0,trade.bookTilt),model(0,.595,0));
-            drawCharacterPart(look.tradeProp.mesh,look.tradeProp.type==='ledger'?10:15,multiply(forearm,propRotation));
+            drawCharacterPart(look.tradeProp.mesh,look.tradeProp.type==='stamp'?15:10,multiply(forearm,propRotation));
           }
         }else drawCharacterPart(look.arm,10,armM);
       }
