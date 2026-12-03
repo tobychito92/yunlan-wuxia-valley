@@ -60,6 +60,11 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
     rainWalkPrompt: typeof rainWalkPrompt==='function'?rainWalkPrompt:null,
+    rainCanopyPrompt: typeof rainCanopyPrompt==='function'?rainCanopyPrompt:null,
+    rainCanopyDecks: typeof rainCanopyDecks==='undefined'?null:rainCanopyDecks,
+    stepRainCanopy: typeof stepRainCanopy==='function'?stepRainCanopy:null,
+    terrainHeight,
+
     rainGateway: typeof rainGateway==='undefined'?null:rainGateway,
     rainArrival: typeof rainArrival==='undefined'?null:rainArrival,
     rainShelter: typeof rainShelter==='undefined'?null:rainShelter,
@@ -157,6 +162,42 @@ const before=resumed.townState.silver;
 prompt(resumed,resumed.rainShelter)[1]();pick(resumed);
 assert.equal(resumed.state.world.jobs.rainWalk,'done');assert.equal(resumed.townState.silver,before+38);
 assert.equal(resumed.rainWalkPrompt(),null);
+assert.ok(resumed.rainCanopyPrompt(),'completed herbal route unlocks distinct vertical gameplay');
+resumed.rainCanopyPrompt()[1]();pick(resumed);
+assert.equal(resumed.state.world.jobs.rainCanopy,'first');
+const decks=resumed.rainCanopyDecks;
+assert.equal(decks.length,3);
+const first=decks[0];
+Object.assign(resumed.player,{x:first.x,y:resumed.terrainHeight(first.x,first.z),z:first.z,grounded:true,vx:0,vy:0,vz:0});
+resumed.stepRainCanopy();
+assert.equal(resumed.state.world.jobs.rainCanopy,'first','same ground coordinates do not clear an overhead mark');
+const line=resumed.safeSpawn(first.x-3.15,first.z);
+Object.assign(resumed.player,{...line,grounded:true,vx:0,vy:0,vz:0});
+function jumpTo(point){
+  const actor=resumed.player;
+  actor.grounded=false;actor.vy=8.1;
+  for(let i=0;i<105;i++){
+    const dx=point.x-actor.x,dz=point.z-actor.z,d=Math.hypot(dx,dz);
+    if(d<.15)actor.vx=actor.vz=0;
+    else {const speed=Math.min(7.4,d/.025);actor.vx=dx/d*speed;actor.vz=dz/d*speed;}
+    resumed.moveActor(actor,.025,resumed.playerBody);
+    if(actor.grounded&&Math.abs(actor.y-point.y)<.12&&d<1.0)return;
+  }
+  assert.fail('Jump could not land on '+JSON.stringify([point,actor.x,actor.y,actor.z]));
+}
+for(const [i,deck] of decks.entries()){
+  assert.equal(resumed.visibleRouteObjective().name,deck.name);
+  jumpTo(deck);
+  resumed.stepRainCanopy();
+  assert.equal(resumed.state.world.jobs.rainCanopy,['second','third','return'][i]);
+}
+walk(resumed,resumed.rainShelter);
+resumed.rainCanopyPrompt()[1]();pick(resumed);
+assert.equal(resumed.state.world.jobs.rainCanopy,'done');
+assert.equal(resumed.townState.silver,before+38+24);
+assert.equal(resumed.rainCanopyPrompt(),null);
+console.log('PASS physical three-platform jumping, reject under-deck bypass, crown route compass and once-only summit reward');
+
 walk(resumed,resumed.rainArrival);prompt(resumed,resumed.rainArrival)[1]();
 assert.equal(resumed.outlandRegion(resumed.player.x,resumed.player.z),'');
 console.log('PASS rainforest gateway, real paths both directions, any-order identification, no duplicates, legacy fallback, reload and return');

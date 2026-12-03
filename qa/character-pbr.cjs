@@ -441,8 +441,23 @@ async function gpuChecks() {
   stepImportedHeroAnimation(0);
   check(fullTraveler.playing===run,'sprinting uses Run');
   check(Math.abs(fullTraveler.time/run.duration-walkPhase)<.0001,'walk-run transition preserves foot phase');
+  check(fullTraveler.fadeLocomotion?.clip===walk,'walk-run fade should keep the outgoing gait moving');
+  const previousTime=fullTraveler.fadeLocomotion.time;
+  stepImportedHeroAnimation(.032);
+  check(fullTraveler.fadeLocomotion.time>previousTime,'outgoing walk keeps passing time during crossfade');
+  stepImportedHeroAnimation(.14);
+  check(!fullTraveler.fadeLocomotion,'walk fade releases its source when done');
+  player.vx=7;stepImportedHeroAnimation(.015);
+  check(fullTraveler.playing===walk&&fullTraveler.fadeLocomotion?.clip===run,'run-to-walk also advances the old cycle');
+  const beforeJump=Array.from(fullTraveler.pose.get(hip).translation);
+
+
   player.grounded=false;player.vy=8;
+  stepImportedHeroAnimation(0);
+  close(Array.from(fullTraveler.pose.get(hip).translation),beforeJump,'interruption starts from the actual displayed blend');
+  checks.push('live matching gait cycles blend across sprinting and rebase across a jump');
   stepImportedHeroAnimation(.18);
+  check(!fullTraveler.fadeLocomotion,'jump never keeps a stale walking fade');
   const launch=fullTraveler.pose.get(hip).translation;
   player.vy=0;
   stepImportedHeroAnimation(.18);

@@ -848,6 +848,8 @@ const outlandAir={
   rain:[-.044,.063,.046,.00245]
 };
 const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路'};
+const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
+  .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
   return 10.2+.65*Math.sin((x-867)*.072)*Math.cos((z+249)*.071)
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
@@ -4792,6 +4794,26 @@ function start(gl) {
       const y=height(x,z);post(x<800?worldData:trees,[x,y,z],[x,y+2,z],.07,.053,bark);
       signboard(name,x,y+1.73,z+.08,1.82,.41);
     }
+    for(const [i,deck] of rainCanopyDecks.entries()){
+      const {x,y,z}=deck,w=2.79,d=2.74, plank=rgb('7a6349'),rail=rgb('594c35');
+      for(const side of [-1,1]){
+        const px=x+side*.97;
+        for(const edge of [-1,1]){
+          const pz=z+edge*1.01,base=rainLandHeight(px,pz);
+          footing(trees,px,base-.1,pz,.35,.26,.36,banks);
+          post(trees,[px,base+.1,pz],[px,y-.08,pz],.093,.080,bark,7);
+        }
+        bevelBox(trees,px,y-.29,z,.15,.17,d+.06,rail);
+        bevelBox(trees,x,y-.25,z+side*1.06,w,.13,.146,rail);
+      }
+      for(let j=0;j<10;j++)bevelBox(trees,x,y-.105,z-d/2+(j+.5)*d/10,w,.105,d/10-.012,
+        scale(plank,.86+.205*Math.sin(j*1.05+i*.47)**2));
+      colliderBox(x,y-.107,z,w,.107,d,0,true);
+      footing(trees,x+.93,y,z-1.06,.37,.103,.34,banks);
+      post(trees,[x+.93,y+.10,z-1.06],[x+.93,y+.77,z-1.06],.065,.058,bark,7);
+      tube(trees,[x+.93,y+.73,z-1.06],[x+.93,y+.88,z-1.06],.067,.037,rgb('b1985d'),8);
+      signboard(deck.name.split(' · ')[1],x+.93,y+.69,z-1.004,1.23,.27);
+    }
     seed=memorySeed;
     return {land:land.uploadTiles(30),canopy:trees.uploadTiles(26),plants:plants.uploadTiles(20),water:water.uploadTiles(25),falls:falls.upload()};
   }
@@ -8228,7 +8250,8 @@ function start(gl) {
     teaRoad: { title: '茶馬古道 · 驛信', stages: ['open','ridge','gardens','deliver','done'] },
     riceCanal: { title: '梯田河寨 · 尋水', stages: ['open','learned','east','flow','done'] },
     stoneEcho: { title: '石林裂谷 · 聽音牒', stages: ['open','listening','first','second','return','done'] },
-    rainWalk: { title:'雨林苔谷 · 雙葉路記',stages:['open','find','return','done'] }
+    rainWalk: { title:'雨林苔谷 · 雙葉路記',stages:['open','find','return','done'] },
+    rainCanopy: { title:'雨林苔谷 · 雨棧三印',stages:['open','first','second','third','return','done'] }
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -8530,6 +8553,33 @@ function start(gl) {
     saveAdventure();
   }
 
+  const rainCanopyStages=['first','second','third'];
+  function stepRainCanopy(){
+    const stage=jobStage('rainCanopy'),n=rainCanopyStages.indexOf(stage);
+    if(n<0||!player.grounded||!inRainRegion(player.x,player.z))return;
+    const at=rainCanopyDecks[n];
+    if(Math.abs(player.y-at.y)>.13||Math.hypot(player.x-at.x,player.z-at.z)>1.04)return;
+    sfx.stoneNote(n);
+    spawnRing(at.x,at.y+.19,at.z,.21,1.96,rgb('dac386'),.42,.35);
+    setJob('rainCanopy',rainCanopyStages[n+1]??'return');
+    announce(n===2?'三印已齊 · 返聽雨棚':'雨棧三印 · '+(n+1)+'／3');
+  }
+
+  function rainCanopyPrompt(){
+    if(trial||inBattle()||isEscorting()||adventure.vault.inside||jobStage('rainWalk')!=='done'
+      ||!inRainRegion(player.x,player.z)||!reachable(rainShelter,3.35))return null;
+    const stage=jobStage('rainCanopy');
+    if(stage==='open')return ['聽雨棚 · 試跳雨棧',()=>openJob('雨棧 · 三印',
+      '由初棧跳到接枝臺，再上聽露臺。要落穩喺木棧中央先留到印，唔係行到棧下面。跣低可以返下一塊再試，已經留低嘅印唔會消失。',[
+        ['起步並追蹤',()=>{district().tracking='rainWalk';setJob('rainCanopy','first');}]
+      ],'聽雨棚 · 畫葉人 阿蕖')];
+    if(stage==='return')return ['聽雨棚 · 交雨棧三印',()=>openJob('聽雨棚 · 三印入冊',
+      '初棧、接枝、聽露，三塊印齊晒。企高一層先睇得清條雨溪。',[
+        ['收好踏棧記錄',()=>rewardJob('rainCanopy',24)]
+      ],'聽雨棚 · 畫葉人 阿蕖')];
+    return null;
+  }
+
   function rainWalkPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(rainGateway,3.10))return ['南道竹坡 · 入雨林苔谷',()=>openJob('雨林苔谷 · 入谷',
@@ -8734,7 +8784,13 @@ function start(gl) {
     if(key==='rainWalk'){
       const stage=jobStage(key);
       if(!inRainRegion(player.x,player.z))return {...rainGateway,task:'南道竹坡 · 前往雨林苔谷'};
-      if(stage==='done')return {...rainArrival,task:'沿溪邊路返回谷門'};
+      if(stage==='done'){
+        const canopy=jobStage('rainCanopy');
+        const index=rainCanopyStages.indexOf(canopy);
+        if(index>=0)return {...rainCanopyDecks[index],task:'雨棧三印 · 跳上'+rainCanopyDecks[index].name.split(' · ')[1]+'（'+index+'／3）'};
+        if(canopy==='return')return {...rainShelter,task:'雨棧三印 · 返聽雨棚交記錄'};
+        return {...rainArrival,task:'沿溪邊路返回谷門'};
+      }
       const dest=stage==='find'?rainPlants.find((_,i)=>!(district().rainHerbs&(1<<i))):rainShelter;
       return dest?{...dest,task:'雙葉路記 · '+dest.name}:null;
     }
@@ -11103,6 +11159,9 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.rain&&objective?.task?.startsWith('雨棧三印'))return {
+      chapter:'雨林苔谷 · 雨棧三印',action:objective.task,reason:'落穩棧臺中間先留印；跌落可以由上一塊再跳。'
+    };
     if(options.rain)return objective?.task?{chapter:'雨林苔谷 · 雙葉路記',action:objective.task,reason:'苔石同榕根可先後自由行；沿溪搵回谷門。'}:null;
     if(options.stone)return objective?.task?{chapter:'石林裂谷 · 回音路',action:objective.task,reason:'順序係清、厚、遠；用回谷門可以返劍塚。'}:null;
     if(options.rice)return objective?.task?{chapter:'梯田河寨 · 稻雲水路',action:objective.task,reason:'依次開東堰同分水板；由回谷門返清風。'}:null;
@@ -12056,7 +12115,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? rainWalkPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -12853,6 +12912,7 @@ function start(gl) {
     stepEconomy(dt);
     stepExploration(dt);
     stepTeaSprint(dt);
+    stepRainCanopy();
     stepTravelCompanion(dt);
 
     const ride = 1 - Math.exp(-dt * 8.8);
@@ -14144,12 +14204,17 @@ function start(gl) {
     if (clip !== actor.playing || restartingArc) {
       const last=actor.playing;
       const keepPhase=actor.fullBody&&standardCycle&&last&&(last===walk||last===run)&&last.duration>0;
+      // Do not freeze the last stride while the hips are still covering ground.
+      // An interrupted blend, in contrast, must restart from the actual displayed pose.
+      actor.fadeLocomotion=keepPhase&&!actor.previous
+        ?{clip:last,time:actor.time%last.duration,rate:actor.lastGaitRate??1}:null;
       actor.previous = actor.pose;
       actor.fadeTime = 0;
       actor.time = keepPhase ? actor.time%last.duration/last.duration*clip.duration : 0;
       actor.playing = clip;
     }
     const rate=actor.fullBody&&groundCycle ? Math.min(1.3,Math.max(.53,speed/(clip===run?21:lockCycle?6:7))) : 1;
+    actor.lastGaitRate=rate;
     actor.time += dt*rate;
     let pose = new Map();
     if (clip) {
@@ -14160,9 +14225,11 @@ function start(gl) {
     actor.fadeTime += dt;
     const fade=clip&&clip===landing ? .057 : authoredWeaponArc ? .076 : actor.fadeSeconds;
     if (actor.previous && actor.fadeTime < fade) {
-      const t=actor.fadeTime/fade;
-      pose = blendCharacterPoses(actor.asset,actor.previous,pose,actor.fullBody?t*t*(3-2*t):t);
-    } else actor.previous = null;
+      const t=actor.fadeTime/fade, outgoing=actor.fadeLocomotion;
+      if(outgoing)outgoing.time=(outgoing.time+dt*outgoing.rate)%outgoing.clip.duration;
+      const previous=outgoing?sampleCharacterClip(actor.asset,outgoing.clip,outgoing.time):actor.previous;
+      pose=blendCharacterPoses(actor.asset,previous,pose,actor.fullBody?t*t*(3-2*t):t);
+    } else {actor.previous=null;actor.fadeLocomotion=null;}
     actor.pose = pose;
     actor.matrices = new Map();
     for (const [node,trs] of pose) actor.matrices.set(node,characterGLBNodeMatrix(trs));
