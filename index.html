@@ -1208,6 +1208,7 @@ function heightInGrotto(x,z){
 }
 const grainRoadRegion=Object.freeze({minX:900,maxX:964,minZ:6,maxZ:130});
 const grainRoadAxis=z=>932+5.8*Math.sin((z-6)*.039)-1.6*Math.sin((z-6)*.110);
+const grainNightLights=()=>[13.3,29.2,47.7,64.1,81.6,100.1,120.4].map((z,i)=>[grainRoadAxis(z)+(i%2?1:-1)*(3.88+.1*Math.sin(i*.76)),z]);
 function grainTerracePlots(){
   return [
     [-1,7.9,13,43,'tea'],[-1,11.29,16,53,'tea'],[-1,15.6,20,55,'tea'],[1,9.4,18,47,'tea'],[1,14.2,25,57,'tea'],
@@ -1670,6 +1671,22 @@ const sfx = (() => {
       if (step%4===0||step%4===3) tone(step%4===0?106:84,.23,'sine',.17,42,delay,percussion);
       tone(note*(step%3===0?1.5:2),.17,'triangle',.043,null,delay,percussion);
       nextBeat+=danger?.225:.39;
+    },
+    fishing(kind){
+      if(!enabled||levels[0]<=0||levels[2]<=0)return;
+      if(kind==='cast'){
+        noise(.066,.028,1080);
+        tone(239,.105,'sine',.022,131,.018);
+      }else if(kind==='bite'){
+        noise(.109,.038,770);
+        tone(436,.084,'triangle',.048,314);
+        tone(638,.101,'sine',.032,398,.041);
+      }else if(kind==='catch'){
+        noise(.090,.033,980);
+        tone(157,.092,'triangle',.038,84);
+        tone(486,.140,'triangle',.031,557,.047);
+        tone(728,.188,'sine',.028,714,.112);
+      }
     },
     footstep(surface,quick){
       const gain=quick?1.12:1;
@@ -7619,8 +7636,23 @@ function start(gl) {
       signboard(label,x,y+1.51,z+.103,1.62,.37);
       signboard(label,x,y+1.51,z-.103,1.62,.37,Math.PI);
     }
+    const nightMarkers=new MeshData();
+    for(const [x,z] of grainNightLights()){
+      const y=grainRoadHeight(x,z),gray=rgb('80796b'),dark=rgb('4c4a42'),umber=rgb('6b513b');
+      bevelBox(nightMarkers,x,y-.013,z,.61,.22,.58,dark,.055);
+      tube(nightMarkers,[x,y+.19,z],[x,y+.69,z],.137,.12,gray,9);
+      bevelBox(nightMarkers,x,y+.67,z,.48,.128,.45,gray,.034);
+      for(const i of [-1,1])for(const j of [-1,1]){
+        tube(nightMarkers,[x+i*.157,y+.77,z+j*.146],[x+i*.137,y+1.132,z+j*.133],.032,.024,umber,6);
+      }
+      tube(lamps,[x,y+.83,z],[x,y+1.095,z],.103,.113,rgb('f5bc76'),7);
+      bevelBox(nightMarkers,x,y+1.098,z,.54,.098,.50,dark,.03);
+      tube(nightMarkers,[x,y+1.17,z],[x,y+1.37,z],.34,.106,gray,8);
+      ovoid(nightMarkers,x,y+1.386,z,.083,.108,.083,dark,8,5);
+      lanterns.push([x,y+.97,z,.79]);
+    }
     seed=saved;
-    return {ground:ground.uploadTiles(20,true),stone:stone.uploadTiles(20,true),props:props.uploadTiles(21,true),plants:plants.uploadTiles(22,true),terraces:terracedPlants.uploadTiles(22,true)};
+    return {ground:ground.uploadTiles(20,true),stone:stone.uploadTiles(20,true),props:props.uploadTiles(21,true),plants:plants.uploadTiles(22,true),terraces:terracedPlants.uploadTiles(22,true),nightMarkers:nightMarkers.uploadTiles(20,true)};
   })();
   const saltRoadArt=buildSaltCaravanRoad();
   const saltTradeFlags=makeSaltFlags();
@@ -11862,7 +11894,7 @@ function start(gl) {
       castShoreLine(q.caught,q.attempt+1,'太早收線 · 已重新下竿。');
       return 'early';
     }
-    sfx.scroll();
+    sfx.fishing('catch');
     if(q.caught<2){
       castShoreLine(q.caught+1,q.attempt+1,'魚已入簍 · 再等下一口。');
     }else{
@@ -11879,6 +11911,7 @@ function start(gl) {
     const p=shoreFishPhase(q);
     if(p==='late'){castShoreLine(q.caught,q.attempt+1,'魚游走咗 · 可以再試。');return;}
     if(q.last!==p){
+      if(p==='bite')sfx.fishing('bite');
       if(p==='bite'||p==='nibble')spawnRing(shoreFishSpot.bobX,waterLevel+.035,shoreFishSpot.bobZ,.13,p==='bite'?1.05:.56,rgb('afcbb6'),.4,.61,true);
       q.last=p;updateShoreFishingHud();
     }
@@ -11889,7 +11922,7 @@ function start(gl) {
     if(!shoreFishAllowed(2.7))return null;
     return ['淺灣釣座 · 借竿試釣',()=>openJob('望川渡 · 三尾試釣',
       '望住浮標。輕點唔使急，浮標真係沉落水嗰刻先收線。三尾入簍就算完成；失手唔扣錢，行開就收竿。',[
-        ['拋下釣線',()=>{if(shoreFishAllowed(2.8))castShoreLine(0,0);},false,
+        ['拋下釣線',()=>{if(shoreFishAllowed(2.8)){castShoreLine(0,0);sfx.fishing('cast');}},false,
           jobStage('shoreFishing')==='done'?'自由練習 · 唔重派腳錢。':'第一次釣滿三尾，何伯會畀謝銀。']
       ],'渡頭 · 何伯')];
   }
@@ -16779,7 +16812,26 @@ function start(gl) {
     jobDialog.setAttribute('data-painted',String(Boolean(info)));
     jobDialog.setAttribute('data-paint-style',info?.style??'');
   }
+  let conversationFacingTarget=null;
+  function conversationTurn(from,to,dt){
+    const d=Math.atan2(Math.sin(to-from),Math.cos(to-from));
+    return from+d*(1-Math.exp(-Math.max(0,Math.min(dt,.08))*8.3));
+  }
+  function conversationName(v){
+    return String(v).split('·').map(q=>q.trim()).filter(Boolean).sort().join('·');
+  }
+  function stepConversationFacing(dt){
+    const npc=conversationFacingTarget;
+    if(!jobDialog.open||!npc||!player.grounded||player.dead||Math.hypot(npc.x-player.x,npc.z-player.z)>4.55)return;
+    const dx=player.x-npc.x,dz=player.z-npc.z;
+    if(Math.hypot(dx,dz)<.30)return;
+    player.facing=conversationTurn(player.facing,Math.atan2(dx,dz),dt);
+    npc.facing=conversationTurn(npc.facing,Math.atan2(-dx,-dz),dt);
+  }
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
+    const identity=started&&speaker?conversationName(speaker):'';
+    conversationFacingTarget=identity&&kind==='talk'&&!trial&&!inBattle()
+      ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.innerHTML='';
@@ -20826,6 +20878,7 @@ function start(gl) {
       draw(grainRoadArt.props,0,identity,1,low?120:0);
       draw(grainRoadArt.plants,0,identity,1,low?110:0);
       draw(grainRoadArt.terraces,0,identity,1,low?82:0);
+      draw(grainRoadArt.nightMarkers,20,identity,1,low?110:0);
     }
     if(player.x>861&&player.x<1035&&player.z>477&&player.z<692){
       draw(trailArt.ground,6,identity,1,low?154:0);
@@ -21368,7 +21421,21 @@ function start(gl) {
   }
 
   let mirror = null, mirrorDrawn = false, mirrorChanged = -Infinity, cameraEyePos = [0, 5, 30];
-  let renderScale = 1, slowFrames = 0;
+  const scenePixelSteps=Object.freeze([1,.94,.875,.8]);
+  function tuneRenderBudget(state,seconds,eligible){
+    if(!eligible||!Number.isFinite(seconds)||seconds<=0||seconds>.46){state.bad=state.good=0;return state.level;}
+    const dt=Math.min(seconds,.24);
+    state.cool=Math.max(0,state.cool-dt);
+    state.bad=seconds>.044?state.bad+dt:Math.max(0,state.bad-dt*2.2);
+    state.good=seconds<=.023?state.good+dt:Math.max(0,state.good-dt*3.5);
+    if(state.cool<=0&&state.bad>=1.36&&state.level<scenePixelSteps.length-1){
+      state.level++;state.cool=1.8;state.bad=state.good=0;
+    }else if(state.cool<=0&&state.good>=9.1&&state.level>0){
+      state.level--;state.cool=1.8;state.bad=state.good=0;
+    }
+    return state.level;
+  }
+  const renderBudget={level:0,bad:0,good:0,cool:0};
   const lanternLocations = new Float32Array(48);
   lanternLocations.set(lanterns.slice(0, 12).flat());
   const emptyTexture = firstTexture();
@@ -21432,8 +21499,12 @@ function start(gl) {
     if (!started) return;
     const frameSeconds = (now - last) * .001;
     let dt = clamp(frameSeconds, 0, .043); last = now;
-    if (document.hidden) { sfx.ambient(false,false,targetNight); updateForestAudio(false); requestAnimationFrame(frame); return; }
+    if (document.hidden) {
+      tuneRenderBudget(renderBudget,frameSeconds,false);
+      sfx.ambient(false,false,targetNight); updateForestAudio(false); requestAnimationFrame(frame); return;
+    }
     const environmentDt=dt;
+    if(jobDialog.open)stepConversationFacing(environmentDt);
     if (hitPause > 0) { hitPause = Math.max(0, hitPause - dt); dt *= .25; }
     renderHint();
     currentBossIntro();
@@ -21488,14 +21559,11 @@ function start(gl) {
     }
     night = mix(night, targetNight, 1 - Math.exp(-dt * 1.65));
     updateHandheldLanternLight();
-    slowFrames = frameSeconds > .036 && frameSeconds < .15 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-    if (slowFrames > 45) {
-      renderScale = Math.max(.72, renderScale * .87);
-      slowFrames = 0;
-    }
     const quality = playOptions.graphics;
     const profile = qualityProfiles[quality];
-    const resolution = quality === 'auto' ? Math.min(profile.scale, renderScale) : profile.scale;
+    if(quality!==lastQuality&&quality==='auto')Object.assign(renderBudget,{level:0,bad:0,good:0,cool:1.2});
+    tuneRenderBudget(renderBudget,frameSeconds,quality==='auto'&&!photoRequested&&!jobDialog.open&&!guideDialog.open&&!atlas.open);
+    const resolution = quality === 'auto' ? profile.scale*scenePixelSteps[renderBudget.level] : profile.scale;
     const dpr = Math.min(devicePixelRatio || 1, touchMode ? 1.30 : 1.58, Math.sqrt(2400000 / (canvas.clientWidth * canvas.clientHeight || 1))) * resolution;
     const newWidth = Math.max(1, Math.round(canvas.clientWidth * dpr)), newHeight = Math.max(1, Math.round(canvas.clientHeight * dpr));
     const qualityChanged=quality!==lastQuality;
@@ -21561,7 +21629,7 @@ function start(gl) {
     }
 
     const projection = new Float32Array([1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, 0, 0, (far + nearPlane) / (nearPlane - far), -1, 0, 0, 2 * far * nearPlane / (nearPlane - far), 0]);
-    if (mirror && (!mirrorDrawn || worldTime - mirrorChanged > (touchMode || renderScale < .88 ? .09 : .033)) && (Math.abs(eye[2] - river(eye[0])) < 88 || eye[0]<-75&&eye[2]>414&&eye[2]<580)) {
+    if (mirror && (!mirrorDrawn || worldTime - mirrorChanged > (touchMode || quality==='auto'&&renderBudget.level>0 ? .09 : .033)) && (Math.abs(eye[2] - river(eye[0])) < 88 || eye[0]<-75&&eye[2]>414&&eye[2]<580)) {
       drawMirroredView(eye, forward, right, up, projection, tx, ty);
       mirrorChanged = worldTime;
     }

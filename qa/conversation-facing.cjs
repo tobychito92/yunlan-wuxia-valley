@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2],'utf8');
+const a=s.indexOf('  function conversationTurn('),b=s.indexOf('  function openJob(',a);
+assert.ok(a>=0&&b>a,'conversation turns need their independent local gate');
+const extract=s.slice(a,s.indexOf('  function stepConversationFacing(',a));
+const f=new Function('let conversationFacingTarget=null;'+extract+'return {conversationTurn,conversationName};')();
+assert.equal(f.conversationName('清風客棧 · 何掌櫃'),f.conversationName('何掌櫃 · 清風客棧'));
+assert.notEqual(f.conversationName('何掌櫃'),f.conversationName('清風客棧 · 何掌櫃'));
+const start=3.10, end=-3.10,q=f.conversationTurn(start,end,.04);
+assert.ok(q>start&&q<3.15);
+assert.ok(f.conversationTurn(0,.83,.04)<.5);
+assert.equal(f.conversationTurn(0,.83,0),0);
+assert.match(s,/conversationFacingTarget=.*kind==='talk'/);
+assert.match(s,/if\(!jobDialog\.open[^\n]+\)return;/);
+console.log('PASS gradual shortest-angle transition confined to real nearby dialogue actors');

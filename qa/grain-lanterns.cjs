@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2],'utf8');
+const a=s.indexOf('const grainNightLights='),b=s.indexOf('function grainTerracePlots(',a);
+assert.ok(a>=0&&b>a,'night path requires planned lamp placements');
+const fn=new Function('grainRoadAxis',s.slice(a,b)+'return grainNightLights();');
+const axis=z=>932+5.8*Math.sin((z-6)*.039)-1.6*Math.sin((z-6)*.11);
+const lamps=fn(axis);
+assert.equal(lamps.length,7);
+for(const [x,z] of lamps)assert.ok(Math.abs(x-axis(z))>=3.3&&z>9&&z<125);
+assert.ok(lamps.every((p,i)=>!i||(p[1]-lamps[i-1][1])<=23));
+assert.match(s,/lanterns\.push\(\[x,y\+\.97,z,\.79\]\)/);
+assert.match(s,/grainRoadArt\.nightMarkers/);
+console.log('PASS staggered dusk light anchors are off the real path, sequential and integrated into local light and perimeter geometry');
