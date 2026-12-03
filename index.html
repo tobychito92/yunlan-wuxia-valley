@@ -891,7 +891,35 @@ const rainRegion=Object.freeze({minX:866,maxX:994,minZ:390,maxZ:518});
 function inRainRegion(x,z){return x>=rainRegion.minX&&x<=rainRegion.maxX&&z>=rainRegion.minZ&&z<=rainRegion.maxZ;}
 const frostRegion=Object.freeze({minX:866,maxX:994,minZ:-490,maxZ:-362});
 function inFrostRegion(x,z){return x>=frostRegion.minX&&x<=frostRegion.maxX&&z>=frostRegion.minZ&&z<=frostRegion.maxZ;}
-function outlandRegion(x,z){return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':inRainRegion(x,z)?'rain':inFrostRegion(x,z)?'frost':'';}
+// Travelling to the harbor is gated through an old-city approach, not a boundary walk.
+const canalRegion=Object.freeze({minX:866,maxX:1106,minZ:652,maxZ:844});
+function inCanalRegion(x,z){
+  return x>=canalRegion.minX&&x<=canalRegion.maxX&&z>=canalRegion.minZ&&z<=canalRegion.maxZ;
+}
+const canalChannel=x=>746+10.5*Math.sin((x-884)*.017)+4.3*Math.sin((x-875)*.048);
+const canalWharfWidth=x=>16+3.6*Math.sin((x-889)*.019)**2;
+function canalHeight(x,z){
+  const dz=z-canalChannel(x),r=Math.abs(dz),width=canalWharfWidth(x);
+  const swell=.23*Math.sin((x-872)*.086+z*.043)+.16*Math.sin((z-652)*.107);
+  const farField=smooth(48,94,r)*(.55+.54*Math.sin((x-901)*.045+z*.029)**2);
+  const s=smooth(874,902,x)*smooth(1102,1060,x)*smooth(width+7,width+19,r);
+  const wharfLevel=3.25+swell*.38+(dz>0?.10:.38);
+  const terrace=wharfLevel+farField*.78;
+  const dry=1-smooth(0,1,s);
+  const quayHeight=wharfLevel*(1-dry)+terrace*dry;
+  const slope=smooth(width-2,width+13,r);
+  return -1.98+.31*Math.sin((x-866)*.053)+slope*(quayHeight+1.98-.31*Math.sin((x-866)*.053));
+}
+const canalBridgeX=992,canalBridgeSpan=35.5;
+const canalBridgeZ=canalChannel(canalBridgeX);
+function canalBridgeY(z){
+  const u=clamp((z-canalBridgeZ+canalBridgeSpan)/(2*canalBridgeSpan),0,1);
+  return mix(canalHeight(canalBridgeX,canalBridgeZ-canalBridgeSpan),canalHeight(canalBridgeX,canalBridgeZ+canalBridgeSpan),u)
+    +.063+1.8*Math.sin(Math.PI*u)**1.22;
+}
+function outlandRegion(x,z){
+  if(inCanalRegion(x,z))return "canal";
+  return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':inRainRegion(x,z)?'rain':inFrostRegion(x,z)?'frost':'';}
 function frostLandHeight(x,z){
   const north=4.49*Math.exp(-((z+457)**2)/278)*smooth(883,925,x)*(1-.51*smooth(938,984,x));
   const rim=1.55*Math.exp(-((x-970)**2+(z+434)**2)/790);
@@ -910,9 +938,10 @@ const outlandAir={
   rice:[.014,.076,.044,.0022],
   stone:[-.044,.001,.081,.00125],
   rain:[-.044,.063,.046,.00245],
-  frost:[-.023,.029,.098,.00193]
+  frost:[-.023,.029,.098,.00193],
+  canal:[.041,.034,.013,.00128]
 };
-const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺'};
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -2074,6 +2103,7 @@ function start(gl) {
     if(inStoneRegion(x,z))return stoneLandHeight(x,z);
     if(inRainRegion(x,z))return rainLandHeight(x,z);
     if(inFrostRegion(x,z))return frostLandHeight(x,z);
+    if(inCanalRegion(x,z))return canalHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -2171,6 +2201,7 @@ function start(gl) {
     if(inStoneRegion(x,z))return stoneLandHeight(x,z);
     if(inRainRegion(x,z))return rainLandHeight(x,z);
     if(inFrostRegion(x,z))return frostLandHeight(x,z);
+    if(inCanalRegion(x,z))return canalHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -2250,7 +2281,8 @@ function start(gl) {
   function walkY(x, z) {
     const ground = groundAt(x, z, .15);
     const bridge = Math.abs(x - bridgeX) < 2.23 && Math.abs(z - bridgeZ) < bridgeHalf;
-    const ceiling = bridge ? Math.max(ground + 2.1, bridgeY(z) + .27) : ground + 2.1;
+    const onCanalArch=Math.abs(x-canalBridgeX)<2.63&&Math.abs(z-canalBridgeZ)<canalBridgeSpan;
+    const ceiling=bridge?Math.max(ground+2.1,bridgeY(z)+.27):onCanalArch?canalBridgeY(z)+.27:ground+2.1;
     return Math.max(ground, supportAt(x, z, ceiling, { radius: .15, tall: 2.18 }, true));
   }
 
@@ -5090,6 +5122,220 @@ function start(gl) {
     return {ground:ground.uploadTiles(31),trees:trees.uploadTiles(24),boughs:boughs.uploadTiles(22),ridge:ridge.upload(),heritage:heritage.uploadTiles(19),beacon:beacon.upload()};
   }
 
+  function buildCanalHarbor(){
+    const saved=seed,bank=new MeshData(),water=new MeshData(),masonry=new MeshData(),timber=new MeshData();
+    const gateY=height(80.4,478.6);
+    post(worldData,[80.4,gateY,478.6],[80.4,gateY+2.3,478.6],.09,.068,rgb('6c4e3b'));
+    signboard('外埠水門',80.4,gateY+1.96,478.68,2.18,.49);
+    const sand=rgb('8a816b'),grass=rgb('667451'),wet=rgb('52665a'),basalt=rgb('666e67'),stone=rgb('8d8c78');
+    const ochre=rgb('9f754d'),brown=rgb('674b37'),red=rgb('7b5147'),rust=rgb('a17354');
+    const {minX,maxX,minZ,maxZ}=canalRegion;
+    const bankV=(x,z)=>{
+      const y=canalHeight(x,z),normal=norm([canalHeight(x-.4,z)-canalHeight(x+.4,z),.8,canalHeight(x,z-.4)-canalHeight(x,z+.4)]);
+      const distance=Math.abs(z-canalChannel(x)),wear=.72+.20*Math.sin(x*.17+z*.11)**2;
+      const ground=colorMix(grass,sand,1-smooth(20,64,distance));
+      return [[x,y,z],normal,scale(colorMix(wet,ground,smooth(.4,3.0,y)),wear)];
+    };
+    for(let x=minX;x<maxX;x+=4)for(let z=minZ;z<maxZ;z+=4){
+      const group=[bankV(x,z),bankV(x+4,z),bankV(x+4,z+4),bankV(x,z+4)];
+      for(const i of [0,3,1,1,3,2])bank.vertex(...group[i]);
+    }
+    for(let x=minX;x<maxX;x+=5){
+      const y=.24,b=canalChannel(x),e=canalChannel(x+5),w=canalWharfWidth(x)+8;
+      water.quad([x,y,b-w],[x,y,b+w],[x+5,y,e+w],[x+5,y,e-w],scale(rgb('527a72'),.87+.10*Math.sin(x*.048)**2),[0,1,0]);
+    }
+    // Stone-faced arch and true walkable deck, independent of the river bed below.
+    const cx=canalBridgeX,cz=canalBridgeZ,span=canalBridgeSpan,segments=58,step=span*2/segments;
+    const deckAt=canalBridgeY;
+    const archAt=z=>-.7+3.69*Math.sqrt(Math.max(0,1-((z-cz)/22)**2));
+    const deck=colliderBox(cx,0,cz,6.05,0,span*2,0,true);
+    deck.section=(_,rel)=>{const top=deckAt(cz+rel);return [archAt(cz+rel),top];};
+    for(const side of [-1,1]){
+      const rail=colliderBox(cx+side*2.92,0,cz,.29,0,span*2);
+      rail.section=(_,rel)=>{const top=deckAt(cz+rel);return [top+.02,top+1.02];};
+    }
+    for(let j=0;j<segments;j++){
+      const z=cz-span+j*step,zz=z+step,top=deckAt(z),top2=deckAt(zz),soffit=archAt(z),soffit2=archAt(zz);
+      const left=cx-3.01,right=cx+3.01;
+      const tint=scale(stone,.83+.15*Math.sin(j*2.61)**2);
+      masonry.quad([left,top,z],[left,top2,zz],[right,top2,zz],[right,top,z],tint);
+      masonry.quad([left,top,z],[left,soffit,z],[left,soffit2,zz],[left,top2,zz],scale(basalt,.79+.23*Math.sin(j*.81)**2),[-1,0,0]);
+      masonry.quad([right,top2,zz],[right,soffit2,zz],[right,soffit,z],[right,top,z],scale(basalt,.88+.19*Math.sin(j*.61)**2),[1,0,0]);
+      masonry.quad([right,soffit,z],[right,soffit2,zz],[left,soffit2,zz],[left,soffit,z],scale(basalt,.66),[0,-1,0]);
+      for(const a of [-1,1]){
+        const x=cx+a*2.93;
+        tube(timber,[x,top+.91,z],[x,top2+.91,zz],.089,.089,red,5);
+        tube(timber,[x,top+.38,z],[x,top2+.38,zz],.051,.051,ochre,5);
+        if(j%3===0){
+          bevelBox(timber,x,top+.02,z,.17,.995,.17,red);
+          bevelBox(timber,x,top+.963,z,.27,.086,.27,rust);
+        }
+        if(j%11===4)lantern(x,top+1.34,z,.69);
+      }
+    }
+    // Cut stone quay, planked working apron, steep banks fall behind the wall.
+    function quay(x,z,side){
+      const y=canalHeight(x,z);
+      footing(masonry,x,y-.15,z,13.7,.36,7.55,basalt);
+      for(let j=0;j<9;j++){
+        const px=x-5.94+j*1.48;
+        bevelBox(masonry,px,y+.19,z+side*3.53,1.35,.15,.47,scale(stone,.83+.2*Math.sin(j*1.57)**2));
+        bevelBox(masonry,px,y-1.56,z+side*3.63,1.42,1.71,.59,scale(basalt,.85+.17*Math.sin(j*2.01)**2));
+      }
+      for(const a of [-1,1]){
+        const px=x+5.6*a;
+        tube(timber,[px,y-.14,z+side*3.30],[px,y+1.25,z+side*3.30],.168,.159,brown,9);
+        for(const h of [.81,.89,.97])tube(timber,[px,y+h,z+side*3.30],[px,y+h+.056,z+side*3.30],.183,.183,ochre,9);
+      }
+    }
+    quay(953,canalChannel(953)+39,-1);
+    quay(1020,canalChannel(1020)-39,1);
+    function warehouse(x,z,title,sides,detail){
+      const y=canalHeight(x,z),w=5.8,d=3.68;
+      footing(masonry,x,y-.17,z,w*2+.69,.48,d*2+.40,basalt);
+      structure(masonry,x,y+.29,z-sides*d,w*2,3.61,.28,sand);
+      for(const a of [-1,1]){
+        structure(masonry,x+a*(w-.14),y+.28,z,.27,3.31,d*2,sand);
+        for(const b of [-1,1])post(timber,[x+a*(w-.38),y+.30,z+b*(d-.21)],[x+a*(w-.38),y+3.77,z+b*(d-.21)],.13,.09,brown,8);
+        const px=x+a*3.36;
+        structure(timber,px,y+.33,z+sides*(d-.23),3.45,2.39,.16,scale(brown,.82));
+        for(let j=0;j<8;j++)bevelBox(timber,px-1.40+j*.398,y+.36,z+sides*(d-.12),.329,2.35,.11,scale(ochre,.71+.24*Math.sin(j*2.91)**2));
+        lantern(x+a*2.46,y+2.94,z+sides*(d+.25),.82);
+      }
+      roof(x,y+3.88,z,w+.61,d+.55,1.63,detail);
+      if(sides>0)signboard(title,x,y+3.45,z+d-.01,2.69,.46);
+      for(let i=0;i<5;i++){
+        const px=x-1.62+i*.76,pz=z-sides*2.29;
+        footing(timber,px,y+.309,pz,.66,.69+.14*(i%3),.67,scale(ochre,.83+.17*Math.sin(i*2.14)**2),.04*i);
+        for(const a of [-1,1])bevelBox(timber,px+a*.181,y+.37,pz+sides*.348,.046,.60+.14*(i%3),.027,brown);
+      }
+    }
+    warehouse(945,canalChannel(945)+57,'驗貨棧',-1,rgb('3d5454'));
+    warehouse(1035,canalChannel(1035)-55,'福順行棧',1,rgb('455759'));
+    warehouse(1061,canalChannel(1061)-57,'船料三號',1,rgb('4f5a59'));
+    warehouse(904,canalChannel(904)+63,'回城門',-1,rgb('48554b'));
+    const xr=955,zr=canalChannel(xr)+36,yr=canalHeight(xr,zr);
+    // Pagoda crane with sloped timber, block tackle and balanced counterweight.
+    for(const a of [-1,1]){
+      const x=xr+a*1.67;
+      post(timber,[x,yr-.12,zr],[x,yr+5.53,zr],.21,.142,brown,9);
+      tube(timber,[x,yr+.34,zr+.10],[xr,yr+4.14,zr+.46],.128,.096,ochre,6);
+    }
+    tube(timber,[xr-1.76,yr+4.62,zr],[xr+1.76,yr+4.62,zr],.183,.183,ochre,8);
+    tube(timber,[xr,yr+4.91,zr+3.28],[xr,yr+6.13,zr-5.61],.166,.131,brown,8);
+    tube(timber,[xr,yr+6.13,zr-5.61],[xr,yr+1.21,zr-5.61],.028,.024,ochre,5);
+    bevelBox(timber,xr,yr+.92,zr-5.61,.94,.30,.96,ochre);
+    bevelBox(masonry,xr,yr+4.58,zr+3.31,.91,.73,.82,basalt);
+    // Worn tracks run to the real approaches; flagstones hug the existing terrain.
+    function towpath(points,width,tone){
+      for(let i=1;i<points.length;i++){
+        const [ax,az]=points[i-1],[bx,bz]=points[i],len=Math.hypot(bx-ax,bz-az),steps=Math.ceil(len/1.25);
+        const nx=(bz-az)/len,nz=(ax-bx)/len;
+        for(let k=0;k<steps;k++){
+          const a=k/steps,b=(k+1)/steps;
+          const corner=(t,side)=>{
+            const wid=width*(.91+.12*Math.sin(i*15+k*.93+side)**2);
+            const x=mix(ax,bx,t)+side*nx*wid/2,z=mix(az,bz,t)+side*nz*wid/2;
+            return [x,canalHeight(x,z)+.022,z];
+          };
+          const color=scale(tone,.81+.24*Math.sin(i*.78+k*.96)**2);
+          masonry.quad(corner(a,1),corner(b,1),corner(b,-1),corner(a,-1),color,[0,1,0]);
+        }
+      }
+    }
+    towpath([[909,canalChannel(909)+58],[929,canalChannel(929)+53],[949,canalChannel(945)+49],
+      [968,canalChannel(968)+46],[982,cz+41],[cx,cz+span+1.3]],3.35,rgb('9a9680'));
+    towpath([[cx,cz-span-1.5],[1002,cz-41],[1019,canalChannel(1019)-47],[1036,canalChannel(1035)-48],
+      [1066,canalChannel(1066)-51]],3.22,rgb('989580'));
+    // Real tapered lapstrake hull with benches, ribs and dark interior, moored under the quay.
+    function skiff(x,z,yaw,size){
+      const dx=Math.cos(yaw),dz=Math.sin(yaw),vrings=[[-4.65,.08,.81],[-3.3,.78,.40],[-1.8,1.09,.25],[0,1.16,.23],
+        [2.05,1.03,.30],[3.38,.62,.52],[4.55,.07,.94]];
+      const point=(t,w,y)=>[x+size*(t*dx-w*dz),.29+size*y,z+size*(t*dz+w*dx)];
+      for(let i=1;i<vrings.length;i++){
+        const [a,u,g]=vrings[i-1],[b,v,h]=vrings[i];
+        for(const side of [-1,1]){
+          const aa=point(a,side*u*.79,g-.39),bb=point(b,side*v*.79,h-.39);
+          const ledgeA=point(a,side*u,g+.23),ledgeB=point(b,side*v,h+.23);
+          timber.quad(aa,bb,ledgeB,ledgeA,scale(brown,.91+.15*Math.sin(i*1.31)**2));
+          tube(timber,ledgeA,ledgeB,.047,.047,ochre,5);
+          tube(timber,point(a,side*u*.94,g+.075),point(b,side*v*.94,h+.075),.031,.031,rust,4);
+        }
+        timber.quad(point(a,-u*.78,g-.12),point(b,-v*.78,h-.12),point(b,v*.78,h-.12),point(a,u*.78,g-.12),scale(brown,.65),[0,1,0]);
+      }
+      for(const t of [-1.78,.52,2.20]){
+        const a=point(t,-.81,.39),b=point(t,.81,.39);
+        tube(timber,a,b,.12,.115,ochre,6);
+      }
+    }
+    for(const [x,d,yaw,s] of [[936,16,.13,1.02],[955,13,.19,.93],[965,-12,.23,.69],
+      [1026,-13,-.19,1.08],[1039,-16,-.09,.78],[1080,12,.15,.93]])skiff(x,canalChannel(x)+d,yaw,s);
+    // Distant silhouettes imply fuller harbor villages without claiming those hills as ground.
+    for(const [x,z,rx,ry,rz] of [[865,606,44,14,26],[922,613,51,21,31],[979,604,43,17,29],
+      [1023,604,43,27,37],[1105,612,43,22,40],[1146,676,39,19,31],[1150,815,46,24,37]]){
+      ovoid(masonry,x,-1.6,z,rx,ry,rz,scale(rgb('667566'),.88+.14*Math.sin(x*.21)**2),14,8,.24);
+    }
+    const pine=rgb('5b7150'),leaves=rgb('728150');
+    for(const [x,z,k] of [[919,canalChannel(919)+47,1],[935,canalChannel(935)+42,2],[967,canalChannel(967)+37,3],
+      [979,canalChannel(979)+43,4],[1005,canalChannel(1005)-46,5],[1048,canalChannel(1048)-45,6],[1077,canalChannel(1077)-51,7]]){
+      const y=canalHeight(x,z),h=4.37+.55*Math.sin(k*.73)**2;
+      const crown=[x+.72,y+h,z-.29];
+      post(timber,[x,y-.09,z],[x+.37,y+h*.59,z+.13],.24,.135,brown,8);
+      tube(timber,[x+.35,y+h*.52,z+.13],crown,.142,.062,brown,7);
+      for(let j=0;j<7;j++){
+        const a=TAU*j/7+k*.44,r=1.42+.71*Math.sin(k*11+j)**2;
+        const ex=x+.70+r*Math.cos(a),ez=z+r*Math.sin(a),ey=y+h+.27*Math.cos(j*4);
+        tube(timber,[x+.39,y+h*(.56+j*.038),z+.08],[ex,ey,ez],.073,.025,brown,5);
+        ovoid(timber,ex,ey-.16,ez,.71,.35,.63,colorMix(pine,leaves,.25+.18*Math.sin(j*1.24)**2),7,3,.10);
+        for(let i=0;i<12;i++){
+          const t=i*2.399963+j*.48,rim=.28+.37*Math.sin(i*1.94+j)**2,dx=Math.cos(t),dz=Math.sin(t);
+          const lift=.13*Math.sin(i*1.8+k),len=.80+.82*Math.sin(i*j+i+2*k)**2;
+          const sx=ex+dx*rim,sz=ez+dz*rim,sy=ey+.14+lift;
+          const drop=f=>[sx+dx*(.18+f*.24)*f,sy-len*f,sz+dz*(.18+f*.24)*f];
+          const shade=colorMix(pine,leaves,.17+.65*Math.sin(i*.81+j)**2);
+          const ribbon=(side,f)=>{
+            const p=drop(f),w=(.073+.022*Math.sin(i*1.61)**2)*Math.sin(Math.PI*(.20+.80*f));
+            return [p[0]+dz*w*side,p[1]-.10*side*f,p[2]-dx*w*side];
+          };
+          for(let n=0;n<4;n++){
+            const f=n/4,g=(n+1)/4,A=ribbon(-1,f),B=ribbon(1,f),C=ribbon(1,g),D=ribbon(-1,g);
+            timber.quad(A,B,C,D,scale(shade,.93+.10*n/4),[dx,.32,dz]);
+          }
+        }
+      }
+    }
+    function cargoAwning(x,z,key){
+      const y=canalHeight(x,z),span=2.76,rise=2.48,canvas=rgb(key===0?'92664e':'5a7667');
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const px=x+span*a,pz=z+1.54*b;
+        post(timber,[px,y-.06,pz],[px,y+rise+(b===-1?.33:0),pz],.084,.061,brown,6);
+      }
+      for(let j=0;j<9;j++){
+        const x1=x-span+j*span*2/9,x2=x-span+(j+1)*span*2/9;
+        const cloth=(a,b)=>[a,y+rise+.33*(1-b)-.24*Math.sin(Math.PI*b),z-1.59+3.18*b];
+        const c=scale(canvas,j%3===0?.90:1.10);
+        timber.quad(cloth(x1,0),cloth(x1,.5),cloth(x2,.5),cloth(x2,0),c,[0,1,0]);
+        timber.quad(cloth(x1,.5),cloth(x1,1),cloth(x2,1),cloth(x2,.5),c,[0,1,0]);
+        timber.quad(cloth(x2,0),cloth(x2,.5),cloth(x1,.5),cloth(x1,0),scale(c,.72),[0,-1,0]);
+        timber.quad(cloth(x2,.5),cloth(x2,1),cloth(x1,1),cloth(x1,.5),scale(c,.72),[0,-1,0]);
+      }
+      for(let j=0;j<4;j++){
+        const px=x-1.85+j*1.04,pz=z+.36*Math.cos(j);
+        bevelBox(timber,px,y+.03,pz,.73,.48+.18*(j%2),.68,scale(ochre,.77+.18*Math.sin(j*1.82)**2));
+        bevelBox(timber,px,y+.47+.18*(j%2),pz,.79,.088,.72,brown);
+        for(const d of [-1,1]){
+          tube(timber,[px+d*.21,y+.07,pz+.33],[px+d*.21,y+.49+.18*(j%2),pz+.33],.021,.018,ochre,5);
+        }
+      }
+    }
+    cargoAwning(937,canalChannel(937)+44,0);
+    cargoAwning(961.3,canalChannel(961.3)+43,1);
+    cargoAwning(1012.4,canalChannel(1012.4)-48,0);
+    cargoAwning(1049.8,canalChannel(1049.8)-44,1);
+    seed=saved;
+    return {land:bank.uploadTiles(24),water:water.upload(),stone:masonry.uploadTiles(27),timber:timber.uploadTiles(22)};
+  }
+
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
   const teaGround=buildTeaRidge();
@@ -5097,6 +5343,7 @@ function start(gl) {
   const stoneGround=bakeStoneBasin();
   const rainArt=buildRainHollow();
   const frostArt=buildFrostPass();
+  const canalArt=buildCanalHarbor();
   buildWaysidePavilion(14, 265);
   buildCanglanCity(0, 440);
   buildCityServices();
@@ -6613,6 +6860,34 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fbc478';ctx.fill();ctx.stroke();
   }
+  function drawCanalAtlas(ctx,w,h,target){
+    const x=v=>36+(v-canalRegion.minX)/(canalRegion.maxX-canalRegion.minX)*(w-72);
+    const z=v=>51+(v-canalRegion.minZ)/(canalRegion.maxZ-canalRegion.minZ)*(h-102);
+    ctx.fillStyle='#b4a584';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#645339';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#47372a';ctx.font='700 20px serif';ctx.fillText('滄瀾外埠 · 雙潮橋',30,37);
+    ctx.strokeStyle='#466d63';ctx.lineWidth=Math.max(12,36*(h-102)/192);ctx.beginPath();
+    for(let i=0;i<=40;i++){
+      const bx=canalRegion.minX+i*6;ctx[i?'lineTo':'moveTo'](x(bx),z(canalChannel(bx)));
+    }
+    ctx.stroke();
+    ctx.strokeStyle='#d6bc86';ctx.lineWidth=6;ctx.beginPath();
+    ctx.moveTo(x(canalBridgeNorth.x),z(canalBridgeNorth.z));
+    ctx.lineTo(x(canalBridgeSouth.x),z(canalBridgeSouth.z));ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='#624b36';ctx.setLineDash([5,4]);ctx.beginPath();
+    [canalArrival,canalDispatch,canalBridgeSouth,canalBridgeNorth,canalReceipt].forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));
+    ctx.stroke();ctx.setLineDash([]);ctx.font='700 14px serif';
+    for(const p of [canalArrival,canalDispatch,canalReceipt]){
+      ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
+      ctx.strokeStyle='#65503d';ctx.stroke();
+      ctx.fillStyle='#412b24';ctx.fillText(p.name.split(' · ')[0],x(p.x)+8,z(p.z)-8);
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    const a=x(player.x),b=z(player.z);
+    ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();
+    ctx.fillStyle='#fbc478';ctx.fill();ctx.strokeStyle='#49352b';ctx.stroke();
+  }
+
   function drawFrostAtlas(ctx,w,h,target){
     const x=v=>36+(v-frostRegion.minX)/(frostRegion.maxX-frostRegion.minX)*(w-72);
     const z=v=>51+(v-frostRegion.minZ)/(frostRegion.maxZ-frostRegion.minZ)*(h-102);
@@ -6646,13 +6921,14 @@ function start(gl) {
     byId('atlasLandmarkLabel').textContent=region?'沿路地標':'已到地標';
     byId('atlasEnemyLegend').hidden=Boolean(region);
     byId('mapNote').textContent=region
-      ? (localTarget?'目標：'+localTarget.name+'。':'')+'此圖不設傳送。離開此地請走回谷門。'
+      ? (localTarget?'目標：'+localTarget.name+'。':'')+'此圖不設傳送。離開此地請走'+(excursionsByRegion[region]?.exitLabel??'回谷門')+'。'
       : '點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。';
     if(region==='tea'){drawTeaAtlas(ctx,w,h,localTarget);return;}
     if(region==='rice'){drawRiceAtlas(ctx,w,h,localTarget);return;}
     if(region==='stone'){drawStoneAtlas(ctx,w,h,localTarget);return;}
     if(region==='rain'){drawRainAtlas(ctx,w,h,localTarget);return;}
     if(region==='frost'){drawFrostAtlas(ctx,w,h,localTarget);return;}
+    if(region==='canal'){drawCanalAtlas(ctx,w,h,localTarget);return;}
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
@@ -6706,7 +6982,7 @@ function start(gl) {
       ctx.fillStyle = safeZone ? '#a8fae0' : (cleared ? '#9de5cb' : '#fcf1d6'); ctx.fillText(name, px + 10, py - 9);
     });
     // Mark the reachable outland gates. The chart is a signpost, not an unlocked teleport.
-    for(const [gate,label,offset] of [[teaGateway,'古道',-10],[riceGateway,'梯田',14],[stoneGateway,'石林',-12],[rainGateway,'雨林',13],[frostGateway,'雪關',-12]]){
+    for(const [gate,label,offset] of [[teaGateway,'古道',-10],[riceGateway,'梯田',14],[stoneGateway,'石林',-12],[rainGateway,'雨林',13],[frostGateway,'雪關',-12],[canalGateway,'外埠',12]]){
       const x=ux(gate.x),z=uz(gate.z);
       ctx.beginPath();ctx.arc(x,z,3.2,0,TAU);ctx.fillStyle='#6d342b';ctx.fill();
       ctx.strokeStyle='#ead7a9';ctx.lineWidth=1.3;ctx.stroke();
@@ -8574,7 +8850,8 @@ function start(gl) {
     stoneEcho: { title: '石林裂谷 · 聽音牒', stages: ['open','listening','first','second','return','done'] },
     rainWalk: { title:'雨林苔谷 · 雙葉路記',stages:['open','find','return','done'] },
     rainCanopy: { title:'雨林苔谷 · 雨棧三印',stages:['open','first','second','third','return','done'] },
-    frostPass:{title:'白雪古關 · 關燈路簿',stages:['open','ridge','sheltered','office','done']}
+    frostPass:{title:'白雪古關 · 關燈路簿',stages:['open','ridge','sheltered','office','done']},
+    canalCargo:{title:'滄瀾外埠 · 貨簿辨封',stages:['open','inspect','deliver','done']}
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -8636,12 +8913,24 @@ function start(gl) {
   const frostNotice=placeAt('古關岔口 · 風紋牌',899.5,-431.8);
   const frostSignals=[placeAt('北脊 · 風火燈',931,-457.0),placeAt('南棚 · 護風燈',930.7,-407.7)];
   const frostOffice=placeAt('望旗臺 · 守關人',970,-434.4);
+  const canalGateway=placeAt('滄瀾東關 · 外埠水門',78.3,476.3);
+  const canalArrival=placeAt('滄瀾外埠 · 回城門',909.4,canalChannel(909.4)+58.8);
+  const canalDispatch=placeAt('驗貨棧 · 櫃頭',947,canalChannel(945)+51.7);
+  const canalReceipt=placeAt('福順行棧 · 入庫亭',1034.6,canalChannel(1035)-49.9);
+  const canalBridgeSouth=placeAt('雙潮橋 · 南橋腳',canalBridgeX,canalBridgeZ+36);
+  const canalBridgeNorth=placeAt('雙潮橋 · 北橋腳',canalBridgeX,canalBridgeZ-36);
+  const canalSeals=[
+    {...placeAt('乙號箱 · 荷花封',950.5,canalChannel(945)+51),mark:'荷花',dock:'福順行棧',condition:'封紙角破損，有水痕。'},
+    {...placeAt('庚號箱 · 金鳥封',953,canalChannel(945)+51.1),mark:'金鳥',dock:'船料三號',condition:'封紙完整，角木乾身。'},
+    {...placeAt('丙號箱 · 荷花封',955.5,canalChannel(945)+51.3),mark:'荷花',dock:'福順行棧',condition:'兩條封紙完整，無水痕。'}
+  ];
   const excursionsByRegion={
     tea:{key:'teaRoad',name:'茶馬古道',entry:'清風東口',exit:teaArrival},
     rice:{key:'riceCanal',name:'梯田河寨',entry:'清風南郊',exit:riceArrival},
     stone:{key:'stoneEcho',name:'石林裂谷',entry:'劍塚山口',exit:stoneArrival},
     rain:{key:'rainWalk',name:'雨林苔谷',entry:'南道竹坡',exit:rainArrival},
-    frost:{key:'frostPass',name:'白雪古關',entry:'玄雪山麓',exit:frostArrival}
+    frost:{key:'frostPass',name:'白雪古關',entry:'玄雪山麓',exit:frostArrival},
+    canal:{key:'canalCargo',name:'滄瀾外埠',entry:'滄瀾東關',exit:canalArrival,exitLabel:'回城門'}
   };
   const excursionRoutes=Object.values(excursionsByRegion);
   const excursionByJob=Object.fromEntries(excursionRoutes.map(route=>[route.key,route]));
@@ -8914,6 +9203,42 @@ function start(gl) {
     return null;
   }
 
+  function canalCargoPrompt(){
+    if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
+    if(reachable(canalGateway,3.2))return ['外埠水門 · 出門往外埠',()=>openJob('滄瀾 · 外埠水門',
+      '出城係驗貨棧。沿河南岸向東行就會見到雙潮橋，再過去係福順行棧。回城門一直開放。',[
+        ['沿水門出城',()=>{moveByRoute(canalArrival,'滄瀾外埠 · 回城門');if(inCanalRegion(player.x,player.z))camera.yaw=player.facing=-Math.PI*.5;}]
+      ])];
+    if(!inCanalRegion(player.x,player.z))return null;
+    if(reachable(canalArrival,2.8))return ['回城門 · 返回滄瀾東關',()=>moveByRoute(canalGateway,'滄瀾東關 · 已返舊谷')];
+    const stage=jobStage('canalCargo');
+    if(stage==='open'&&reachable(canalDispatch,2.4))return ['驗貨棧 · 接貨簿委託',()=>openJob('滄瀾外埠 · 貨簿辨封',
+      '請你驗三個箱。貨簿寫住：「荷花封、福順行棧收，封紙要完整乾爽。」唔好單憑個章揀。揀啱之後，經雙潮橋過北岸交貨。',[
+        ['接下貨簿委託',()=>{district().tracking='canalCargo';setJob('canalCargo','inspect');}]
+      ],'驗貨棧 · 章實')];
+    if(stage==='inspect'){
+      const i=canalSeals.findIndex(p=>reachable(p,1.82));
+      if(i>=0){
+        const crate=canalSeals[i];
+        return ['查驗 · '+crate.name,()=>openJob(crate.name,
+          ['封印：'+crate.mark+'。','收貨：'+crate.dock+'。','箱況：'+crate.condition,'','貨簿要荷花封、福順收、封紙完整乾爽。'].join(String.fromCharCode(10)),[
+            ['試領此箱',()=>{
+              if(jobStage('canalCargo')!=='inspect')return;
+              if(i!==2){toast('唔啱貨簿。再查其他箱，冇扣錢。');return;}
+              setJob('canalCargo','deliver');
+              announce('丙號箱已驗 · 經雙潮橋送去福順行棧');
+            }]
+          ])];
+      }
+      if(reachable(canalDispatch,2.45))return ['覆閱驗貨簿',()=>openJob('驗貨簿 · 福順貨單','荷花封、福順行棧收、封紙完整乾爽。三個條件都要啱。')];
+    }
+    if(stage==='deliver'&&reachable(canalReceipt,2.8))return ['福順行棧 · 交貨',()=>openJob('福順行棧 · 丙箱入庫',
+      '封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
+        ['交貨入庫',()=>rewardJob('canalCargo',38)]
+      ],'福順行棧 · 洪師傅')];
+    return null;
+  }
+
   function frostPassPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(frostGateway,3.2))return ['玄雪山麓 · 入白雪古關',()=>openJob('白雪古關 · 上山',
@@ -9142,6 +9467,16 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='canalCargo'){
+      if(!inCanalRegion(player.x,player.z))return {...canalGateway,task:'滄瀾東關 · 從外埠水門出城'};
+      const stage=jobStage('canalCargo');
+      if(stage==='done')return {...canalArrival,task:'貨簿已結 · 可由回城門返滄瀾'};
+      if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
+      if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
+      if(player.z<canalBridgeZ-32)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+      if(player.z>canalBridgeZ+25&&Math.abs(player.x-canalBridgeX)>3.1)return {...canalBridgeSouth,task:'送往福順行棧 · 先去雙潮橋南橋腳'};
+      return {...canalBridgeNorth,task:'送往福順行棧 · 走雙潮橋到北岸'};
+    }
     if(key==='frostPass'){
       const stage=jobStage(key);
       if(!inFrostRegion(player.x,player.z))return {...frostGateway,task:'玄雪山麓 · 前往白雪古關'};
@@ -9229,7 +9564,7 @@ function start(gl) {
     const selectedRoute=excursionByJob[key];
     if(districtRoute){
       if(selectedRoute&&selectedRoute!==districtRoute){
-        return {...districtRoute.exit,task:'往'+selectedRoute.name+' · 先到回谷門返舊谷'};
+        return {...districtRoute.exit,task:'往'+selectedRoute.name+' · 先到'+(districtRoute.exitLabel??'回谷門')+'返舊谷'};
       }
       return worldObjective(districtRoute.key)??primary;
     }
@@ -11253,6 +11588,7 @@ function start(gl) {
   const excursionInsignia={
     tea:{copy:'行石棧近路，或者穿過茶圃。蓋路印，再送驛信去聽松驛。',path:'M2 28 13 14l5 7 5-5 9 12M7 25l6-7 4 6M15 32q5-4 11-4M20 13q0-5 8-8 0 6-8 8m0 0 4-4'},
     rice:{copy:'先開東堰，再調分水板。睇水逐級流入田畦。',path:'M4 11h15v6H8m4 0h17v6H16m4 0h12v7H4m4-24v5m8-7v7m9 14h7m-5 2h5'},
+    canal:{copy:'驗印、收貨、睇封紙，再過雙潮橋搬貨。',path:'M2 25h32M5 24h26M7 24q11-19 22 0M7 13h22M10 13v5m8-5v2m8-2v5M4 30q7-4 14 0t14 0'},
     frost:{copy:'揀石脊或護風棚，點好關燈再去望旗臺。',path:'M3 30 14 8l5 7 4-4 10 19M9 18l5-4 4 4m5 5h8m-5-2v9M18 5v3m-2-1h4'},
     rain:{copy:'沿雨溪同老榕分頭搵兩幅葉印，再返聽雨棚。',path:'M17 32V15m0 5-6 8m6-9 8 8M4 17q0-6 6-7 1-7 7-7 7 0 8 7 6 1 7 8H4m2 11q3-3 7 0m11-7 2-3m3 11 2-3'},
     stone:{copy:'先試聽回音，再依清、厚、遠敲三聲石解開石門。',path:'M4 29 7 12l4-4 4 21m2 0 3-20 3-3 5 23m2 0 2-13M2 31h32M13 12q4-4 7-2m-9-4q6-5 13-4'}
@@ -11465,12 +11801,13 @@ function start(gl) {
     const stonePosition=inStoneRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const rainPosition=inRainRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const frostPosition=inFrostRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const canalPosition=inCanalRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -11539,7 +11876,9 @@ function start(gl) {
       const canResumeRain=Array.isArray(rainBookmark)&&rainBookmark.length===3&&rainBookmark.every(Number.isFinite)&&inRainRegion(rainBookmark[0],rainBookmark[1]);
       const frostBookmark=data.frostPosition;
       const canResumeFrost=Array.isArray(frostBookmark)&&frostBookmark.length===3&&frostBookmark.every(Number.isFinite)&&inFrostRegion(frostBookmark[0],frostBookmark[1]);
-      const [x,z,facing] = canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const harborBookmark=data.canalPosition;
+      const canResumeCanal=Array.isArray(harborBookmark)&&harborBookmark.length===3&&harborBookmark.every(Number.isFinite)&&inCanalRegion(harborBookmark[0],harborBookmark[1]);
+      const [x,z,facing] = canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -11570,6 +11909,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.canal)return objective?.task?{chapter:'滄瀾外埠 · 貨簿辨封',action:objective.task,reason:'荷花封、福順行棧、封紙完整乾爽。'}:null;
     if(options.frost)return objective?.task?{chapter:'白雪古關 · 關燈路簿',action:objective.task,reason:'撥開風雪，揀北脊或南棚點關燈。'}:null;
     if(options.rain&&objective?.task?.startsWith('雨棧三印'))return {
       chapter:'雨林苔谷 · 雨棧三印',action:objective.task,reason:'落穩棧臺中間先留印；跌落可以由上一塊再跳。'
@@ -11606,7 +11946,7 @@ function start(gl) {
     const cue=byId('journeyCue');
     if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
-      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
@@ -12539,7 +12879,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -12853,7 +13193,8 @@ function start(gl) {
   byId('mapOverviewTab').addEventListener('click',()=>setAtlasLayer(true));
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
-    if(outlandRegion(player.x,player.z)){toast('當地圖只作指引 · 請從回谷門返舊谷。');return;}
+    const localRegion=outlandRegion(player.x,player.z);
+    if(localRegion){toast('當地圖只作指引 · 請從'+(excursionsByRegion[localRegion]?.exitLabel??'回谷門')+'返舊谷。');return;}
     const map = byId('mapImage'), rect = map.getBoundingClientRect();
     const cx = (event.clientX - rect.left) * (map.width / rect.width);
     const cy = (event.clientY - rect.top) * (map.height / rect.height);
@@ -15669,6 +16010,18 @@ function start(gl) {
       draw(teaGround.terrain,6,identity,1,low?230:0);
       draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
       draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
+    }
+    if(inCanalRegion(player.x,player.z)){
+      draw(canalArt.land,6,identity,1,low?255:0);
+      draw(canalArt.stone,20,identity,1,low?204:0);
+      draw(canalArt.timber,0,identity,1,low?179:0);
+      if(!mirrored)draw(canalArt.water,21);
+      const freight=jobStage('canalCargo');
+      const crates=freight==='done'?[...canalSeals.slice(0,2),{...canalReceipt,x:canalReceipt.x+1.82}]:freight==='deliver'?canalSeals.slice(0,2):canalSeals;
+      for(const [i,p] of crates.entries()){
+        const matrix=model(p.x,p.y,p.z,.31+i*.43);
+        draw(chestBody,0,matrix);draw(chestLid,0,model(p.x,p.y+.43,p.z,.31+i*.43));
+      }
     }
     if(inFrostRegion(player.x,player.z)){
       draw(frostArt.ground,6,identity,1,low?230:0);
