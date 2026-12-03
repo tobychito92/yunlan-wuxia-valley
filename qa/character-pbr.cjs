@@ -423,7 +423,7 @@ async function gpuChecks() {
   activeHeroRig();
   const fullTraveler=await yunlanTravelerLoad;
   check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
-  check(fullTraveler.asset.clips.length===21,'full-body traveler retains existing clips and adds the two polearm motions');
+  check(fullTraveler.asset.clips.length===24,'full-body traveler retains existing clips and adds the three saber motions');
   assets.push(fullTraveler.asset);
   for(const joint of ['Waist','Neck','LeftClavicle','RightClavicle','LeftCoat','RightCoat']) {
     check(findCharacterNode(fullTraveler.asset,joint)!==undefined,'fitted motion joint '+joint);
@@ -495,7 +495,24 @@ async function gpuChecks() {
   player.attackTimer=0;
   checks.push('thrust, sweeping finisher, heavy polearm and original sword dispatch');
 
-  for(const name of ['run','jump','land','dodge','sword1','sword2','sword3','spear','spearsweep','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
+  Object.assign(player,{sabre:true,grounded:true,attackStyle:'sword',attackDur:.28,attackTimer:.19,heavyCut:false,combo:1});
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='sabre1','saber needs its own first cut');
+  player.combo=2;stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='sabre2','saber second cut comes from the opposite motion');
+  player.combo=3;stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='sabreheavy','saber third cut is the weighty follow-through');
+  Object.assign(player,{combo:1,attackStyle:'heavy',attackTimer:.55,attackDur:.78,heavyCut:true});
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='sabreheavy','heavy saber uses its authored pose');
+  Object.assign(player,{sabre:false,attackStyle:'sword',combo:1,attackTimer:.20,heavyCut:false});
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='sword1','ordinary sword stays on its authored cut');
+  player.attackTimer=0;
+  checks.push('three distinct saber motions, unchanged sword and weapon dispatch');
+
+
+  for(const name of ['run','jump','land','dodge','sword1','sword2','sword3','spear','spearsweep','sabre1','sabre2','sabreheavy','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
     const clip=fullTraveler.actions.get(name);
     const matrices=new Map();
     for(const [node,trs] of sampleCharacterClip(fullTraveler.asset,clip,clip.duration*.5))
@@ -508,7 +525,7 @@ async function gpuChecks() {
     gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,rigFrame);
     check(rigFrame.some((value,i)=>i%4===3&&value>0),name+' draws the full-body traveler');
   }
-  checks.push('default full-body traveler, fourteen action silhouettes and both animated sockets');
+  checks.push('default full-body traveler, seventeen action silhouettes and both animated sockets');
 
   const edge=[[0,.2,0],[0,1.2,0]];
   Object.assign(player,{attackTimer:.4,attackDur:.50,attackStyle:'sword'});

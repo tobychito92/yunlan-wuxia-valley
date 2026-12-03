@@ -560,6 +560,49 @@ def polearm(t,sweeping=False):
     arm_to_hand('Left',hand.head+.278*shaft)
     rot('LeftHand',-.31,.26*angle,.18)
 
+blade_ready=(.294,.158,1.296,.29,.16,0)
+sabre_strokes={
+  1:[(0,blade_ready),(.20,(.397,-.074,1.422,1.04,.50,-.50)),
+     (.41,(.280,.305,1.350,.39,.14,.15)),(.57,(.050,.328,1.147,-.92,-.28,.82)),
+     (.75,(.073,.230,1.122,-.60,-.14,.47)),(1,blade_ready)],
+  2:[(0,blade_ready),(.22,(.060,.148,1.131,-.87,-.16,.42)),
+     (.43,(.211,.321,1.319,-.35,.19,.13)),(.59,(.381,.248,1.506,.93,.36,-.71)),
+     (.75,(.349,.165,1.448,.70,.24,-.54)),(1,blade_ready)],
+  3:[(0,blade_ready),(.28,(.391,-.030,1.716,.81,1.15,-.65)),
+     (.42,(.365,.097,1.742,.48,1.02,-.25)),(.58,(.147,.373,1.155,-.67,-.32,.95)),
+     (.76,(.095,.271,1.117,-.48,-.24,.53)),(1,blade_ready)]
+}
+def sabre_cut(t,index):
+    x,y,z,sweep,pitch,twist=keyed(sabre_strokes[index],t)
+    heavy=index==3
+    swing=math.sin(math.pi*t)
+    weight=swing*(.076 if heavy else .048)
+    offset('Hips',.036*twist,weight,-.046-(.089 if heavy else .057)*swing)
+    rot('Hips',-.062-.11*swing,twist*.37,.060*twist)
+    rot('Waist',-.093*swing,twist*.43,-.058*twist)
+    rot('Chest',-.115*swing,twist*.55,-.09*twist)
+    rot('Neck',.04*swing,-.37*twist)
+    rot('Head',.055+.075*swing,-.48*twist,.014)
+    rot('LeftClavicle',-.02,.11*twist,.055)
+    rot('LeftArm',-.27-.17*swing,-.53*twist,.38+.17*swing)
+    rot('LeftForeArm',-.54-.12*swing)
+    rot('LeftHand',-.082,.14*twist)
+    for side,sign in [('Left',-1),('Right',1)]:
+        rot(side+'Coat',-.14*swing,-.18*twist,sign*.105*swing)
+    bpy.context.view_layer.update()
+    leg('Left',foot_target('Left',-.136,.103,0,0,.095),0,.095)
+    forward=smooth((t-.22)/.27)*(1-smooth((t-.70)/.30))
+    lift=.044*math.sin(math.pi*sat((t-.18)/.31))
+    pitch_toe=-.08*swing if heavy else -.033*swing
+    leg('Right',foot_target('Right',.145,-.08+(.230 if heavy else .130)*forward,lift,pitch_toe,-.105),pitch_toe,-.105)
+    arm_to_hand('Right',(x,y,z))
+    blade=Vector((math.sin(sweep)*math.cos(pitch),math.cos(sweep)*math.cos(pitch),math.sin(pitch)))
+    hand=pb['RightHand'];rest=hand.bone.matrix_local.to_quaternion()
+    socket0=Vector((0,math.sin(1.45),math.cos(1.45)))
+    parent_rest=hand.parent.bone.matrix_local.to_quaternion()
+    base=hand.parent.matrix.to_quaternion()@parent_rest.inverted()@rest
+    hand.rotation_quaternion=base.inverted()@(socket0.rotation_difference(blade)@rest)
+
 def quiet(t,mode):
     w=math.sin(math.tau*t)
     weight=.012*w
@@ -617,7 +660,9 @@ for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),
                    ('DodgeLeft',13,lambda t:side_evade(t,-1)),('DodgeRight',13,lambda t:side_evade(t,1)),
                    ('Sword1',17,lambda t:fight(t,1)),('Sword2',17,lambda t:fight(t,2)),('Sword3',23,lambda t:fight(t,3)),
                    ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3)),
-                   ('Spear',18,polearm),('SpearSweep',23,lambda t:polearm(t,True))]:
+                   ('Spear',18,polearm),('SpearSweep',23,lambda t:polearm(t,True)),
+                   ('Sabre1',17,lambda t:sabre_cut(t,1)),('Sabre2',18,lambda t:sabre_cut(t,2)),
+                   ('SabreHeavy',24,lambda t:sabre_cut(t,3))]:
     bake(name,n,fn)
 scene.frame_set(1)
 activate(arm)
