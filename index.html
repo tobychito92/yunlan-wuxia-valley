@@ -18696,7 +18696,7 @@ function start(gl) {
   uniform mat3 uUvTransform[8];
   uniform vec4 uBaseFactor;
   uniform vec3 uEye,uSun,uTint;
-  uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uRain,uWetResponse,uSkin,uHit,uAlphaCutoff;
+  uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uRain,uWetResponse,uSkin,uHit,uAlphaCutoff,uWovenTraveler;
   uniform int uAlphaMode;
   uniform float uSurfaceId;
   uniform vec3 uEmissiveFactor;
@@ -18805,7 +18805,20 @@ function start(gl) {
       if(vPbrUv0.x>.5) metallic=id==7.?.8:0.;
       n=legacyRelief(n,(surface.g-.5)*mix(.0022,.00045,uSkin)*detail);
     }
-    float wetness = uRain*uWetResponse;
+    // The blue cloth and its warm hardware share the authored texture. Only the
+    // blue cloth loses its plastic highlight. Derivatives fade weave at distance.
+    float cloth=uWovenTraveler*smoothstep(.025,.095,baseSample.b-baseSample.r)
+      *smoothstep(.008,.052,baseSample.b-baseSample.g);
+    if(uWovenTraveler>0.){
+      vec2 braid=uvFor(0)*1040.;
+      vec2 wid=fwidth(braid);
+      float envelope=1.-smoothstep(.24,.70,max(wid.x,wid.y));
+      float woven=sin(braid.x*6.2831853)*sin(braid.y*6.2831853);
+      base*=1.+.026*woven*envelope*cloth;
+      roughness=mix(roughness,max(roughness,.72),cloth);
+      metallic=mix(metallic,min(metallic,.07),cloth);
+    }
+    float wetness = uRain*uWetResponse*mix(1.,.59,cloth);
     base *= 1.-wetness*(1.-metallic)*.25;
     roughness = mix(roughness,min(roughness,.12+roughness*.57),wetness);
     float coat=0.,coatRough=1.;
@@ -19816,7 +19829,7 @@ function start(gl) {
   }
 
   const characterProgram=program(characterVertex,characterFragment);
-  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night Rain WetResponse LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night Rain WetResponse WovenTraveler LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
   let characterDepthProgram, characterDepthUniforms;
   let characterDepthOnly=false, depthMaterial=null;
   const characterUvTransformUniform=gl.getUniformLocation(characterProgram,'uUvTransform[0]');
@@ -19969,6 +19982,7 @@ function start(gl) {
     gl.uniform1f(cu.OcclusionStrength,material.occlusionStrength??1);
     gl.uniform1f(cu.Skin,material.skin ?? .34);
     gl.uniform1f(cu.WetResponse,material.wetResponse??.40);
+    gl.uniform1f(cu.WovenTraveler,material.wovenTraveler??0);
     gl.uniform1f(cu.Hit,material.hit??0);
     gl.uniform1i(cu.HasNormalMap,Number(Boolean(material.textures?.[1])));
     gl.uniform1i(cu.AlphaMode,characterAlphaModes[material.alphaMode]??0);
@@ -20386,6 +20400,9 @@ function start(gl) {
     const compressed=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
     const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     const asset=await loadCharacterGLB(await new Response(stream).arrayBuffer());
+    if(fullBody)for(const mesh of asset.meshes)for(const part of mesh.primitives){
+      if(part.material.name==='tripo_material_9191ab8b-547e-44b0-8ec0-3114089d33c7')part.material.wovenTraveler=1;
+    }
     const rest=buildCharacterPose(asset);
     const inverseRest=name=>{
       const node=findCharacterNode(asset,name);

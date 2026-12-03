@@ -1,0 +1,11 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),z=require('node:zlib'),crypto=require('node:crypto');
+const s=fs.readFileSync(process.argv[2],'utf8');
+assert.match(s,/if\(fullBody\).*?part\.material\.wovenTraveler=1/s);
+assert.match(s,/uniform1f\(cu\.WovenTraveler,material\.wovenTraveler\?\?0\)/);
+assert.match(s,/smoothstep\(.025,.095,baseSample\.b-baseSample\.r\)/);
+assert.match(s,/smoothstep\(.008,.052,baseSample\.b-baseSample\.g\)/);
+assert.match(s,/mix\(roughness,max\(roughness,.72\),cloth\)/);
+assert.match(s,/fwidth\(braid\)/);
+const get=f=>crypto.createHash('sha256').update(z.gunzipSync(Buffer.from(fs.readFileSync(f,'utf8').match(/const yunlanTravelerGLB='([^']+)'/)[1],'base64'))).digest('hex');
+assert.equal(get(process.argv[2]),get(process.argv[3]));
+console.log('PASS blue-only cloth weave and roughness, exact same embedded rig, face and texture bytes');
