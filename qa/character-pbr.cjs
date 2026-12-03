@@ -425,6 +425,32 @@ async function gpuChecks() {
   check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
   check(fullTraveler.asset.clips.length===13,'full-body traveler retains thirteen clips');
   assets.push(fullTraveler.asset);
+  for(const joint of ['Waist','Neck','LeftClavicle','RightClavicle','LeftCoat','RightCoat']) {
+    check(findCharacterNode(fullTraveler.asset,joint)!==undefined,'fitted motion joint '+joint);
+  }
+  const walk=fullTraveler.actions.get('walk'), run=fullTraveler.actions.get('run');
+  const hip=findCharacterNode(fullTraveler.asset,'Hips');
+  const contact=sampleCharacterClip(fullTraveler.asset,run,0).get(hip).translation;
+  const recoil=sampleCharacterClip(fullTraveler.asset,run,run.duration*.25).get(hip).translation;
+  check(Math.hypot(...recoil.map((v,i)=>v-contact[i]))>.02,'baked hip rise and lateral shift');
+  Object.assign(player,{pace:1,vx:7,vz:0,vy:0,grounded:true,attackTimer:0,dodgeTimer:0});
+  stepImportedHeroAnimation(walk.duration*.33);
+  check(fullTraveler.playing===walk,'normal movement uses Walk even when the legacy pace has saturated');
+  const walkPhase=fullTraveler.time/walk.duration;
+  player.vx=22;
+  stepImportedHeroAnimation(0);
+  check(fullTraveler.playing===run,'sprinting uses Run');
+  check(Math.abs(fullTraveler.time/run.duration-walkPhase)<.0001,'walk-run transition preserves foot phase');
+  player.grounded=false;player.vy=8;
+  stepImportedHeroAnimation(.18);
+  const launch=fullTraveler.pose.get(hip).translation;
+  player.vy=0;
+  stepImportedHeroAnimation(.18);
+  const apex=fullTraveler.pose.get(hip).translation;
+  check(Math.hypot(...apex.map((v,i)=>v-launch[i]))>.015,'jump selects a different pose at apex');
+  Object.assign(player,{pace:0,vx:0,vz:0,vy:0,grounded:true});
+  checks.push('new Blender joints, hip translation, velocity-aware gait, phase-preserving transition and jump apex');
+
   for(const name of ['run','jump','dodge','sword1','sword2','sword3']) {
     const clip=fullTraveler.actions.get(name);
     const matrices=new Map();
