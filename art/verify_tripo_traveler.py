@@ -7,7 +7,7 @@ scene=bpy.context.scene
 arm=next(o for o in scene.objects if o.type=='ARMATURE')
 meshes=[o for o in scene.objects if o.type=='MESH']
 def in_range(v): return all(math.isfinite(x) for x in v)
-assert len(arm.data.bones)==23 and len(arm.animation_data.nla_tracks)==13
+assert len(arm.data.bones)==23 and len(arm.animation_data.nla_tracks)==16
 for o in meshes:
     for v in o.data.vertices:
         assert in_range(v.co)
@@ -39,7 +39,7 @@ arm.data.pose_position='REST'
 bpy.context.view_layer.update()
 check('rest')
 arm.data.pose_position='POSE'
-for name,frame in [('Idle',10),('Run',7),('Jump',11),('Dodge',8),('Sword1',9),('Sword2',10),('Sword3',14)]:
+for name,frame in [('Idle',10),('Run',7),('Jump',11),('Dodge',8),('Sword1',9),('Sword2',10),('Sword3',14),('StrafeLeft',10),('StrafeRight',11),('Retreat',13)]:
     for tr in arm.animation_data.nla_tracks: tr.mute=tr.name!=name
     scene.frame_set(frame)
     check(name)

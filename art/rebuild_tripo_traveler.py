@@ -384,6 +384,47 @@ def move(t,run=False):
             z=.135+(.22 if run else .13)*math.sin(math.pi*u)**1.45
             toe=mix(.28,-.17,smooth(u))
         leg(s,(sign*.111,y,z),toe)
+def scuffle(t,direction):
+    # Locally authored footwork for facing an opponent while moving sideways/back.
+    swing=math.sin(math.tau*t)
+    lead=math.cos(math.tau*t)
+    offset('Hips',.024*swing*direction,0,-.081-.014*lead)
+    rot('Hips',-.055,.078*swing*direction,.041*lead*direction)
+    rot('Waist',-.014,-.041*swing*direction,-.024*lead*direction)
+    rot('Chest',-.063,-.034*swing*direction,-.035*lead*direction)
+    rot('Head',.09,.026*swing*direction,.01*lead*direction)
+    rot('RightClavicle',-.049,0,.04)
+    rot('LeftClavicle',.049,0,-.03)
+    rot('RightArm',-.67-.052*swing,-.18,-.22)
+    rot('LeftArm',-.28+.102*swing,0,.204)
+    rot('RightForeArm',-.55+.078*swing,0,-.108)
+    rot('LeftForeArm',-.66-.10*swing,0,.043)
+    rot('RightHand',-.083,0,-.066)
+    rot('RightCoat',-.085-.08*swing,.091*swing,-.06)
+    rot('LeftCoat',-.089+.09*swing,-.085*swing,.06)
+    bpy.context.view_layer.update()
+    for side,sign in [('Right',1),('Left',-1)]:
+        heading=-sign*.085
+        if direction:
+            if sign==direction:
+                x,y,clear,pitch=keyed([
+                 (0,(.112,.110,0,0)),(.10,(.112,.109,0,-.035)),(.28,(.193,.112,.08,.07)),
+                 (.42,(.233,.125,0,.04)),(.72,(.106,.115,0,0)),(1,(.112,.110,0,0))],t)
+            else:
+                x,y,clear,pitch=keyed([
+                 (0,(.111,-.10,0,0)),(.35,(.168,-.11,0,0)),(.56,(.177,-.117,0,-.12)),
+                 (.76,(.109,-.108,.070,.04)),(.88,(.102,-.106,.019,.025)),(1,(.111,-.100,0,0))],t)
+        else:
+            q=(t+(0 if sign==1 else .5))%1
+            x=.114
+            if q<.62:
+                u=q/.62; y=mix(-.162,.141,u);clear=0
+                pitch=keyed([(0,(-.12,)),(.3,(0,)),(.74,(0,)),(1,(.14,))],u)[0]
+            else:
+                u=(q-.62)/.38; y=mix(.141,-.162,smooth(u));clear=.079*math.sin(math.pi*u)**1.6
+                pitch=mix(.14,-.12,smooth(u))
+        leg(side,foot_target(side,sign*x,y,clear,pitch,heading),pitch,heading)
+
 def air(t,dodge=False):
     tuck,lean,twist,flare=keyed([(0,(.08,-.20,.02,.09)),(.18,(.68,-.27,.16,.28)),
       (.43,(1.0,-.19,.25,.75)),(.68,(.74,-.03,.13,.40)),(.87,(.35,-.12,.02,.19)),(1,(.07,-.22,0,.06))],t)
@@ -477,7 +518,8 @@ def bake(name,n,fn):
 arm.animation_data_create()
 for name,n in [('Idle',75),('Ready',66),('Guard',57),('Meditate',85)]:
     bake(name,n,lambda t,name=name:quiet(t,name))
-for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),('Jump',24,air),('Dodge',15,lambda t:air(t,True)),
+for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),
+                   ('StrafeLeft',21,lambda t:scuffle(t,-1)),('StrafeRight',21,lambda t:scuffle(t,1)),('Retreat',24,lambda t:scuffle(t,0)),('Jump',24,air),('Dodge',15,lambda t:air(t,True)),
                    ('Sword1',17,lambda t:fight(t,1)),('Sword2',17,lambda t:fight(t,2)),('Sword3',23,lambda t:fight(t,3)),
                    ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3))]:
     bake(name,n,fn)

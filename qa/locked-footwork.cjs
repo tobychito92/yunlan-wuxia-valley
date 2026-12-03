@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const source=s.slice(s.indexOf('  function lockedFootwork('),s.indexOf('  function stepImportedHeroAnimation('));
+const pick=new Function(source+'\nreturn lockedFootwork;')();
+assert.equal(pick(7,0,0,null),'straferight');
+assert.equal(pick(-7,0,0,null),'strafeleft');
+assert.equal(pick(0,7,0,null),'retreat');
+assert.equal(pick(0,-7,0,null),null);
+assert.equal(pick(0,-7,Math.PI,'walk'),'retreat');
+assert.equal(pick(0,-7,Math.PI/2,null),'straferight');
+assert.equal(pick(0,0,0,'strafeleft'),null);
+assert.equal(pick(.25,-.33,0,'walk'),null);
+assert.equal(pick(1.75,-2.1,0,'straferight'),'straferight','gait should not chatter at the forward-right boundary');
+assert.equal(pick(1.0,-2.8,0,'straferight'),null,'release strafe when decisively moving forward');
+assert.match(s,/typeof lockedEnemy!==\x27undefined\x27&&lockedEnemy/);
+console.log('PASS local-space directional animation, low-speed foot planting and strafe hysteresis');
