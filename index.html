@@ -489,6 +489,17 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 .job-choice-detail{display:block;color:#e4d4af;font-size:.82em;font-weight:400;margin-top:4px}
 @media(max-width:520px){#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices{grid-template-columns:1fr}#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button{min-height:70px;padding-top:10px;padding-bottom:10px}}
 
+#guideDialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#guideDialog>.maphead,#guideDialog>#guideTabs{flex:none}
+#guideDialog #closeGuide{min-height:44px}
+#guideScroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#a68b59 #282d27;padding:0 2px 3px;scroll-padding-block:7px}
+#guideScroll:focus-visible{outline:1px solid #c7a976;outline-offset:-1px}
+@media(max-height:460px) and (min-aspect-ratio:4/5){
+  #guideDialog{padding-block:12px 14px;max-height:calc(100dvh - 26px)}
+  #guideDialog>.maphead{padding-block:3px 5px;margin-bottom:6px;min-height:50px}
+  #guideTabs{margin-bottom:7px}
+}
 #guideTabs button{border-bottom-color:#9d8154}
 #guideTabs button[aria-pressed=true]{border-color:#d2ad71;color:#fff1cb;box-shadow:inset 0 -2px #cfaa72}
 #guideDialog .rpg-card{border-color:#ac905e70;background:#282d26}
@@ -903,14 +914,14 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   <div class="card">
     <h2 id="endTitle">劍譜重圓</h2>
     <div id="endSub" class="sub">名 動 雲 嵐</div>
-    <p id="endDesc">四頁劍譜殘篇盡數歸位，雲嵐谷重歸清寧。</p>
+    <p id="endDesc">八頁劍譜殘篇盡數歸位，雲嵐谷重歸清寧。</p>
     <button id="restartBtn" class="primary-btn">再戰江湖</button>
   </div>
 </div>
 
 
 <dialog id="guideDialog" aria-labelledby="guideTitle">
-  <div class="maphead"><h2 id="guideTitle">江湖錄</h2><button id="closeGuide" type="button">關閉</button></div>
+  <div class="maphead"><h2 id="guideTitle">江湖錄</h2><button id="closeGuide" type="button" autofocus>關閉</button></div>
   <nav id="guideTabs" class="rpg-tabs" aria-label="江湖錄分頁">
     <button id="guideTab-quest" type="button" aria-pressed="true">委託</button>
     <button id="guideTab-person" type="button" aria-pressed="false">人物</button>
@@ -918,6 +929,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <button id="guideTab-bag" type="button" aria-pressed="false">背包</button>
     <button id="guideTab-skills" type="button" aria-pressed="false">武學</button>
   </nav>
+  <div id="guideScroll" role="region" aria-label="江湖錄內容" tabindex="0">
   <section id="guidePane-quest"><p id="guideQuest"></p><p id="guideNotes"></p><button type="button" id="openTrials">鏢路試煉</button><button type="button" id="openMaster" hidden>演武幻境</button><div id="worldJournal"></div></section>
   <section id="guidePane-person" hidden><p id="guideProgress"></p><div id="guideStats"></div><div id="guideTraining"></div></section>
   <section id="guidePane-gear" hidden><div id="guideEquipment"></div><div id="guideMotions"></div><div id="loadouts"></div></section>
@@ -977,6 +989,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <p class="options-shortcuts">輕、輕、重（J、J、U）破架。點按擋（B）接反斬（J），再接武技（Z／X）。側閃（V）後可突刺。</p>
   </section>
   <p id="guideMessage" role="status"></p>
+  </div>
 </dialog>
 <dialog id="trialDialog" aria-labelledby="trialTitle">
   <div class="maphead"><h2 id="trialTitle">南道鏢路試煉</h2><button id="closeTrials" type="button">關閉</button></div>
@@ -10826,8 +10839,10 @@ function start(gl) {
   }
 
   function changeGuideTab(tab) {
+    const changed=activeGuideTab!==tab;
     activeGuideTab=tab;
     renderGuide();
+    if(changed)byId('guideScroll').scrollTop=0;
   }
 
   const weaponControls={
@@ -11002,6 +11017,7 @@ function start(gl) {
       closeSettingsPanel();
       byId('savePanel').hidden = false;
       renderSaveSlots();
+      byId('savePanel').scrollIntoView?.({block:'start'});
     });
     byId('copySlot').addEventListener('click', () => {
       if (target() === saveJournal.active || saveJournal.slots[target()]) return status('請選擇空白存檔。');
@@ -11093,6 +11109,7 @@ function start(gl) {
     closeSettingsPanel();
     byId('optionsPanel').hidden = false;
     applyOptions();
+    byId('optionsPanel').scrollIntoView?.({block:'start'});
   }
 
   function bindOptions() {
@@ -17127,6 +17144,7 @@ function start(gl) {
       clearControls();
       renderGuide();
       guideDialog.showModal();
+      byId('guideScroll').scrollTop=0;
     }
   }
 

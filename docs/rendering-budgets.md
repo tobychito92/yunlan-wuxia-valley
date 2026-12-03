@@ -12,3 +12,10 @@ Five outer areas (rainforest, harbor, connecting trail, mine and grotto) keep pr
 The full difference is 106,354,488 bytes (22.7%) in this fixture. About 91.5 MB remains reduced after the outer meshes are visited. These are allocations issued to WebGL (not GPU telemetry, total RAM, file size, or physical-mobile FPS). Readiness timings were not used as a shipping claim. A fixed rendered bridge frame shows mean RGB absolute channel change 0.142 and p95 0.333 (8-bit scale); topology, tile bounds, coordinates and UVs are tested separately.
 
 Local checks: `node qa/packed-static.cjs index.html` and `node qa/deferred-mesh.cjs index.html`. Browser smoke checks cover loading the old valley and visiting all five deferred sets on desktop and a 360px emulated viewport.
+
+
+## Adaptive Auto preset
+
+The Auto preset now steps down after sustained slow frames and gradually recovers after a stable stretch. Short pauses, switching tabs and manually selecting Low or High do not force the preset to another setting. This changes drawing-buffer resolution, not CSS sizes, touch hit boxes, or world simulation.
+
+In an instrumented Chromium fixture injecting controlled frame durations, the 960×620 layout went from 864×558 to 691×446 and back to 864×558. The 360×800 touch layout similarly went from 324×720 to 259×576 and back. The lowest step uses about 36% fewer drawing-buffer pixels than nominal Auto; **this is not a measured FPS gain** on any physical device. Verify the hysteresis with `node qa/render-budget.cjs index.html`.
