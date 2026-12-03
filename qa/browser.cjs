@@ -52,6 +52,11 @@ async function check(file, mobile) {
     await send('Page.addScriptToEvaluateOnNewDocument',{source:
       "localStorage.setItem('yunlan-wuxia-options-v1', JSON.stringify({graphics:'low'}))"});
   }
+  if(process.env.YUNLAN_OFFLINE){
+    assert.ok(site.startsWith('file:'),'offline QA requires a downloaded HTML file');
+    await send('Network.enable');
+    await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  }
   const navigation=await send('Page.navigate',{url:site});
   assert.ok(!navigation.errorText,navigation.errorText);
   for (let i=0;i<80;i++) {
@@ -156,6 +161,7 @@ async function check(file, mobile) {
     }
   }
   assert.deepEqual(errors,[]);
+  if(process.env.YUNLAN_OFFLINE)console.log('PASS: downloaded single HTML boots with network offline',mobile?'touch':'desktop');
   await run('Target.closeTarget',{targetId});
 }
 (async()=>{

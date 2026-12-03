@@ -1536,7 +1536,11 @@ const sfx = (() => {
     },
     footstep(surface,quick){
       const gain=quick?1.12:1;
-      if(surface==='snow'){
+      if(surface==='sand'){
+        noise(.107,.033*gain,1250);
+        noise(.041,.012*gain,2370);
+        tone(110,.055,'sine',.008*gain,73);
+      }else if(surface==='snow'){
         noise(.083,.037*gain,1370);
         tone(146,.063,'sine',.012*gain,100);
       }else if(surface==='wood'){
@@ -16412,7 +16416,12 @@ function start(gl) {
       if ((event.code === 'KeyT' || event.code === 'Escape') && !event.repeat) { event.preventDefault(); toggleTp(); }
       return;
     }
-    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
+    // A pointer can leave focus on a HUD button. While steering, Space is still lightness;
+    // when stationary, Enter and Space retain native keyboard activation.
+    if(event.code==='Space'&&event.target instanceof HTMLButtonElement){
+      const moving=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(key=>keys.has(key));
+      if(!moving||inspectView.active||!byId('hud').contains(event.target))return;
+    }
     const codes = ['KeyY', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyM', 'KeyT', 'KeyF', 'KeyN', 'KeyR', 'KeyC', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyG', 'KeyB', 'KeyU', 'KeyQ', 'KeyX', 'Digit1', 'Digit2', 'Escape', 'Tab', 'KeyV', 'Digit3', 'KeyI', 'KeyZ'];
     if (!codes.includes(event.code) || event.code === 'Escape' && !inspectView.active) return;
     event.preventDefault();
@@ -18287,6 +18296,10 @@ function start(gl) {
       const f=player.facing+(i===0?.082:-.082);
       dustSoles.push({x,z,s:Math.sin(f),c:Math.cos(f),stamp:worldTime,side:i,region});
       if(dustSoles.length>24)dustSoles.shift();
+      if(sfx.enabled&&worldTime-(actor.lastDustVoice??-Infinity)>.145){
+        actor.lastDustVoice=worldTime;
+        sfx.footstep('sand',speed>10);
+      }
     }
   }
 
@@ -18340,6 +18353,14 @@ function start(gl) {
     const solid=supportAt(x,z,y+.08,contactShadowProbe)-terrainHeight(x,z)>.40;
     const snow=inFrostRegion(x,z)||Math.hypot(x+18,z+153)<62;
     const wet=inRainRegion(x,z)||rainAmount>.55||(terrainHeight(x,z)<waterLevel&&y<=waterLevel+.16);
+    const region=outlandRegion(x,z);
+    if(!solid&&(region==='frontier'||region==='saltroad')&&terrainHeight(x,z)>waterLevel+.06){
+      const span=Math.max(.29,clip.duration*.42/Math.max(actor.lastGaitRate??.6,.25));
+      if(worldTime-(actor.lastDustVoice??-Infinity)>span&&worldTime-(actor.dustSoleTime??-Infinity)>span){
+        actor.lastDustVoice=worldTime;sfx.footstep('sand',speed>10);
+      }
+      return;
+    }
     sfx.footstep(solid?'wood':snow?'snow':wet?'wet':'earth',speed>10);
   }
 
@@ -20172,8 +20193,8 @@ function start(gl) {
       stepPlayer(dt);
       stepFrontierTorch(dt);
       stepImportedHeroAnimation(dt);
-      stepGaitSound();
       stepDustSoles();
+      stepGaitSound();
       stepEnemies(dt);
       stepCombat(dt);
       stepTide(dt);
