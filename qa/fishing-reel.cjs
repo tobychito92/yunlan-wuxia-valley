@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2],'utf8');
+const a=s.indexOf('  function shoreReelWeight('),b=s.indexOf('  function blendShoreReel(',a);
+assert.ok(a>=0&&b>a,'line-spool animation has a bounded blend');
+const {shoreReelWeight,shoreReelAge}=new Function(s.slice(a,b)+'\nreturn {shoreReelWeight,shoreReelAge};')();
+let w=0;
+for(let i=0;i<5;i++)w=shoreReelWeight(w,true,1/30);
+assert.ok(w>.80&&w<1);
+const drop=shoreReelWeight(w,false,1/30);assert.ok(drop<w&&drop>.35);
+assert.ok(shoreReelWeight(1,false,2)>.1,'one long state change must not jump');
+assert.equal(shoreReelAge(0,-Infinity,0.8),0,'first wait pose');
+assert.equal(shoreReelAge(20,20,.8),0);assert.equal(shoreReelAge(21,20,.8),.8);
+assert.ok(shoreReelAge(20.3,20,.8)>.2);
+assert.match(s,/actor\.pose = blendShoreReel\(actor,blendFrontierCarry/);
+assert.match(s,/renderShoreFishingReel\(actor,root,pose\)/);
+console.log('PASS stationary hand overlay eases, never loops past the catch, and is composed on the real imported rig');
