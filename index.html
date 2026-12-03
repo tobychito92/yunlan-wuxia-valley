@@ -555,6 +555,12 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 body.skiff-running #journeyCue,body.skiff-running #introLesson,body.skiff-running .touch-actions{display:none!important}
 body.touchmode #skiffHud{bottom:max(12px,env(safe-area-inset-bottom));left:auto;right:max(8px,env(safe-area-inset-right));transform:none;width:min(192px,53vw)}
 body.touchmode #skiffLeave{min-height:42px}
+#frontierHud{position:absolute;right:max(14px,env(safe-area-inset-right));top:100px;width:174px;padding:8px 11px;border:1px solid #bd9566;background:#302b22eb;color:#fae4bd;pointer-events:none}
+#frontierHud[hidden]{display:none}
+.frontier-flame-title{display:flex;gap:6px;justify-content:space-between;align-items:center;font:700 13px/1.4 "PMingLiU",serif}
+#frontierWindLabel{color:#f1d29a}
+#frontierFuel{width:100%;height:14px;accent-color:#df934a}
+body.touchmode #frontierHud{right:9px;top:89px;width:min(138px,40vw)}
 body.compact-hud .brand{width:min(198px,44vw);padding:8px 10px;background:#172521ce}
 body.compact-hud .brand h1,body.compact-hud .brand #objectiveText,
 body.compact-hud .brand .scroll-tracker,body.compact-hud .bottom .keys,
@@ -686,6 +692,10 @@ body.compact-hud #journeyAction{margin-bottom:0}
   <aside id="skiffHud" hidden aria-label="滄瀾試舟">
     <div class="skiff-top"><strong>滄瀾試舟</strong><output id="skiffBuoys" aria-label="已過浮標"></output></div>
     <p id="skiffCue" role="status"></p><button id="skiffLeave" type="button">返回渡頭</button>
+  </aside>
+  <aside id="frontierHud" hidden aria-label="紅沙風燈">
+    <div class="frontier-flame-title"><strong>逆風燈</strong><span id="frontierWindLabel" role="status"></span></div>
+    <meter id="frontierFuel" min="0" max="1" value="1" aria-label="火種"></meter>
   </aside>
   <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
 
@@ -1112,7 +1122,47 @@ function mineRailPose(t,route){
   return {...p,yaw:Math.atan2(lo.x-hi.x,lo.z-hi.z),pitch:Math.atan2(hi.y-lo.y,Math.hypot(hi.x-lo.x,hi.z-lo.z))};
 }
 
+const frontierRegion=Object.freeze({minX:-1492,maxX:-1220,minZ:-540,maxZ:-235});
+const frontierEase=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+const frontierTrail=x=>-378+16*Math.sin((-x-1220)*.029)+7*Math.sin((-x-1220)*.063);
+function inFrontierRegion(x,z){
+  if(x<frontierRegion.minX||x>frontierRegion.maxX)return false;
+  const u=-x-1220;
+  return z>=-526+23*Math.sin(u*.022)**2 && z<=-246-19*Math.cos(u*.019)**2;
+}
+function frontierHeight(x,z){
+  const u=-x-1220,off=z-frontierTrail(x),side=Math.abs(off),spine=frontierEase((side-8)/49);
+  const base=6.55+.014*u+.71*Math.sin(u*.033)+.46*Math.sin(z*.08);
+  const dunes=(1.2+Math.sin(z*.059-u*.018)+.67*Math.sin(z*.091+u*.032))*(.75+spine*2.8);
+  const far=frontierEase((side-33)/103)*(3.7+3.8*Math.sin(x*.031+z*.042)**2);
+  return base+dunes+far;
+}
+const frontierSites=Object.freeze([
+  {name:'逆風驛 · 回山牌',x:-1238,z:frontierTrail(-1238)+1.2},
+  {name:'風障石龕',x:-1291,z:frontierTrail(-1291)-5.0,roof:'alcove'},
+  {name:'舊牆樑下',x:-1343,z:frontierTrail(-1343)+5.5,roof:'wall'},
+  {name:'赤燈關',x:-1417,z:frontierTrail(-1417)-1.2,roof:'pass'}
+]);
+function frontierWind(t){
+  if(!Number.isFinite(t)||t<0)return 0;
+  const phase=(t%14.6)/14.6;
+  const rise=frontierEase((phase-.23)/.16),fall=1-frontierEase((phase-.68)/.14);
+  return .14+.81*rise*fall;
+}
+function frontierLanternStep(ember,wind,cover,seconds){
+  if(!Number.isFinite(seconds)||seconds<=0)return ember;
+  if(cover)return Math.min(1,Math.max(0,ember)+.34*seconds);
+  const risk=Math.max(0,(wind-.45)/.55),cost=(.015+.245*risk)*seconds;
+  return Math.max(0,ember-cost);
+}
+const frontierRoofSizes=Object.freeze([[3.25,2.27],[2.67,2.02],[3.15,2.43],[3.63,2.64]]);
+function frontierShelterIndex(x,z){
+  return frontierSites.findIndex((p,i)=>Math.abs(p.x-x)<frontierRoofSizes[i][0]-.15&&
+    Math.abs(p.z-z)<frontierRoofSizes[i][1]-.13);
+}
+
 function outlandRegion(x,z){
+  if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
   if(inWetTrail(x,z))return 'wettrail';
   if(inGrottoRegion(x,z))return 'grotto';
@@ -1138,9 +1188,9 @@ const outlandAir={
   rain:[-.044,.063,.046,.00245],
   frost:[-.023,.029,.098,.00193],
   canal:[.041,.034,.013,.00128],
-  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],mine:[.076,.041,-.013,.00135]
+  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183]
 };
-const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',mine:'西南礦谷 · 青砂寨'};
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -1940,7 +1990,7 @@ function start(gl) {
   precision highp float;
   uniform mat4 uViewProj;
   uniform vec3 uFocus,uRight,uUp;
-  uniform float uTime,uKind;
+  uniform float uTime,uKind,uWind;
   uniform vec4 uRoofs[3];
   uniform vec3 uRoofHeight;
   uniform int uRoofCount;
@@ -1964,17 +2014,20 @@ function start(gl) {
     int id=gl_VertexID%6;
     vec2 e=id==0||id==3?vec2(-1.,-1.):id==1?vec2(1.,-1.):id==2||id==4?vec2(1.,1.):vec2(-1.,1.);
     float i=float(gl_InstanceID)+1., a=rnd(i), b=rnd(i+333.), c=rnd(i+778.);
-    float speed=uKind==1.?19.:uKind==2.?2.7:1.6;
-    float dx=mod(a*58.+uTime*mix(.45,4.8,step(.99,uKind)*(1.-step(1.01,uKind)))-uFocus.x,58.)-29.;
+    float speed=uKind==1.?19.:uKind==2.?2.7:uKind==4.?1.2:1.6;
+    float dx=mod(a*58.+uTime*(uKind==4.?6.4+uWind*5.7:mix(.45,4.8,step(.99,uKind)*(1.-step(1.01,uKind))))-uFocus.x,58.)-29.;
     float dz=mod(b*58.-uTime*.61-uFocus.z,58.)-29.;
     float y=mod(c*18.-uTime*speed-uFocus.y,18.)-4.;
     float spin=uTime*(.6+a*2.)+c*6.283, sine=sin(spin);
     vec2 shape=uKind==1.?vec2(e.x*.026+e.y*.16,e.y*(.48+a*.42))
       :vec2(e.x*(.055+.06*abs(sine)),e.y*(uKind==2.?.075:.145));
+    if(uKind==4.)shape=vec2(e.x*(.09+a*.39+uWind*.28),e.y*(.023+.025*c)+e.x*.012);
     vec3 center=uFocus+vec3(dx+sin(y*.48+c*6.)*.67,y,dz);
+    if(uKind==4.)center.y=uFocus.y+y*.42-.64;
     gl_Position=uViewProj*vec4(center+uRight*shape.x+uUp*shape.y,1.);
     vShape=e; vFade=(1.-smoothstep(12.,28.,length(vec2(dx,dz))))*smoothstep(-4.,-2.,y)*(1.-smoothstep(11.,14.,y));
     if(uKind==1.)vFade*=roofRainMask(center);
+    if(uKind==4.)vFade*=roofRainMask(center);
   }`;
   const weatherFragment=`#version 300 es
   precision highp float;
@@ -1991,6 +2044,7 @@ function start(gl) {
     vec3 color=vec3(.94,.78,.47);
     if(uKind==1.){edge=(1.-abs(vShape.x))*(1.-abs(vShape.y)*.5);color=vec3(.67,.82,.89);}
     if(uKind==2.)color=vec3(.94,.97,1.);
+    if(uKind==4.){color=vec3(.89,.69,.42);edge*=.74;}
     if(uKind==3.){
       edge=smoothstep(.03,.16,1.-abs(vShape.x)-abs(vShape.y)*.58);
       color=mix(vec3(.38,.075,.045),vec3(.96,.43,.13),1.-abs(vShape.x));
@@ -2001,7 +2055,7 @@ function start(gl) {
   const weatherProgram=program(weatherVertex,weatherFragment);
   const bloomUniforms=uniforms(bloomProgram,'Image Step Extract Threshold');
   const gradeUniforms=uniforms(gradeProgram,'Image Bloom SunAt Rush Night BossMood');
-  const weatherUniforms=uniforms(weatherProgram,'ViewProj Focus Right Up Time Kind Opacity LinearOutput Roofs[0] RoofHeight RoofCount');
+  const weatherUniforms=uniforms(weatherProgram,'ViewProj Focus Right Up Time Kind Wind Opacity LinearOutput Roofs[0] RoofHeight RoofCount');
   const floatTargets=Boolean(gl.getExtension('EXT_color_buffer_float'));
   const multiDraw=gl.getExtension('WEBGL_multi_draw');
   let postFx=null, rainAmount=0, weatherKind=0, oldWeatherKind=0, weatherMix=1;
@@ -2061,7 +2115,7 @@ function start(gl) {
     const inMaple=Math.hypot(player.x-115,player.z-38)<59;
     const quayStorm=targetNight&&player.x<-82&&player.x>-174&&player.z>426&&player.z<519;
     const rain=(inRainRegion(player.x,player.z)||quayStorm||Math.sin(worldTime*.014+1.7)>.43) && player.z>75 && !trial && !adventure.vault.inside;
-    const kind=inSnow?2:inMaple?3:rain?1:0;
+    const kind=inFrontierRegion(player.x,player.z)?4:inSnow?2:inMaple?3:rain?1:0;
     if (kind!==weatherKind) { oldWeatherKind=weatherKind; weatherKind=kind; weatherMix=0; }
     weatherMix=Math.min(1,weatherMix+dt*.7);
     rainAmount=mix(rainAmount,Number(kind===1),1-Math.exp(-dt*1.1));
@@ -2085,7 +2139,7 @@ function start(gl) {
     gl.uniform3f(weatherUniforms.Focus,player.x,player.y+1,player.z);
     gl.uniform3fv(weatherUniforms.Right,right); gl.uniform3fv(weatherUniforms.Up,up);
     gl.uniform1f(weatherUniforms.Time,worldTime);
-    if(weatherKind===1||(oldWeatherKind===1&&weatherMix<1)){
+    if(weatherKind===1||weatherKind===4||([1,4].includes(oldWeatherKind)&&weatherMix<1)){
       updateWeatherRoofs();
       gl.uniform1i(weatherUniforms.RoofCount,weatherRoofs.length);
       if(weatherRoofs.length){
@@ -2099,8 +2153,10 @@ function start(gl) {
     const drawKind=(kind,opacity)=>{
       if (opacity<=0) return;
       gl.uniform1f(weatherUniforms.Kind,kind);
-      gl.uniform1f(weatherUniforms.Opacity,opacity*.65);
-      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.ceil([200,550,1150,900][kind]*budget));
+      const wind=kind===4?frontierWind(worldTime):0;
+      gl.uniform1f(weatherUniforms.Wind,wind);
+      gl.uniform1f(weatherUniforms.Opacity,opacity*(kind===4?.20+.45*wind:.65));
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6,Math.ceil([200,550,1150,900,725][kind]*budget));
     };
     drawKind(oldWeatherKind,1-weatherMix);
     drawKind(weatherKind,weatherMix);
@@ -2454,6 +2510,7 @@ function start(gl) {
     if(inGrottoRegion(x,z))return heightInGrotto(x,z);
     if(inWetTrail(x,z))return wetTrailHeight(x,z);
     if(inMineRegion(x,z))return mineLandHeight(x,z);
+    if(inFrontierRegion(x,z))return frontierHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -2555,6 +2612,7 @@ function start(gl) {
     if(inGrottoRegion(x,z))return heightInGrotto(x,z);
     if(inWetTrail(x,z))return wetTrailHeight(x,z);
     if(inMineRegion(x,z))return mineLandHeight(x,z);
+    if(inFrontierRegion(x,z))return frontierHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -6367,6 +6425,162 @@ function start(gl) {
     return {shores:shores.uploadTiles(33,true),water:water.uploadTiles(35,true),props:props.uploadTiles(37,true)};
   }
 
+  function buildFrontierWindroad(){
+    const prior=seed,land=new MeshData(),walls=new MeshData(),timber=new MeshData(),duneStone=new MeshData(),cloth=new MeshData();
+    const sand=rgb('a48260'),ochre=rgb('997955'),iron=rgb('714d3c'),olive=rgb('7f7964'),mortar=rgb('826a51'),slate=rgb('6b6860');
+    const {minX,maxX,minZ,maxZ}=frontierRegion,step=5;
+    function ground(x,z){
+      const y=frontierHeight(x,z),n=norm([frontierHeight(x-.5,z)-frontierHeight(x+.5,z),1,frontierHeight(x,z-.5)-frontierHeight(x,z+.5)]);
+      const nearTrack=1-smooth(2.5,9.1,Math.abs(z-frontierTrail(x)));
+      const ripples=.84+.14*Math.sin(x*.226+z*.312)**2+.025*Math.sin(x*.081-z*.10);
+      return [[x,y,z],n,scale(colorMix(sand,mortar,.21+nearTrack*.43),ripples)];
+    }
+    for(let x=minX;x<maxX;x+=step)for(let z=minZ;z<maxZ;z+=step){
+      const _x=Math.min(maxX,x+step),_z=Math.min(maxZ,z+step);
+      if(!inFrontierRegion((x+_x)*.5,(z+_z)*.5))continue;
+      const q=[ground(x,z),ground(x,_z),ground(_x,_z),ground(_x,z)];
+      for(const i of [0,1,2,0,2,3])land.vertex(...q[i]);
+    }
+    function layeredRock(x,z,h,w,d,id){
+      const base=frontierHeight(x,z)-.33,rings=[],n=h>5?17:11,levels=h>5?8:5;
+      for(let k=0;k<levels;k++){
+        const t=k/(levels-1),r=1-.76*t**.89+.045*Math.sin(id+k*.87)**2;
+        rings.push(Array.from({length:n},(_,i)=>{
+          const a=i*TAU/n+.044*k,edge=r*(1+.10*Math.sin(a*3+id)+.06*Math.cos(i*2.94+k*.72));
+          return [x+w*edge*Math.cos(a)+.97*t*Math.cos(id),base+h*t+.24*Math.sin(i*1.8+k*.26)*(1+.9*t),z+d*edge*Math.sin(a)+t*.69];
+        }));
+      }
+      for(let k=0;k<levels-1;k++)for(let i=0;i<n;i++){
+        const j=(i+1)%n,A=rings[k][i],B=rings[k][j],C=rings[k+1][j],D=rings[k+1][i];
+        const c=scale(colorMix(iron,sand,.29+.29*Math.sin(i*.76+id)**2),.71+.14*Math.sin(k*.98-i*.11)**2+.10*k/levels);
+        duneStone.quad(A,D,C,B,c,norm(cross(sub(D,A),sub(B,A))));
+      }
+      const cap=[x+.97*Math.cos(id),base+h+.34,z+.69];
+      for(let i=0;i<n;i++)duneStone.tri(cap,rings[levels-1][(i+1)%n],rings[levels-1][i],scale(ochre,.87+.10*Math.sin(i*1.4)**2),[0,1,0]);
+      colliderRock([x,base+.39*h,z],[w*.86,h*.55,d*.84]);
+    }
+    const nearSite=(x,z,r)=>frontierSites.some(s=>Math.hypot(x-s.x,z-s.z)<r);
+    for(let i=0;i<62;i++){
+      const x=-1227-i*3.91,side=i%2?1:-1,z=frontierTrail(x)+side*(10.3+7.4*Math.sin(i*1.84)**2);
+      if(nearSite(x,z,10.6))continue;
+      const w=1.0+2.38*Math.sin(i*.771)**2;
+      layeredRock(x,z,1.0+2.23*Math.sin(i*.81)**2,w,w*.84,i*.43);
+    }
+    for(let i=0;i<17;i++){
+      const x=-1232-i*15.04,z=frontierTrail(x)+(i%2?1:-1)*(37+36*Math.sin(i*1.94)**2);
+      if(!inFrontierRegion(x,z))continue;
+      layeredRock(x,z,8+12*Math.sin(i*.44)**2,7+3.8*Math.cos(i*.981)**2,7+3.1*Math.sin(i*.87)**2,i*.59);
+    }
+    const ivory=rgb('dfbc87');
+    for(const [i,p] of frontierSites.entries()){
+      const [w,d]=frontierRoofSizes[i],base=frontierHeight(p.x,p.z),roofY=base+2.79+.23*(i%2),front=i===2?-1:1;
+      footing(walls,p.x,base-.164,p.z,w*2+.27,.351,d*2+.31,mortar);
+      for(const dx of [-1,1])for(const dz of [-1,1]){
+        const x=p.x+dx*(w-.19),z=p.z+dz*(d-.18),gy=Math.min(base,frontierHeight(x,z));
+        footing(walls,x,gy-.155,z,.60,.52,.52,scale(slate,.81));
+        post(timber,[x,gy+.11,z],[x,roofY,z],.148,.108,iron,9);
+        colliderBox(x,gy+.08,z,.25,roofY-gy,.25);
+        addBlenderMesh(timber,'dougong',x,roofY-.195,z,.5,.5,.43,dx<0?0:Math.PI,[.97,.81,.69]);
+      }
+      for(const dx of [-1,1]){
+        bevelBox(timber,p.x,roofY-.327,p.z+dx*(d-.27),w*1.87,.163,.195,scale(iron,.92));
+        lantern(p.x+dx*(w-.78),roofY-.66,p.z+d*.70,.69);
+      }
+      if(i!==1)roof(p.x,roofY,p.z,w,d,1.09+i*.077,rgb(i===3?'594a3c':'655847'));
+      else{
+        const a=[p.x-w,roofY-.21,p.z-d],b=[p.x+w,roofY-.21,p.z-d],
+          c=[p.x+w,roofY-.43,p.z+d],d0=[p.x-w,roofY-.43,p.z+d];
+        walls.quad(a,d0,c,b,scale(ochre,.88),[0,1,0]);walls.quad(a,b,c,d0,scale(iron,.85),[0,-1,0]);
+        placeWeatherRoof(weatherRoofMap,p.x,roofY-.48,p.z,w,d,.35);
+      }
+      signboard(p.name.split(' · ')[0],p.x,roofY-.48,p.z+front*(d-.07),2.04+.12*i,.43,front);
+      for(let j=0;j<6;j++){
+        const z=p.z+front*(d+.14+j*.52),x=p.x+Math.sin(j*.69)*.07,yy=frontierHeight(x,z);
+        bevelBox(walls,x,yy-.030,z,1.38,.079,.40,scale(slate,.79+.13*Math.sin(j*1.71)**2),.014*Math.sin(j*.82));
+      }
+      const bz=p.z-front*(d-.31);
+      for(let row=0;row<6;row++)for(let col=0;col<12;col++){
+        const px=p.x-w+.3+col*(w*2-.56)/12+(row%2?.10:0),py=base+row*.351;
+        bevelBox(walls,px,py,bz,(w*2-.56)/12-.037,.327,.25,scale(ochre,.77+.22*Math.sin(col*2.71+row*1.9)**2),row*.006);
+      }
+      colliderBox(p.x,base-.11,bz,w*2-.15,2.38,.24);
+      const bannerX=p.x+w+1.10,bannerZ=p.z+1.78,by=frontierHeight(bannerX,bannerZ);
+      post(timber,[bannerX,by,bannerZ],[bannerX,by+3.91,bannerZ],.095,.067,iron,8);
+      tube(timber,[bannerX,by+3.68,bannerZ],[bannerX+.93,by+3.68,bannerZ],.055,.037,ochre,6);
+      for(let c=0;c<8;c++){
+        const a=c/8,b=(c+1)/8;
+        const at=(u,t)=>[bannerX+u*.90,by+3.68+t*(-.84+.21*u),bannerZ+.09*Math.sin(u*6)*(1+t*.64)];
+        const c0=scale(c===0||c===7?ivory:rgb(i===3?'ab6048':'807252'),.84+.098*Math.sin(c*.93)**2);
+        cloth.quad(at(a,0),at(a,1),at(b,1),at(b,0),c0,[0,0,1]);
+        cloth.quad(at(b,0),at(b,1),at(a,1),at(a,0),scale(c0,.77),[0,0,-1]);
+      }
+    }
+    const camp=frontierSites[0],cartX=camp.x+1.8,cartZ=camp.z+6.1,cy=frontierHeight(cartX,cartZ);
+    const faded=rgb('97624b'),clothWarm=rgb('b08763'),oak=rgb('645141'),metal=rgb('715c49');
+    footing(walls,cartX,cy-.106,cartZ,2.96,.11,1.57,scale(olive,.90),-.07);
+    bevelBox(timber,cartX,cy+.68,cartZ,2.72,.24,1.31,oak,-.05);
+    for(const d of [-1,1]){
+      const x=cartX+d*.94;
+      tube(timber,[x,cy+.46,cartZ-.98],[x,cy+.46,cartZ+.98],.089,.078,metal,9);
+      for(const side of [-1,1]){
+        const z=cartZ+side*.86;
+        for(let j=0;j<14;j++){
+          const a=j*TAU/14,b=(j+1)*TAU/14;
+          const at=t=>[x+.48*Math.cos(t),cy+.46+.46*Math.sin(t),z];
+          tube(timber,at(a),at(b),.051,.051,scale(oak,.73+.24*Math.sin(j*.6)**2),6);
+          if(j%2===0)tube(timber,[x,cy+.46,z],at(a),.031,.031,scale(ochre,.80),5);
+        }
+      }
+    }
+    for(let k=0;k<9;k++){
+      const x=cartX-1.31+k*.315;
+      const at=(side,f)=>[x,cy+1.76+.59*Math.sin(f*Math.PI)+.08*Math.sin(k*.78),cartZ+(side<0?-1:1)*.80+f*.02];
+      for(const side of [-1,1])tube(timber,[x,cy+.75,cartZ+side*.69],at(side,0),.03,.025,oak,6);
+      for(let side=-1;side<1;side++){
+        const p=[x,cy+2.19,cartZ],q=[x+.33,cy+2.17,cartZ];
+        cloth.quad(at(side,0),at(side,0).map((v,i)=>v+(i===0?.32:0)),q,p,scale(faded,.85+.11*Math.sin(k*.81)**2),[0,1,0]);
+      }
+    }
+    colliderBox(cartX,cy+.29,cartZ,2.51,1.23,1.28,-.05);
+    for(const [p,i] of [[frontierSites[0],0],[frontierSites[2],1]]){
+      for(let k=0;k<6;k++){
+        const x=p.x+i*1.3+(k-2.6)*.49,z=p.z+(i?-1:1)*(3.05+.21*Math.sin(k*1.8)**2),by=frontierHeight(x,z);
+        const rr=.171+.038*Math.sin(k*1.44)**2;
+        ovoid(timber,x,by+.31,z,rr,.306,rr,scale(faded,.72+.2*Math.sin(k*.58)**2),11,9,.06);
+        tube(timber,[x,by+.49,z],[x,by+.61,z],rr*.71,rr*.64,scale(mortar,.76),10);
+        tube(timber,[x,by+.59,z],[x,by+.636,z],rr*.73,rr*.73,clothWarm,10);
+      }
+    }
+    const oldX=15.32,oldZ=-52.9,oldY=height(oldX,oldZ);
+    footing(dressedStone,oldX,oldY-.139,oldZ,.78,.24,.68,slate);
+    post(worldData,[oldX,oldY,oldZ],[oldX,oldY+2.65,oldZ],.10,.073,iron,9);
+    signboard('紅沙風關',oldX,oldY+2.34,oldZ+.066,1.87,.42);
+    lantern(oldX+.54,oldY+1.81,oldZ+.16,.58);
+    // Ruined rammed-earth pass bent across the high western approach, leaving the walking lane open.
+    const ridge=frontierSites[3],wallX=ridge.x-12.0,z=frontierTrail(wallX),y=frontierHeight(wallX,z);
+    for(const side of [-1,1])for(let i=0;i<17;i++){
+      const pz=z+side*(6.9+i*1.49),px=wallX-3.0*Math.sin(i*.135),py=frontierHeight(px,pz);
+      if(!inFrontierRegion(px,pz))continue;
+      const h=4.67-2.94*frontierEase((i-4)/10)+.28*Math.sin(i*1.24)**2;
+      for(let r=0;r<7;r++){
+        const t=r/7,w=mix(1.97,1.19,t);
+        bevelBox(walls,px,py+r*h/7,pz,w,h/7+.013,1.44,scale(colorMix(ochre,sand,r*.044),.79+.20*Math.sin(i*.41+r*.68)**2));
+      }
+      colliderBox(px,py-.07,pz,1.35,h-.17,1.44);
+    }
+    for(const side of [-1,1]){
+      const pz=z+side*3.83,py=frontierHeight(wallX,pz);
+      for(let r=0;r<11;r++)bevelBox(walls,wallX,py+r*.46,pz,2.45-.067*r,.46,2.73-.05*r,scale(ochre,.74+r*.019));
+      colliderBox(wallX,py-.1,pz,1.99,4.77,2.29);
+      lantern(wallX+1.33,py+3.49,pz,.86);
+    }
+    bevelBox(timber,wallX,y+4.69,z,1.57,.40,9.07,iron);
+    roof(wallX,y+5.06,z,1.53,5.02,1.20,rgb('745744'));
+    seed=prior;
+    return {land:land.uploadTiles(33,true),duneStone:duneStone.uploadTiles(34,true),
+      walls:walls.uploadTiles(27,true),timber:timber.uploadTiles(29,true),cloth:cloth.uploadTiles(31,true)};
+  }
+
   function buildBridgeThreshold(){
     const rng=seed,joinery=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
     const cx=bridgeX,z=bridgeZ+bridgeHalf+3.05,y=height(cx,z);
@@ -6532,6 +6746,18 @@ function start(gl) {
   const mineArt=buildMineBasin();
   const skiffDrillArt=buildSkiffDrillArt();
   const eastEstuary=buildEastEstuary();
+  const frontierArt=buildFrontierWindroad();
+  const frontierLampMesh=(()=>{
+    const mesh=new MeshData(),wood=rgb('554134'),brass=rgb('b89357');
+    tube(mesh,[0,-.119,0],[0,.146,0],.099,.089,rgb('b47245'),11);
+    for(let j=0;j<6;j++){const a=j*TAU/6,ax=Math.cos(a)*.090,az=Math.sin(a)*.090;
+      post(mesh,[ax,-.141,az],[ax*.88,.155,az*.88],.011,.009,wood,6);}
+    tube(mesh,[0,-.158,0],[0,-.139,0],.112,.112,brass,11);
+    tube(mesh,[0,.141,0],[0,.164,0],.096,.094,brass,11);
+    post(mesh,[-.049,.146,0],[0,.216,0],.008,.007,wood,5);
+    post(mesh,[.049,.146,0],[0,.216,0],.008,.007,wood,5);
+    return mesh.upload();
+  })();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -7104,6 +7330,8 @@ function start(gl) {
   addTownNpc(1033.42,canalChannel(1035)-50.31,2.79,'portStamp','福順行棧 · 洪師傅','橋腳部級已經修好。落雨時行石路穩陣過行草坡。');
   addTownNpc(958.08,canalChannel(958)+40.8,-1.21,'portHand','滄瀾外埠 · 搬運腳夫', '',1);
   addTownNpc(-972.5,283.7,-.42,'smith','煤火棚 · 伍掌窯');
+  addTownNpc(frontierSites[0].x+.57,frontierSites[0].z+.98,.43,'grain','逆風驛 · 盧掌驛');
+  addTownNpc(frontierSites[3].x+.63,frontierSites[3].z-.86,-.57,'guard','赤燈關 · 戍卒');
   addTownNpc(-1098.0,257.7,.15,'grain','舊窯臺 · 馮窯工');
   addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
 
@@ -8212,6 +8440,31 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fcd48b';ctx.fill();ctx.stroke();
   }
+  function drawFrontierAtlas(ctx,w,h,target){
+    const x=v=>36+(v-frontierRegion.minX)/272*(w-72);
+    const z=v=>50+(v-frontierRegion.minZ)/305*(h-104);
+    ctx.fillStyle='#a18b67';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#694c31';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#4b3324';ctx.font='700 21px serif';ctx.fillText('紅沙邊城 · 逆風燈',30,38);
+    for(const [offset,color,width] of [[-28,'#927854',2],[30,'#8a704e',2],[0,'#ecd0a0',7]]){
+      ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;
+      for(let u=0;u<=68;u++){
+        const p=frontierRegion.minX+u*4;
+        ctx[u?'lineTo':'moveTo'](x(p),z(frontierTrail(p)+offset));
+      }
+      ctx.stroke();
+    }
+    ctx.font='700 14px serif';
+    for(const [i,p] of frontierPosts.entries()){
+      ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);
+      ctx.fillStyle='#f6d29a';ctx.fill();
+      ctx.strokeStyle='#5b4b35';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#3b2b22';
+      ctx.fillText(p.name.split(' · ')[0],x(p.x)-22,z(p.z)+(i%2?-13:24));
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    const a=x(player.x),b=z(player.z);ctx.beginPath();ctx.moveTo(a,b-7);ctx.lineTo(a+5,b);
+    ctx.lineTo(a,b+7);ctx.lineTo(a-5,b);ctx.closePath();ctx.fillStyle='#fce2aa';ctx.fill();ctx.stroke();
+  }
   function drawMineAtlas(ctx,w,h,target){
     const x=v=>36+(v-mineRegion.minX)/256*(w-72),z=v=>51+(v-mineRegion.minZ)/256*(h-102);
     ctx.fillStyle='#9a8870';ctx.fillRect(0,0,w,h);
@@ -8399,6 +8652,7 @@ function start(gl) {
     if(region==='canal'){drawCanalAtlas(ctx,w,h,localTarget);return;}
     if(region==='grotto'){drawGrottoAtlas(ctx,w,h,localTarget);return;}
     if(region==='mine'){drawMineAtlas(ctx,w,h,localTarget);return;}
+    if(region==='frontier'){drawFrontierAtlas(ctx,w,h,localTarget);return;}
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
@@ -10328,7 +10582,8 @@ function start(gl) {
     frostPass:{title:'白雪古關 · 關燈路簿',stages:['open','ridge','sheltered','office','done']},
     canalCargo:{title:'滄瀾外埠 · 貨簿辨封',stages:['open','inspect','deliver','done']},
     grottoLight:{title:'梵影石窟 · 三鏡照壁',stages:['open','reflect','lit','done']},
-    mineCart:{title:'西南礦谷 · 青旗礦車',stages:['open','track','unload','done']}
+    mineCart:{title:'西南礦谷 · 青旗礦車',stages:['open','track','unload','done']},
+    frontierTorch:{title:'紅沙邊城 · 逆風燈',stages:['open','lamp','alcove','wall','done']}
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -10585,6 +10840,10 @@ function start(gl) {
   const mineSwitch=placeAt('岔口 · 掰道扳桿',mineArt.leverAt.x+.74,mineArt.leverAt.z+.42);
   const sentOre=mineRailAt(1,'kiln');
   const mineKiln=placeAt('舊窯臺 · 收礦',sentOre.x-.94,sentOre.z+1.30);
+  const frontierGateway=placeAt('棲霞北麓 · 紅沙風關',13.1,-53.2);
+  const frontierOldApproach=[placeAt('棲霞閣 · 東牆外',25.7,-16.6),placeAt('棲霞閣 · 東徑北端',26.2,-35.4)];
+  const frontierPosts=frontierSites.map(p=>placeAt(p.name,p.x,p.z));
+  const frontierArrival=placeAt(frontierSites[0].name,frontierSites[0].x+4.06,frontierSites[0].z+.79);
   const excursionsByRegion={
     tea:{key:'teaRoad',name:'茶馬古道',entry:'清風東口',exit:teaArrival},
     rice:{key:'riceCanal',name:'梯田河寨',entry:'清風南郊',exit:riceArrival},
@@ -10593,7 +10852,8 @@ function start(gl) {
     frost:{key:'frostPass',name:'白雪古關',entry:'玄雪山麓',exit:frostArrival},
     canal:{key:'canalCargo',name:'滄瀾外埠',entry:'滄瀾東關',exit:canalArrival,exitLabel:'回城門'},
     grotto:{key:'grottoLight',name:'梵影石窟',entry:'雲隱禪寺東麓',exit:grottoArrival,exitLabel:'回寺門'},
-    mine:{key:'mineCart',name:'西南礦谷',entry:'劍塚南坡',exit:mineArrival,exitLabel:'回谷牌'}
+    mine:{key:'mineCart',name:'西南礦谷',entry:'劍塚南坡',exit:mineArrival,exitLabel:'回谷牌'},
+    frontier:{key:'frontierTorch',name:'紅沙邊城',entry:'棲霞北麓',exit:frontierArrival,exitLabel:'回山牌'}
   };
   const trailRainEntry=placeAt('雨林苔谷 · 棧道口',wetTrailAxis(515),515);
   const trailCanalEntry=placeAt('滄瀾外埠 · 棧道口',wetTrailAxis(655),655);
@@ -10635,7 +10895,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0 };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1 };
   }
 
   function restoreWorld(raw) {
@@ -10643,6 +10903,7 @@ function start(gl) {
     if (!raw || typeof raw !== 'object') return state;
     for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
+    state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
@@ -10731,7 +10992,8 @@ function start(gl) {
     frostPass:'關燈已亮，可以由回谷門返回玄雪山麓。',
     canalCargo:'貨箱已入庫。行橋或搭船返南岸，再經回城門。',
     grottoLight:'光門已開，可留低睇石壁，或者沿原路返回寺門。',
-    mineCart:'礦車已送入舊窯；可沿車軌欣賞山谷，回寨後再由回谷牌離開。'
+    mineCart:'礦車已送入舊窯；可沿車軌欣賞山谷，回寨後再由回谷牌離開。',
+    frontierTorch:'赤燈關已亮；沿風障石龕同逆風驛返回回山牌。'
   };
   let questSealUntil=0;
 
@@ -10779,6 +11041,7 @@ function start(gl) {
     if (key === 'rainWalk') district().rainHerbs = 0;
     if (key === 'frostPass') district().frostRoute='';
     if(key==='mineCart')mineCartTrip=null;
+    if(key==='frontierTorch')district().frontierFuel=1;
     if(key==='grottoLight'){
       district().grottoAngles=[0,0,0];
       grottoGateOpen=false;
@@ -11071,6 +11334,51 @@ function start(gl) {
       ],'舊窯臺 · 馮窯工')];
     return null;
   }
+  function frontierLightActive(){return ['lamp','alcove','wall'].includes(jobStage('frontierTorch'));}
+  let frontierLabel='';
+  function stepFrontierTorch(dt){
+    const active=!trial&&inFrontierRegion(player.x,player.z)&&frontierLightActive()&&!gameOver,ui=byId('frontierHud');
+    ui.hidden=!active;
+    if(!active){frontierLabel='';return;}
+    const wind=frontierWind(worldTime),which=frontierShelterIndex(player.x,player.z);
+    const inside=which>=0&&player.y<frontierPosts[which].y+2.42;
+    const d=district(),before=d.frontierFuel;
+    d.frontierFuel=frontierLanternStep(before,wind,inside,dt);
+    if(before>0&&d.frontierFuel===0)toast('風燈熄咗 · 去旗旁遮風處重新點亮');
+    const label=inside?'遮風補火':wind>.66?'風勢猛烈':'可以出發';
+    if(frontierLabel!==label){frontierLabel=label;byId('frontierWindLabel').textContent=label;}
+    byId('frontierFuel').value=d.frontierFuel;
+  }
+  function frontierTorchPrompt(){
+    const inArea=inFrontierRegion(player.x,player.z);
+    if(!inArea&&!near(frontierGateway,3.25))return null;
+    if(adventure.vault.inside||isEscorting()||inBattle())return null;
+    if(reachable(frontierGateway,3.05))return ['紅沙風關 · 入逆風驛',()=>openJob('紅沙邊城 · 逆風驛',
+      '風口靠大路，火要跟住牆邊避風。驛站外有回山牌，可以隨時返棲霞。',[
+        ['沿紅砂入驛',()=>moveByRoute(frontierArrival,'紅沙邊城 · 逆風驛')]
+      ],'','routes')];
+    if(!inArea)return null;
+    if(reachable(frontierArrival,2.04))return ['回山牌 · 返回棲霞北麓',()=>moveByRoute(frontierGateway,'棲霞北麓 · 已返舊谷')];
+    const stage=jobStage('frontierTorch');
+    if(stage==='open'&&reachable(frontierPosts[0],2.6))return ['逆風驛 · 借風燈',()=>openJob('逆風驛 · 盧掌驛',
+      '火要送到赤燈關。先經石龕同舊牆接火。見沙吹密就入龕停一停，熄咗都可以喺遮風處補着。',[
+        ['帶燈上路',()=>{district().frontierFuel=1;district().tracking='frontierTorch';setJob('frontierTorch','lamp');}]
+      ],'逆風驛 · 盧掌驛')];
+    if(!frontierLightActive())return null;
+    const index=frontierPosts.findIndex(p=>reachable(p,2.35));
+    if(index===-1)return null;
+    if(index===3&&stage==='wall')return ['赤燈關 · 點亮烽燈',()=>{
+      if(district().frontierFuel<.11){toast('先喺檐下留一留，等火種回暖');return;}
+      openJob('赤燈關 · 火已送到','逆風而來嘅燈留喺關口，等下一隊商旅認到城門。',[
+        ['點烽燈 · 記入路簿',()=>rewardJob('frontierTorch',38)]
+      ],'赤燈關 · 戍卒');
+    }];
+    if(index===1&&stage==='lamp'||index===2&&stage==='alcove')return ['接火 · '+frontierPosts[index].name,()=>{
+      district().frontierFuel=1;sfx.stoneNote(index===1?0:1);setJob('frontierTorch',index===1?'alcove':'wall');
+      announce('遮風接火 · 往下一段石路');
+    }];
+    return ['遮風處 · 添火',()=>{district().frontierFuel=1;sfx.stoneNote(1);toast('風燈已重新點亮');saveAdventure();}];
+  }
   const grottoRiddle='兩頭都回照低壁，中鏡偏向中央壁。調完睇光路有冇接通。';
   function grottoBellSwing(t){
     if(!Number.isFinite(t)||t<0||t>=3.5)return 0;
@@ -11355,6 +11663,24 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='frontierTorch'){
+      if(!inFrontierRegion(player.x,player.z)){
+        if(player.z>-21&&player.z<-9&&player.x>8&&player.x<24.9)
+          return {...frontierOldApproach[0],task:'紅沙風關 · 先沿棲霞閣東牆外繞行'};
+        if(player.z>-34.4&&player.z<-14&&player.x>=24.9&&player.x<31.6)
+          return {...frontierOldApproach[1],task:'紅沙風關 · 沿東徑走到棲霞北麓'};
+        return {...frontierGateway,task:'棲霞北麓 · 經紅沙風關入逆風驛'};
+      }
+      const stage=jobStage(key);
+      if(stage==='open')return {...frontierPosts[0],task:'逆風驛 · 借一盞有燈罩嘅風燈'};
+      if(stage==='done')return {...frontierArrival,task:'赤燈關已亮 · 由回山牌返棲霞'};
+      const want=stage==='lamp'?1:stage==='alcove'?2:3;
+      if(district().frontierFuel<.08){
+        const closest=frontierPosts.slice(0,want+1).reduce((a,b)=>near(a,Math.hypot(player.x-b.x,player.z-b.z))?a:b);
+        return {...closest,task:'火種將滅 · 先去最近遮風處歇息補火'};
+      }
+      return {...frontierPosts[want],task:want===3?'帶火種到赤燈關點烽燈':'沿石路去'+frontierPosts[want].name+'接火'};
+    }
     if(key==='mineCart'){
       if(!inMineRegion(player.x,player.z))return {...mineGateway,task:'劍塚南坡 · 從青砂路牌入礦谷'};
       const stage=jobStage(key);
@@ -13737,13 +14063,14 @@ function start(gl) {
     const grottoPosition=inGrottoLane(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const wetTrailPosition=inWetTrail(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const minePosition=inMineRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const frontierPosition=inFrontierRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const trailFallback=safe.z<585?rainGateway:canalGateway;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(minePosition?{minePosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -13824,7 +14151,9 @@ function start(gl) {
       const mineBook=data.minePosition;
       const resumeMine=Array.isArray(mineBook)&&mineBook.length===3&&mineBook.every(Number.isFinite)&&inMineRegion(mineBook[0],mineBook[1]);
       mineCartTrip=null;
-      const [x,z,facing] = resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const frontierBook=data.frontierPosition;
+      const resumeFrontier=Array.isArray(frontierBook)&&frontierBook.length===3&&frontierBook.every(Number.isFinite)&&inFrontierRegion(frontierBook[0],frontierBook[1]);
+      const [x,z,facing] = resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -13855,6 +14184,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.frontier)return objective?.task?{chapter:'紅沙邊城 · 逆風燈',action:objective.task,reason:'猛風時走入牆龕；風燈熄咗唔使重接任務。'}:null;
     if(options.mine)return objective?.task?{chapter:'西南礦谷 · 青旗礦車',action:objective.task,reason:'青旗去舊窯；白旗落廢砂場，揀錯等礦車返岔口再試。'}:null;
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
     if(options.grotto)return objective?.task?{chapter:'梵影石窟 · 三鏡照壁',action:objective.task,reason:'按碑文調鏡；想離開可由回寺門返舊谷。'}:null;
@@ -13895,7 +14225,7 @@ function start(gl) {
     const cue=byId('journeyCue');
     if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
-      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),mine:inMineRegion(player.x,player.z),
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),mine:inMineRegion(player.x,player.z),frontier:inFrontierRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
@@ -14834,6 +15164,8 @@ function start(gl) {
 
   function questPrompt() {
     if (trial) return null;
+    const frontierPrompt=frontierTorchPrompt();
+    if(frontierPrompt)return frontierPrompt;
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
@@ -15115,6 +15447,7 @@ function start(gl) {
     rainWalk:['尋藥輕功','M18 5C9 5 6 10 7 16c7 1 11-3 11-11ZM5 19 15 9m-5 5-2-2m1 3 4 1'],
     frostPass:['風雪尋路','M12 3v18M4 7l16 10M4 17 20 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 11l3-2V6m10 12v-3l3-2'],
     canalCargo:['辨封運貨 · 試舟','M3 15h18l-3 4H6L3 15Zm8 0V4l7 8h-7M4 22c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1'],
+    frontierTorch:['風障送燈','M3 8h10m-10 4h6m-4 4h11m-1-10 2-3 2 3v9l-2 3-2-3Zm-1 13h6'],
     mineCart:['扳道運礦','M4 5l4 15m12-15-4 15M5 9h14M7 14h10M8 18h8M12 5v5'],
     grottoLight:['調鏡開石門','M3 19h18V9l-9-4-9 4Zm5 0v-8l4-2 4 2v8m-4-7v5m-2-2 4-2']
   });
@@ -18241,6 +18574,18 @@ function start(gl) {
       draw(openingLandingArt.wood,0);
       draw(openingLandingArt.cloth,0);
     }
+    if(inFrontierRegion(player.x,player.z)){
+      draw(frontierArt.land,6,identity,1,low?195:0);
+      draw(frontierArt.duneStone,24,identity,1,low?169:0);
+      draw(frontierArt.walls,20,identity,1,low?149:0);
+      draw(frontierArt.timber,0,identity,1,low?126:0);
+      draw(frontierArt.cloth,0,identity,1,low?124:0);
+      if(frontierLightActive()){
+        const facing=player.facing,point=[player.x+Math.cos(facing)*.29,player.y+1.20,player.z-Math.sin(facing)*.29];
+        draw(frontierLampMesh,0,model(...point,facing,.046*Math.sin(worldTime*5.2),.066*Math.sin(worldTime*3.7)));
+        if(district().frontierFuel>.06)draw(frontierLampMesh,4,model(...point,facing,0,0,.81),.24+.16*Math.sin(worldTime*8)*district().frontierFuel);
+      }
+    }
     if(inMineRegion(player.x,player.z)){
       draw(mineArt.ground,6,identity,1,low?205:0);
       draw(mineArt.rock,24,identity,1,low?163:0);
@@ -18869,6 +19214,7 @@ function start(gl) {
     if (!atlas.open && !tpDialog.open && !townDialog.open && !guideDialog.open && !jobDialog.open && !trialDialog.open && !gameOver) {
       stepTideVoyage(dt);
       stepPlayer(dt);
+      stepFrontierTorch(dt);
       stepImportedHeroAnimation(dt);
       stepGaitSound();
       stepEnemies(dt);
