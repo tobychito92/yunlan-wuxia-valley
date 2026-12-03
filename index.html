@@ -557,8 +557,25 @@ body.compact-hud #journeyAction{margin-bottom:0}
 .atlas-route-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .atlas-route{display:grid;gap:3px;justify-items:start;min-height:66px;padding:7px 9px;text-align:left;background:#263328f5;color:#ffe6bd;border-color:#bd9c6770}
 .atlas-route strong{font-size:15px;line-height:1.34}.atlas-route small{font-size:11px;font-weight:normal;color:#e5d1a5;line-height:1.45}
+.atlas-brief{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:0 0 9px;padding:0 2px;color:#f0e1b6;font-size:12px}
+.atlas-brief strong{color:#ffe0a0;font-size:13px;letter-spacing:.10em}
+.atlas-route{position:relative;isolation:isolate;align-content:start;grid-template-columns:auto minmax(0,1fr);height:auto;min-height:77px;gap:4px 7px;padding:8px 8px 7px;background:linear-gradient(146deg,#2c3d31,#223029 74%)}
+.atlas-route-icon{display:grid;place-items:center;width:29px;height:29px;margin-top:1px;color:#e7bf79;border:1px solid #b89966a2;background:#22372c;border-radius:50%;line-height:0}
+.atlas-route-icon svg{display:block;width:22px;height:22px}
+.atlas-route-name{align-self:center;min-width:0}
+.atlas-route-legend{grid-column:1/-1;line-height:1.22;color:#f4dcac;font-size:12px}
+.atlas-route small{grid-column:1/-1;color:#e6d5ad;line-height:1.23}
+.atlas-route-state{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;width:100%;color:#eddcba;font-size:10px;letter-spacing:.05em}
+.atlas-route-phase{padding:2px 4px;border:1px solid #b39d796f;border-radius:2px;font-weight:700}
+.atlas-route[data-progress="active"] .atlas-route-phase{color:#ffdc83;border-color:#d3a655}
+.atlas-route[data-progress="done"] .atlas-route-phase{color:#a8e8cb;border-color:#79aa95}
+.atlas-route-here{color:#dcf7d9;font-weight:700}
+.atlas-route:hover .atlas-route-icon,.atlas-route[aria-pressed=true] .atlas-route-icon{background:#5b472c;border-color:#f0ca8f}
+.atlas-route[data-current="true"]{box-shadow:inset 3px 0 #a2ccaf}
+@media(max-width:380px){.atlas-route-icon{width:23px;height:23px}.atlas-route-icon svg{width:18px;height:18px}.atlas-route{gap:4px 4px}.atlas-route-legend{font-size:11px}}
 .atlas-route[aria-pressed=true]{border-color:#ffcf83;background:#554129}.atlas-route:focus-visible,.atlas-layers button:focus-visible{outline:2px solid #ffdf94;outline-offset:2px}
 #mapOverviewHere,#mapOverviewStatus{margin:7px 0 0;color:#efdfb6;line-height:1.48;font-size:12px}
+#mapOverviewStatus{position:sticky;top:0;z-index:1;margin:0 0 8px;padding:7px 9px;border:1px solid #98774d;background:#26342a;color:#ffedbe}
 #atlas .atlas-overview-note{margin:7px 0 0;color:#e1d7bb;font-size:12px;line-height:1.5}
 @media(max-width:380px){.atlas-network{padding:9px}.atlas-route{padding:6px}.atlas-route strong{font-size:14px}}
 .atlas-legend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0;list-style:none;margin:10px 0 3px;font-size:11px;color:#eadbbf}
@@ -879,16 +896,17 @@ body.compact-hud #journeyAction{margin-bottom:0}
   <p id="mapNote">點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。</p>
   </div>
   <section id="mapOverviewLayer" aria-label="遠遊路網" hidden>
+    <p id="mapOverviewStatus" role="status"></p>
     <div class="atlas-network">
       <svg class="atlas-network-decor" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
         <path fill="none" stroke="currentColor" stroke-width="1.4" d="M0 56l36-16 22 12 37-31 29 25 23-13 34 24m41-8 34-24 25 16 19-13 28 21 24-7 28 12"/>
         <path fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" d="M200 30v25m0 0L93 68m107-13 107 13m-107-13v57m0 0-107 25m107-25 107 25"/>
       </svg>
       <strong class="atlas-hub">雲嵐舊谷</strong>
+      <p class="atlas-brief"><strong>各地首案</strong><span id="mapOverviewTally"></span></p>
       <div id="mapOverviewRoutes" class="atlas-route-grid"></div>
     </div>
     <p id="mapOverviewHere"></p>
-    <p id="mapOverviewStatus" role="status"></p>
     <p class="atlas-overview-note">此圖只顯示已開放路線，並非按比例。撳地名只設定羅盤，唔會傳送。</p>
   </section>
 </dialog>
@@ -14211,6 +14229,19 @@ function start(gl) {
     if (tpDialog.open) tpDialog.close();
     else { clearControls(); renderTpList(); tpDialog.showModal(); }
   }
+  const atlasRouteStamps=Object.freeze({
+    teaRoad:['山道護運','M2 17 8 7l4 6 4-3 6 7M3 19h18m-9-4 .5 4M8 11l2-1'],
+    riceCanal:['水閘機關','M3 11h8v3h10m-18 1h5v3h13M7 7v4m8-5v8m-3-8h6M3 20h18'],
+    stoneEcho:['聽聲解謎','M5 17V9h4v8m2 0V5h4v12m2 0V9h3v8M3 18h19'],
+    rainWalk:['尋藥輕功','M18 5C9 5 6 10 7 16c7 1 11-3 11-11ZM5 19 15 9m-5 5-2-2m1 3 4 1'],
+    frostPass:['風雪尋路','M12 3v18M4 7l16 10M4 17 20 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 11l3-2V6m10 12v-3l3-2'],
+    canalCargo:['辨封運貨','M3 15h18l-3 4H6L3 15Zm8 0V4l7 8h-7M4 22c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1'],
+    grottoLight:['調鏡開石門','M3 19h18V9l-9-4-9 4Zm5 0v-8l4-2 4 2v8m-4-7v5m-2-2 4-2']
+  });
+  function atlasProgress(key){
+    const stage=jobStage(key);
+    return stage==='done'?['done','已交卷']:stage==='open'?['open','未接案']:['active','查辦中'];
+  }
   function setAtlasLayer(overview){
     byId('mapLocalLayer').hidden=overview;
     byId('mapOverviewLayer').hidden=!overview;
@@ -14229,16 +14260,31 @@ function start(gl) {
         ? '追蹤：'+route.name+' · '+(next?.task??'完成當前挑戰後開始指路')
         : '揀一個地區，睇下一段路點。';
     }
+    let completed=0;
     for(const {key,name,entry} of excursionRoutes){
+      const [progress,label]=atlasProgress(key),[vocation,path]=atlasRouteStamps[key];
+      const here=excursionsByRegion[current]?.key===key;
+      completed+=Number(progress==='done');
       const button=makeChoice('',()=>{
         district().tracking=key;saveAdventure();setActiveRoute();
       });
       button.className='atlas-route';
-      button.setAttribute('aria-label','追蹤'+name+'，入口 '+entry);
-      button.appendChild(rpgElement('strong',name));
+      button.setAttribute('data-progress',progress);
+      button.setAttribute('data-current',String(here));
+      button.setAttribute('aria-label','追蹤'+name+'，入口 '+entry+'，'+vocation+'，'+label+(here?'，身處此地':''));
+      const icon=rpgElement('span','','atlas-route-icon');
+      icon.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" d="'+path+'"/></svg>';
+      button.appendChild(icon);
+      button.appendChild(rpgElement('strong',name,'atlas-route-name'));
+      button.appendChild(rpgElement('span',vocation,'atlas-route-legend'));
       button.appendChild(rpgElement('small','入口 · '+entry));
+      const ribbon=rpgElement('span','','atlas-route-state');
+      ribbon.appendChild(rpgElement('span',label,'atlas-route-phase'));
+      if(here)ribbon.appendChild(rpgElement('span','身在此地','atlas-route-here'));
+      button.appendChild(ribbon);
       buttons.push([key,button]);
     }
+    byId('mapOverviewTally').textContent='已交卷 '+completed+'／'+excursionRoutes.length;
     list.replaceChildren(...buttons.map(([,button])=>button));
     setActiveRoute();
   }
