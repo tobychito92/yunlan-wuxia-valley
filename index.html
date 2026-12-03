@@ -280,6 +280,17 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #guideStats strong{color:#ffe4b0;font-variant-numeric:tabular-nums}
 #guideDialog .rpg-row button:disabled{opacity:.52;cursor:default}
 #guideHint,#guideLoadout{font-size:12px;color:#d6cead}
+#skillBook{padding:12px;margin:10px 0 14px;border:1px solid #9b8258;background:radial-gradient(ellipse at 20% 5%,#3d4b3d 0%,#26392f 52%,#202a24 100%);box-shadow:inset 0 0 0 3px #1f2c23,inset 0 0 0 4px #a58b5954}
+.skill-book-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 10px;flex-wrap:wrap}
+.skill-book-heading h3{margin:0;color:#f6dfb5;letter-spacing:.15em;font-size:15px}.skill-book-heading p{margin:0;color:#e5cc9b;font-size:12px}
+#guideLoadout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.skill-scroll{margin:0;position:relative;padding:9px 8px 9px 53px;min-width:0;min-height:75px;border:1px solid #b69a6582;background:linear-gradient(108deg,#705d3c38,#1b2724c9);box-shadow:inset 0 1px #f2d39f29}
+.skill-scroll .skill-control{position:absolute;left:9px;top:12px;display:grid;place-items:center;width:35px;height:36px;background:linear-gradient(#405347,#243b31);border:1px solid var(--skill,#dcbd81);border-radius:2px;color:#f3e7c0;box-shadow:0 2px #131a168c;font:700 18px/1 Georgia,serif;text-align:center}
+.skill-scroll h4{color:#ffedc8;margin:4px 0;font-size:14px;letter-spacing:.065em}
+.skill-scroll p{margin:0;line-height:1.42;color:#ddcfae;font-size:11px}
+.skill-scroll .skill-rank{color:var(--skill,#dbc79d);font-size:11px;letter-spacing:.08em}
+@media(max-width:480px){#skillBook{padding:9px}.skill-scroll{padding:8px 5px 8px 36px;min-height:80px}.skill-scroll .skill-control{left:5px;top:11px;width:25px;height:30px;font-size:15px}.skill-scroll h4{font-size:12px}}
+
 #guideSkills{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #guideSkills .rpg-card{margin:0}
 #guideTabs button,#guideDialog .guide-choices button{min-height:37px}
@@ -397,6 +408,18 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobChoices button{width:100%;text-align:left;min-height:44px;padding:8px 12px 8px 27px;position:relative;line-height:1.4}
 #jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
 #jobChoices button:disabled:before{background:#776f59}
+#jobPortrait:not([data-visible="true"]){display:none}
+#jobDialog[data-kind="info"] .dialog-crest b,#jobDialog[data-kind="routes"] .dialog-crest b{background:#455445;border-color:#889475}
+#jobDialog[data-kind="routes"] #jobCopy{margin-bottom:9px}
+#jobDialog[data-kind="routes"] #jobChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#jobDialog[data-kind="routes"] #jobChoices button{min-height:95px;min-width:0;padding:14px 12px 13px 53px;border-color:#b98b6979;background:linear-gradient(135deg,#534131,#252825 71%);font-weight:700}
+#jobDialog[data-kind="routes"] #jobChoices button+button{border-color:#9a9d6888;background:linear-gradient(135deg,#384b3d,#242c25 71%)}
+#jobDialog[data-kind="routes"] #jobChoices button:hover,#jobDialog[data-kind="routes"] #jobChoices button:focus-visible{border-color:#f0d69c;box-shadow:inset 0 0 0 1px #e7b97066}
+#jobDialog[data-kind="routes"] #jobChoices button:before{border:1px solid #ceb1828c;transform:translateY(-50%);width:30px;height:35px;left:12px;background:#241d18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23e1bd8a' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M7 26 23 8l.7 4-14 15m11-8L9 8 9 13l10 10m-11 0 5 5m6-5 5 5'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#jobDialog[data-kind="routes"] #jobChoices button+button:before{background:#1d2b22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23ddcf98' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 27q6-2 11 0t12 0M7 24l5-5 5 4m-1-5 5-5 5 4M8 15q3-7 11-6m-3-3 5 3-4 3'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+.job-choice-detail{display:block;color:#e4d4af;font-size:.82em;font-weight:400;margin-top:4px}
+@media(max-width:520px){#jobDialog[data-kind="routes"] #jobChoices{grid-template-columns:1fr}#jobDialog[data-kind="routes"] #jobChoices button{min-height:70px;padding-top:10px;padding-bottom:10px}}
+
 #guideTabs button{border-bottom-color:#9d8154}
 #guideTabs button[aria-pressed=true]{border-color:#d2ad71;color:#fff1cb;box-shadow:inset 0 -2px #cfaa72}
 #guideDialog .rpg-card{border-color:#ac905e70;background:#282d26}
@@ -713,7 +736,11 @@ body.compact-hud #journeyAction{margin-bottom:0}
   <section id="guidePane-bag" hidden><p id="guideWallet"></p><div id="guideFilter" class="guide-choices"></div>
     <div id="guideBag"></div><div id="economyBag"></div><div id="guideCraft" class="guide-choices"></div>
   </section>
-  <section id="guidePane-skills" hidden><p id="guideLoadout"></p>
+  <section id="guidePane-skills" hidden>
+    <section id="skillBook" aria-labelledby="skillBookLabel">
+      <div class="skill-book-heading"><h3 id="skillBookLabel">隨身武技</h3><p id="skillBookPoints">武學點 0</p></div>
+      <div id="guideLoadout"></div>
+    </section>
     <p id="guideHint">輕斬連段後可接重斬或武技。按住「擋」／B 格擋，出招前一刻起手可以完美格擋。紅色震擊可以閃避。架勢耗盡時，敵人會露出破綻。</p><div id="martialSchool"></div><div id="innerStyles" class="guide-choices"></div>
     <div id="guideSkills"></div><h3>劍譜心得</h3><ul id="guideTechniques"></ul>
   </section>
@@ -780,10 +807,10 @@ body.compact-hud #journeyAction{margin-bottom:0}
 <dialog id="jobDialog" aria-labelledby="jobTitle">
   <span class="wuxia-corner" aria-hidden="true"></span><span class="wuxia-corner" aria-hidden="true"></span>
   <span class="wuxia-corner" aria-hidden="true"></span><span class="wuxia-corner" aria-hidden="true"></span>
-  <div class="dialog-crest" aria-hidden="true"><b>江湖</b><span>人物對話</span></div>
+  <div class="dialog-crest" aria-hidden="true"><b id="jobCrestSeal">江湖</b><span id="jobCrestKind">人物對話</span></div>
   <div class="maphead"><h2 id="jobTitle"></h2><button id="closeJob" type="button">關閉</button></div>
   <strong id="jobSpeaker" hidden></strong>
-  <svg id="jobPortrait" hidden viewBox="0 0 76 76" width="74" height="74" aria-hidden="true">
+  <svg id="jobPortrait" data-visible="false" viewBox="0 0 76 76" width="74" height="74" aria-hidden="true">
     <circle class="portrait-back" cx="38" cy="38" r="33" fill="#23483d" stroke="#a59568"/>
     <path d="M13 64q2-13 15-17l7-3 1-7q-6-3-6-12 0-10 10-11 10 1 10 13l-1 7-4 2-2 9 10 5q9 4 12 14z" fill="#d0ba8a"/>
     <path class="portrait-cloak" d="M29 48l10 10 8-11 7 4-15 19-17-17z" fill="#0d211f"/>
@@ -7023,6 +7050,7 @@ function start(gl) {
     const equipped = adventure.rpg.skills;
     if (equipped[other] === key) equipped[other] = equipped[index];
     equipped[index] = key;
+    updateCombatHud();
     saveAdventure();
     return '已將' + skillCatalog[key].name + '放入招式 ' + (index + 1) + '。';
   }
@@ -7587,8 +7615,20 @@ function start(gl) {
     byId('innerStyles').replaceChildren(...Object.entries(innerStyles).map(([key,[name,description]])=>
       makeChoice(name+' · '+description,()=>renderGuide(pickInner(key)),adventure.rpg.inner===key)));
 
-    byId('guideLoadout').textContent=adventure.rpg.skills.map((key,index)=>(index===0?'Z':'X')+'　'+skillCatalog[key].name).join('　｜　')
-      +'　 ·　可用武學點 '+masteryPoints();
+    const slotLabel=index=>touchMode?(index===0?'觸控一':'觸控二'):(index===0?'Z':'X');
+    byId('skillBookPoints').textContent='可用武學點 '+masteryPoints();
+    byId('guideLoadout').replaceChildren(...adventure.rpg.skills.map((key,index)=>{
+      const skill=skillCatalog[key],rank=skillRank(key),slot=slotLabel(index);
+      const art=rpgElement('article','','skill-scroll');
+      art.style.setProperty('--skill','#'+skill.color);
+      const control=rpgElement('span',touchMode?skill.key:slot,'skill-control');
+      control.setAttribute('aria-label',touchMode?slot+' · '+skill.key:'快捷鍵 '+slot);
+      art.appendChild(control);
+      art.appendChild(rpgElement('span','第 '+rank+' 重','skill-rank'));
+      art.appendChild(rpgElement('h4',skill.name));
+      art.appendChild(rpgElement('p','內力 '+skill.qi+' · 回氣 '+(skill.cd-(rank-1)*.55).toFixed(1)+' 秒'));
+      return art;
+    }));
     const cards=Object.entries(skillCatalog)
       .filter(([key,skill])=>!skill.weapon||adventure.tide.stage!=='offer'||skillUnlocked(key))
       .map(([key,skill])=>{
@@ -7607,7 +7647,7 @@ function start(gl) {
         const actions=rpgElement('div','','guide-choices');
         for(let index=0;index<2;index++){
           const set=adventure.rpg.skills[index]===key;
-          actions.appendChild(makeChoice(set ? '已裝'+(index===0?' Z':' X') : '裝入'+(index===0?' Z':' X'),
+          actions.appendChild(makeChoice((set?'已裝':'裝入')+(touchMode?'':' ')+slotLabel(index),
             ()=>renderGuide(assignSkill(key,index)),set));
         }
         actions.appendChild(makeChoice('升重',()=>{
@@ -7655,7 +7695,7 @@ function start(gl) {
       const cd=combat.cooldowns[key]??0, button=byId('tSkill'+(i+1));
       const visible=cd>.08?String(Math.ceil(cd)):skill.key;
       if(button.textContent!==visible) button.textContent=visible;
-      const title=skill.name+(i===0?' (Z)':' (X)');
+      const title=touchMode?skill.name+' · 觸控武技'+(i+1):skill.name+(i===0?' (Z)':' (X)');
       if(button.title!==title) {
         button.title=title;
         button.setAttribute('aria-label',title);
@@ -9914,8 +9954,8 @@ function start(gl) {
   const questStages=key=>adventure.jianghu.quests[key]??'';
   const jianghuDone=key=>questEnds.has(questStages(key));
   function questDialogue(key,who,line,options=[]) {
-    openJob(who+' · '+jianghuQuests[key].name,line,options);
-    byId('jobPortrait').hidden=false;
+    openJob(who+' · '+jianghuQuests[key].name,line,options,who);
+    byId('jobPortrait').setAttribute('data-visible','true');
   }
   function questStep(key,stage) {
     adventure.jianghu.quests[key]=stage;
@@ -11906,7 +11946,7 @@ function start(gl) {
     portrait.style.setProperty('--portrait-robe',robe);
     portrait.setAttribute('data-expression',expression);
     portrait.classList.add('portrait-tide');
-    portrait.hidden=false;
+    portrait.setAttribute('data-visible','true');
   }
 
 
@@ -12334,23 +12374,28 @@ function start(gl) {
     return objective?{...objective[0],task:objective[1]}:null;
   }
 
-  function openJob(title, copy, options = [], speaker = '') {
+  function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     clearControls();
+    jobDialog.setAttribute('data-kind',kind);
+    const [seal,label]=kind==='routes'?['路','山河路牌']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    byId('jobCrestSeal').textContent=seal;
+    byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
     speakerNode.textContent=speaker;
     speakerNode.hidden=!speaker;
     byId('jobTitle').textContent = title;
     byId('jobCopy').textContent = copy;
     const portrait=byId('jobPortrait');
-    portrait.hidden=true;
+    portrait.setAttribute('data-visible','false');
     portrait.setAttribute('data-expression','');
     portrait.classList.remove('portrait-tide');
     portrait.style.setProperty('--portrait-bg','');
     portrait.style.setProperty('--portrait-robe','');
-    byId('jobChoices').replaceChildren(...options.map(([label, action, disabled]) => makeChoice(label, () => {
-      jobDialog.close();
-      action();
-    },disabled)));
+    byId('jobChoices').replaceChildren(...options.map(([label, action, disabled, detail]) => {
+      const choice=makeChoice(label,()=>{jobDialog.close();action();},disabled);
+      if(detail)choice.appendChild(rpgElement('span',detail,'job-choice-detail'));
+      return choice;
+    }));
     if (!jobDialog.open) jobDialog.showModal();
   }
 
@@ -12471,9 +12516,9 @@ function start(gl) {
       }];
       if (near(bridgeEntrance, 3.6)) return ['查看回龍橋路線', () => openJob('回龍橋 · 岔路',
         '正橋可迎戰兩個橋哨，亦可沿橋西踏石避戰。揀一條先標記落羅盤，唔會鎖死另一條路。',[
-          ['追蹤正橋 · 擊退橋哨',()=>chooseBridgeGuide('bridge')],
-          ['追蹤橋西 · 輕功踏石',()=>chooseBridgeGuide('west')]
-        ],'回龍橋 · 岔路牌')];
+          ['追蹤正橋 · 擊退橋哨',()=>chooseBridgeGuide('bridge'),false,'格擋破盾，再搜查橋頭。'],
+          ['追蹤橋西 · 輕功踏石',()=>chooseBridgeGuide('west'),false,'沿南岸踏石連跳，避開橋哨。']
+        ],'回龍橋 · 岔路牌','routes')];
     }
     if (phase === 'search' && adventure.merchant !== 'following' && reachable(contacts.apprentice, 3.3)) return ['查看受傷藥童', rescueApprentice];
     if ((phase === 'bridge' || phase === 'search') && reachable(fieldBench, 2.6)) return ['翻查崖下藥簍', () =>
