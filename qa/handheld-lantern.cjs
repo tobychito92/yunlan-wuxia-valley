@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const a=s.indexOf('  function handheldLanternStrength('),b=s.indexOf('  const handheldLanternLight=',a);
+assert.ok(a>0&&b>a,'handheld lantern light must derive from gameplay fuel and darkness');
+const f=new Function('clamp','mix',s.slice(a,b)+';return handheldLanternStrength;')((x,a,b)=>Math.max(a,Math.min(b,x)),(a,b,t)=>a+(b-a)*t);
+assert.equal(f(false,1,.9,4),0);
+assert.equal(f(true,0,.9,4),0);
+assert.equal(f(true,.052,.9,4),0);
+assert.equal(f(true,1,.9,NaN),0);
+assert.ok(f(true,1,1,4)>f(true,1,0,4)*4);
+assert.ok(f(true,1,.8,4)>f(true,.35,.8,4)*2);
+assert.ok(f(true,1,1,4)<=1);
+assert.match(s,/uniform4fv\(wu\.HandheldLantern,handheldLanternLight\)/);
+assert.match(s,/uniform4fv\(cu\.HandheldLantern,handheldLanternLight\)/);
+console.log('PASS mobile/wide handheld light obeys fuel, darkness, radius uniforms and ignition gating');
