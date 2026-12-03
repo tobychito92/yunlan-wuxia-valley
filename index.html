@@ -1391,6 +1391,21 @@ function start(gl) {
         relief=.021;
       }
     }
+    if(uMode==24.){
+      // Distant bedrock still needs a projected grain; the close-only atlas is too
+      // soft here. Break bands with two differently pitched, irregular planes.
+      float lateral=vPos.x*.69+vPos.z*.53;
+      float wavering=fbm(vec2(lateral*.15,vPos.y*.035));
+      float shear=vPos.y+vPos.x*.062-vPos.z*.035+2.6*wavering;
+      float lamina=fbm(vec2(lateral*.22,shear*1.24));
+      float fracture=fbm(vec2(lateral*.81+vPos.y*.24,vPos.y*.22));
+      float dry=1.-smoothstep(.52,.78,albedo.g);
+      float grain=1.-smoothstep(95.,184.,dist);
+      float seam=smoothstep(.52,.75,lamina)*smoothstep(.28,.65,fracture);
+      albedo*=1.+grain*mix(.08*(wavering-.51),.28*(lamina-.49)-.13*seam,dry);
+      albedo=mix(albedo,albedo*vec3(.86,.89,.96),clamp(.18*grain*dry*(1.-fracture),0.,1.));
+      roughness=.93;
+    }
     if(uMode==8.){
       id=4.;uv=vec2(vPos.z*1.75,vPos.x*.77);
       float runoff=fbm(vec2(vPos.z*8.5,vPos.x*.61));
@@ -4874,7 +4889,7 @@ function start(gl) {
   }
 
   function buildFrostPass(){
-    const saved=seed,ground=new MeshData(),trees=new MeshData(),boughs=new MeshData(),heritage=new MeshData(),beacon=new MeshData();
+    const saved=seed,ground=new MeshData(),trees=new MeshData(),boughs=new MeshData(),ridge=new MeshData(),heritage=new MeshData(),beacon=new MeshData();
     const drift=rgb('a9b5b5'),ice=rgb('7f98a1'),rock=rgb('626975'),snow=rgb('d0d5cf');
     const cedar=rgb('5f5146'),gold=rgb('bc994f');
     const ways=[[[881,-430],[899.5,-431.8],[931,-457],[970,-434.4]],[[899.5,-431.8],[930.7,-407.7],[970,-434.4]]];
@@ -4957,11 +4972,47 @@ function start(gl) {
       ovoid(trees,x,y+.22,z,a,b,a*.82,scale(rock,.88+.09*(i%4)),8,6,.18);
       ovoid(trees,x-.09,y+.26+b*.57,z+.12,a*.83,.16+b*.16,a*.61,scale(snow,.83+.074*(i%3)),8,4,.15);
     }
-    for(const [x,z,h,sx,d] of [[913,-522,39,27,28],[948,-519,45,25,29],[975,-508,35,25,23],
-      [1000,-477,30,21,23],[1030,-448,36,29,25],[1010,-397,26,20,25],[951,-342,22,23,21]]){
-      ovoid(trees,x,4+h*.40,z,sx,h,d,scale(rgb('7a8b97'),.81+.25*Math.sin(h*.26)**2),13,8,.27);
-      ovoid(trees,x-2,7+h*.7,z+.9,sx*.61,h*.52,d*.67,scale(snow,.72+.14*Math.sin(h*.51)**2),13,7,.22);
+    // Windward shelves hang on steep, continuous rock strata instead of a detached
+    // snow boulder. Gullies run through successive rings, not as stacked scenery shells.
+    function cliff(x,z,h,sx,sz,key){
+      const levels=[[0,1.05],[.12,1.00],[.23,.92],[.30,.78],[.36,.84],[.45,.72],[.55,.62],
+        [.62,.50],[.68,.54],[.76,.42],[.84,.32],[.91,.26],[.97,.11],[1.02,.013]];
+      const count=17,faces=levels.map(([u,r],k)=>Array.from({length:count},(_,j)=>{
+        const a=j*TAU/count,kink=Math.sin(5*a+.83*key)*.071+Math.cos(7*a+key)*.066;
+        const cleft=Math.sin(a*4.0-key*.86+u*2.2)**8;
+        const shear=Math.sin(a-key*.64)*.16;
+        const delta=kink+shear-.132*cleft;
+        const ledgeWave=(Math.sin(3*a+key*.71+k*.31)*.046+Math.cos(a*5-key)*.024)*Math.sin(Math.PI*u);
+        return [x+sx*(Math.cos(a)*r*(1+delta)+u*(.23+.26*Math.sin(key*2.17))),
+          7.2+h*(u+ledgeWave)*1.33,
+          z+sz*(Math.sin(a)*r*(1+delta)+u*(.13+.24*Math.cos(key*1.87)))];
+      }));
+      const rockTone=colorMix(rgb('596675'),rgb('7a8691'),.19+.36*Math.sin(key*1.62)**2);
+      const iceTone=colorMix(rgb('a3b7c6'),snow,.67);
+      function vertex(layer,i,glaze){
+        const loop=faces[layer],j=(i+count)%count,p=loop[j];
+        const tangent=sub(loop[(j+1)%count],loop[(j+count-1)%count]);
+        const incline=sub(faces[Math.min(layer+1,levels.length-1)][j],faces[Math.max(0,layer-1)][j]);
+        const n=norm(cross(incline,tangent));
+        const u=levels[layer][0],a=j*TAU/count;
+        const basin=Math.max(0,Math.sin(a*3+key+u*4))**2;
+        const exposed=scale(rockTone,.83+.17*Math.sin(layer*1.47+a*4+key)**2);
+        const frozen=smooth(.38,.86,u*.73+basin*.30+glaze*.16+Math.max(n[1],0)*.27);
+        ridge.vertex(p,n,colorMix(exposed,iceTone,frozen));
+      }
+      for(let k=0;k<levels.length-1;k++){
+        for(let j=0;j<count;j++){
+          const strip=k===2||k===6||k===10?1:0;
+          vertex(k,j,strip);vertex(k+1,j,strip);vertex(k+1,j+1,strip);
+          vertex(k,j,strip);vertex(k+1,j+1,strip);vertex(k,j+1,strip);
+        }
+      }
+      const last=faces.at(-1),peak=[x+sx*1.02*(.23+.26*Math.sin(key*2.17)),7.2+h*1.37,z+sz*1.02*(.13+.24*Math.cos(key*1.87))];
+      for(let j=0;j<count;j++)ridge.tri(peak,last[(j+1)%count],last[j],iceTone,[0,1,0]);
     }
+    let cliffKey=0;
+    for(const [x,z,h,sx,d] of [[913,-522,39,27,28],[948,-519,45,25,29],[975,-508,35,25,23],
+      [1000,-477,30,21,23],[1030,-448,36,29,25],[1010,-397,26,20,25],[951,-342,22,23,21]])cliff(x,z,h,sx,d,++cliffKey);
     const tx=974,tz=-438,ty=frostLandHeight(tx,tz);
     footing(heritage,tx,ty-.31,tz,7.6,.46,5.98,rock);
     structure(heritage,tx,ty+.12,tz-2.04,6.31,3.21,.36,rock);
@@ -5009,7 +5060,7 @@ function start(gl) {
     signboard('白雪古關',-9.48,gateY+1.72,-169.12,1.87,.41);
     ovoid(beacon,0,0,0,.166,.20,.09,rgb('e5a641'),8,5,.1);
     seed=saved;
-    return {ground:ground.uploadTiles(31),trees:trees.uploadTiles(24),boughs:boughs.uploadTiles(22),heritage:heritage.uploadTiles(19),beacon:beacon.upload()};
+    return {ground:ground.uploadTiles(31),trees:trees.uploadTiles(24),boughs:boughs.uploadTiles(22),ridge:ridge.upload(),heritage:heritage.uploadTiles(19),beacon:beacon.upload()};
   }
 
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
@@ -8130,6 +8181,8 @@ function start(gl) {
     palace: cityNpcs.find(npc => npc.name === '典儀官 · 裴文正')
   };
   const bridgeLanding = { name: '橋側石徑', x: bridgeX - 9.6, z: bridgeZ - 5.3, y: 3.45 };
+  const bridgeGuideStones=bridgeStones.slice(0,4).map(([x,z,y],i)=>({name:i===0?'橋西 · 南岸起步':'橋西 · 第'+(i+1)+'塊踏石',x,y:Math.max(y,groundAt(x,z,playerBody.radius)),z}));
+  let bridgeGuideStep=0;
   const bridgeEntrance = { name: '橋頭岔路', ...safeSpawn(bridgeX + .2, bridgeZ + 17) };
   const fieldBench = { name: '崖下藥簍', ...safeSpawn(-26.5, -17.5) };
   const northBank = { name: '回龍橋北岸', ...safeSpawn(bridgeX, bridgeZ - 16.9) };
@@ -8569,7 +8622,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main',
+    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '',
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {} };
   }
@@ -8582,6 +8635,7 @@ function start(gl) {
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
     state.tracking = ['main','case','vault','off','tide','skywalk','training',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
     state.freightStep = Number.isInteger(raw.freightStep) ? clamp(raw.freightStep,0,3) : 0;
     state.proofSeen = Array.isArray(raw.proofSeen) ? [...new Set(raw.proofSeen.filter(id => id === 0 || id === 1))] : [];
@@ -9165,6 +9219,44 @@ function start(gl) {
     syncTravelCompanion();
     announce(name);
     saveAdventure();
+  }
+
+  function chooseBridgeGuide(route) {
+    if(adventure.phase!=='bridge')return;
+    district().bridgeGuide=route;
+    district().tracking='main';
+    bridgeGuideStep=0;
+    toast(route==='west'?'已在羅盤標記橋西石徑':'已在羅盤標記正橋守衛');
+    updateHud();
+    saveAdventure();
+  }
+
+  function stepBridgeGuide() {
+    if(adventure.phase!=='bridge'||district().bridgeGuide!=='west'||player.y<waterLevel||!near(bridgeLanding,30)){
+      bridgeGuideStep=0;
+      return;
+    }
+    if(!player.grounded)return;
+    const index=bridgeGuideStones.findIndex(stone=>near(stone,1.9)&&Math.abs(stone.y-player.y)<.44);
+    if(index>=0)bridgeGuideStep=Math.min(index+1,3);
+    else if(player.z>bridgeGuideStones[0].z+1.65)bridgeGuideStep=0;
+  }
+
+  function bridgeStoryObjective() {
+    const choice=district().bridgeGuide;
+    if(choice==='west'){
+      const step=player.y<waterLevel||!near(bridgeLanding,30)?0:bridgeGuideStep;
+      return {...bridgeGuideStones[step],task:'橋西石徑 '+(step+1)+'／4 · '+(step===3?'落穩後互動，繞過橋哨':step===0?'先去南岸石徑起步':'跟羅盤跳到踏石')};
+    }
+    if(choice==='bridge'){
+      let guard=null;
+      if(near(bridgeEntrance,30)) {
+        for(const enemy of enemies)if(enemy.group===1&&enemy.alive&&(!guard||Math.hypot(player.x-enemy.x,player.z-enemy.z)<Math.hypot(player.x-guard.x,player.z-guard.z)))guard=enemy;
+      }
+      if(guard)return {name:guard.name,x:guard.x,y:guard.y,z:guard.z,task:'正橋 · 擊退'+guard.name};
+      return {...bridgeEntrance,task:chapterGuardsCleared()?'正橋 · 搜查橋頭追尋阿禾':'正橋 · 先到橋頭再迎戰'};
+    }
+    return {...bridgeEntrance,task:'回龍橋 · 擊退守衛或由橋側石徑繞行'};
   }
 
   function bridgeExplorePrompt() {
@@ -11450,6 +11542,10 @@ function start(gl) {
     if (tracking!=='main'||merchant==='following'||(phase==='offer'&&options.sideCase)){
       return objective?.task ? {chapter:'行蹤 · 已追蹤',action:objective.task,reason:'睇羅盤方向，沿現有道路前往。'} : null;
     }
+    if(phase==='bridge'&&options.bridgeGuide&&objective?.task){
+      return {chapter:'回龍橋失蹤案 · 02／05 · 過回龍橋',action:objective.task,
+        reason:options.bridgeGuide==='west'?'睇羅盤。踏石唔使逐塊踩；上到最後石台按互動。':'善用格擋及蓄力破盾，未開打前可返岔路改追蹤。'};
+    }
     const acts={
       offer:['01／05 · 接委託','去清風客棧搵何掌櫃','阿禾失蹤。由起點石陣傳送去客棧最快。'],
       bridge:['02／05 · 過回龍橋','闖橋哨，或者沿西邊石台繞路','你可以擊退守衛，亦可以用輕功避戰。'],
@@ -11471,7 +11567,7 @@ function start(gl) {
     if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
       phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),
-      merchant:adventure.merchant, allDone:adventure.palace==='done',
+      bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
       blocked:!storyStarted||!playOptions.hints||!started||gameOver||Boolean(trial)||adventure.vault.inside
@@ -11493,7 +11589,7 @@ function start(gl) {
     if (adventure.merchant === 'following') return { ...northBank, task: '護送余叔過橋，抵達北岸' };
     if (phase === 'offer' && adventure.medicine.accepted && !adventure.followUp) return medicineObjective();
     if (phase === 'offer') return { ...contacts.inn, name: '清風客棧 · 何掌櫃', task: '到清風客棧向何掌櫃打聽藥童' };
-    if (phase === 'bridge') return { ...bridgeEntrance, task: '回龍橋 · 擊退守衛或由橋側石徑繞行' };
+    if (phase === 'bridge') return bridgeStoryObjective();
     if (phase === 'search') return { ...contacts.apprentice, name: '飛泉崖 · 藥童阿禾', task: '到飛泉崖找受傷的阿禾' };
     if (phase === 'escort') {
       const path = adventure.treated ? escortPaths.treated : escortPaths.road;
@@ -12374,7 +12470,10 @@ function start(gl) {
         setChapter('search', '橋哨已清 · 線索指向飛泉崖', 22);
       }];
       if (near(bridgeEntrance, 3.6)) return ['查看回龍橋路線', () => openJob('回龍橋 · 岔路',
-        '沿正橋擊退快刀客同盾兵，可以順手救商販。向西睇見水上嘅凸石，連跳上石台就可以避開橋哨。')];
+        '正橋可迎戰兩個橋哨，亦可沿橋西踏石避戰。揀一條先標記落羅盤，唔會鎖死另一條路。',[
+          ['追蹤正橋 · 擊退橋哨',()=>chooseBridgeGuide('bridge')],
+          ['追蹤橋西 · 輕功踏石',()=>chooseBridgeGuide('west')]
+        ],'回龍橋 · 岔路牌')];
     }
     if (phase === 'search' && adventure.merchant !== 'following' && reachable(contacts.apprentice, 3.3)) return ['查看受傷藥童', rescueApprentice];
     if ((phase === 'bridge' || phase === 'search') && reachable(fieldBench, 2.6)) return ['翻查崖下藥簍', () =>
@@ -13102,6 +13201,7 @@ function start(gl) {
       player.facing += diff * (1 - Math.exp(-dt * 15));
     }
 
+    stepBridgeGuide();
     // Landmark detection, Inn/Tavern Healing, Forge Tempering & Waystone Prompt
     if (innHealCd > 0) innHealCd -= dt;
     const atInn = Math.hypot(player.x - 32, player.z - 134) < 11;
@@ -15527,6 +15627,7 @@ function start(gl) {
     }
     if(inFrostRegion(player.x,player.z)){
       draw(frostArt.ground,6,identity,1,low?230:0);
+      draw(frostArt.ridge,24);
       draw(frostArt.trees,0,identity,1,mirrored?190:low?220:0);
       draw(frostArt.boughs,0,identity,1,mirrored?148:low?176:0);
       draw(frostArt.heritage,0,identity,1,low?180:0);
