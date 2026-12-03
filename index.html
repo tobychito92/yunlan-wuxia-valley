@@ -5829,7 +5829,7 @@ function start(gl) {
   }
 
   function resetGame(respawn = false) {
-    practiceUntil=0;practiceRun=null;
+    practiceUntil=0;practiceRun=null;teaSprint=null;
     if (!respawn && !canTravel()) { toast('完成正在進行嘅護送或對決先可以離開'); return; }
     setInspect(false);
     cloudRun=null;
@@ -7915,6 +7915,11 @@ function start(gl) {
   const teaRidge=placeAt('石棧 · 路印',931,-79);
   const teaGardens=placeAt('茶圃 · 路印',933,-21);
   const teaInn=placeAt('聽松驛 · 驛丞',974,-73);
+  const teaSprintRules={
+    ridge:{name:'北棧急腳',limit:32,stamp:teaRidge},
+    gardens:{name:'南圃急腳',limit:38,stamp:teaGardens}
+  };
+  let teaSprint=null;
   const excursionsByRegion={
     tea:{key:'teaRoad',name:'茶馬古道',entry:'清風東口',exit:teaArrival},
     rice:{key:'riceCanal',name:'梯田河寨',entry:'清風南郊',exit:riceArrival},
@@ -7941,7 +7946,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main',
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, practiceBests: {} };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, practiceBests: {}, teaSprintBests: {} };
   }
 
   function restoreWorld(raw) {
@@ -7966,6 +7971,10 @@ function start(gl) {
     for(const key of ['cleanSix','doublePierce']){
       const time=raw.practiceBests?.[key];
       if(Number.isSafeInteger(time)&&time>0&&time<=25000)state.practiceBests[key]=time;
+    }
+    if(state.jobs.teaRoad==='done')for(const [key,rules] of Object.entries(teaSprintRules)){
+      const time=raw.teaSprintBests?.[key];
+      if(Number.isSafeInteger(time)&&time>0&&time<=rules.limit*1000)state.teaSprintBests[key]=time;
     }
     for (const key of Object.keys(trustReasons)) if (raw.trust?.[key] === true) state.trust[key] = true;
     for (const stand of Object.keys(tradingGoods)) {
@@ -8210,6 +8219,38 @@ function start(gl) {
     return null;
   }
 
+  function teaSprintObjective(){
+    if(!teaSprint)return null;
+    const {key,elapsed,stamped}=teaSprint, rules=teaSprintRules[key];
+    const destination=stamped?teaInn:rules.stamp;
+    const seconds=Math.max(0,Math.ceil(rules.limit-elapsed));
+    return {...destination,task:rules.name+' · '+seconds+' 秒 · '+(stamped?'到聽松驛交送':'經過選定路印')};
+  }
+
+  function closeTeaSprint(note){
+    if(!teaSprint)return;
+    teaSprint=null;
+    if(note)announce(note);
+  }
+
+  function stepTeaSprint(dt){
+    if(!teaSprint)return;
+    if(!inTeaRegion(player.x,player.z)||gameOver){closeTeaSprint();return;}
+    const attempt=teaSprint,rules=teaSprintRules[attempt.key];
+    attempt.elapsed+=dt;
+    if(attempt.elapsed>rules.limit){closeTeaSprint('急腳逾時 · 返歧路牌可重試');return;}
+    if(!attempt.stamped&&reachable(rules.stamp,3.15)){
+      attempt.stamped=true; sfx.parry(); announce('急件已蓋印 · 去聽松驛交送'); return;
+    }
+    if(!attempt.stamped||!reachable(teaInn,3.55))return;
+    const ms=Math.max(1,Math.round(attempt.elapsed*1000));
+    const best=district().teaSprintBests;
+    const record=!best[attempt.key]||ms<best[attempt.key];
+    if(record){best[attempt.key]=ms;saveAdventure();}
+    closeTeaSprint(rules.name+' · '+(ms/1000).toFixed(2)+' 秒'+(record?' · 新紀錄':''));
+    sfx.scroll();
+  }
+
   function teaRoadPrompt(){
     if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
     const stage=jobStage('teaRoad');
@@ -8219,6 +8260,21 @@ function start(gl) {
     ])];
     if(!inTeaRegion(player.x,player.z))return null;
     if(reachable(teaArrival,3))return ['回谷門 · 返回清風',()=>moveByRoute(teaGateway,'清風東口 · 已返舊谷')];
+    if(stage==='done'&&reachable(teaSign,3.5)){
+      if(teaSprint)return ['急腳途中 · 取消或繼續',()=>openJob('聽松驛 · 急件',
+        '取消只會停止今次計時，唔會清除個人紀錄。',[
+          ['繼續送件',()=>{}],['取消今次急腳',()=>closeTeaSprint('已取消今次急腳')]
+        ],'聽松驛 · 驛丞')];
+      return ['歧路木牌 · 接急腳試走',()=>openJob('聽松驛 · 急腳',
+        '揀一條路，限時過指定路印，再跑到聽松驛。急腳只記個人時間，唔會再派首通腳錢。',Object.entries(teaSprintRules).map(([key,rules])=>{
+          const best=district().teaSprintBests[key];
+          return [rules.name+' · '+rules.limit+' 秒'+(best?'｜最佳 '+(best/1000).toFixed(2)+' 秒':''),()=>{
+            teaSprint={key,elapsed:0,stamped:false};
+            district().tracking='teaRoad';
+            saveAdventure();announce(rules.name+' · 出發');
+          }];
+        }),'聽松驛 · 驛丞')];
+    }
     if(stage==='open'&&reachable(teaSign,3.5))return ['查歧路木牌 · 接驛信',()=>openJob('茶馬古道 · 驛信',
       '請送封信去聽松驛。北面石棧短，邊坡高；南面茶圃較平，可以經茶園睇下。兩條路都要喺路印蓋一個過路章。',[
       ['行北面石棧',()=>{district().tracking='teaRoad';setJob('teaRoad','ridge');}],
@@ -8329,6 +8385,8 @@ function start(gl) {
   function visibleRouteObjective(){
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
+    const courier=teaSprintObjective();
+    if(courier)return courier;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
     const districtRoute=excursionsByRegion[outlandRegion(player.x,player.z)];
@@ -8358,6 +8416,7 @@ function start(gl) {
 
   function moveByRoute(destination, name) {
     if (!canTravel() || inBattle()) { toast('離開交戰同護送範圍先可以走捷徑。'); return; }
+    if(!inTeaRegion(destination.x,destination.z))closeTeaSprint();
     clearControls();
     Object.assign(player,{x:destination.x,y:destination.y,z:destination.z,grounded:true,vx:0,vy:0,vz:0,jumpsLeft:maxJumps()});
     Object.assign(camera,{tx:player.x,ty:player.y+2.17,tz:player.z});
@@ -9492,13 +9551,27 @@ function start(gl) {
     return {...trainingPost,task:rules.name+' · '+practiceRun.hits+'／'+rules.target+' · '+Math.ceil(practiceRun.ends-worldTime)+'秒'};
   }
   function updatePracticeHud(){
-    const view=byId('practiceHud'),shown=Boolean(practiceObjective());
+    const view=byId('practiceHud');
+    if(teaSprint){
+      const rules=teaSprintRules[teaSprint.key],progress=byId('practiceProgress');
+      view.hidden=false;
+      view.setAttribute('aria-label','茶馬急腳');
+      byId('practiceLabel').textContent=rules.name;
+      byId('practiceTime').textContent=Math.max(0,Math.ceil(rules.limit-teaSprint.elapsed))+' 秒';
+      progress.setAttribute('aria-label','驛件進度');
+      progress.max=2; progress.value=teaSprint.stamped?1:0;
+      byId('practiceCount').textContent=teaSprint.stamped?'已蓋印 · 到驛站':'去選定路印';
+      return;
+    }
+    const shown=Boolean(practiceObjective());
     view.hidden=!shown;
     if(!shown)return;
+    view.setAttribute('aria-label','紅楓限時試招');
     const rules=practiceChallenges[practiceRun.key];
     byId('practiceLabel').textContent=rules.name;
     byId('practiceTime').textContent=Math.max(0,Math.ceil(practiceRun.ends-worldTime))+' 秒';
     const progress=byId('practiceProgress');
+    progress.setAttribute('aria-label','命中進度');
     progress.max=rules.target;progress.value=practiceRun.hits;
     byId('practiceCount').textContent=practiceRun.hits+'／'+rules.target;
   }
@@ -10368,6 +10441,11 @@ function start(gl) {
       const elapsed=world.practiceBests[key];
       if(elapsed)drills.appendChild(rpgElement('li',rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'));
     }
+    const courierRecords=document.createElement('ul');
+    for(const [key,rules] of Object.entries(teaSprintRules)){
+      const best=world.teaSprintBests[key];
+      if(best)courierRecords.appendChild(rpgElement('li',rules.name+' · '+(best/1000).toFixed(2)+' 秒'));
+    }
     const records=document.createElement('ul');
     for(const route of jumpRoutes){
       const ms=adventure.exploration.cloudRecords[route.id];
@@ -10395,6 +10473,7 @@ function start(gl) {
       ...openJobs,
       ...(records.children.length?[rpgElement('h3','踏雲個人紀錄'),records]:[]),
       ...(drills.children.length?[rpgElement('h3','紅楓試招紀錄'),drills]:[]),
+      ...(courierRecords.children.length?[rpgElement('h3','茶馬急腳紀錄'),courierRecords]:[]),
       ...(qingfengRecord?.children.length?[rpgElement('h3','清風借燈案 · 已知線索'),qingfengRecord]:[]),
       rpgElement('h3','見聞'),
       found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
@@ -10632,6 +10711,7 @@ function start(gl) {
   let journeyCueKey='';
   function updateJourneyCue(objective, gotCount){
     const cue=byId('journeyCue');
+    if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
       phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),
       merchant:adventure.merchant, allDone:adventure.palace==='done',
@@ -11742,7 +11822,7 @@ function start(gl) {
     Object.assign(player, safeSpawn(s.x, s.z + (s.safeZone ? 2 : 0)),
       { vx: 0, vy: 0, vz: 0, grounded: true, jumpsLeft: maxJumps(), dodgeTimer: 0, attackTimer: 0 });
     clearControls();
-    lockedEnemy=null; cloudRun=null; practiceUntil=0; practiceRun=null;
+    lockedEnemy=null; cloudRun=null; practiceUntil=0; practiceRun=null;teaSprint=null;
     camera.tx = player.x; camera.tz = player.z; camera.ty = player.y + 2.17;
     if (atlas.open) atlas.close();
     if (tpDialog.open) tpDialog.close();
@@ -12318,6 +12398,7 @@ function start(gl) {
     stepFreight(dt);
     stepEconomy(dt);
     stepExploration(dt);
+    stepTeaSprint(dt);
     stepTravelCompanion(dt);
 
     const ride = 1 - Math.exp(-dt * 8.8);

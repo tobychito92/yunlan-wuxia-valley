@@ -59,7 +59,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
-    chapterGuardsCleared, teaRoadPrompt, teaGateway, teaArrival, teaSign, teaRidge, teaGardens, teaInn, terrainHeight, inTeaRegion, canCrossWorld, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
+    chapterGuardsCleared, teaRoadPrompt, stepTeaSprint: typeof stepTeaSprint==='function'?stepTeaSprint:null, teaGateway, teaArrival, teaSign, teaRidge, teaGardens, teaInn, terrainHeight, inTeaRegion, canCrossWorld, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
     collectScroll, saveAdventure, walkY, blockedAt, reachable, nearbyTownInteraction,
     stepPlayer, stepEnemies, stepEscort, earnXp, triggerDodge, triggerAttack, hurtPlayer,
     damageEnemy, triggerQiWave, resetGame, teleportToSpot, temperSteel, collectMaterial,
@@ -149,6 +149,32 @@ for(const branch of ['ridge','gardens']){
   prompt(reload,reload.teaInn)[1]();pick(reload,0);
   assert.equal(reload.state.world.jobs.teaRoad,'done');assert.equal(reload.townState.silver,silver+32);
   prompt(reload,reload.teaInn)[1]();assert.equal(reload.townState.silver,silver+32,'rest stop is not a reward repeat');
+  const stamp=branch==='ridge'?reload.teaRidge:reload.teaGardens;
+  const wrong=branch==='ridge'?reload.teaGardens:reload.teaRidge;
+  prompt(reload,reload.teaSign)[1]();pick(reload,branch==='ridge'?0:1);
+  assert.equal(reload.visibleRouteObjective().name,stamp.name);
+  const from=reload.teaSign, arrive=reload.teaInn;
+  moveTo(reload,wrong);reload.stepTeaSprint(.4);
+  assert.equal(reload.visibleRouteObjective().name,stamp.name,'other marker cannot satisfy the timed run');
+  moveTo(reload,from);
+  for(const [x,z] of (branch==='ridge'?[[901,-69],[931,-79]]:[[905,-39],[933,-21]]))walkTo(reload,x,z);
+  reload.stepTeaSprint(8.2);
+  assert.equal(reload.visibleRouteObjective().name,arrive.name);
+  walkTo(reload,arrive.x,arrive.z);reload.stepTeaSprint(6.5);
+  assert.equal(reload.state.world.teaSprintBests[branch],15100);
+  assert.equal(reload.townState.silver,silver+32,'no repeat money from a time record');
+  const another=boot(store,true);
+  assert.equal(another.state.world.teaSprintBests[branch],15100);
+  assert.doesNotMatch(another.visibleRouteObjective().task,/急腳.*秒/,'cover marker active run is not persisted');
+  prompt(reload,reload.teaSign)[1]();pick(reload,0);
+  reload.stepTeaSprint(42);
+  assert.doesNotMatch(reload.visibleRouteObjective().task,/急腳.*秒/,'timeout clears the compass timer');
+  assert.equal(reload.state.world.teaSprintBests[branch],15100,'timeouts cannot overwrite a success');
+  prompt(reload,reload.teaSign)[1]();pick(reload,0);
+  prompt(reload,reload.teaSign)[1]();pick(reload,1);
+  assert.doesNotMatch(reload.visibleRouteObjective().task,/急腳.*秒/,'explicit cancel stops only the attempt');
+  console.log('PASS courier',branch,'chosen waypoint, walk to inn, record reload, timeout/cancel and no repeat silver');
+
   prompt(reload,reload.teaArrival)[1]();
   assert.ok(reload.player.x<780);assert.equal(reload.state.world.jobs.teaRoad,'done');
   assert.equal(reload.canCrossWorld(849,z),false);
