@@ -70,6 +70,16 @@ function boot(store = new Map(), touch = false) {
   const elements = new Map();
   let queued;
   const window = new Element();
+  const notes=[];
+  const audioParam={setValueAtTime(){},setTargetAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}};
+  window.AudioContext=class {
+    constructor(){this.currentTime=2;this.state='running';this.sampleRate=8000;}
+    createGain(){return {connect(){},gain:{...audioParam}};}
+    createOscillator(){return {connect(){},start(){},stop(){},frequency:{...audioParam,setValueAtTime(f,time){notes.push([f,time]);}}};}
+    createBuffer(channels,count){return {getChannelData:()=>new Float32Array(count)};}
+    createBufferSource(){return {connect(){},start(){},stop(){}};}
+    createBiquadFilter(){return {connect(){},frequency:{...audioParam}};}
+  };
   const document = Object.assign(new Element(), {
     body: new Element(),
     readyState: 'complete',
@@ -104,7 +114,7 @@ function boot(store = new Map(), touch = false) {
     assert.ok(choice, `expected job choice ${label}`);
     choice.click();
   };
-  return { ...context.probe, get state() { return context.probe.state; }, document, choose, store, advanceFrame, window };
+  return { ...context.probe, get state() { return context.probe.state; }, document, choose, store, advanceFrame, window, notes };
 }
 function moveTo(g, target, dx = 0, dz = 0) {
   const pos = dx || dz ? g.safeSpawn(target.x + dx, target.z + dz) : { x: target.x, y: target.y, z: target.z };
@@ -124,9 +134,19 @@ const walk=(g,x,z)=>{
 };
 prompt(g,g.stoneGateway)[1]();pick(g);assert.equal(g.outlandRegion(g.player.x,g.player.z),'stone');
 walk(g,g.stoneClue.x,g.stoneClue.z);
+const startDemo=g.notes.length;
+prompt(g,g.stoneClue)[1]();
+g.choose('聽三聲示範');
+const demo=g.notes.slice(startDemo).filter(([,time])=>[2,2.55,3.10].some(n=>Math.abs(n-time)<1e-6));
+assert.equal(demo.length,3,'demo plays one recognizable attack per state');
+assert.ok(demo[0][0]>605 && demo[1][0]<420 && demo[2][0]>480 && demo[2][0]<570,'captures three differentiable notes');
+assert.equal(g.state.world.jobs.stoneEcho,undefined,'demo does not start or advance the quest');
+console.log('PASS three individually identifiable tones, optional demonstration and unchanged entry state');
 prompt(g,g.stoneClue)[1]();pick(g);
 assert.equal(g.state.world.jobs.stoneEcho,'listening');
+const beforeWrong=g.notes.length;
 prompt(g,g.stoneGongs[2])[1]();assert.equal(g.state.world.jobs.stoneEcho,'listening');
+assert.ok(g.notes[beforeWrong][0]>480&&g.notes[beforeWrong][0]<570,'wrong stone still plays its own note');
 moveTo(g,g.stoneClue);
 for(let i=0;i<3;i++){
   const mark=g.stoneGongs[i];
@@ -145,6 +165,11 @@ prompt(again,again.stoneDoor)[1]();pick(again);
 assert.equal(again.townState.silver,silver+34);
 assert.equal(again.state.world.jobs.stoneEcho,'done');
 assert.equal(again.stoneEchoPrompt(),null);
+const played=again.notes.length;
+prompt(again,again.stoneGongs[0])[1]();
+assert.ok(again.notes[played][0]>605,'completed quest permits replay at a stone');
+assert.equal(again.state.world.jobs.stoneEcho,'done');
+assert.equal(again.townState.silver,silver+34);
 prompt(again,again.stoneArrival)[1]();
 assert.equal(again.outlandRegion(again.player.x,again.player.z),'');
 assert.ok(again.player.x<0);

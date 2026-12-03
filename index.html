@@ -936,6 +936,19 @@ const sfx = (() => {
       tone(880, 0.36, 'triangle', 0.15, 1320);
       tone(1320, 0.42, 'sine', 0.12, 1760, 0.04);
     },
+    stoneNote(index,delay=0) {
+      if(index===0){
+        tone(659.25,.50,'sine',.106,null,delay);
+        tone(1318.50,.24,'triangle',.037,null,delay+.022);
+      } else if(index===1){
+        tone(392,.64,'triangle',.098,null,delay);
+        tone(196,.48,'sine',.072,null,delay+.014);
+      } else if(index===2){
+        tone(523.25,.62,'sine',.089,null,delay);
+        tone(784,.35,'triangle',.029,null,delay+.085);
+        tone(523.25,.40,'sine',.021,null,delay+.215);
+      }
+    },
     jump(second = false) {
       noise(0.12, 0.06, 1500);
       tone(second ? 440 : 310, 0.16, 'sine', 0.07, second ? 680 : 480);
@@ -7873,6 +7886,7 @@ function start(gl) {
   const stoneGateway=placeAt('劍塚山口 · 石林裂谷',-107.5,57);
   const stoneArrival=placeAt('石林裂谷 · 回谷門',881.1,-196.7);
   const stoneClue=placeAt('石林裂谷 · 音牒',897,-206.5);
+  const stoneEchoNames=['清','厚','遠'];
   const stoneGongs=[placeAt('石林 · 清',920,-217.5),placeAt('石林 · 厚',944,-234.5),placeAt('石林 · 遠',968,-234.5)];
   const stoneDoor=placeAt('石林裂谷 · 回音石門',978,-249.5);
   const riceGateway=placeAt('清風南郊 · 梯田入口',58.5,153.1);
@@ -8130,17 +8144,21 @@ function start(gl) {
     if(!inStoneRegion(player.x,player.z))return null;
     if(reachable(stoneArrival,3))return ['回谷門 · 返回劍塚山口',()=>moveByRoute(stoneGateway,'劍塚山口 · 已返舊谷')];
     if(reachable(stoneClue,3.1)&&stage==='open')return ['察看回音碑',()=>openJob('石林裂谷 · 音牒',
-      '先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。三聲石各有字記。',[
-        ['追蹤清、厚、遠',()=>{district().tracking='stoneEcho';setJob('stoneEcho','listening');}]
+      '先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。可以先聽一次；唔開聲都可跟石上嘅字。',[
+        ['追蹤清、厚、遠',()=>{district().tracking='stoneEcho';setJob('stoneEcho','listening');}],
+        ['聽三聲示範',()=>{stoneEchoNames.forEach((_,i)=>sfx.stoneNote(i,i*.55));toast('示範 · 清 → 厚 → 遠');}]
       ])];
-    if(['listening','first','second'].includes(stage)){
+    const wanted=['listening','first','second'].indexOf(stage);
+    const replay=stage==='return'||stage==='done';
+    if(wanted>=0||replay){
       const got=stoneGongs.findIndex(p=>reachable(p,2.8));
-      const wanted=['listening','first','second'].indexOf(stage);
-      if(got>=0)return ['輕敲「'+['清','厚','遠'][got]+'」聲石',()=>{
+      if(got>=0)return [(replay?'再聽「':'輕敲「')+stoneEchoNames[got]+'」聲石',()=>{
         const point=stoneGongs[got];
         spawnRing(point.x,point.y+.30,point.z,.24,2.6,rgb(got===0?'a8dfc7':got===1?'ffd38d':'c2a7da'),.48,.45);
+        sfx.stoneNote(got);
+        if(replay){toast('石林回音 · '+stoneEchoNames[got]+'聲');return;}
         if(got!==wanted){toast('聲音未接上 · 看羅盤，依清、厚、遠。');return;}
-        sfx.parry();setJob('stoneEcho',['first','second','return'][wanted]);
+        setJob('stoneEcho',['first','second','return'][wanted]);
         announce(wanted===2?'三聲已接 · 去回音石門':'石林回音 · '+(wanted+1)+'／3');
       }];
     }
