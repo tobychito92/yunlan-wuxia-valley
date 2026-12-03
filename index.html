@@ -982,7 +982,23 @@ function heightInGrotto(x,z){
   const t=Math.min(1,Math.max(0,margin/2.7));
   return grottoFloor(x,z)+t*t*(3-2*t)*5.7;
 }
+const wetTrailRegion=Object.freeze({minX:908,maxX:968,minZ:518,maxZ:652});
+const wetTrailAxis=z=>938+7.2*Math.sin((z-518)*.031)+2.3*Math.sin((z-518)*.067);
+function inWetTrail(x,z){
+  return x>=wetTrailRegion.minX&&x<=wetTrailRegion.maxX&&z>wetTrailRegion.minZ&&z<wetTrailRegion.maxZ;
+}
+function wetTrailHeight(x,z){
+  const length=wetTrailRegion.maxZ-wetTrailRegion.minZ;
+  const v0=rainLandHeight(x,wetTrailRegion.minZ),v1=canalHeight(x,wetTrailRegion.maxZ);
+  const d0=rainLandHeight(x,wetTrailRegion.minZ+.50)-rainLandHeight(x,wetTrailRegion.minZ-.50);
+  const d1=canalHeight(x,wetTrailRegion.maxZ+.50)-canalHeight(x,wetTrailRegion.maxZ-.50);
+  const u=Math.min(1,Math.max(0,(z-wetTrailRegion.minZ)/length)),u2=u*u,u3=u*u*u;
+  const hermite=(2*u3-3*u2+1)*v0+(-2*u3+3*u2)*v1+(u3-2*u2+u)*d0*length+(u3-u2)*d1*length;
+  const fade=16*u2*(1-u)*(1-u),off=Math.abs(x-wetTrailAxis(z)),shoulder=Math.min(1,Math.max(0,(off-8)/20));
+  return hermite+fade*(.27*Math.sin((z-518)*.133+x*.016)+shoulder*shoulder*(1.58+.41*Math.sin(x*.38+z*.09)));
+}
 function outlandRegion(x,z){
+  if(inWetTrail(x,z))return 'wettrail';
   if(inGrottoRegion(x,z))return 'grotto';
   if(inCanalRegion(x,z))return "canal";
   return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':inRainRegion(x,z)?'rain':inFrostRegion(x,z)?'frost':'';}
@@ -1006,9 +1022,9 @@ const outlandAir={
   rain:[-.044,.063,.046,.00245],
   frost:[-.023,.029,.098,.00193],
   canal:[.041,.034,.013,.00128],
-  grotto:[-.192,-.164,-.124,.0020]
+  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165]
 };
-const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕'};
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -2262,6 +2278,7 @@ function start(gl) {
     if(inFrostRegion(x,z))return frostLandHeight(x,z);
     if(inCanalRegion(x,z))return canalHeight(x,z);
     if(inGrottoRegion(x,z))return heightInGrotto(x,z);
+    if(inWetTrail(x,z))return wetTrailHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -2361,6 +2378,7 @@ function start(gl) {
     if(inFrostRegion(x,z))return frostLandHeight(x,z);
     if(inCanalRegion(x,z))return canalHeight(x,z);
     if(inGrottoRegion(x,z))return heightInGrotto(x,z);
+    if(inWetTrail(x,z))return wetTrailHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -5060,7 +5078,7 @@ function start(gl) {
       falls.quad([fallX-.42,floor+3.87,z],[fallX-.42,floor+3.87,b],[fallX-2.92,floor+.12,b],
         [fallX-2.92,floor+.12,z],rgb('a7cfc0'),[-1,0,0]);
     }
-    for(const [x,z,h,sx,d] of [[989,413,18,12,21],[1006,436,21,21,20],[1005,480,27,19,22],[985,516,24,21,19],[943,530,26,20,19]]){
+    for(const [x,z,h,sx,d] of [[989,413,18,12,21],[1006,436,21,21,20],[1005,480,27,19,22],[1006,516,24,21,19],[875,540,26,20,19]]){
       ovoid(trees,x,4+h*.35,z,sx,h,d,scale(rgb('456a57'),.87+.14*Math.sin(x*.03)**2),11,7,.27);
     }
 
@@ -5435,7 +5453,7 @@ function start(gl) {
     for(const [x,d,yaw,s] of [[936,16,.13,1.02],[955,13,.19,.93],[965,-12,.23,.69],
       [1026,-13,-.19,1.08],[1039,-16,-.09,.78],[1080,12,.15,.93]])skiff(x,canalChannel(x)+d,yaw,s);
     // Distant silhouettes imply fuller harbor villages without claiming those hills as ground.
-    for(const [x,z,rx,ry,rz] of [[865,606,44,14,26],[922,613,51,21,31],[979,604,43,17,29],
+    for(const [x,z,rx,ry,rz] of [[848,596,44,14,26],[836,625,51,21,31],[1020,593,40,17,29],
       [1023,604,43,27,37],[1105,612,43,22,40],[1146,676,39,19,31],[1150,815,46,24,37]]){
       ovoid(masonry,x,-1.6,z,rx,ry,rz,scale(rgb('667566'),.88+.14*Math.sin(x*.21)**2),14,8,.24);
     }
@@ -5563,6 +5581,127 @@ function start(gl) {
 
   const grottoGateX=1246.25;
   let grottoGateOpen=false;
+  function buildWetTrail(){
+    const saved=seed,ground=new MeshData(),stone=new MeshData(),props=new MeshData();
+    const north=rgb('617c54'),south=rgb('887e63'),rock=rgb('667467'),bark=rgb('66513d');
+    const {minX,maxX,minZ,maxZ}=wetTrailRegion,nx=15,nz=34;
+    const point=(x,z)=>{
+      const y=wetTrailHeight(x,z),progress=(z-minZ)/(maxZ-minZ);
+      const n=norm([wetTrailHeight(x-.55,z)-wetTrailHeight(x+.55,z),1.10,wetTrailHeight(x,z-.55)-wetTrailHeight(x,z+.55)]);
+      const nearPath=1-smooth(2.0,7.7,Math.abs(x-wetTrailAxis(z)));
+      const tint=colorMix(colorMix(north,south,progress),rgb('a09575'),nearPath*.55);
+      return [[x,y,z],n,scale(tint,.83+.18*Math.sin(x*.332+z*.241)**2)];
+    };
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+      const x=mix(minX,maxX,i/nx),u=mix(minX,maxX,(i+1)/nx),z=mix(minZ,maxZ,j/nz),v=mix(minZ,maxZ,(j+1)/nz);
+      const q=[point(x,z),point(x,v),point(u,v),point(u,z)];
+      for(const k of [0,1,2,0,2,3])ground.vertex(...q[k]);
+    }
+    for(let i=0;i<35;i++){
+      const z=522.9+i*3.54,x=wetTrailAxis(z)+.32*Math.sin(i*.76),y=wetTrailHeight(x,z);
+      for(const side of [-1,1]){
+        const px=x+side*(.88+.07*Math.sin(i*1.24));
+        const tone=scale(rgb('8c8977'),.85+.14*Math.sin(i*1.82+side)**2);
+        bevelBox(stone,px,y-.042,z,1.51,.045,1.09+.09*Math.sin(i*2.77),tone,.093*Math.sin(i*.59+side));
+      }
+      if(i%3===0){
+        for(const side of [-1,1]){
+          const px=x+side*(7.7+.84*Math.sin(i*.68+side)**2);
+          const gz=z+.7*cosOrZero(i*.49+side),gy=wetTrailHeight(px,gz);
+          const size=1.01+.70*Math.sin(i*.42+side)**2;
+          ovoid(props,px,gy+.33,gz,size,size*.43,size*.76,scale(rock,.91+.14*Math.sin(i*.81)**2),9,5,.21);
+        }
+      }
+    }
+    function cosOrZero(v){return Math.cos(v);}
+    const needles=new MeshData(),cliff=new MeshData();
+    // Visible cliff skirts give both bounded sides solid silhouettes.
+    for(const side of [-1,1]){
+      const edge=side<0?minX:maxX;
+      for(let j=0;j<34;j++){
+        const z=mix(minZ,maxZ,j/34),v=mix(minZ,maxZ,(j+1)/34);
+        const ay=wetTrailHeight(edge,z),by=wetTrailHeight(edge,v),ledge=3.7+.86*Math.sin(j*.86)**2;
+        const a=[edge,ay,z],b=[edge,by,v];
+        const c=[edge+side*(3.3+.85*Math.sin(j*1.57)**2),by-ledge,v];
+        const d=[edge+side*(3.3+.85*Math.sin((j-1)*1.57)**2),ay-ledge,z];
+        cliff.quad(a,b,c,d,scale(rock,.53+.15*Math.sin(j*1.1)**2),[side,0,0]);
+        // Lower skirt corners stay below travel height and are not part of the terrain bounds.
+        cliff.quad(d,c,[c[0]+side*1.7,-7,v],[d[0]+side*1.7,-7,z],scale(rock,.34),[side,0,0]);
+      }
+    }
+    const moss=rgb('627847'),leaf=rgb('92a568'),reedInk=rgb('567144');
+    for(let i=0;i<24;i++){
+      const gz=524+i*5.28,side=i%2?1:-1;
+      const gx=wetTrailAxis(gz)+side*(6.7+4.7*Math.sin(i*2.21)**2);
+      const gy=wetTrailHeight(gx,gz)-.05;
+      for(let k=0;k<9;k++){
+        const a=i*1.31+k*2.38,dx=Math.cos(a),dz=Math.sin(a);
+        const len=.63+.64*Math.sin(k*2.6+i)**2,tall=.47+.42*Math.sin(i*2.1+k)**2;
+        const source=[gx,gy,gz],mid=[gx+dx*len*.5,gy+tall*.83,gz+dz*len*.5],end=[gx+dx*len,gy+tall*.58,gz+dz*len];
+        const sideW=.19*Math.sin(k*2.2)**2+.08;
+        const up=[mid[0]-dz*sideW,mid[1]-.04,mid[2]+dx*sideW],down=[mid[0]+dz*sideW,mid[1]-.06,mid[2]-dx*sideW];
+        needles.tri(source,mid,up,scale(moss,.77+k*.04),[0,1,0]);
+        needles.tri(source,down,mid,scale(leaf,.76+k*.04),[0,1,0]);
+        needles.tri(mid,end,up,scale(moss,1.03),[0,1,0]);
+        needles.tri(mid,down,end,scale(leaf,.90),[0,1,0]);
+      }
+    }
+    for(let i=0;i<17;i++){
+      const gz=528+i*7.05,side=i%2?-1:1;
+      const gx=wetTrailAxis(gz)+side*(9.8+5.2*Math.sin(i*2.19)**2);
+      const gy=wetTrailHeight(gx,gz)-.10,h=3.9+1.75*Math.sin(i*1.15)**2;
+      const bend=.76*Math.cos(i*1.29);
+      const base=[gx,gy,gz],crown=[gx+bend,gy+h,gz+.2];
+      post(props,base,crown,h*.035,h*.009,bark,7);
+      trunk(base,crown,h*.035);
+      for(let j=0;j<6;j++){
+        const t=.38+j*.107,y=gy+t*h,a=i*1.7+j*2.42;
+        const ux=Math.cos(a),uz=Math.sin(a),r=h*(.37-j*.042);
+        const x=gx+bend*t,z=gz+.2*t,tip=[x+ux*r,y+.38,z+uz*r];
+        post(props,[x,y-.17,z],tip,.052,.012,bark,5);
+        for(let k=0;k<7;k++){
+          const u=.25+k*.114,rx=x+ux*r*u,rz=z+uz*r*u,py=y+.27*u;
+          const q=(k%2?1:-1)*r*(.33+.17*Math.sin(k*1.2+j)**2);
+          const base=[rx,py,rz],mid=[rx+ux*.3*r-uz*q*.44,py+.27,rz+uz*.3*r+ux*q*.44];
+          const end=[rx+ux*.52*r-uz*q,py-.09,rz+uz*.52*r+ux*q];
+          const left=[mid[0]-uz*.22*r,mid[1]-.18,mid[2]+ux*.22*r],right=[mid[0]+uz*.22*r,mid[1]-.18,mid[2]-ux*.22*r];
+          needles.tri(base,mid,left,scale(leaf,.76+.04*j),[0,1,0]);
+          needles.tri(base,right,mid,scale(reedInk,.84+.03*k),[0,1,0]);
+          needles.tri(mid,end,left,scale(moss,1.03),[0,1,0]);needles.tri(mid,right,end,scale(leaf,.90),[0,1,0]);
+        }
+      }
+    }
+    for(const [p,q] of [[553,565],[617,634]]){
+      for(const side of [-1,1]){
+        let last=null;
+        for(let z=p;z<=q;z+=3){
+          const x=wetTrailAxis(z)+side*3.8,y=wetTrailHeight(x,z),top=[x,y+.93,z];
+          post(props,[x,y-.04,z],top,.088,.070,scale(bark,.81),7);
+          if(last)post(props,last.map((v,i)=>v-(i===1?.18:0)),top.map((v,i)=>v-(i===1?.18:0)),.055,.055,scale(bark,.94),6);
+          last=top;
+        }
+      }
+    }
+    const x=wetTrailAxis(580)-5.5,z=580,y=wetTrailHeight(x,z);
+    footing(stone,x,y-.2,z,5.8,.42,3.74,rock);
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const u=x+a*2.3,v=z+b*1.37;
+      post(props,[u,wetTrailHeight(u,v),v],[u,y+2.77,v],.112,.098,bark,8);
+    }
+    roof(x,y+2.71,z,2.92,1.95,1.02,rgb('456451'));
+    bevelBox(props,x,y+.2,z-.99,3.08,.47,.45,bark);
+    lantern(x+.97,y+1.95,z+1.38,.77);
+    signboard('南澗歇腳亭',x,y+2.50,z+1.55,2.11,.41);
+    for(const [msg,z,side] of [['雨林苔谷',523,-1],['南澗棧道',552,1],['滄瀾外埠',648,1]]){
+      const x=wetTrailAxis(z)+3.67*side,y=wetTrailHeight(x,z);
+      footing(stone,x,y-.08,z,.51,.22,.46,rock);
+      post(props,[x,y,z],[x,y+1.91,z],.083,.059,bark,8);
+      signboard(msg,x,y+1.58,z+.09,1.56,.40);
+    }
+    seed=saved;
+    return {ground:ground.uploadTiles(18),stone:stone.uploadTiles(18),props:props.uploadTiles(22),needles:needles.uploadTiles(22),cliff:cliff.uploadTiles(22)};
+  }
+
   function buildGrottoArt(){
     const saved=seed,ground=new MeshData(),shell=new MeshData(),carving=new MeshData(),sockets=new MeshData();
     const stone=rgb('726659'),slate=rgb('514a42'),ruin=rgb('8d7f69'),gold=rgb('bca478'),plum=rgb('a07d62');
@@ -5849,6 +5988,7 @@ function start(gl) {
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
   const openingLandingArt=buildOpeningLanding();
   const grottoArt=buildGrottoArt();
+  const trailArt=buildWetTrail();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -7451,6 +7591,36 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fcd48b';ctx.fill();ctx.stroke();
   }
+  function drawWetTrailAtlas(ctx,w,h,target){
+    const x=v=>42+(v-wetTrailRegion.minX)/60*(w-84);
+    const z=v=>86+(v-wetTrailRegion.minZ)/134*(h-154);
+    ctx.fillStyle='#819178';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#3b4b3b';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#20392e';ctx.font='700 21px serif';ctx.fillText('南澗棧道 · 雨林與外港',30,40);
+    for(const delta of [-13,-8,8,13]){
+      ctx.beginPath();ctx.strokeStyle=delta<0?'#64755f':'#968f6e';ctx.lineWidth=1.6;
+      for(let i=0;i<=34;i++){
+        const v=518+134*i/34;ctx[i?'lineTo':'moveTo'](x(wetTrailAxis(v)+delta),z(v));
+      }
+      ctx.stroke();
+    }
+    ctx.beginPath();ctx.lineWidth=10;ctx.strokeStyle='#887853';
+    for(let i=0;i<=34;i++){
+      const v=518+134*i/34;ctx[i?'lineTo':'moveTo'](x(wetTrailAxis(v)),z(v));
+    }
+    ctx.stroke();ctx.lineWidth=5;ctx.strokeStyle='#ebcf91';ctx.stroke();
+    for(const [p,name,dy] of [[trailRainExit,'通雨林苔谷',-13],[trailBoard,'南澗歇腳亭',-12],[trailCanalExit,'通滄瀾外埠',24]]){
+      ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8d99d';ctx.fill();
+      ctx.strokeStyle='#304336';ctx.lineWidth=2;ctx.stroke();
+      ctx.save();ctx.textAlign='center';ctx.fillStyle='#25382d';ctx.font='700 15px serif';
+      ctx.fillText(name,x(p.x),z(p.z)+dy);ctx.restore();
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    const px=x(player.x),pz=z(player.z);
+    ctx.beginPath();ctx.moveTo(px,pz-7);ctx.lineTo(px+5,pz);ctx.lineTo(px,pz+7);ctx.lineTo(px-5,pz);
+    ctx.closePath();ctx.fillStyle='#ffe6aa';ctx.fill();ctx.strokeStyle='#3c3026';ctx.stroke();
+  }
+
   function drawRainAtlas(ctx,w,h,target){
     const x=v=>36+(v-rainRegion.minX)/(rainRegion.maxX-rainRegion.minX)*(w-72);
     const z=v=>51+(v-rainRegion.minZ)/(rainRegion.maxZ-rainRegion.minZ)*(h-102);
@@ -7467,9 +7637,9 @@ function start(gl) {
       ctx.beginPath();[rainArrival,rainShelter,plant].forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));ctx.stroke();
     }
     ctx.setLineDash([]);ctx.font='700 14px serif';
-    for(const p of [rainArrival,rainShelter,...rainPlants]){
+    for(const p of [rainArrival,rainShelter,...rainPlants,trailRainEntry]){
       ctx.beginPath(); ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
-      ctx.strokeStyle='#293830';ctx.stroke();ctx.fillStyle='#182b24';ctx.fillText(p.name.split(' · ').at(-1),x(p.x)+8,z(p.z)-9);
+      ctx.strokeStyle='#293830';ctx.stroke();ctx.fillStyle='#182b24';ctx.fillText(p===trailRainEntry?'棧道往外埠':p.name.split(' · ').at(-1),x(p.x)+8,z(p.z)-9);
     }
     drawLocalAtlasSeal(ctx,target,x,z);
     const a=x(player.x),b=z(player.z);
@@ -7524,10 +7694,10 @@ function start(gl) {
     ctx.lineWidth=2;ctx.strokeStyle='#624b36';ctx.setLineDash([5,4]);ctx.beginPath();
     [canalArrival,canalDispatch,canalBridgeSouth,canalBridgeNorth,canalReceipt].forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));
     ctx.stroke();ctx.setLineDash([]);ctx.font='700 14px serif';
-    for(const p of [canalArrival,canalDispatch,canalReceipt,...canalMoorings]){
+    for(const p of [canalArrival,canalDispatch,canalReceipt,...canalMoorings,trailCanalEntry]){
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
       ctx.strokeStyle='#65503d';ctx.stroke();
-      ctx.fillStyle='#412b24';ctx.fillText(p.name.split(' · ')[0],x(p.x)+8,z(p.z)-8);
+      ctx.fillStyle='#412b24';ctx.fillText(p===trailCanalEntry?'棧道往雨林':p.name.split(' · ')[0],x(p.x)+8,z(p.z)-8);
     }
     drawLocalAtlasSeal(ctx,target,x,z);
     const a=x(player.x),b=z(player.z);
@@ -7564,12 +7734,17 @@ function start(gl) {
     const w = map.width, h = map.height;
     const region=outlandRegion(player.x,player.z);
     const task=visibleRouteObjective();
-    const localTarget=region&&task&&outlandRegion(task.x,task.z)===region?task:null;
+    const localTarget=region&&task&&outlandRegion(task.x,task.z)===region?task:
+      region==='wettrail'&&task?.trailLeg?{...task,z:clamp(task.z,519.5,650.5)}:null;
     byId('atlasLandmarkLabel').textContent=region?'沿路地標':'已到地標';
     byId('atlasEnemyLegend').hidden=Boolean(region);
     byId('mapNote').textContent=region
       ? (localTarget?'目標：'+localTarget.name+'。':'')+'此圖不設傳送。離開此地請走'+(excursionsByRegion[region]?.exitLabel??'回谷門')+'。'
       : '點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。';
+    if(region==='wettrail'){
+      byId('mapNote').textContent=(localTarget?'目標：'+localTarget.task+'。':'')+'沿石徑兩頭都行得通。可喺歇腳亭睇路牌。';
+      drawWetTrailAtlas(ctx,w,h,localTarget);return;
+    }
     if(region==='tea'){drawTeaAtlas(ctx,w,h,localTarget);return;}
     if(region==='rice'){drawRiceAtlas(ctx,w,h,localTarget);return;}
     if(region==='stone'){drawStoneAtlas(ctx,w,h,localTarget);return;}
@@ -9676,6 +9851,25 @@ function start(gl) {
     canal:{key:'canalCargo',name:'滄瀾外埠',entry:'滄瀾東關',exit:canalArrival,exitLabel:'回城門'},
     grotto:{key:'grottoLight',name:'梵影石窟',entry:'雲隱禪寺東麓',exit:grottoArrival,exitLabel:'回寺門'}
   };
+  const trailRainEntry=placeAt('雨林苔谷 · 棧道口',wetTrailAxis(515),515);
+  const trailCanalEntry=placeAt('滄瀾外埠 · 棧道口',wetTrailAxis(655),655);
+  const trailRainExit=placeAt('棧道 · 往雨林苔谷',wetTrailAxis(519.5),519.5);
+  const trailCanalExit=placeAt('棧道 · 往滄瀾外埠',wetTrailAxis(650.5),650.5);
+  const trailBoard=placeAt('南澗歇腳亭 · 路牌',wetTrailAxis(580)-4,581.8);
+  const trailStops=[546,571,598,624].map(z=>placeAt('南澗石徑',wetTrailAxis(z),z));
+  function wetTrailPrompt(){
+    if(!inWetTrail(player.x,player.z)||!reachable(trailBoard,3.2))return null;
+    return ['南澗歇腳亭 · 查看路牌',()=>openJob('南澗歇腳亭 · 山路牌',
+      '循石徑向一邊去雨林苔谷，另一邊落滄瀾外埠。兩頭都行得通，唔使折返舊谷。',[
+        ['沿石徑往雨林苔谷',()=>trackTrailNeighbour('rainWalk'),false,'返聽雨棚或者沿溪往回谷門。'],
+        ['沿石徑往滄瀾外埠',()=>trackTrailNeighbour('canalCargo'),false,'去碼頭查貨，石橋同渡船都行得通。']
+      ],'雨林苔谷 ↔ 滄瀾外埠','routes')];
+  }
+  function trackTrailNeighbour(key){
+    district().tracking=key;
+    updateHud();
+    saveAdventure();
+  }
   const excursionRoutes=Object.values(excursionsByRegion);
   const excursionByJob=Object.fromEntries(excursionRoutes.map(route=>[route.key,route]));
   const qingfengBoard=placeAt('清風告示 · 借燈案',40.8,145.8);
@@ -10436,6 +10630,21 @@ function start(gl) {
     return null;
   }
 
+  function trailRouteObjective(where,key){
+    if(where==='rain'&&key==='canalCargo')return {
+      ...trailRainEntry,trailLeg:true,task:'往滄瀾外埠 · 由南澗棧道直行'
+    };
+    if(where==='canal'&&key==='rainWalk')return {
+      ...trailCanalEntry,trailLeg:true,task:'往雨林苔谷 · 由南澗棧道直行'
+    };
+    if(where!=='wettrail')return null;
+    const towardCanal=key==='canalCargo'||key!=='rainWalk'&&player.z>=585;
+    const currentStop=towardCanal?trailStops.find(p=>p.z>player.z+6):
+      trailStops.slice().reverse().find(p=>p.z<player.z-6);
+    const destination=towardCanal?trailCanalEntry:trailRainEntry;
+    return {...(currentStop??destination),trailLeg:true,task:towardCanal?'循石徑落滄瀾外埠':'循石徑往雨林苔谷'};
+  }
+
   function visibleRouteObjective(){
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
@@ -10443,7 +10652,10 @@ function start(gl) {
     if(courier)return courier;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
-    const districtRoute=excursionsByRegion[outlandRegion(player.x,player.z)];
+    const where=outlandRegion(player.x,player.z);
+    const trail=trailRouteObjective(where, key);
+    if(trail)return trail;
+    const districtRoute=excursionsByRegion[where];
     const selectedRoute=excursionByJob[key];
     if(districtRoute){
       if(selectedRoute&&selectedRoute!==districtRoute){
@@ -12687,12 +12899,14 @@ function start(gl) {
     const frostPosition=inFrostRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const canalPosition=inCanalRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const grottoPosition=inGrottoLane(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const wetTrailPosition=inWetTrail(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const trailFallback=safe.z<585?rainGateway:canalGateway;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -12767,7 +12981,10 @@ function start(gl) {
       const grottoBookmark=data.grottoPosition;
       const canResumeGrotto=Array.isArray(grottoBookmark)&&grottoBookmark.length===3&&grottoBookmark.every(Number.isFinite)&&
         inGrottoLane(grottoBookmark[0],grottoBookmark[1])&&(grottoGateOpen||grottoBookmark[0]<grottoGateX-1.0);
-      const [x,z,facing] = canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const trailBookmark=data.wetTrailPosition;
+      const canResumeTrail=Array.isArray(trailBookmark)&&trailBookmark.length===3&&trailBookmark.every(Number.isFinite)&&
+        inWetTrail(trailBookmark[0],trailBookmark[1]);
+      const [x,z,facing] = canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -12798,6 +13015,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
     if(options.grotto)return objective?.task?{chapter:'梵影石窟 · 三鏡照壁',action:objective.task,reason:'按碑文調鏡；想離開可由回寺門返舊谷。'}:null;
     if(options.canal)return objective?.task?{chapter:'滄瀾外埠 · 貨簿辨封',action:objective.task,reason:'荷花封、福順行棧、封紙完整乾爽。'}:null;
     if(options.frost)return objective?.task?{chapter:'白雪古關 · 關燈路簿',action:objective.task,reason:'撥開風雪，揀北脊或南棚點關燈。'}:null;
@@ -13722,6 +13940,8 @@ function start(gl) {
 
   function questPrompt() {
     if (trial) return null;
+    const trailPrompt=wetTrailPrompt();
+    if(trailPrompt)return trailPrompt;
     const intro=tutorialPrompt();
     if (intro) return intro;
     const secret=vaultPrompt();
@@ -13998,7 +14218,7 @@ function start(gl) {
     byId('mapOverviewTab').setAttribute('aria-pressed',String(overview));
     if(!overview){drawAtlas();return;}
     const current=outlandRegion(player.x,player.z);
-    byId('mapOverviewHere').textContent='你在：'+(excursionsByRegion[current]?.name??'雲嵐舊谷');
+    byId('mapOverviewHere').textContent='你在：'+(current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
     function setActiveRoute(){
       for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(district().tracking===key));
@@ -14084,6 +14304,7 @@ function start(gl) {
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
     const localRegion=outlandRegion(player.x,player.z);
+    if(localRegion==='wettrail'){toast('此圖只作指引 · 沿石徑去雨林或外埠。');return;}
     if(localRegion){toast('當地圖只作指引 · 請從'+(excursionsByRegion[localRegion]?.exitLabel??'回谷門')+'返舊谷。');return;}
     const map = byId('mapImage'), rect = map.getBoundingClientRect();
     const cx = (event.clientX - rect.left) * (map.width / rect.width);
@@ -17017,6 +17238,13 @@ function start(gl) {
       draw(openingLandingArt.wood,0);
       draw(openingLandingArt.cloth,0);
     }
+    if(player.x>861&&player.x<1035&&player.z>477&&player.z<692){
+      draw(trailArt.ground,6,identity,1,low?154:0);
+      draw(trailArt.stone,20,identity,1,low?130:0);
+      draw(trailArt.props,0,identity,1,low?127:0);
+      draw(trailArt.needles,0,identity,1,low?114:0);
+      draw(trailArt.cliff,24,identity,1,low?202:0);
+    }
     if(inGrottoRegion(player.x,player.z)){
       draw(grottoArt.ground,6,identity,1,low?105:0);
       draw(grottoArt.shell,24,identity,1,low?120:0);
@@ -17050,7 +17278,7 @@ function start(gl) {
       const pivot=multiply(model(0,2.09,0,0,0,grottoBellSwing(worldTime-grottoBellAt)),model(0,-2.09,0));
       draw(grottoArt.bellBody,14,multiply(bellBase,pivot));
     }
-    if(inCanalRegion(player.x,player.z)){
+    if(inCanalRegion(player.x,player.z)||inWetTrail(player.x,player.z)){
       draw(canalArt.land,6,identity,1,low?255:0);
       draw(canalArt.stone,20,identity,1,low?204:0);
       draw(canalArt.timber,0,identity,1,low?179:0);
@@ -17078,7 +17306,7 @@ function start(gl) {
         draw(frostArt.beacon,4,model(point.x,frostLandHeight(point.x,z)+2.085,z+.172));
       }
     }
-    if(inRainRegion(player.x,player.z)){
+    if(inRainRegion(player.x,player.z)||inWetTrail(player.x,player.z)){
       draw(rainArt.land,6,identity,1,low?230:0);
       draw(rainArt.canopy,0,identity,1,low?214:0);
       draw(rainArt.plants,0,identity,1,mirrored?58:low?88:138);
