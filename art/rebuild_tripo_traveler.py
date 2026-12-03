@@ -152,6 +152,18 @@ for side,sign in [('Left',-1),('Right',1)]:
     eb[side+'Arm'].use_connect=False
     eb[side+'Arm'].parent=eb[side+'Clavicle']
     insert(side+'Coat',(sign*.11,-.07,.91),(sign*.13,-.075,.56),'Hips')
+    # The scan stands wider than the template. Pin pivots to the actual boot and knee
+    # before putting the two ankles on separate, closer walking tracks.
+    side_pivots={
+        'Left': ((-.119,-.037,.774),(-.174,-.054,.434),(-.200,-.069,.135)),
+        'Right': ((.122,-.035,.774),(.184,-.040,.434),(.225,-.067,.135)),
+    }
+    hip,knee,ankle=side_pivots[side]
+    eb[side+'Leg'].head=hip; eb[side+'Leg'].tail=knee
+    eb[side+'Shin'].head=knee; eb[side+'Shin'].tail=ankle
+    eb[side+'Foot'].head=ankle
+    eb[side+'Foot'].tail=(ankle[0]+sign*.032,ankle[1]+.198,.062)
+
 bpy.ops.object.mode_set(mode='OBJECT')
 def sat(x): return max(0.,min(1.,x))
 def smooth(x): x=sat(x); return x*x*(3-2*x)
@@ -167,6 +179,9 @@ for v in body.data.vertices:
     for j,f in zip(ids,bary(p,*(rigpos[q] for q in ids))):
         for n,value in rw[j].items(): w[n]+=f*value
     side='Left' if x<0 else 'Right'
+    if z<.246 and abs(x)>.105:
+        foot=1-smooth((z-.101)/.125)
+        w=collections.defaultdict(float,{side+'Foot':foot,side+'Shin':1-foot})
     if z>1.65 and y<-.025 and abs(x)<.17:
         # Coat collar sticks to the torso and upper neck, not the rotating head.
         neck=.28*smooth((z-1.65)/.16)
@@ -266,7 +281,19 @@ def aim(b,delta):
     current=rest@Vector((0,1,0))
     b.rotation_quaternion=rest.inverted()@current.rotation_difference(desired)@rest
     bpy.context.view_layer.update()
-def leg(side,ankle,toe):
+sole_points={}
+for s,sign in [('Left',-1),('Right',1)]:
+    rest=pb[s+'Foot'].bone.head_local
+    sole_points[s]=[v.co-rest for v in body.data.vertices if sign*v.co.x>.12 and v.co.z<.042]
+    assert len(sole_points[s])>15
+
+def foot_target(side,x,y,clearance,pitch,heading):
+    q=Quaternion(Vector((0,0,1)),heading)@Quaternion(Vector((1,0,0)),pitch)
+    # Ground on the heel early and on the toes late, based on the real mesh soles.
+    floor=min((q@p).z for p in sole_points[side])
+    return (x,y,.004-floor+clearance)
+
+def leg(side,ankle,toe,heading=0):
     upper,lower,foot=[pb[side+n] for n in ('Leg','Shin','Foot')]
     hip=upper.head.copy()
     d=Vector(ankle)-hip
@@ -280,7 +307,7 @@ def leg(side,ankle,toe):
     aim(upper,knee-hip); aim(lower,hip+u*L-lower.head)
     rest=foot.bone.matrix_local.to_quaternion()
     base=foot.parent.matrix.to_quaternion()@foot.parent.bone.matrix_local.to_quaternion().inverted()@rest
-    target=Quaternion(Vector((1,0,0)),toe)@rest
+    target=Quaternion(Vector((0,0,1)),heading)@Quaternion(Vector((1,0,0)),toe)@rest
     foot.rotation_quaternion=base.inverted()@target
 def mix(a,b,t):
     return a+(b-a)*t
@@ -288,7 +315,44 @@ def keyed(rows,t):
     for (a,p),(b,q) in zip(rows,rows[1:]):
         if t<=b: return tuple(mix(x,y,smooth((t-a)/(b-a))) for x,y in zip(p,q))
     return rows[-1][1]
+def walk(t):
+    wave=math.sin(math.tau*t)
+    cross=math.cos(math.tau*t)
+    offset('Hips',.031*wave,.011*math.sin(2*math.tau*t),-.020-.018*math.cos(2*math.tau*t))
+    rot('Hips',-.019,.082*cross,.037*wave)
+    rot('Waist',-.018,-.042*cross,-.033*wave)
+    rot('Chest',-.008,-.083*cross,-.027*wave)
+    rot('Neck',.023,.029*cross,.015*wave)
+    rot('Head',.008,.021*cross,.008*wave)
+    for side,sign,phase in [('Right',1,t),('Left',-1,t+.5)]:
+        a=math.cos(math.tau*(phase-.055))
+        rot(side+'Clavicle',-.029*a,0,sign*.019)
+        rot(side+'Arm',-.253*a-.035,-sign*.021,-sign*.196)
+        rot(side+'ForeArm',-.20-.17*(.5-.5*a),0,sign*.055)
+        rot(side+'Hand',.038*a,sign*.018,0)
+        rot(side+'Coat',-.056*a-.028,.043*a,-sign*.035+.028*wave)
+    bpy.context.view_layer.update()
+    contact=.625
+    for side,sign,phase in [('Right',1,t),('Left',-1,t+.5)]:
+        q=phase%1
+        if q < contact:
+            u=q/contact
+            x=.094
+            y=mix(.214,-.185,u)
+            clear=0
+            pitch=keyed([(0,(.135,)),(.22,(0,)),(.72,(0,)),(1,(-.22,))],u)[0]
+        else:
+            u=(q-contact)/(1-contact)
+            # Each foot stays on its own rail. The small swing arc clears the opposite boot.
+            x=.094+.009*math.sin(math.pi*u)**2
+            y=mix(-.185,.214,smooth(u))
+            clear=.098*math.sin(math.pi*u)**1.6
+            pitch=keyed([(0,(-.22,)),(.23,(-.13,)),(.58,(.025,)),(1,(.135,))],u)[0]
+        heading=sign*.045
+        leg(side,foot_target(side,sign*x,y,clear,pitch,heading),pitch,heading)
+
 def move(t,run=False):
+    if not run: return walk(t)
     wave=math.sin(math.tau*t)
     shift=math.cos(math.tau*t)
     offset('Hips',.022*wave,0,-(.045 if run else .037)-(.023 if run else .016)*math.cos(2*math.tau*t))
@@ -312,14 +376,14 @@ def move(t,run=False):
         if q<stance:
             u=q/stance
             y=mix(stride,-stride,u)
-            z=.100
+            z=.135
             toe=mix(-.17,0,smooth(u/.22))+.28*smooth((u-.75)/.25)
         else:
             u=(q-stance)/(1-stance)
             y=mix(-stride,stride,smooth(u))
-            z=.100+(.22 if run else .13)*math.sin(math.pi*u)**1.45
+            z=.135+(.22 if run else .13)*math.sin(math.pi*u)**1.45
             toe=mix(.28,-.17,smooth(u))
-        leg(s,(sign*(.103 if run else .112),y,z),toe)
+        leg(s,(sign*.111,y,z),toe)
 def air(t,dodge=False):
     tuck,lean,twist,flare=keyed([(0,(.08,-.20,.02,.09)),(.18,(.68,-.27,.16,.28)),
       (.43,(1.0,-.19,.25,.75)),(.68,(.74,-.03,.13,.40)),(.87,(.35,-.12,.02,.19)),(1,(.07,-.22,0,.06))],t)
@@ -334,8 +398,8 @@ def air(t,dodge=False):
         rot(s+'ForeArm',-.29-.61*tuck,0,sign*.04)
         rot(s+'Coat',.33*tuck,-sign*.20*tuck,sign*.13*tuck)
     bpy.context.view_layer.update()
-    leg('Right',(.126,.13+.16*tuck,.10+.23*tuck),.35*tuck)
-    leg('Left',(-.133,-.20*tuck,.10+.31*tuck),.35*tuck)
+    leg('Right',(.133,.13+.16*tuck,.135+.23*tuck),.35*tuck)
+    leg('Left',(-.137,-.20*tuck,.135+.31*tuck),.35*tuck)
 
 # Distinct wind-up, cut, and recovery posing for each strike. Angles in game-facing axes.
 strikes={
@@ -360,7 +424,7 @@ def fight(t,seq):
     rot('LeftForeArm',-.36-.38*compress)
     for s,k in [('Right',1),('Left',-1)]: rot(s+'Coat',-.15*compress,-.37*turn,k*.15*compress)
     bpy.context.view_layer.update()
-    leg('Left',(-.14,-.14,.10),0); leg('Right',(.14,.19,.10),0)
+    leg('Left',foot_target('Left',-.165,-.14,0,0,.15),0,.15); leg('Right',foot_target('Right',.165,.19,0,0,-.15),0,-.15)
 def quiet(t,mode):
     w=math.sin(math.tau*t)
     weight=.012*w
@@ -386,8 +450,8 @@ def quiet(t,mode):
     rot('RightHand',-.10 if ready else 0)
     rot('RightCoat',.025*w);rot('LeftCoat',-.026*w)
     bpy.context.view_layer.update()
-    leg('Right',(.12,.12 if ready else .025,.10),0)
-    leg('Left',(-.12,-.11 if ready else -.035,.10),0)
+    leg('Right',foot_target('Right',.124,.12 if ready else .025,0,0,-.10),0,-.10)
+    leg('Left',foot_target('Left',-.124,-.11 if ready else -.035,0,0,.10),0,.10)
 
 scenes=[]
 def bake(name,n,fn):
@@ -413,7 +477,7 @@ def bake(name,n,fn):
 arm.animation_data_create()
 for name,n in [('Idle',75),('Ready',66),('Guard',57),('Meditate',85)]:
     bake(name,n,lambda t,name=name:quiet(t,name))
-for name,n,fn in [('Walk',29,move),('Run',21,lambda t:move(t,True)),('Jump',24,air),('Dodge',15,lambda t:air(t,True)),
+for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),('Jump',24,air),('Dodge',15,lambda t:air(t,True)),
                    ('Sword1',17,lambda t:fight(t,1)),('Sword2',17,lambda t:fight(t,2)),('Sword3',23,lambda t:fight(t,3)),
                    ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3))]:
     bake(name,n,fn)
