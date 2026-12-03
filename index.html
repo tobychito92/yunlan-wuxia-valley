@@ -955,7 +955,35 @@ function canalBridgeY(z){
   return mix(canalHeight(canalBridgeX,canalBridgeZ-canalBridgeSpan),canalHeight(canalBridgeX,canalBridgeZ+canalBridgeSpan),u)
     +.063+1.8*Math.sin(Math.PI*u)**1.22;
 }
+const grottoRegion=Object.freeze({minX:1170,maxX:1324,minZ:-192,maxZ:-52});
+function inGrottoRegion(x,z){
+  return x>=grottoRegion.minX&&x<=grottoRegion.maxX&&z>=grottoRegion.minZ&&z<=grottoRegion.maxZ;
+}
+const grottoChannel=x=>-124+6.1*Math.sin((x-1172)*.026)+2.35*Math.sin((x-1170)*.085);
+function grottoWidth(x){
+  return 7.35+9.88*Math.exp(-((x-1204)**2)/388)+12.24*Math.exp(-((x-1290)**2)/474)+.62*Math.sin(x*.15);
+}
+function grottoFloor(x,z){
+  const q=(z-grottoChannel(x))/grottoWidth(x);
+  return 6.25+.004*(x-1170)+.28*Math.sin((x-1170)*.086)+.17*Math.cos((x-1170)*.118+q*2.6)+.65*q*q;
+}
+function inGrottoLane(x,z){
+  return inGrottoRegion(x,z)&&x>=grottoRegion.minX+2.04&&x<=grottoRegion.maxX-2.50
+    &&Math.abs(z-grottoChannel(x))<grottoWidth(x)*.918;
+}
+function grottoCeiling(x,z){
+  const rel=(z-grottoChannel(x))/grottoWidth(x);
+  const arch=Math.sqrt(Math.max(0,1-rel*rel));
+  const n=8.1+2.94*Math.exp(-((x-1204)**2)/328)+4.41*Math.exp(-((x-1290)**2)/430);
+  return grottoFloor(x,z)+1.42+n*arch;
+}
+function heightInGrotto(x,z){
+  const margin=Math.abs(z-grottoChannel(x))-grottoWidth(x)*.93;
+  const t=Math.min(1,Math.max(0,margin/2.7));
+  return grottoFloor(x,z)+t*t*(3-2*t)*5.7;
+}
 function outlandRegion(x,z){
+  if(inGrottoRegion(x,z))return 'grotto';
   if(inCanalRegion(x,z))return "canal";
   return inTeaRegion(x,z)?'tea':inRiceRegion(x,z)?'rice':inStoneRegion(x,z)?'stone':inRainRegion(x,z)?'rain':inFrostRegion(x,z)?'frost':'';}
 function frostLandHeight(x,z){
@@ -977,9 +1005,10 @@ const outlandAir={
   stone:[-.044,.001,.081,.00125],
   rain:[-.044,.063,.046,.00245],
   frost:[-.023,.029,.098,.00193],
-  canal:[.041,.034,.013,.00128]
+  canal:[.041,.034,.013,.00128],
+  grotto:[-.192,-.164,-.124,.0020]
 };
-const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港'};
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -987,6 +1016,7 @@ function stoneLandHeight(x,z){
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
 }
 function canCrossWorld(x,z) {
+  if(inGrottoRegion(x,z))return inGrottoLane(x,z);
   return Math.hypot(x,z+7)<=terrainLimit || Boolean(outlandRegion(x,z));
 }
 function riceLandHeight(x,z){
@@ -1889,7 +1919,7 @@ function start(gl) {
   }
 
   function drawWeather(matrix,right,up) {
-    if (trial || adventure.vault.inside) return;
+    if (trial || adventure.vault.inside || inGrottoRegion(player.x,player.z)) return;
     gl.useProgram(weatherProgram);
     gl.bindVertexArray(skyVAO);
     gl.uniformMatrix4fv(weatherUniforms.ViewProj,false,matrix);
@@ -2222,6 +2252,7 @@ function start(gl) {
     if(inRainRegion(x,z))return rainLandHeight(x,z);
     if(inFrostRegion(x,z))return frostLandHeight(x,z);
     if(inCanalRegion(x,z))return canalHeight(x,z);
+    if(inGrottoRegion(x,z))return heightInGrotto(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -2320,6 +2351,7 @@ function start(gl) {
     if(inRainRegion(x,z))return rainLandHeight(x,z);
     if(inFrostRegion(x,z))return frostLandHeight(x,z);
     if(inCanalRegion(x,z))return canalHeight(x,z);
+    if(inGrottoRegion(x,z))return heightInGrotto(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -5520,6 +5552,189 @@ function start(gl) {
       ferry:ferry.upload(),ferryWake:ferryWake.upload()};
   }
 
+  const grottoGateX=1246.25;
+  let grottoGateOpen=false;
+  function buildGrottoArt(){
+    const saved=seed,ground=new MeshData(),shell=new MeshData(),carving=new MeshData(),sockets=new MeshData();
+    const stone=rgb('726659'),slate=rgb('514a42'),ruin=rgb('8d7f69'),gold=rgb('bca478'),plum=rgb('a07d62');
+    const from=grottoRegion.minX+1,to=grottoRegion.maxX-1;
+    const xCount=50,arcCount=22;
+    // Surface points used by side arches and the same in-game ceiling.
+    const arc=(x,j)=>{
+      const theta=-Math.PI*.5+Math.PI*j/arcCount;
+      const edge=grottoChannel(x)+grottoWidth(x)*Math.sin(theta);
+      const k=Math.max(0,Math.cos(theta));
+      const irregular=(.38*Math.sin((x-1170)*.27+theta*5.1)+.25*Math.cos((x-1170)*.174-theta*9.9))*k;
+      const y=grottoCeiling(x,edge)+irregular;
+      return [x,y,edge+.33*Math.sin((x-1170)*.14+theta*8.1)*k];
+    };
+    const rockColor=(v,j)=>colorMix(slate,stone,.42+.19*Math.sin(v[1]*2.11+v[0]*.09)+.15*Math.cos(j*6.3+v[0]*.27));
+    const normalsFor=(x,j)=>{
+      const A=arc(Math.max(from,x-.66),j),B=arc(Math.min(to,x+.66),j),C=arc(x,Math.max(0,j-1)),D=arc(x,Math.min(arcCount,j+1));
+      return norm(cross(sub(D,C),sub(B,A))).map(v=>-v);
+    };
+    const terrainV=(x,part)=>{
+      const z=grottoChannel(x)+grottoWidth(x)*part,y=grottoFloor(x,z);
+      const n=norm([(grottoFloor(x-.6,z)-grottoFloor(x+.6,z)),1.20,(grottoFloor(x,z-.6)-grottoFloor(x,z+.6))]);
+      return [[x,y,z],n,scale(colorMix(stone,ruin,1-smooth(.18,.72,Math.abs(part))),.70+.23*Math.sin(x*.41+z*.37)**2)];
+    };
+    for(let i=0;i<xCount;i++){
+      const xa=mix(from,to,i/xCount),xb=mix(from,to,(i+1)/xCount);
+      for(let j=0;j<10;j++){
+        const q=j/5-1,r=(j+1)/5-1,pts=[terrainV(xa,q),terrainV(xa,r),terrainV(xb,r),terrainV(xb,q)];
+        for(const k of [0,1,2,0,2,3])ground.vertex(...pts[k]);
+      }
+      for(let j=0;j<arcCount;j++){
+        const data=[[xa,j],[xb,j],[xb,j+1],[xa,j+1]];
+        const pts=data.map(([x,j])=>arc(x,j));
+        const n=data.map(([x,j])=>normalsFor(x,j));
+        for(const k of [0,1,2,0,2,3])shell.vertex(pts[k],n[k],rockColor(pts[k],j));
+      }
+      for(const j of [0,arcCount]){
+        const a=arc(xa,j), b=arc(xb,j);
+        shell.quad(a,[a[0],grottoFloor(a[0],a[2])-.4,a[2]],[b[0],grottoFloor(b[0],b[2])-.4,b[2]],b,slate,[0,0,j===0?1:-1]);
+      }
+      const cx=(xa+xb)/2,c=grottoChannel(cx);
+      const cap=colliderBox(cx,grottoFloor(cx,c)+7.2,c,xb-xa+.08,7,grottoWidth(cx)*2.14);
+      cap.section=(ox,oz)=>{
+        const px=cx+ox,pz=c+oz;
+        const lip=grottoCeiling(px,pz)-.16;
+        return [lip,lip+.40];
+      };
+    }
+    // Opaque end faces avoid sky leaks when viewing east or west.
+    for(const x of [from,to]){
+      const center=[x,grottoFloor(x,grottoChannel(x))-.14,grottoChannel(x)], normal=[x===from?1:-1,0,0];
+      for(let j=0;j<arcCount;j++)shell.tri(center,arc(x,j),arc(x,j+1),scale(slate,.87+.21*Math.sin(j*.45)**2),normal);
+      for(const j of [0,arcCount]){
+        const a=arc(x,j);
+        shell.tri(center,[a[0],grottoFloor(a[0],a[2])-.6,a[2]],a,slate,normal);
+      }
+    }
+    // Carved reliefs and three altar bays, sitting on stone foundations instead of floating texture decals.
+    function carvedLotus(x,z,y,front,r){
+      const board=scale(slate,1.16);
+      footing(carving,x,y-.25,z,3.72*r,.42,1.50*r,slate);
+      structure(carving,x,y+.15,z,3.47*r,3.67*r,.50*r,board);
+      for(const a of [-1,1])bevelBox(carving,x+a*1.56*r,y+.30,z+front*.31*r,.12*r,3.35*r,.15*r,ruin);
+      bevelBox(carving,x,y+3.581*r,z+front*.31*r,3.17*r,.12*r,.16*r,ruin);
+      const center=[x,y+1.36*r,z+front*.43*r];
+      for(let tier=0;tier<2;tier++){
+        for(let i=0;i<7;i++){
+          const a=Math.PI*(.15+.71*i/6),ratio=tier?.68:1,dx=Math.cos(a),dy=Math.sin(a);
+          const origin=[center[0]+dx*.33*r*ratio,center[1]+dy*.12*r,center[2]];
+          const tip=[center[0]+dx*1.26*r*ratio,center[1]+dy*1.64*r*ratio,center[2]+front*.09*r];
+          const mid=mix(.48,.64,tier),p=origin.map((v,j)=>mix(v,tip[j],mid));p[2]+=front*.117*r;
+          const a0=[p[0]-dy*.15*r,p[1]+dx*.15*r,center[2]],b0=[p[0]+dy*.15*r,p[1]-dx*.15*r,center[2]];
+          const tone=scale(tier?gold:plum,.79+.13*Math.sin(i*1.42)**2),normal=[0,0,front];
+          carving.tri(origin,a0,p,scale(tone,.87),normal);carving.tri(origin,p,b0,tone,normal);
+          carving.tri(a0,tip,p,scale(tone,.95),normal);carving.tri(p,tip,b0,scale(tone,1.05),normal);
+        }
+      }
+      for(let k=0;k<18;k++){
+        const theta=k*TAU/18,theta2=(k+1)*TAU/18;
+        const p=[x+Math.cos(theta)*.42*r,y+(2.81+.42*Math.sin(theta))*r,z+front*.370*r];
+        const q=[x+Math.cos(theta2)*.42*r,y+(2.81+.42*Math.sin(theta2))*r,z+front*.370*r];
+        tube(carving,p,q,.028,.027,scale(gold,.88+.09*Math.sin(k*2.1)**2),6);
+      }
+    }
+    for(const [x,side,r] of [[1204,-1,1.30],[1282,1,1.08],[1297,-1,1.22]]){
+      const z=grottoChannel(x)+side*grottoWidth(x)*.78,y=grottoFloor(x,z);
+      carvedLotus(x,z,y,-side,r);
+      lantern(x-2.12*r,y+2.48*r,z-side*.86,.86);
+      lantern(x+2.12*r,y+2.48*r,z-side*.86,.86);
+    }
+    for(let i=0;i<20;i++){
+      const x=1178+i*7.15,side=i%2===0?1:-1,z=grottoChannel(x)+side*grottoWidth(x)*.76;
+      const y=grottoFloor(x,z);
+      bevelBox(carving,x,y-.10,z,.58,.81,.56,stone,i*.61);
+      bevelBox(carving,x,y+.62,z,.70,.113,.69,ruin);
+      tube(carving,[x,y+.65,z],[x,y+.76,z],.23,.16,slate,8);
+      lantern(x,y+.98,z,.46);
+    }
+    for(const [name,x] of [['回寺門',1182],['初龕',1204],['鎖光門',1246],['照壁壇',1294]]){
+      const z=grottoChannel(x)+2.6,y=grottoFloor(x,z);
+      post(carving,[x,y-.07,z],[x,y+1.97,z],.086,.069,slate,7);
+      signboard(name,x,y+1.71,z+.10,1.31,.39);
+    }
+    // Chiselled supports frame the open room without blocking the centre trail.
+    for(const x of [1188,1211,1257,1284]){
+      const c=grottoChannel(x),w=grottoWidth(x);
+      for(const a of [-1,1]){
+        const z=c+a*w*.835,y=grottoFloor(x,z),top=grottoCeiling(x,z)-.29;
+        bevelBox(carving,x,y-.08,z,1.30,.47,1.32,slate,.045);
+        bevelBox(carving,x,y+.29,z,1.18,.43,1.21,ruin,.038);
+        tube(carving,[x,y+.69,z],[x+.12,top,z+.054*a],.42,.322,stone,9);
+        for(const [t,r] of [[.17,.48],[.73,.44],[.87,.49]]){
+          const h=mix(y+.66,top,t);
+          tube(carving,[x,h,z],[x,h+.175,z],r,r*.93,scale(ruin,.79+t*.18),12);
+        }
+        bevelBox(carving,x+.12,top-.19,z,1.22,.24,1.39,slate,a*.14);
+      }
+      for(let j=2;j<arcCount-2;j++){
+        const a=arc(x,j),b=arc(x,j+1);
+        const p=[x,a[1]-.22,a[2]],q=[x,b[1]-.22,b[2]];
+        tube(carving,p,q,.283,.282,scale(stone,.79+.14*Math.sin(j*1.44+x)**2),6);
+      }
+    }
+    for(let i=0;i<33;i++){
+      const x=1182+i*4.04,z=grottoChannel(x)+.23*Math.sin(i*1.47),y=grottoFloor(x,z);
+      for(const a of [-1,1]){
+        const c=scale(ruin,.84+.17*Math.sin(i*1.71+a)**2);
+        bevelBox(carving,x,y-.009,z+a*.77,3.79,.034,1.46,c,.018*Math.sin(i*.91+a));
+      }
+      if(i%3===1){
+        const cx=x+.71,sz=grottoChannel(cx)+grottoWidth(cx)*.63*Math.sin(i*3.31),h=grottoCeiling(cx,sz);
+        for(let j=0;j<3;j++){
+          const a=cx+.29*Math.sin(j*1.65+i),b=sz+.75*Math.cos(j*1.39+i);
+          tube(shell,[a,h+.28,b],[a+.13,h-(.61+.87*Math.sin(j*2.67+i)**2),b-.28],.19,.014,scale(slate,.82+.13*j),6);
+        }
+      }
+    }
+    const ox=1232;
+    for(let i=0;i<3;i++){
+      const x=ox+(i-1)*7.2,z=grottoChannel(x)+((i%2)*2-1)*(3.08+.72*i),y=grottoFloor(x,z);
+      footing(sockets,x,y-.09,z,1.19,.178,1.22,slate);
+      tube(sockets,[x,y+.02,z],[x,y+.55,z],.41,.31,ruin,10);
+      bevelBox(sockets,x,y+.47,z,.94,.14,.94,stone,.084*i);
+      tube(sockets,[x,y+.59,z],[x,y+.82,z],.203,.135,gold,10);
+    }
+    seed=saved;
+    const portalX=149.4,portalZ=-92.3,portalY=height(portalX,portalZ);
+    post(worldData,[portalX+1.27,portalY,portalZ],[portalX+1.27,portalY+2.02,portalZ],.090,.074,slate,8);
+    signboard('梵影石窟',portalX+1.27,portalY+1.71,portalZ+.10,1.79,.42);
+    const gate=new MeshData(),mirror=new MeshData(),shaft=new MeshData(),lit=new MeshData();
+    const gz=grottoChannel(grottoGateX),gy=grottoFloor(grottoGateX,gz),span=grottoWidth(grottoGateX)*2.05;
+    const barrier=colliderBox(grottoGateX,gy-.60,gz,.69,11.4,span);
+    barrier.section=()=>grottoGateOpen?null:[gy-.60,gy+10.8];
+    for(let i=0;i<13;i++){
+      const z=gz-span*.50+(i+.50)*span/13;
+      const w=span/13-.045;
+      for(let j=0;j<5;j++){
+        bevelBox(gate,grottoGateX,gy-.09+j*1.40,z,.64,1.351,w,scale(ruin,.73+.20*Math.sin(i*1.46+j*.81)**2));
+      }
+      bevelBox(gate,grottoGateX-.37,gy+3.06,z,.11,.26,w*.87,scale(gold,.71+.06*(i%4)));
+    }
+    for(const d of [-1,1]){
+      const z=gz+d*1.42;
+      tube(gate,[grottoGateX-.36,gy+.05,z],[grottoGateX-.36,gy+6.60,z],.202,.154,stone,9);
+      lantern(grottoGateX-.61,gy+2.83,z,.62);
+    }
+    const bronze=rgb('aa7950'),glass=rgb('bfd6b3');
+    tube(mirror,[0,0,0],[0,.76,0],.105,.076,bronze,10);
+    ovoid(mirror,0,.70,-.002,.39,.40,.087,bronze,12,9);
+    ovoid(mirror,0,.70,-.069,.336,.344,.056,glass,12,9);
+    for(let i=0;i<24;i++){
+      const theta=i*TAU/24,theta2=(i+1)*TAU/24,r=.374;
+      tube(mirror,[r*Math.cos(theta),.70+r*Math.sin(theta),-.086],[r*Math.cos(theta2),.70+r*Math.sin(theta2),-.086],.024,.024,gold,6);
+    }
+    tube(shaft,[0,0,0],[0,0,-1],.043,.053,rgb('e4ce78'),7);
+    tube(shaft,[0,0,0],[0,0,-1],.074,.102,rgb('afa56a'),6);
+    ovoid(lit,0,0,0,.32,.35,.25,rgb('fff1a0'),9,6,.07);
+    return {ground:ground.uploadTiles(20),shell:shell.uploadTiles(24),carving:carving.uploadTiles(20),sockets:sockets.upload(),
+      gate:gate.upload(),mirror:mirror.upload(),shaft:shaft.upload(),lit:lit.upload()};
+  }
+
   function buildOpeningLanding(){
     const saved=seed,wood=new MeshData(true),stone=new MeshData(),cloth=new MeshData();
     const cedar=rgb('6e4b35'),slate=rgb('5e6964'),amber=rgb('ab845b'),linen=rgb('ac9575');
@@ -5602,6 +5817,7 @@ function start(gl) {
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
   const openingLandingArt=buildOpeningLanding();
+  const grottoArt=buildGrottoArt();
   const teaGround=buildTeaRidge();
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
@@ -7228,6 +7444,38 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fbc478';ctx.fill();ctx.stroke();
   }
+  function drawGrottoAtlas(ctx,w,h,target){
+    const x=v=>32+(v-grottoRegion.minX)/(grottoRegion.maxX-grottoRegion.minX)*(w-64);
+    const z=v=>52+(v-grottoRegion.minZ)/(grottoRegion.maxZ-grottoRegion.minZ)*(h-104);
+    ctx.fillStyle='#696356';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#49362c';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#f0d5a2';ctx.font='700 20px serif';ctx.fillText('梵影石窟 · 三鏡照壁',30,37);
+    ctx.beginPath();
+    for(let i=0;i<=38;i++){
+      const px=grottoRegion.minX+4*i,pz=grottoChannel(px)-grottoWidth(px)*.89;
+      ctx[i?'lineTo':'moveTo'](x(px),z(pz));
+    }
+    for(let i=38;i>=0;i--){
+      const px=grottoRegion.minX+4*i,pz=grottoChannel(px)+grottoWidth(px)*.89;
+      ctx.lineTo(x(px),z(pz));
+    }
+    ctx.closePath();ctx.fillStyle='#ad9974';ctx.fill();ctx.strokeStyle='#382e25';ctx.stroke();
+    ctx.strokeStyle='#dbb579';ctx.setLineDash([4,4]);ctx.beginPath();
+    for(let i=0;i<=38;i++){const px=grottoRegion.minX+4*i;ctx[i?'lineTo':'moveTo'](x(px),z(grottoChannel(px)));}
+    ctx.stroke();ctx.setLineDash([]);
+    const sites=[grottoArrival,grottoTablet,...grottoMirrors,grottoBarrier,grottoBell];
+    ctx.font='700 13px serif';
+    for(const [i,p] of sites.entries()){
+      ctx.beginPath();ctx.arc(x(p.x),z(p.z),4,0,TAU);ctx.fillStyle='#f9e4ac';ctx.fill();
+      ctx.strokeStyle='#4d3424';ctx.stroke();ctx.fillStyle='#3a271c';
+      const name=p.name.split(' · ').at(-1);
+      ctx.fillText(i>=2&&i<=4?'鏡'+(i-1):name,x(p.x)+(i===0?1:6),z(p.z)+(i%2===0?25:-16));
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    const a=x(player.x),b=z(player.z);
+    ctx.beginPath();ctx.moveTo(a,b-7);ctx.lineTo(a+5,b);ctx.lineTo(a,b+7);ctx.lineTo(a-5,b);ctx.closePath();ctx.fillStyle='#ffe0a7';ctx.fill();ctx.stroke();
+  }
+
   function drawCanalAtlas(ctx,w,h,target){
     const x=v=>36+(v-canalRegion.minX)/(canalRegion.maxX-canalRegion.minX)*(w-72);
     const z=v=>51+(v-canalRegion.minZ)/(canalRegion.maxZ-canalRegion.minZ)*(h-102);
@@ -7297,6 +7545,7 @@ function start(gl) {
     if(region==='rain'){drawRainAtlas(ctx,w,h,localTarget);return;}
     if(region==='frost'){drawFrostAtlas(ctx,w,h,localTarget);return;}
     if(region==='canal'){drawCanalAtlas(ctx,w,h,localTarget);return;}
+    if(region==='grotto'){drawGrottoAtlas(ctx,w,h,localTarget);return;}
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
@@ -7350,7 +7599,7 @@ function start(gl) {
       ctx.fillStyle = safeZone ? '#a8fae0' : (cleared ? '#9de5cb' : '#fcf1d6'); ctx.fillText(name, px + 10, py - 9);
     });
     // Mark the reachable outland gates. The chart is a signpost, not an unlocked teleport.
-    for(const [gate,label,offset] of [[teaGateway,'古道',-10],[riceGateway,'梯田',14],[stoneGateway,'石林',-12],[rainGateway,'雨林',13],[frostGateway,'雪關',-12],[canalGateway,'外埠',12]]){
+    for(const [gate,label,offset] of [[teaGateway,'古道',-10],[riceGateway,'梯田',14],[stoneGateway,'石林',-12],[rainGateway,'雨林',13],[frostGateway,'雪關',-12],[canalGateway,'外埠',12],[grottoGateway,'石窟',13]]){
       const x=ux(gate.x),z=uz(gate.z);
       ctx.beginPath();ctx.arc(x,z,3.2,0,TAU);ctx.fillStyle='#6d342b';ctx.fill();
       ctx.strokeStyle='#ead7a9';ctx.lineWidth=1.3;ctx.stroke();
@@ -9219,7 +9468,8 @@ function start(gl) {
     rainWalk: { title:'雨林苔谷 · 雙葉路記',stages:['open','find','return','done'] },
     rainCanopy: { title:'雨林苔谷 · 雨棧三印',stages:['open','first','second','third','return','done'] },
     frostPass:{title:'白雪古關 · 關燈路簿',stages:['open','ridge','sheltered','office','done']},
-    canalCargo:{title:'滄瀾外埠 · 貨簿辨封',stages:['open','inspect','deliver','done']}
+    canalCargo:{title:'滄瀾外埠 · 貨簿辨封',stages:['open','inspect','deliver','done']},
+    grottoLight:{title:'梵影石窟 · 三鏡照壁',stages:['open','reflect','lit','done']}
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -9374,13 +9624,26 @@ function start(gl) {
     {...placeAt('庚號箱 · 金鳥封',953,canalChannel(945)+51.1),mark:'金鳥',dock:'船料三號',condition:'封紙完整，角木乾身。'},
     {...placeAt('丙號箱 · 荷花封',955.5,canalChannel(945)+51.3),mark:'荷花',dock:'福順行棧',condition:'兩條封紙完整，無水痕。'}
   ];
+  const grottoGateway=placeAt('雲隱禪寺東麓 · 梵影石窟',149.4,-92.3);
+  const grottoArrival=placeAt('梵影石窟 · 回寺門',1177.4,grottoChannel(1177.4));
+  const grottoTablet=placeAt('初龕 · 照影碑',1204.1,grottoChannel(1204.1)+1.51);
+  const grottoBarrier={name:'鎖光門',x:grottoGateX,y:grottoFloor(grottoGateX,grottoChannel(grottoGateX)),z:grottoChannel(grottoGateX)};
+  const grottoBell=placeAt('照壁壇 · 照壁鐘',1301.1,grottoChannel(1301.1)+1.18);
+  const grottoMirrors=['西鏡','中鏡','東鏡'].map((name,i)=>{
+    const x=1232+(i-1)*7.2,z=grottoChannel(x)+((i%2)*2-1)*(3.08+.72*i),y=grottoFloor(x,z);
+    // Interaction point is on the path side, not inside the raised socket.
+    const approach=placeAt(name+' · 照影鏡',x-.31,z+(i%2===0?1.12:-1.12));
+    return {...approach,mx:x,my:y,mz:z};
+  });
+  const grottoSettings=['直照','偏中壁','回照低壁'],grottoGoal=[2,1,2];
   const excursionsByRegion={
     tea:{key:'teaRoad',name:'茶馬古道',entry:'清風東口',exit:teaArrival},
     rice:{key:'riceCanal',name:'梯田河寨',entry:'清風南郊',exit:riceArrival},
     stone:{key:'stoneEcho',name:'石林裂谷',entry:'劍塚山口',exit:stoneArrival},
     rain:{key:'rainWalk',name:'雨林苔谷',entry:'南道竹坡',exit:rainArrival},
     frost:{key:'frostPass',name:'白雪古關',entry:'玄雪山麓',exit:frostArrival},
-    canal:{key:'canalCargo',name:'滄瀾外埠',entry:'滄瀾東關',exit:canalArrival,exitLabel:'回城門'}
+    canal:{key:'canalCargo',name:'滄瀾外埠',entry:'滄瀾東關',exit:canalArrival,exitLabel:'回城門'},
+    grotto:{key:'grottoLight',name:'梵影石窟',entry:'雲隱禪寺東麓',exit:grottoArrival,exitLabel:'回寺門'}
   };
   const excursionRoutes=Object.values(excursionsByRegion);
   const excursionByJob=Object.fromEntries(excursionRoutes.map(route=>[route.key,route]));
@@ -9401,7 +9664,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '',
+    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {} };
   }
@@ -9424,6 +9687,10 @@ function start(gl) {
       if (job.stages.includes(raw.jobs?.[key])) state.jobs[key] = raw.jobs[key];
     }
     state.qingfengClues=Number.isInteger(raw.qingfengClues)?clamp(raw.qingfengClues,0,7):0;
+    if(['reflect','lit','done'].includes(state.jobs.grottoLight)){
+      for(let i=0;i<3;i++)if([0,1,2].includes(raw.grottoAngles?.[i]))state.grottoAngles[i]=raw.grottoAngles[i];
+      if(['lit','done'].includes(state.jobs.grottoLight))state.grottoAngles=grottoGoal.slice();
+    }
     if(!['deliver','done'].includes(state.jobs.canalCargo))state.canalDelivery='';
     else state.canalDelivery ||= 'bridge';
     if(['ridge','sheltered'].includes(state.jobs.frostPass))state.frostRoute=state.jobs.frostPass;
@@ -9492,7 +9759,8 @@ function start(gl) {
     rainWalk:'聽雨棚多咗「雨棧三印」，想試輕功可再查問。',
     rainCanopy:'三印已齊，沿溪邊回谷門可以返南道。',
     frostPass:'關燈已亮，可以由回谷門返回玄雪山麓。',
-    canalCargo:'貨箱已入庫。行橋或搭船返南岸，再經回城門。'
+    canalCargo:'貨箱已入庫。行橋或搭船返南岸，再經回城門。',
+    grottoLight:'光門已開，可留低睇石壁，或者沿原路返回寺門。'
   };
   let questSealUntil=0;
 
@@ -9539,6 +9807,11 @@ function start(gl) {
     if (key === 'qingfeng') district().qingfengClues = 0;
     if (key === 'rainWalk') district().rainHerbs = 0;
     if (key === 'frostPass') district().frostRoute='';
+    if(key==='grottoLight'){
+      district().grottoAngles=[0,0,0];
+      grottoGateOpen=false;
+      if(inGrottoRegion(player.x,player.z)&&player.x>grottoGateX)moveByRoute(grottoTablet,'先返初龕');
+    }
     if (district().tracking === key) district().tracking = 'main';
     setJob(key,'open');
   }
@@ -9742,6 +10015,48 @@ function start(gl) {
       '封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
         ['交貨入庫',()=>rewardJob('canalCargo',38)]
       ],'福順行棧 · 洪師傅')];
+    return null;
+  }
+
+  const grottoRiddle='兩頭都回照低壁，中鏡偏向中央壁。調完睇光路有冇接通。';
+  function grottoSetMirror(index,setting){
+    if(jobStage('grottoLight')!=='reflect'||![0,1,2].includes(index)||![0,1,2].includes(setting))return;
+    district().grottoAngles[index]=setting;
+    const lights=district().grottoAngles;
+    if(grottoGoal.every((v,i)=>v===lights[i])){
+      grottoGateOpen=true;setJob('grottoLight','lit');
+      announce('三鏡照壁 · 石門已開');
+      sfx.stoneNote(2);
+    }else{
+      saveAdventure();sfx.stoneNote(setting);
+      toast(grottoMirrors[index].name.split(' · ')[0]+' · '+grottoSettings[setting]);
+    }
+  }
+
+  function grottoLightPrompt(){
+    if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
+    if(reachable(grottoGateway,3.0))return ['古石階 · 入梵影石窟',()=>openJob('梵影石窟 · 寺後下階',
+      '初龕有碑，照壁臺喺深處。唔想繼續就原路返回寺門，唔使解謎先走得。',[
+        ['沿石階入窟',()=>{moveByRoute(grottoArrival,'梵影石窟 · 回寺門');if(inGrottoLane(player.x,player.z))camera.yaw=player.facing=-Math.PI*.5;}]
+      ])];
+    if(!inGrottoRegion(player.x,player.z))return null;
+    if(reachable(grottoArrival,2.55))return ['回寺門 · 離開石窟',()=>moveByRoute(grottoGateway,'雲隱禪寺東麓 · 已返舊谷')];
+    const stage=jobStage('grottoLight');
+    if(stage==='open'&&reachable(grottoTablet,2.62))return ['初龕 · 讀照影碑',()=>openJob('初龕 · 三鏡照壁',
+      '石門沿住光路先會打開。碑文：「'+grottoRiddle+'」唔啱可以再調，唔扣任何嘢。',[
+        ['按碑試鏡',()=>{district().tracking='grottoLight';district().grottoAngles=[0,0,0];setJob('grottoLight','reflect');}]
+      ])];
+    if(stage==='reflect'){
+      const i=grottoMirrors.findIndex(p=>reachable(p,2.12));
+      if(i>=0)return ['調照影鏡 · '+grottoMirrors[i].name,()=>openJob(grottoMirrors[i].name,
+        '呢面鏡而家：'+grottoSettings[district().grottoAngles[i]]+'。屋內石壁會見到光轉向。碑文：'+grottoRiddle,
+        grottoSettings.map((label,setting)=>[label,()=>grottoSetMirror(i,setting)]))];
+      if(reachable(grottoTablet,2.62))return ['初龕 · 重讀照影碑',()=>openJob('初龕 · 照影碑',grottoRiddle)];
+    }
+    if(stage==='lit'&&reachable(grottoBell,2.74))return ['照壁壇 · 敲照壁鐘',()=>openJob('照壁壇 · 留聲',
+      '光已照滿蓮紋。鐘聲穿過兩重石室，連入窟嗰時讀碑嘅地方都聽得清。',[
+        ['留印收錄',()=>rewardJob('grottoLight',46)]
+      ])];
     return null;
   }
 
@@ -9973,6 +10288,18 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='grottoLight'){
+      if(!inGrottoRegion(player.x,player.z))return {...grottoGateway,task:'雲隱禪寺東麓 · 沿古石階入石窟'};
+      const stage=jobStage(key);
+      if(stage==='done')return {...grottoArrival,task:'三鏡已照壁 · 沿原路返回寺門'};
+      if(stage==='lit')return {...grottoBell,task:'鎖光門已開 · 往照壁壇敲鐘'};
+      if(stage==='reflect'){
+        const index=grottoGoal.findIndex((v,i)=>v!==district().grottoAngles[i]);
+        const dest=grottoMirrors[Math.max(index,0)];
+        return {...dest,task:'照影碑 · 調三面鏡，睇實際光路'};
+      }
+      return {...grottoTablet,task:'三鏡照壁 · 到初龕讀照影碑'};
+    }
     if(key==='canalCargo'){
       if(!inCanalRegion(player.x,player.z))return {...canalGateway,task:'滄瀾東關 · 從外埠水門出城'};
       const stage=jobStage('canalCargo');
@@ -12099,6 +12426,7 @@ function start(gl) {
   const excursionInsignia={
     tea:{copy:'行石棧近路，或者穿過茶圃。蓋路印，再送驛信去聽松驛。',path:'M2 28 13 14l5 7 5-5 9 12M7 25l6-7 4 6M15 32q5-4 11-4M20 13q0-5 8-8 0 6-8 8m0 0 4-4'},
     rice:{copy:'先開東堰，再調分水板。睇水逐級流入田畦。',path:'M4 11h15v6H8m4 0h17v6H16m4 0h12v7H4m4-24v5m8-7v7m9 14h7m-5 2h5'},
+    grotto:{copy:'在兩座石室調鏡，照亮石壁，行過真正打開嘅石門。',path:'M3 30h30M7 29v-8q0-12 11-13 11 1 11 13v8M12 29v-8q0-6 6-7 6 1 6 7v8M18 4l2 3-2 3-2-3z'},
     canal:{copy:'驗印、收貨、睇封紙，再過雙潮橋搬貨。',path:'M2 25h32M5 24h26M7 24q11-19 22 0M7 13h22M10 13v5m8-5v2m8-2v5M4 30q7-4 14 0t14 0'},
     frost:{copy:'揀石脊或護風棚，點好關燈再去望旗臺。',path:'M3 30 14 8l5 7 4-4 10 19M9 18l5-4 4 4m5 5h8m-5-2v9M18 5v3m-2-1h4'},
     rain:{copy:'沿雨溪同老榕分頭搵兩幅葉印，再返聽雨棚。',path:'M17 32V15m0 5-6 8m6-9 8 8M4 17q0-6 6-7 1-7 7-7 7 0 8 7 6 1 7 8H4m2 11q3-3 7 0m11-7 2-3m3 11 2-3'},
@@ -12313,12 +12641,13 @@ function start(gl) {
     const rainPosition=inRainRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const frostPosition=inFrostRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const canalPosition=inCanalRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const grottoPosition=inGrottoLane(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -12363,6 +12692,7 @@ function start(gl) {
         }
       });
       adventure = restored;
+      grottoGateOpen=['lit','done'].includes(jobStage('grottoLight'));
       tideSparring=false;
       restoreTideEnemies();
       restoreVaultEnemies();
@@ -12389,7 +12719,10 @@ function start(gl) {
       const canResumeFrost=Array.isArray(frostBookmark)&&frostBookmark.length===3&&frostBookmark.every(Number.isFinite)&&inFrostRegion(frostBookmark[0],frostBookmark[1]);
       const harborBookmark=data.canalPosition;
       const canResumeCanal=Array.isArray(harborBookmark)&&harborBookmark.length===3&&harborBookmark.every(Number.isFinite)&&inCanalRegion(harborBookmark[0],harborBookmark[1]);
-      const [x,z,facing] = canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const grottoBookmark=data.grottoPosition;
+      const canResumeGrotto=Array.isArray(grottoBookmark)&&grottoBookmark.length===3&&grottoBookmark.every(Number.isFinite)&&
+        inGrottoLane(grottoBookmark[0],grottoBookmark[1])&&(grottoGateOpen||grottoBookmark[0]<grottoGateX-1.0);
+      const [x,z,facing] = canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -12420,6 +12753,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.grotto)return objective?.task?{chapter:'梵影石窟 · 三鏡照壁',action:objective.task,reason:'按碑文調鏡；想離開可由回寺門返舊谷。'}:null;
     if(options.canal)return objective?.task?{chapter:'滄瀾外埠 · 貨簿辨封',action:objective.task,reason:'荷花封、福順行棧、封紙完整乾爽。'}:null;
     if(options.frost)return objective?.task?{chapter:'白雪古關 · 關燈路簿',action:objective.task,reason:'撥開風雪，揀北脊或南棚點關燈。'}:null;
     if(options.rain&&objective?.task?.startsWith('雨棧三印'))return {
@@ -12457,7 +12791,7 @@ function start(gl) {
     const cue=byId('journeyCue');
     if(teaSprint){cue.hidden=true;journeyCueKey='';return;}
     const value=journeyDescription(objective,{
-      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
@@ -13390,7 +13724,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? grottoLightPrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -16637,6 +16971,36 @@ function start(gl) {
       draw(openingLandingArt.stone,20);
       draw(openingLandingArt.wood,0);
       draw(openingLandingArt.cloth,0);
+    }
+    if(inGrottoRegion(player.x,player.z)){
+      draw(grottoArt.ground,6,identity,1,low?105:0);
+      draw(grottoArt.shell,24,identity,1,low?120:0);
+      draw(grottoArt.carving,20,identity,1,low?105:0);
+      draw(grottoArt.sockets,0);
+      const stage=jobStage('grottoLight'), angles=district().grottoAngles;
+      const board=[grottoBarrier.x+.6,grottoBarrier.y+2.45,grottoBarrier.z];
+      if(!grottoGateOpen)draw(grottoArt.gate,20);
+      const mirrors=grottoMirrors.map(p=>[p.mx,p.my+1.51,p.mz]);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+      if(grottoGateOpen)draw(grottoArt.lit,4,model(board[0],board[1],board[2]),.63);
+      let incoming=stage!=='open';
+      for(const [i,p] of grottoMirrors.entries()){
+        const a=mirrors[i],solved=angles[i]===grottoGoal[i];
+        const dest=solved?(mirrors[i+1]??board):[p.mx+3.8,p.my+2.25,p.mz+(angles[i]===0?-1:1)*4.7];
+        const dx=dest[0]-a[0],dy=dest[1]-a[1],dz=dest[2]-a[2];
+        const yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(dy,Math.hypot(dx,dz)),dist=Math.hypot(dx,dy,dz);
+        if(incoming){
+          const stretch=new Float32Array(identity);stretch[10]=dist;
+          draw(grottoArt.shaft,4,multiply(model(a[0],a[1],a[2],yaw,pitch),stretch),solved?.30:.15);
+          draw(grottoArt.lit,4,model(a[0],a[1],a[2],0,0,0,.46),.63);
+        }
+        incoming&&=solved;
+      }
+      gl.disable(gl.BLEND);
+      for(const [i,p] of grottoMirrors.entries()){
+        draw(grottoArt.mirror,0,model(p.mx,p.my+.81,p.mz,angles[i]*Math.PI*.68+(i%2===0?.065:-.12)));
+      }
+      draw(questBellModel,0,model(grottoBell.x+.78,grottoBell.y,grottoBell.z-.26,.42));
     }
     if(inCanalRegion(player.x,player.z)){
       draw(canalArt.land,6,identity,1,low?255:0);
