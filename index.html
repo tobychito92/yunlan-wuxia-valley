@@ -575,6 +575,20 @@ body.compact-hud #journeyAction{margin-bottom:0}
 .atlas-network{position:relative;isolation:isolate;overflow:hidden;padding:13px;border:1px solid #9e865a;background:#323b2b;box-shadow:inset 0 0 0 3px #1b291f}
 .atlas-network-decor{width:100%;height:100%;position:absolute;inset:0;z-index:-1;color:#b99b68;opacity:.24}
 .atlas-hub{display:table;margin:0 auto 14px;padding:5px 14px;color:#fff0c9;background:#453922;border:1px solid #c3a470;letter-spacing:.12em;font:700 16px/1.5 "PMingLiU",serif}
+.overview-plate{margin:0 0 11px;border:1px solid #b0935c;background:#25342a;padding:4px;box-shadow:inset 0 0 0 1px #b0935c36}
+.overview-sheet{position:relative;isolation:isolate;aspect-ratio:1.5;min-height:238px;overflow:hidden;color:#2f3e30;background:radial-gradient(ellipse at 22% 32%,#e0c188,transparent 54%),radial-gradient(ellipse at 91% 73%,#8ea59185,transparent 50%),#dccc9e;box-shadow:inset 0 0 34px #70533779}
+.overview-sheet::after{content:"";position:absolute;inset:4px;z-index:-1;border:1px solid #8b734885;pointer-events:none}
+.overview-wash,.overview-pins{position:absolute;inset:0;width:100%;height:100%}.overview-wash{pointer-events:none;z-index:-2}
+dialog .overview-plate button.overview-pin{position:absolute;left:var(--pin-x);top:var(--pin-y);transform:translate(-50%,-50%);min-width:43px;min-height:41px;display:grid;align-content:center;justify-items:center;gap:2px;padding:1px 3px;border:0;background:none;color:#302f21;box-shadow:none;text-shadow:1px 0 #eee0b0,-1px 0 #eee0b0,0 1px #eee0b0,0 -1px #eee0b0;font-weight:780;font-size:12px;line-height:1.05;white-space:nowrap}
+dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .overview-plate button.overview-pin:focus-visible{outline:2px solid #3f3424;outline-offset:-2px}
+.overview-pin-mark{width:12px;height:12px;background:#725a37;border:1.6px solid #f7e4b4;outline:1px solid #58482f;border-radius:60% 45% 52% 39%;box-shadow:0 1px 4px #342c31aa}
+.overview-pin-main .overview-pin-mark{border-radius:0;transform:rotate(45deg)}
+.overview-pin[aria-pressed=true] .overview-pin-mark{background:#f3b14d;border-color:#fff0be;outline:2px solid #7a4622}
+.overview-pin[aria-current=location] .overview-pin-mark{background:#12654c;border-color:#f2f8cf;outline:2px solid #174b37}
+.overview-pin[aria-current=location][aria-pressed=true] .overview-pin-mark{border-color:#ffd26b;outline:2px solid #7a4622}
+.overview-plate figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:7px 5px 3px;color:#f7e4b7;font-size:11px;line-height:1.4}
+.overview-plate figcaption strong{font-size:12px;letter-spacing:.15em}
+@media(max-width:400px){dialog .overview-plate button.overview-pin{font-size:11px}.overview-sheet{aspect-ratio:1.23}}
 .atlas-route-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .atlas-route{display:grid;gap:3px;justify-items:start;min-height:66px;padding:7px 9px;text-align:left;background:#263328f5;color:#ffe6bd;border-color:#bd9c6770}
 .atlas-route strong{font-size:15px;line-height:1.34}.atlas-route small{font-size:11px;font-weight:normal;color:#e5d1a5;line-height:1.45}
@@ -933,12 +947,42 @@ body.compact-hud #journeyAction{margin-bottom:0}
   </div>
   <section id="mapOverviewLayer" aria-label="遠遊路網" hidden>
     <p id="mapOverviewStatus" role="status"></p>
-    <div class="atlas-network">
+    <figure class="overview-plate" aria-labelledby="overviewPlateLabel">
+    <div class="overview-sheet">
+      <svg class="overview-wash" viewBox="0 0 480 320" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="plate-ridge" x2=".16" y2="1"><stop stop-color="#39554b" stop-opacity=".58"/><stop offset="1" stop-color="#77937b" stop-opacity=".02"/></linearGradient>
+          <linearGradient id="plate-dunes" x2="1" y2=".35"><stop stop-color="#ac6842" stop-opacity=".54"/><stop offset="1" stop-color="#bb8a60" stop-opacity=".06"/></linearGradient>
+          <linearGradient id="plate-stream" x2="1" y2="0"><stop stop-color="#718d76" stop-opacity=".08"/><stop offset="1" stop-color="#496e70" stop-opacity=".59"/></linearGradient>
+          <filter id="plate-ink" x="-.06" y="-.06" width="1.12" height="1.12">
+            <feTurbulence type="fractalNoise" baseFrequency=".056" numOctaves="2" seed="29" result="grain"/>
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="4.5" xChannelSelector="R" yChannelSelector="B"/>
+          </filter>
+        </defs>
+        <g filter="url(#plate-ink)">
+        <path fill="url(#plate-ridge)" d="M124 0h288q38 18 68 65v44q-34-17-81-23c-20-2-31 6-43 6-20 6-23 12-35 11-17-4-30-10-57-16-21 1-31 15-40 15-12-13-20-37-34-45-6 6-13 18-18 24Q152 40 124 0Z"/>
+        <path fill="#eee2bc" fill-opacity=".58" d="m239 20 17-13 24 18-19-4-7 9-5-7-12 4zm62 4 23-19 43 43-29-15-12 9-7-12-14 3zm80 11 14-18 18 23-15-5-5 9z"/>
+        <path fill="url(#plate-dunes)" d="M0 28Q38 10 98 39l57 20-14 38-23 27-58 30-60-14Z"/>
+        <path fill="url(#plate-stream)" d="M385 45q8 24-17 53T339 155q4 26 48 45t87 34l6 4v75q-27-18-50-44-22-19-65-35t-64-58q-12-42 24-69q41-22 60-62Z"/>
+        <path fill="url(#plate-ridge)" d="M0 188q36-46 88-38 36 15 64 52 28 27 74 13q4 56 21 105H0Z"/>
+        <path fill="#4a6d55" fill-opacity=".27" d="M237 258c14-25 30-26 49-44 20-13 54-8 67 8l26 15-8 48 24 35H205Z"/>
+        <g fill="none" stroke="#6f7658" stroke-opacity=".43" stroke-width="1.2">
+          <path d="M18 53q34 24 83-2m-74 21q46 7 64-6m-74 39q46-4 66-26m43 125 22-27 31 24m-94 32 16-27 41 29m80-154 26-37 16 21 19-19 52 39m21-17 16-19 31 33"/>
+          <path d="M289 172q40-9 66 13m-73 0q44-8 65 15m-68-2q30-6 56 15m-38 32 12-18 9 17m1 20 16-27 20 34m10-13 12-19 10 17m22-6v-17m-6 3h19m-39 32v-9m-8 4h14m26 20 22-6"/>
+          <path d="M70 135q53 13 100-6m-89 18q61 31 108 6m10 123q14-10 35-12m208-144 23 21m-32-8 29 32"/>
+        </g>
+        </g>
+        <path fill="none" stroke="#60573f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M310 258Q363 252 414 270"/>
+        <g transform="translate(42 251)" stroke="#615638" fill="#86663a" opacity=".79"><path d="M0-17 5 0 0 19-5 0Z"/><path fill="none" d="M-13 0h26M0-22v44"/><text x="0" y="-25" stroke="none" text-anchor="middle" font-size="12">北</text></g>
+      </svg>
+      <div id="overviewSketchPins" class="overview-pins"></div>
+    </div>
+    <figcaption id="overviewPlateLabel"><strong>雲嵐輿圖</strong><span>青印：你在此 · 金印：已追蹤 · 虛線：實地棧道</span></figcaption>
+  </figure>
+  <div class="atlas-network">
       <svg class="atlas-network-decor" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
         <path fill="none" stroke="currentColor" stroke-width="1.4" d="M0 56l36-16 22 12 37-31 29 25 23-13 34 24m41-8 34-24 25 16 19-13 28 21 24-7 28 12"/>
-        <path fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4" d="M200 30v25m0 0L93 68m107-13 107 13m-107-13v57m0 0-107 25m107-25 107 25"/>
       </svg>
-      <strong class="atlas-hub">雲嵐舊谷</strong>
       <p class="atlas-brief"><strong>各地首案</strong><span id="mapOverviewTally"></span></p>
       <div id="mapOverviewRoutes" class="atlas-route-grid"></div>
     </div>
@@ -15509,6 +15553,32 @@ function start(gl) {
     const stage=jobStage(key);
     return stage==='done'?['done','已交卷']:stage==='open'?['open','未接案']:['active','查辦中'];
   }
+  // Deliberately diagrammatic. Keep the only continuous inter-district foot path marked.
+  const overviewPlatePins=[
+    ['frontierTorch','紅沙',13,24],['frostPass','雪關',69,13],['stoneEcho','石林',59,32],
+    ['grottoLight','石窟',89,30],['main','舊谷',37,47],['teaRoad','茶馬',73,47],
+    ['riceCanal','梯田',85,64],['mineCart','青砂',17,65],['rainWalk','雨林',64,81],['canalCargo','外埠',87,86]
+  ];
+  function drawOverviewPins(current,active){
+    const location=excursionsByRegion[current]?.key??(current==='wettrail'?'wettrail':'main');
+    const pins=[];
+    for(const [key,word,x,y] of overviewPlatePins){
+      const route=excursionByJob[key];
+      const name=route?.name??'雲嵐舊谷';
+      const pin=makeChoice('',()=>active(key));
+      pin.className='overview-pin'+(key==='main'?' overview-pin-main':'');
+      pin.setAttribute('data-key',key);
+      pin.setAttribute('aria-label',key==='main'?'追蹤雲嵐舊谷主線':'追蹤'+name+'，入口 '+route.entry);
+      if(location===key)pin.setAttribute('aria-current','location');
+      pin.style.setProperty('--pin-x',x+'%');pin.style.setProperty('--pin-y',y+'%');
+      const mark=rpgElement('span','','overview-pin-mark');mark.setAttribute('aria-hidden','true');
+      pin.appendChild(mark);
+      pin.appendChild(rpgElement('span',word));
+      pins.push([key,pin]);
+    }
+    byId('overviewSketchPins').replaceChildren(...pins.map(([,pin])=>pin));
+    return pins;
+  }
   function setAtlasLayer(overview){
     byId('mapLocalLayer').hidden=overview;
     byId('mapOverviewLayer').hidden=!overview;
@@ -15518,23 +15588,23 @@ function start(gl) {
     const current=outlandRegion(player.x,player.z);
     byId('mapOverviewHere').textContent='你在：'+(current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
+    const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
+    const pins=drawOverviewPins(current,follow);
     function setActiveRoute(){
-      for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(district().tracking===key));
+      for(const [key,button] of [...buttons,...pins])button.setAttribute('aria-pressed',String(district().tracking===key));
       const route=excursionByJob[district().tracking];
       const delaying=teaSprint||cloudRun||trial||adventure.vault.inside;
       const next=route&&!delaying?visibleRouteObjective():null;
       byId('mapOverviewStatus').textContent=route
         ? '追蹤：'+route.name+' · '+(next?.task??'完成當前挑戰後開始指路')
-        : '揀一個地區，睇下一段路點。';
+        : district().tracking==='main'?'追蹤：雲嵐舊谷主線 · '+(currentObjective()?.task??'沿舊谷行走'):'揀一個地區，睇下一段路點。';
     }
     let completed=0;
     for(const {key,name,entry} of excursionRoutes){
       const [progress,label]=atlasProgress(key),[vocation,path]=atlasRouteStamps[key];
       const here=excursionsByRegion[current]?.key===key;
       completed+=Number(progress==='done');
-      const button=makeChoice('',()=>{
-        district().tracking=key;saveAdventure();setActiveRoute();
-      });
+      const button=makeChoice('',()=>follow(key));
       button.className='atlas-route';
       button.setAttribute('data-progress',progress);
       button.setAttribute('data-current',String(here));
