@@ -11,8 +11,8 @@ const attrs=new Map();
 const nodes={jobDialog:{open:false,setAttribute(k,v){attrs.set(k,v)},showModal(){this.open=true},close(){this.open=false}}};
 const node=(id)=>nodes[id]??=(id==='jobChoices'?{replaceChildren(...x){this.choices=x}}:{style:{setProperty(){}},classList:{remove(){}},setAttribute(k,v){attrs.set(id+':'+k,v)},appendChild(child){(this.children??=[]).push(child)}});
 let actions=0,clears=0;
-const open=new Function('clearControls','byId','makeChoice','jobDialog','rpgElement',source+'\nreturn openJob;')(
-  ()=>clears++,node,(label,fn,disabled)=>({label,fn,disabled,appendChild(child){(this.children??=[]).push(child)}}),nodes.jobDialog,(tag,text,className)=>({tag,text,className}));
+const open=new Function('clearControls','byId','makeChoice','jobDialog','rpgElement','started','trial','inBattle','cityNpcs','reachable',source+'\nreturn openJob;')(
+  ()=>clears++,node,(label,fn,disabled)=>({label,fn,disabled,appendChild(child){(this.children??=[]).push(child)}}),nodes.jobDialog,(tag,text,className)=>({tag,text,className}),true,null,()=>false,[],()=>false);
 open('委託','對白',[['接受',()=>actions++],['未開放',()=>{},true]],'何掌櫃');
 assert.equal(clears,1);assert.equal(nodes.jobDialog.open,true);
 assert.equal(node('jobSpeaker').textContent,'何掌櫃');assert.equal(node('jobSpeaker').hidden,false);

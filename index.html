@@ -300,7 +300,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #guideDialog .maphead{margin-bottom:10px}
 .rpg-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px;background:#0b1a18;border:1px solid #b4976830;margin-bottom:13px}
 .rpg-tabs button,.rpg-card button,.rpg-row button{padding:8px;font-size:13px;min-height:36px}
-.rpg-tabs button[aria-pressed="true"]{color:#ffe2a8;background:#345047;border-color:#bfa572}
+.rpg-tabs button[aria-selected="true"]{color:#ffe2a8;background:#345047;border-color:#bfa572}
 .rpg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid #c5ad7b2e}
 .rpg-row small,.rpg-card small{display:block;margin-top:3px;color:#c5cdb9;font-size:12px;line-height:1.48}
 .rpg-card{padding:10px 13px;background:#0d211e;border:1px solid #b49e6642;margin:9px 0}
@@ -501,7 +501,8 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
   #guideTabs{margin-bottom:7px}
 }
 #guideTabs button{border-bottom-color:#9d8154}
-#guideTabs button[aria-pressed=true]{border-color:#d2ad71;color:#fff1cb;box-shadow:inset 0 -2px #cfaa72}
+#guideTabs button:focus-visible{outline:2px solid #ffe3a2;outline-offset:-3px}
+#guideTabs button[aria-selected=true]{border-color:#d2ad71;color:#fff1cb;box-shadow:inset 0 -2px #cfaa72}
 #guideDialog .rpg-card{border-color:#ac905e70;background:#282d26}
 #guideQuest{padding:8px 11px;border-left:2px solid #b99961;background:#3b3327;color:#fff2cf}
 #townKeeper{display:block;color:#e0bd83;letter-spacing:.09em;padding:0 10px}
@@ -922,21 +923,21 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 
 <dialog id="guideDialog" aria-labelledby="guideTitle">
   <div class="maphead"><h2 id="guideTitle">江湖錄</h2><button id="closeGuide" type="button" autofocus>關閉</button></div>
-  <nav id="guideTabs" class="rpg-tabs" aria-label="江湖錄分頁">
-    <button id="guideTab-quest" type="button" aria-pressed="true">委託</button>
-    <button id="guideTab-person" type="button" aria-pressed="false">人物</button>
-    <button id="guideTab-gear" type="button" aria-pressed="false">裝備</button>
-    <button id="guideTab-bag" type="button" aria-pressed="false">背包</button>
-    <button id="guideTab-skills" type="button" aria-pressed="false">武學</button>
-  </nav>
+  <div id="guideTabs" class="rpg-tabs" role="tablist" aria-label="江湖錄分頁">
+    <button id="guideTab-quest" type="button" role="tab" aria-selected="true" aria-controls="guidePane-quest" tabindex="0">委託</button>
+    <button id="guideTab-person" type="button" role="tab" aria-selected="false" aria-controls="guidePane-person" tabindex="-1">人物</button>
+    <button id="guideTab-gear" type="button" role="tab" aria-selected="false" aria-controls="guidePane-gear" tabindex="-1">裝備</button>
+    <button id="guideTab-bag" type="button" role="tab" aria-selected="false" aria-controls="guidePane-bag" tabindex="-1">背包</button>
+    <button id="guideTab-skills" type="button" role="tab" aria-selected="false" aria-controls="guidePane-skills" tabindex="-1">武學</button>
+  </div>
   <div id="guideScroll" role="region" aria-label="江湖錄內容" tabindex="0">
-  <section id="guidePane-quest"><p id="guideQuest"></p><p id="guideNotes"></p><button type="button" id="openTrials">鏢路試煉</button><button type="button" id="openMaster" hidden>演武幻境</button><div id="worldJournal"></div></section>
-  <section id="guidePane-person" hidden><p id="guideProgress"></p><div id="guideStats"></div><div id="guideTraining"></div></section>
-  <section id="guidePane-gear" hidden><div id="guideEquipment"></div><div id="guideMotions"></div><div id="loadouts"></div></section>
-  <section id="guidePane-bag" hidden><p id="guideWallet"></p><div id="guideFilter" class="guide-choices"></div>
+  <section id="guidePane-quest" role="tabpanel" aria-labelledby="guideTab-quest"><p id="guideQuest"></p><p id="guideNotes"></p><button type="button" id="openTrials">鏢路試煉</button><button type="button" id="openMaster" hidden>演武幻境</button><div id="worldJournal"></div></section>
+  <section id="guidePane-person" role="tabpanel" aria-labelledby="guideTab-person" hidden><p id="guideProgress"></p><div id="guideStats"></div><div id="guideTraining"></div></section>
+  <section id="guidePane-gear" role="tabpanel" aria-labelledby="guideTab-gear" hidden><div id="guideEquipment"></div><div id="guideMotions"></div><div id="loadouts"></div></section>
+  <section id="guidePane-bag" role="tabpanel" aria-labelledby="guideTab-bag" hidden><p id="guideWallet"></p><div id="guideFilter" class="guide-choices"></div>
     <div id="guideBag"></div><div id="economyBag"></div><div id="guideCraft" class="guide-choices"></div>
   </section>
-  <section id="guidePane-skills" hidden>
+  <section id="guidePane-skills" role="tabpanel" aria-labelledby="guideTab-skills" hidden>
     <section id="skillBook" aria-labelledby="skillBookLabel">
       <div class="skill-book-heading"><h3 id="skillBookLabel">隨身武技</h3><p id="skillBookPoints">武學點 0</p></div>
       <div id="guideLoadout"></div>
@@ -10603,7 +10604,9 @@ function start(gl) {
 
   function renderRpgPanels(message) {
     for(const tab of Object.keys(panelNames)){
-      byId('guideTab-'+tab).setAttribute('aria-pressed',String(tab===activeGuideTab));
+      const trigger=byId('guideTab-'+tab), selected=tab===activeGuideTab;
+      trigger.setAttribute('aria-selected',String(selected));
+      trigger.tabIndex=selected?0:-1;
       byId('guidePane-'+tab).hidden=tab!==activeGuideTab;
     }
     if(activeGuideTab==='person') renderAttributes();
@@ -17584,6 +17587,18 @@ function start(gl) {
   byId('guideBtn').addEventListener('click', toggleGuide);
   byId('closeGuide').addEventListener('click', toggleGuide);
   for (const tab of Object.keys(panelNames)) byId('guideTab-'+tab).addEventListener('click',()=>changeGuideTab(tab));
+  byId('guideTabs').addEventListener('keydown',event=>{
+    const tabs=Object.keys(panelNames);
+    const requested=event.target?.id?.slice(9);
+    const from=tabs.indexOf(requested);
+    if(from<0 || event.ctrlKey || event.metaKey || event.altKey) return;
+    const indices={ArrowLeft:(from+tabs.length-1)%tabs.length,ArrowRight:(from+1)%tabs.length,Home:0,End:tabs.length-1};
+    if(!Object.hasOwn(indices,event.code)) return;
+    const tab=tabs[indices[event.code]];
+    event.preventDefault();
+    changeGuideTab(tab);
+    byId('guideTab-'+tab).focus({preventScroll:true});
+  });
   bindGuardButton();
   bindSaveSlots();
   bindOptions();
@@ -17649,13 +17664,15 @@ function start(gl) {
     if (event.code === 'Escape' && !event.repeat && !jobDialog.open && !townDialog.open && !trialDialog.open
         && !atlas.open && !tpDialog.open && !inspectView.active && !gameOver) {
       event.preventDefault();
-      if (guideDialog.open && !byId('optionsPanel').hidden) guideDialog.close();
+      if (guideDialog.open) guideDialog.close();
       else openOptions();
       return;
     }
     if (!started) {
       if (guideDialog.open || jobDialog.open || trialDialog.open) return;
       if (!event.repeat && (event.code === 'Enter' || event.code === 'Space')) {
+        // An explicitly focused landing action keeps its native activation.
+        if(event.target instanceof HTMLButtonElement&&!event.target.disabled)return;
         event.preventDefault();
         startButton.click();
       }
