@@ -1236,6 +1236,35 @@ function saltRoadHeight(x,z){
 
 const saltFrontMarkData=[[-1233.94,-361.69],[-1243.24,-352.39],[-1243.24,-339.99],[-1244.79,-327.59],[-1244.79,-315.19],[-1252.54,-302.79],[-1255.64,-295.04],[-1260.29,-290.39],[-1269.59,-287.29],[-1280.44,-279.54],[-1281.99,-277.99]];
 
+const saltWeights=Object.freeze([
+  {name:'木砝碼',units:2,color:'9c7856'},
+  {name:'銅砝碼',units:3,color:'ad8452'},
+  {name:'鐵砝碼',units:5,color:'626b69'}
+]);
+const saltSacks=Object.freeze([
+  {name:'驛棚口糧',mass:7,color:'c8ac72'},
+  {name:'北坡鹽袋',mass:8,color:'996947'},
+  {name:'青砂薄鹽',mass:5,color:'ad9970'}
+]);
+function saltScaleRead(round,mask){
+  round=Number.isInteger(round)?Math.min(3,Math.max(0,round)):0;
+  mask=Number.isInteger(mask)&&mask>=0&&mask<=7?mask:0;
+  let mass=0,count=0;
+  for(const [i,stone] of saltWeights.entries())if(mask&(1<<i)){mass+=stone.units;count++;}
+  const need=saltSacks[round]?.mass??0;
+  return {round,mask,count,mass,need,tilt:round>=3?0:Math.max(-.37,Math.min(.37,(mass-need)*.071)),
+    level:round<3&&need===mass&&count===2,complete:round===3};
+}
+function saltScaleToggle(round,mask,i){
+  const m=saltScaleRead(round,mask);
+  return m.complete||!Number.isInteger(i)||i<0||i>=saltWeights.length?m:saltScaleRead(round,m.mask^(1<<i));
+}
+function saltScaleAccept(round,mask){
+  const m=saltScaleRead(round,mask);
+  return !m.level?{round:m.round,mask:m.mask,advance:false,payout:false}:
+    {round:m.round+1,mask:0,advance:true,payout:m.round===2};
+}
+
 function outlandRegion(x,z){
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
@@ -6206,6 +6235,78 @@ function start(gl) {
     return {ground:ground.uploadTiles(27,true,true),mineral:mineral.uploadTiles(30,true,true),timber:timber.uploadTiles(30,true,true)};
   }
 
+  function buildSaltScaleArt(){
+    const frame=new MeshData(),bar=new MeshData(),hanger=new MeshData(),pan=new MeshData(),bag=new MeshData();
+    const wood=rgb('725b49'),dark=rgb('514336'),brass=rgb('af8857'),cordColor=rgb('84745c'),rim=rgb('c7a26b');
+    // Old mule scale, stronger through the shoulder mortises with forged brass ferrules.
+    footing(frame,0,-.08,0,1.53,.16,.78,dark,.09);
+    bevelBox(frame,0,.19,0,.94,.19,.51,wood);
+    for(const side of [-1,1]){
+      bevelBox(frame,side*.64,.11,0,.28,.18,.66,wood,side*.13);
+      tube(frame,[side*.70,.22,.08],[side*.11,1.08,.03],.067,.042,dark,8);
+    }
+    post(frame,[0,.34,0],[0,1.65,0],.134,.105,wood,12);
+    for(const y of [.57,1.38,1.53])tube(frame,[0,y,0],[0,y+.055,0],.146,.139,brass,12);
+    tube(frame,[0,1.56,-.12],[0,1.56,.17],.104,.104,brass,14);
+    oval(frame,[0,1.56,.174],[.045,.045,.014],rim,10,16);
+    cord(bar,[[-1.24,0,0],[-.60,.02,0],[0,0,0],[.59,.02,0],[1.24,0,0]],[.042,.063,.082,.061,.041],wood,10);
+    for(const side of [-1,1]){
+      for(const t of [.73,.96,1.24])
+        tube(bar,[side*t-.027,.014,0],[side*t+.027,.014,0],.077,.070,brass,11);
+    }
+    for(let i=0;i<3;i++){
+      const a=TAU*i/3+.46,x=.245*Math.cos(a),z=.245*Math.sin(a);
+      cord(hanger,[[0,0,0],[x*.51,-.24,z*.51],[x,-.60,z]],[.015,.011,.008],cordColor,6);
+    }
+    tube(pan,[0,-.674,0],[0,-.61,0],.181,.265,brass,20);
+    tube(pan,[0,-.615,0],[0,-.596,0],.263,.265,rim,20);
+    tube(pan,[0,-.585,0],[0,-.578,0],.231,.233,scale(brass,.69),16);
+    const sacks=saltSacks.map(({color},i)=>{
+      const m=new MeshData(),c=rgb(color),r=.149+i*.014;
+      for(let j=0;j<2;j++)ovoid(m,0,-.475+j*.108,0,r-j*.032,.098,r*.79-j*.021,c,16,9,.092);
+      tube(m,[0,-.338,0],[0,-.288,0],.043,.033,c,9);
+      tube(m,[0,-.344,0],[0,-.328,0],.048,.047,cordColor,9);
+      cord(m,[[-.062,-.364,-.044],[-.085,-.337,-.052],[-.035,-.316,-.040],[.029,-.326,-.037]],
+        [.006,.007,.007,.005],scale(rim,.97),6);
+      return m.upload();
+    });
+    const weights=saltWeights.map(({color},i)=>{
+      const m=new MeshData(),c=rgb(color),r=.048+.013*i;
+      tube(m,[0,-.583,0],[0,-.57,0],r,r,c,12);
+      tube(m,[0,-.57,0],[0,-.546+.014*i,0],r,r*.81,c,12);
+      oval(m,[0,-.528+.019*i,0],[r*.36,.026,r*.36],scale(c,1.14),9,14);
+      for(let j=0;j<=i;j++)tube(m,[-.026+j*.021,-.565,r*.94],[-.026+j*.021,-.54,r*.90],.004,.004,rim,5);
+      return m.upload();
+    });
+    return {frame:frame.upload(),bar:bar.upload(),hanger:hanger.upload(),pan:pan.upload(),sacks,weights};
+  }
+  let saltScaleMotion=0,saltScaleRenderedAt=-Infinity;
+  function drawSaltScale(mirrored=false){
+    const site=saltScaleBase;
+    if(Math.hypot(player.x-site.x,player.z-site.z)>57)return;
+    const {x,y,z}=site,art=saltScaleArt,v=saltScaleRead(district().saltScaleRound,district().saltScaleMask);
+    if(!mirrored){
+      const stamp=performance.now();
+      const seconds=Number.isFinite(saltScaleRenderedAt)?clamp((stamp-saltScaleRenderedAt)*.001,0,.42):.25;
+      saltScaleMotion+=(v.tilt-saltScaleMotion)*(1-Math.exp(-seconds*11.0));
+      if(Math.abs(v.tilt-saltScaleMotion)<.0025)saltScaleMotion=v.tilt;
+      saltScaleRenderedAt=stamp;
+    }
+    const sway=-saltScaleMotion, a=.21;
+    draw(art.frame,0,model(x,y,z,a));
+    draw(art.bar,0,model(x,y+1.56,z,a,0,sway));
+    for(const side of [-1,1]){
+      const offset=side*1.24, horiz=Math.cos(sway)*offset;
+      const px=x+Math.cos(a)*horiz,pz=z-Math.sin(a)*horiz,py=y+1.56+Math.sin(sway)*offset;
+      draw(art.hanger,0,model(px,py,pz,a));draw(art.pan,14,model(px,py,pz,a));
+      if(side<0&&!v.complete)draw(art.sacks[v.round],0,model(px,py,pz,a));
+      if(side>0)for(const i of [0,1,2])if(v.mask&(1<<i)){
+        const t=(i-1)*.12;
+        draw(art.weights[i],0,model(px+Math.cos(a)*t,py,pz-Math.sin(a)*t,a));
+      }
+    }
+  }
+
   function buildMineBasin(){
     const saved=seed,ground=new MeshData(),rock=new MeshData(),timber=new MeshData(),metal=new MeshData();
     const shale=rgb('736751'),ironOre=rgb('604942'),gravel=rgb('aa9471'),wood=rgb('5f4b3f'),dark=rgb('4b3d31');
@@ -7014,6 +7115,7 @@ function start(gl) {
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
   const saltRoadArt=buildSaltCaravanRoad();
+  const saltScaleArt=buildSaltScaleArt();
   const mineArt=buildMineBasin();
   const skiffDrillArt=buildSkiffDrillArt();
   const eastEstuary=buildEastEstuary();
@@ -11267,6 +11369,38 @@ function start(gl) {
   ];
   const saltWaymarks=[-216,-158,-106,-55,-4,61,114,157].map((z,i)=>
     placeAt(i===3?'鹽井棚':i===5?'白鹽臺':'古鹽路 · 鹽車石徑',saltRoadAxis(z),z));
+  const saltScaleBase=placeAt('白鹽臺 · 木秤基座',saltRoadAxis(61)+5.6,61);
+  const saltScaleSite=placeAt('白鹽臺 · 舊秤',saltScaleBase.x-.75,saltScaleBase.z+.82);
+  colliderBox(saltScaleBase.x,saltScaleBase.y-.09,saltScaleBase.z,.33,1.56,.34,.21);
+  function saltScalePanel(){
+    const d=district(),v=saltScaleRead(d.saltScaleRound,d.saltScaleMask);
+    if(v.complete)return openJob('白鹽臺 · 三袋已秤','貨單同實重已對好，謝銀已經記入路簿。',[],'','shipping');
+    const read=v.level?'兩邊平衡。':v.tilt>0?'砝碼嗰邊較重。':'鹽袋嗰邊較重。';
+    const actions=saltWeights.map((w,i)=>[
+      (v.mask&(1<<i)?'拎走':'放上')+w.name+'（'+w.units+' 斤）',()=>{
+        if(!reachable(saltScaleSite,2.75))return;
+        const m=saltScaleToggle(d.saltScaleRound,d.saltScaleMask,i);
+        d.saltScaleMask=m.mask;sfx.stoneNote(i);saveAdventure();saltScalePanel();
+      }
+    ]);
+    actions.push(['落印 · 記入貨單',()=>{
+      if(!reachable(saltScaleSite,2.75))return;
+      const m=saltScaleAccept(d.saltScaleRound,d.saltScaleMask);
+      if(!m.advance)return;
+      d.saltScaleRound=m.round;d.saltScaleMask=m.mask;
+      if(m.payout){townState.silver+=24;announce('白鹽臺 · 對好三袋鹽，收到 24 兩');sfx.heal();}
+      else announce('白鹽臺 · 已對 '+m.round+'／3 袋');
+      saveAdventure();saltScalePanel();
+    },!v.level,v.level?'已平衡，可落印。':'用兩粒砝碼秤平先可以落印。']);
+    openJob('白鹽臺 · 對秤貨單 '+(v.round+1)+'／3',
+      saltSacks[v.round].name+'，貨單寫住 '+v.need+' 斤。依舊規只用兩粒砝碼。\n砝碼現重 '+v.mass+' 斤。'+read,
+      actions,'','shipping');
+  }
+  function saltScalePrompt(){
+    if(trial||!inSaltRoad(player.x,player.z)||inBattle()||!reachable(saltScaleSite,2.65))return null;
+    return [district().saltScaleRound>=3?'白鹽臺 · 看舊貨單':'白鹽臺 · 試舊秤',saltScalePanel];
+  }
+
   function saltRoadPrompt(){
     if(trial||adventure.vault.inside||inBattle()||isEscorting())return null;
     const cue=saltNoticeSites.find(p=>reachable(p,2.75));
@@ -11341,7 +11475,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1 };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -11350,6 +11484,8 @@ function start(gl) {
     for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
     state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
+    const balance=saltScaleRead(raw.saltScaleRound,raw.saltScaleMask);
+    state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
@@ -15632,7 +15768,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=saltRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=saltScalePrompt()??saltRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const intro=tutorialPrompt();
     if (intro) return intro;
@@ -19143,6 +19279,7 @@ function start(gl) {
       draw(saltRoadArt.ground,6,identity,1,low?193:0);
       draw(saltRoadArt.mineral,24,identity,1,low?147:0);
       draw(saltRoadArt.timber,0,identity,1,low?126:0);
+      drawSaltScale(mirrored);
       if(!inFrontierRegion(player.x,player.z)&&player.z<-187){
         draw(frontierArt.land,6,identity,1,low?161:0);
         draw(frontierArt.duneStone,24,identity,1,low?120:0);
