@@ -413,6 +413,17 @@ dialog button:not(.tp-item),.top>button{
 dialog button:focus-visible,.top>button:focus-visible{outline:2px solid #f6d99f;outline-offset:2px}
 dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{background:linear-gradient(#5b4e36,#3d4738);border-color:#efd09a}
 #jobDialog{padding:23px 28px 25px;width:min(92vw,610px);max-height:min(87dvh,690px)}
+#jobDialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#jobDialog .dialog-crest,#jobDialog>.maphead{flex:none}
+#jobDialog #closeJob{min-height:44px}
+#jobScroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#a68b59 #282d27;padding-bottom:2px;scroll-padding-block:10px}
+#jobScroll:focus-visible{outline:1px solid #c7a976;outline-offset:-1px}
+@media(max-height:460px) and (min-aspect-ratio:4/5){
+  #jobDialog{padding-block:12px 14px;max-height:calc(100dvh - 26px)}
+  #jobDialog>.maphead{padding-block:3px 5px;margin-bottom:6px;min-height:50px}
+  #jobDialog #jobCopy{margin-top:8px}
+}
 #jobDialog .wuxia-corner{position:absolute;width:45px;height:45px;background:var(--corner) center / contain no-repeat;pointer-events:none;z-index:1;opacity:.8}
 #jobDialog .wuxia-corner:nth-of-type(1){top:5px;left:5px}
 #jobDialog .wuxia-corner:nth-of-type(2){top:5px;right:5px;transform:scaleX(-1)}
@@ -946,7 +957,8 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   <span class="wuxia-corner" aria-hidden="true"></span><span class="wuxia-corner" aria-hidden="true"></span>
   <span class="wuxia-corner" aria-hidden="true"></span><span class="wuxia-corner" aria-hidden="true"></span>
   <div class="dialog-crest" aria-hidden="true"><b id="jobCrestSeal">江湖</b><span id="jobCrestKind">人物對話</span></div>
-  <div class="maphead"><h2 id="jobTitle"></h2><button id="closeJob" type="button">關閉</button></div>
+  <div class="maphead"><h2 id="jobTitle"></h2><button id="closeJob" type="button" autofocus>關閉</button></div>
+  <div id="jobScroll" role="region" aria-label="對話內容及選項" tabindex="0">
   <strong id="jobSpeaker" hidden></strong>
   <svg id="jobPortrait" data-visible="false" viewBox="0 0 76 76" width="74" height="74" aria-hidden="true">
     <circle class="portrait-back" cx="38" cy="38" r="33" fill="#23483d" stroke="#a59568"/>
@@ -963,6 +975,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <span id="jobCharacterRole"></span>
   </div>
   <p id="jobCopy"></p><div id="jobScaleVisual" hidden aria-hidden="true"></div><div id="jobChoices" class="guide-choices"></div>
+  </div>
 </dialog>
 
 <dialog id="townDialog" aria-labelledby="townTitle">
@@ -11495,6 +11508,47 @@ function start(gl) {
   bevelBox(practiceData,0,.78,.02,.59,.53,.21,rgb('ad824d'));
   bevelBox(practiceData,0,.81,.15,.28,.25,.044,rgb('a24e36'));
   const trainingMesh = practiceData.upload();
+  // The opening practice target is a local landmark, distinct from the red-maple range boards.
+  const introPostFoot=new MeshData(),introPostBody=new MeshData();
+  const pWood=rgb('573622'),pOak=rgb('80553c'),pBlack=rgb('46372c'),pHemp=rgb('b59868'),pSeal=rgb('7a3024');
+  tube(introPostFoot,[0,-.042,0],[0,.08,0],.46,.42,rgb('56615a'),12);
+  tube(introPostFoot,[0,.08,0],[0,.179,0],.42,.28,rgb('6d7564'),12);
+  tube(introPostFoot,[0,.15,0],[0,.215,0],.245,.225,pBlack,12);
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8,r=.34;
+    tube(introPostFoot,[Math.cos(a)*r,.11,Math.sin(a)*r],[Math.cos(a)*.23,.198,Math.sin(a)*.23],.022,.015,rgb('92967a'),5);
+  }
+  tube(introPostBody,[0,.00,0],[0,1.47,0],.152,.18,pWood,14);
+  tube(introPostBody,[0,1.46,0],[0,1.53,0],.18,.128,pOak,14);
+  tube(introPostBody,[0,.45,0],[0,.52,0],.18,.22,rgb('9c7f53'),14);
+  tube(introPostBody,[0,.52,0],[0,1.23,0],.221,.235,rgb('a18152'),16);
+  tube(introPostBody,[0,1.23,0],[0,1.30,0],.235,.173,rgb('ad8c5e'),16);
+  // Tapered straw ends break up the silhouette; all art is deterministic.
+  for(let i=0;i<44;i++){
+    const a=i*TAU/44,w=Math.sin(i*2.399)*.028;
+    const at=(rad,y,turn=0)=>[Math.cos(a+turn)*rad,y,Math.sin(a+turn)*rad];
+    tube(introPostBody,at(.204,.472+w),at(.237,1.26+w,.035),.006+(i%3)*.003,.004,
+      scale(i%4===1?rgb('755633'):pHemp,.82+.032*(i%8)),4);
+  }
+  for(const y of [.478,.548,.798,1.175,1.254]){
+    for(let i=0;i<20;i++){
+      const a=i*TAU/20,b=(i+1)*TAU/20,rd=.237+(y-1.)*.022;
+      const t=z=>y+.008*Math.sin(z*4.0)+.004*Math.sin(z*10);
+      tube(introPostBody,[Math.cos(a)*rd,t(a),Math.sin(a)*rd],
+        [Math.cos(b)*rd,t(b),Math.sin(b)*rd],.018,.018,pHemp,5);
+    }
+  }
+  for(const side of [-1,1]){
+    const y=side<0?.90:1.11;
+    tube(introPostBody,[side*.151,y,0],[side*.377,y+.04,.16],.067,.047,pOak,9);
+    tube(introPostBody,[side*.352,y+.035,.142],[side*.410,y+.057,.21],.058,.043,pSeal,9);
+    tube(introPostBody,[side*.395,y+.055,.2],[side*.419,y+.062,.225],.048,.037,pHemp,8);
+  }
+  bevelBox(introPostBody,0,.892,.221,.266,.307,.066,pSeal,.026);
+  const pGold=rgb('e0bb77');
+  for(const [a,b] of [[[-.09,1.14,.260],[.09,1.14,.260]],[[0,1.165,.260],[0,.96,.260]],[[-.075,1.063,.26],[.074,1.063,.26]],[[0,1.09,.260],[-.061,.969,.260]],[[0,1.09,.260],[.068,.969,.260]]])
+    tube(introPostBody,a,b,.009,.009,pGold,5);
+  const introTargetPlinth=introPostFoot.upload(),introTargetPost=introPostBody.upload();
   const trainingTargets = [placeAt('近木靶',126,18.4),placeAt('遠木靶',126,16.3)];
   const worldJobs = {
     missing: { title: '渡口未歸', stages: ['open','search','return','done'] },
@@ -14434,6 +14488,17 @@ function start(gl) {
 
   const introCreek=placeAt('望川 · 輕功練習',4,24);
   const introTarget=placeAt('望川 · 練劍木樁',5.5,25);
+  let introPostStrike=-Infinity,introPostForce=0;
+  function introTargetFlex(time=worldTime){
+    const t=time-introPostStrike;
+    return t>=0&&t<.85 ? introPostForce*Math.exp(-5.7*t)*Math.cos(t*25) : 0;
+  }
+  function cueIntroWood(action){
+    const dx=introTarget.x-player.x,dz=introTarget.z-player.z,d=Math.hypot(dx,dz);
+    if(d<.08||d>(action==='wave'?6.5:2.65)||Math.abs(introTarget.y-player.y)>1.2)return;
+    if((-Math.sin(player.facing)*dx-Math.cos(player.facing)*dz)/d<.71)return;
+    introPostStrike=worldTime;introPostForce=(action==='wave'?.26:.145)*(Math.cos(player.facing)>0?-1:1);
+  }
   const introStone=placeAt('望川渡 · 千里傳送陣',1,29);
   const earlyRoad=earlyGuideData.map(([label,x,z])=>placeAt(label,x,z));
   function firstWalkObjective(){
@@ -14465,7 +14530,10 @@ function start(gl) {
     const stage=adventure.tutorial.step;
     if (stage>4) return null;
     const point=[introCreek,introCreek,introTarget,introTarget,introStone][stage];
-    return {...point,task:introInstructions[stage]};
+    const task=stage!==2?introInstructions[stage]:adventure.tutorialSword
+      ? touchMode?'已試劍斬 · 點「氣」放劍氣。':'已試劍斬 · 按 K 放劍氣。'
+      : touchMode?'面向木樁，先點「斬」。':'面向木樁，先按 J 出斬。';
+    return {...point,task};
   }
 
   function updateLessonHud() {
@@ -14498,8 +14566,15 @@ function start(gl) {
       return;
     }
     if (lesson.step===2&&near(introTarget,7)) {
-      if (action==='sword') adventure.tutorialSword=true;
-      if (action==='wave'&&adventure.tutorialSword) advanceTutorial(3);
+      if (action==='sword') {
+        adventure.tutorialSword=true;
+        cueIntroWood(action);
+        updateLessonHud();
+      }
+      if (action==='wave'&&adventure.tutorialSword) {
+        cueIntroWood(action);
+        advanceTutorial(3);
+      }
     }
     if (action==='parry'&&lesson.step===3) advanceTutorial(4);
   }
@@ -16225,6 +16300,7 @@ function start(gl) {
       return choice;
     }));
     if (!jobDialog.open) jobDialog.showModal();
+    byId('jobScroll').scrollTop=0;
   }
 
   function advanceInn() {
@@ -20812,7 +20888,10 @@ function start(gl) {
     }
     endCharacterPass();
     drawAdventureProps();
-    if (!trial&&adventure.tutorial.step===2&&near(introTarget,37)) draw(trainingMesh,10,model(introTarget.x,introTarget.y,introTarget.z));
+    if(!trial&&!adventure.vault.inside&&near(introTarget,37)){
+      draw(introTargetPlinth,0,model(introTarget.x,introTarget.y,introTarget.z));
+      draw(introTargetPost,0,model(introTarget.x,introTarget.y+.192,introTarget.z,0,introTargetFlex()));
+    }
     if (!trial && !adventure.vault.inside) {
       if (adventure.economy.drops.length) renderPickups();
       drawEncounterProps();
