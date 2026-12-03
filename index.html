@@ -1781,7 +1781,7 @@ function start(gl) {
   in vec3 vPos,vNormal,vColor,vLocal;
   in vec2 vLeafUV;
   uniform vec3 uEye,uSun;
-  uniform vec4 uLanterns[12],uHandheldLantern;
+  uniform vec4 uLanterns[12],uHandheldLantern,uBridgeWake;
   ${handheldFalloffGLSL}
   uniform mat4 uLightMatrix,uHeroShadowMatrix;
   uniform sampler2D uShadow,uHeroShadow,uReflection,uLeafAtlas,uSignAtlas,uFinish;
@@ -2115,6 +2115,20 @@ function start(gl) {
       col=mix(bottom,reflection,clamp(.13+fresnel*.82,0.,.96))*(.90+smallWaves*.12);
       col+=glint*mix(vec3(1.,.73,.38),vec3(.33,.49,.76),uNight);
       col=mix(col,vec3(.69,.73,.57),pow(1.-depth,4.)*.16*ripple*(1.-uNight*.67));
+      if(uBridgeWake.w>.5&&length(at-uBridgeWake.xy)<22.){
+        // Rows match the visual footing posts at x=bridgeX +/- 2.45 and z every six units.
+        vec2 rel=at-uBridgeWake.xy;
+        vec2 q=vec2(rel.x-(rel.x<0.?-2.45:2.45),rel.y-6.*clamp(floor(rel.y/6.+.5),-2.,2.));
+        float current=step(-.16,q.x)*(1.-smoothstep(.70,4.95,q.x));
+        float bow=exp(-pow((length(q*vec2(1.,1.18))-.55)*8.8,2.))*(1.-smoothstep(.11,.66,q.x));
+        float shoal=.26+.096*max(q.x,0.);
+        float sway=sin(q.x*3.4-uTime*2.8)*.070+sin(q.x*1.7+uTime)*.061;
+        float filament=exp(-pow((abs(q.y+sway)-shoal)*12.0,2.))*current;
+        float glimmer=.56+.44*sin(q.x*9.4-uTime*5.7+rel.y*.52);
+        float breakup=smoothstep(.12,.74,noise(vec2(rel.x*7.5-uTime*1.65,rel.y*10.4+uTime*.25)));
+        float foam=clamp((bow*.47+filament*(.23+glimmer*.35))*breakup*smoothstep(.032,.27,depth)*uBridgeWake.z,0.,.48);
+        col=mix(col,mix(vec3(.86,.91,.77),vec3(.40,.51,.52),uNight),foam);
+      }
     }
     if(uMode==21.){
       float ripple=sin(at.x*7.5+sin(at.y*5.-uTime*.75)*2.2+uTime*1.35);
@@ -2222,7 +2236,7 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
   const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night OutlandAir LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
@@ -12896,6 +12910,7 @@ function start(gl) {
     if(courier)return courier;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
+    if(key==='main'&&primary?.escortCue)return primary;
     const where=outlandRegion(player.x,player.z);
     const trail=saltRouteObjective(where,key)??trailRouteObjective(where, key);
     if(trail)return trail;
@@ -15312,6 +15327,9 @@ function start(gl) {
       return {chapter:'回龍橋失蹤案 · 02／05 · 過回龍橋',action:objective.task,
         reason:options.bridgeGuide==='west'?'睇羅盤。踏石唔使逐塊踩；上到最後石台按互動。':'善用格擋及蓄力破盾，未開打前可返岔路改追蹤。'};
     }
+    if(phase==='escort'&&objective?.escortCue){
+      return {chapter:'回龍橋失蹤案 · 04／05 · '+objective.escortRoute,action:objective.task,reason:objective.escortCue};
+    }
     const acts={
       offer:['01／05 · 接委託','去清風客棧搵何掌櫃','阿禾失蹤。由起點石陣傳送去客棧最快。'],
       bridge:['02／05 · 過回龍橋','闖橋哨，或者沿西邊石台繞路','你可以擊退守衛，亦可以用輕功避戰。'],
@@ -15348,6 +15366,21 @@ function start(gl) {
     byId('journeyReason').textContent=value.reason;
   }
 
+  function apprenticeEscortObjective() {
+    const wrapped=adventure.treated, index=adventure.escortStep;
+    const path=wrapped?escortPaths.treated:escortPaths.road;
+    const npc=contacts.apprentice, target=path[index]??riverExit;
+    const route=wrapped?'崖後小徑':'古道 '+(index+1)+'／'+path.length;
+    if(npc&&!near(npc,13)){
+      return {x:npc.x,y:npc.y,z:npc.z,name:'回到阿禾身邊',task:'阿禾停低咗 · 回頭等佢跟上',escortCue:'沿來路返去；羅盤而家指住阿禾。',escortRoute:route};
+    }
+    const captain=!wrapped&&index===1?enemies.find(e=>e.id==='roadCaptain'&&enemyPresent(e)):null;
+    if(captain&&near(captain,12)){
+      return {x:captain.x,y:captain.y,z:captain.z,name:'古道 · 巡山頭領',task:'先擊退巡山頭領',escortCue:'清路先可以繼續；唔使行離阿禾太遠。',escortRoute:route};
+    }
+    return {...target,task:'往'+target.name+' · 等佢跟上',escortCue:wrapped?'沿崖後小徑行，留喺阿禾附近。':'沿石路逐站行；離得太遠，阿禾會停低。',escortRoute:route};
+  }
+
   function currentObjective() { 
     const endgame=trialObjective()??vaultObjective()??(district().tracking==='tide'?tideObjective():null);
     if (endgame) return endgame;
@@ -15357,10 +15390,7 @@ function start(gl) {
     if(phase==='offer')return firstWalkObjective()??{...contacts.inn,name:'清風客棧 · 何掌櫃',task:'到清風客棧向何掌櫃打聽藥童'};
     if (phase === 'bridge') return bridgeStoryObjective();
     if(phase==='search')return feiquanHerbObjective()??{...contacts.apprentice,name:'飛泉崖 · 藥童阿禾',task:'到飛泉崖找受傷的阿禾'};
-    if (phase === 'escort') {
-      const path = adventure.treated ? escortPaths.treated : escortPaths.road;
-      return { ...path[adventure.escortStep], task: '護送阿禾到崖後歇腳處 · 等佢跟上' };
-    }
+    if (phase === 'escort') return apprenticeEscortObjective();
     if (phase === 'return') return { ...contacts.inn, name: '清風客棧 · 何掌櫃', task: '返清風客棧交代案情' };
     if (adventure.duel === 'active') return { ...contacts.dojo, task: '紅楓演武場 · 完成切磋' };
     const medicine = medicineObjective();
@@ -18072,6 +18102,8 @@ function start(gl) {
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection); gl.uniform4fv(wu.OutlandAir,air);
     gl.uniform4fv(lanternUniform, lanternLocations);
     gl.uniform4fv(wu.HandheldLantern,handheldLanternLight);
+    const bridgeFoamNear=Math.hypot(player.x-bridgeX,player.z-bridgeZ)<63;
+    gl.uniform4f(wu.BridgeWake,bridgeX,bridgeZ,.89,Number(!mirrored&&bridgeFoamNear));
     gl.uniform1f(wu.Time, worldTime); gl.uniform1f(wu.Night, night); gl.uniform1f(wu.Clip, Number(mirrored));
     gl.uniform1f(wu.Economy, Number(playOptions.graphics === 'low'));
     gl.uniform1f(wu.Rain,rainAmount); gl.uniform1f(wu.Hdr,Number(!mirrored&&Boolean(postFx?.scene.hdr)));
