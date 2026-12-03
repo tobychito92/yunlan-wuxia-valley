@@ -423,7 +423,7 @@ async function gpuChecks() {
   activeHeroRig();
   const fullTraveler=await yunlanTravelerLoad;
   check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
-  check(fullTraveler.asset.clips.length===16,'full-body traveler retains sixteen clips');
+  check(fullTraveler.asset.clips.length===18,'full-body traveler retains eighteen clips');
   assets.push(fullTraveler.asset);
   for(const joint of ['Waist','Neck','LeftClavicle','RightClavicle','LeftCoat','RightCoat']) {
     check(findCharacterNode(fullTraveler.asset,joint)!==undefined,'fitted motion joint '+joint);
@@ -456,11 +456,20 @@ async function gpuChecks() {
   stepImportedHeroAnimation(.07);
   check(fullTraveler.playing===fullTraveler.actions.get('retreat'),'locked backward movement never plays a forward walk');
   lockedEnemy=null;
-  Object.assign(player,{pace:0,vx:0,vz:0,vy:0,grounded:true});
+  Object.assign(player,{dodgeTimer:.14,dodgeLean:-1});
+  stepImportedHeroAnimation(.05);
+  check(fullTraveler.playing===fullTraveler.actions.get('dodgeleft'),'left dodge selects the left lean');
+  player.dodgeLean=1;
+  stepImportedHeroAnimation(.05);
+  check(fullTraveler.playing===fullTraveler.actions.get('dodgeright'),'right dodge selects the right lean');
+  player.dodgeLean=0;
+  stepImportedHeroAnimation(.05);
+  check(fullTraveler.playing===fullTraveler.actions.get('dodge'),'straight dodge retains original action');
+  Object.assign(player,{dodgeTimer:0,pace:0,vx:0,vz:0,vy:0,grounded:true});
   checks.push('new Blender joints, hip translation, velocity-aware gait, phase-preserving transition and jump apex');
   checks.push('locked-on sidestep and retreat dispatch use actual target heading');
 
-  for(const name of ['run','jump','dodge','sword1','sword2','sword3','strafeleft','straferight','retreat']) {
+  for(const name of ['run','jump','dodge','sword1','sword2','sword3','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
     const clip=fullTraveler.actions.get(name);
     const matrices=new Map();
     for(const [node,trs] of sampleCharacterClip(fullTraveler.asset,clip,clip.duration*.5))
@@ -473,7 +482,7 @@ async function gpuChecks() {
     gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,rigFrame);
     check(rigFrame.some((value,i)=>i%4===3&&value>0),name+' draws the full-body traveler');
   }
-  checks.push('default full-body traveler, nine action silhouettes and both animated sockets');
+  checks.push('default full-body traveler, eleven action silhouettes and both animated sockets');
 
   const edge=[[0,.2,0],[0,1.2,0]];
   Object.assign(player,{attackTimer:.4,attackDur:.50,attackStyle:'sword'});

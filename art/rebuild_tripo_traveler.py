@@ -442,6 +442,35 @@ def air(t,dodge=False):
     leg('Right',(.133,.13+.16*tuck,.135+.23*tuck),.35*tuck)
     leg('Left',(-.137,-.20*tuck,.135+.31*tuck),.35*tuck)
 
+
+def side_evade(t,direction):
+    # Anticipation, lateral plant, then recovery: neither foot crosses through the other.
+    drop,lean,shift,leadLift,trailLift=keyed([
+      (0,(.04,.06,0,0,0)),(.12,(.125,.18,.01,.02,0)),
+      (.34,(.156,.34,.087,.094,0)),(.52,(.139,.30,.12,0,.036)),
+      (.72,(.082,.19,.067,0,.107)),(.88,(.059,.09,.029,.01,.025)),
+      (1,(.045,.03,0,0,0))],t)
+    offset('Hips',direction*shift,-.028*math.sin(math.pi*t),-drop)
+    rot('Hips',-.094,-.132*direction*lean,-.74*direction*lean)
+    rot('Waist',-.12*lean,.16*direction*lean,-.30*direction*lean)
+    rot('Chest',-.19*lean,.24*direction*lean,-.40*direction*lean)
+    rot('Head',.155*lean,-.23*direction*lean,.47*direction*lean)
+    rot('RightArm',-.51-.52*lean,-.21,-.26-.21*lean)
+    rot('LeftArm',-.40+.24*direction*lean,.11*direction,.24+.17*lean)
+    rot('RightForeArm',-.55-.49*lean,0,-.08)
+    rot('LeftForeArm',-.61-.16*lean,0,.06)
+    rot('RightHand',-.085,0,.07*direction)
+    rot('RightCoat',.33*leadLift,.21*direction*lean,-.30*direction*lean)
+    rot('LeftCoat',.40*trailLift,.21*direction*lean,-.33*direction*lean)
+    bpy.context.view_layer.update()
+    for side,sign in [('Right',1),('Left',-1)]:
+        ahead=sign==direction
+        width=(.119+.23*lean) if ahead else (.118+.12*lean)
+        aimYaw=-sign*.095
+        tip=.24*leadLift if ahead else -.28*trailLift
+        height=leadLift if ahead else trailLift
+        leg(side,foot_target(side,sign*width,.09 if ahead else -.075,height,tip,aimYaw),tip,aimYaw)
+
 # Distinct wind-up, cut, and recovery posing for each strike. Angles in game-facing axes.
 strikes={
   1:[(0,(0,-.61,-.19,-.35,.0)),(.23,(-.52,-.98,-.68,-.87,-.08)),(.37,(-.32,-1.23,-.29,-.64,-.09)),(.56,(.63,-.91,.72,-.26,.03)),(.77,(.43,-.57,.45,-.44,.05)),(1,(0,-.61,-.19,-.35,0))],
@@ -520,6 +549,7 @@ for name,n in [('Idle',75),('Ready',66),('Guard',57),('Meditate',85)]:
     bake(name,n,lambda t,name=name:quiet(t,name))
 for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),
                    ('StrafeLeft',21,lambda t:scuffle(t,-1)),('StrafeRight',21,lambda t:scuffle(t,1)),('Retreat',24,lambda t:scuffle(t,0)),('Jump',24,air),('Dodge',15,lambda t:air(t,True)),
+                   ('DodgeLeft',13,lambda t:side_evade(t,-1)),('DodgeRight',13,lambda t:side_evade(t,1)),
                    ('Sword1',17,lambda t:fight(t,1)),('Sword2',17,lambda t:fight(t,2)),('Sword3',23,lambda t:fight(t,3)),
                    ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3))]:
     bake(name,n,fn)
