@@ -518,12 +518,16 @@ console.log('PASS: v1/v2 migration, separate slots, export/import, malformed cod
 
 const mobile = boot(new Map(),true);
 const button = id => mobile.document.getElementById(id);
+assert.equal(mobile.state.tide.looks.rig,2,'a new journey uses the full-body traveler');
+const [stoneX,stoneZ,stoneY]=mobile.bridgeStones[3];
+moveTo(mobile,{x:stoneX,y:stoneY,z:stoneZ});
 const stick = button('stick');
 stick.fire('pointerdown',{pointerId:1,clientX:95,clientY:52});
 assert.ok(mobile.controls.dx > 0);
 button('jump').fire('pointerdown',{pointerId:2});
 mobile.advanceFrame();
 assert.ok(mobile.player.vy > 0 && Math.hypot(mobile.player.vx,mobile.player.vz)>1);
+assert.ok(mobile.player.y>stoneY,'simultaneous touch jump and movement lift the hero off the bridge stone');
 button('tAttack').fire('pointerdown',{pointerId:3});
 assert.equal(mobile.player.attackStyle,'sword');
 assert.ok(mobile.controls.dx > 0);

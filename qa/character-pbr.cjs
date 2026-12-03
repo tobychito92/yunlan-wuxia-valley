@@ -419,6 +419,27 @@ async function gpuChecks() {
   check(Math.hypot(guarded[13]-running[13],guarded[14]-running[14])>.10,'Blender hand socket follows the different action clips');
   checks.push('embedded Blender indigo skin, thirteen clips and animated hand attachment');
 
+  adventure.tide={looks:{rig:2},outfit:''};
+  activeHeroRig();
+  const fullTraveler=await yunlanTravelerLoad;
+  check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
+  check(fullTraveler.asset.clips.length===13,'full-body traveler retains thirteen clips');
+  assets.push(fullTraveler.asset);
+  for(const name of ['run','jump','dodge','sword1','sword2','sword3']) {
+    const clip=fullTraveler.actions.get(name);
+    const matrices=new Map();
+    for(const [node,trs] of sampleCharacterClip(fullTraveler.asset,clip,clip.duration*.5))
+      matrices.set(node,characterGLBNodeMatrix(trs));
+    const pose=buildCharacterPose(fullTraveler.asset,matrices);
+    for(const socket of ['RightHand','Spine2']) {
+      check(pose[findCharacterNode(fullTraveler.asset,socket)].every(Number.isFinite),name+' '+socket);
+    }
+    clear();drawCharacterAsset(fullTraveler.asset,onscreen,pose);
+    gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,rigFrame);
+    check(rigFrame.some((value,i)=>i%4===3&&value>0),name+' draws the full-body traveler');
+  }
+  checks.push('default full-body traveler, six action silhouettes and both animated sockets');
+
   const edge=[[0,.2,0],[0,1.2,0]];
   Object.assign(player,{attackTimer:.4,attackDur:.50,attackStyle:'sword'});
   worldTime=3;
