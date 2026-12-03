@@ -79,6 +79,27 @@ kbd{display:inline-block;background:#172927c4;border:1px solid var(--line);color
 
 #banner{position:absolute;top:21%;left:50%;width:max-content;max-width:90%;text-align:center;transform:translate(-50%,-8px);padding:9px 26px;background:linear-gradient(90deg,transparent,#142b29e6 18%,#142b29e6 82%,transparent);border-top:1px solid #e5c58a78;border-bottom:1px solid #e5c58a78;color:#ffe8ba;opacity:0;transition:opacity .35s,transform .35s;font:600 16px/1.4 "Noto Serif CJK TC","Songti TC",serif;letter-spacing:.18em}
 #banner.show{opacity:1;transform:translate(-50%,0)}
+#questSeal{position:absolute;z-index:5;top:clamp(98px,24vh,240px);left:50%;transform:translateX(-50%);pointer-events:none;
+ width:min(480px,calc(100% - 28px));display:grid;grid-template-columns:56px minmax(0,1fr);gap:11px;padding:13px 15px;
+ color:#ffedc4;background:radial-gradient(ellipse at 14% 5%,#765d39 0,#333b2e 45%,#16251f 92%);
+ border:1px solid #d9b87d;box-shadow:0 8px 30px #080e0bcc,inset 0 0 0 3px #1b271f,inset 0 0 0 4px #a9906159;
+ animation:world-seal-reveal .30s cubic-bezier(.20,.81,.34,.96) both}
+#questSeal[hidden]{display:none}
+#hud.is-rewarding #banner{visibility:hidden}
+#questSealBadge{align-self:center;justify-self:center;display:grid;place-content:center;text-align:center;line-height:1.07;
+ width:45px;height:49px;transform:rotate(-7deg);border:1.5px double #ffd39d;color:#ffe0a7;background:#823e31;
+ font:700 16px/1.04 "Noto Serif TC","PMingLiU",serif;letter-spacing:.15em;box-shadow:inset 0 0 0 3px #9a5139;
+ text-shadow:0 1px 0 #501d16}
+.quest-seal-body{text-align:left;min-width:0}
+.quest-seal-rubric{font-size:10px;color:#d9b677;letter-spacing:.26em;font-weight:700}
+#questSealName{margin:3px 0 6px;font:700 clamp(16px,3.9vw,21px)/1.23 "Noto Serif TC","PMingLiU",serif;letter-spacing:.07em;overflow-wrap:anywhere}
+.quest-seal-gain{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.quest-seal-gain span{color:#ffdda4;padding:3px 7px;border:1px solid #b895596b;background:#2329219f;font-size:11px;font-weight:700}
+#questSealNext{color:#d4cfac;margin:6px 0 0;font-size:11px;line-height:1.42;overflow-wrap:anywhere}
+@keyframes world-seal-reveal{from{opacity:0;transform:translate(-50%,-9px) scale(.982)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(max-width:520px){#questSeal{grid-template-columns:43px minmax(0,1fr);padding:10px 11px;gap:8px}#questSealBadge{width:35px;height:39px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){#questSeal{animation:none}}
+
 
 #toast{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);padding:6px 16px;background:#142825d9;border:1px solid #e8c79155;color:#f5e6c5;font-size:13px;letter-spacing:.14em;opacity:0;transition:opacity .25s;white-space:nowrap}
 #toast.show{opacity:1}
@@ -685,6 +706,15 @@ body.compact-hud #journeyAction{margin-bottom:0}
   </div>
 
   <div id="banner" role="status"></div>
+  <aside id="questSeal" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span id="questSealBadge" aria-hidden="true">收<br>訖</span>
+    <div class="quest-seal-body">
+      <div class="quest-seal-rubric">江湖錄 · 委託告成</div>
+      <p id="questSealName"></p>
+      <div class="quest-seal-gain"><span id="questSealSilver"></span><span id="questSealXp"></span></div>
+      <p id="questSealNext"></p>
+    </div>
+  </aside>
   <p id="playHint" role="status" hidden></p>
   <aside id="bossIntro" hidden><strong id="bossNameplate"></strong><span id="bossVoice"></span></aside>
   <span id="lockMark" hidden aria-hidden="true"></span>
@@ -8578,7 +8608,7 @@ function start(gl) {
   function renderHint() {
     const line = byId('playHint');
     const lesson = playOptions.hints && worldTime < hintUntil ? hint : '';
-    const information = worldTime < timingNoteUntil ? timingNote : lesson;
+    const information = worldTime < timingNoteUntil ? timingNote : questSealUntil>worldTime?'':lesson;
     line.hidden = !information;
     if (line.textContent !== information) line.textContent = information;
   }
@@ -9451,14 +9481,52 @@ function start(gl) {
     saveAdventure();
   }
 
+  const worldRewardNext={
+    missing:'何伯已收到消息，可再問渡口護運嘅事。',
+    freight:'鏢旗已入手，望川渡同南邊驗票處可以通行。',
+    proof:'兩張貨帖已入江湖錄，可再查滄瀾線索。',
+    qingfeng:'借燈案已記低，可返江湖錄睇其他委託。',
+    teaRoad:'想再試路，可到歧路牌接北棧或南圃急腳。',
+    riceCanal:'田水已接通，沿田埂嘅回谷門可以返清風。',
+    stoneEcho:'可以留低再敲三聲石，或者由回谷門返山口。',
+    rainWalk:'聽雨棚多咗「雨棧三印」，想試輕功可再查問。',
+    rainCanopy:'三印已齊，沿溪邊回谷門可以返南道。',
+    frostPass:'關燈已亮，可以由回谷門返回玄雪山麓。',
+    canalCargo:'貨箱已入庫。行橋或搭船返南岸，再經回城門。'
+  };
+  let questSealUntil=0;
+
+  function showWorldReward(key,silver,xp){
+    const seal=byId('questSeal');
+    byId('questSealName').textContent=worldJobs[key].title;
+    byId('questSealSilver').textContent='銀兩 ＋'+silver;
+    byId('questSealXp').textContent='修為 ＋'+xp;
+    byId('questSealNext').textContent=worldRewardNext[key]??'江湖錄已記錄，可繼續其他委託。';
+    questSealUntil=worldTime+5.3;
+    byId('hud').classList.add('is-rewarding');
+    seal.hidden=false;
+    renderHint();
+  }
+
+  function expireWorldReward(now){
+    if(questSealUntil&&now>=questSealUntil){
+      byId('questSeal').hidden=true;
+      byId('hud').classList.remove('is-rewarding');
+      questSealUntil=0;
+    }
+  }
+
   function rewardJob(key, silver, reason) {
     if (jobStage(key) === 'done') return false;
     district().jobs[key] = 'done';
     townState.silver += silver;
     if (reason) district().trust[reason] = true;
-    earnXp(20);
+    clearTimeout(toastTimer);
+    byId('toast').classList.remove('show');
+    const xp=20;
+    earnXp(xp);
     setJob(key,'done');
-    announce(worldJobs[key].title + ' · 完成');
+    showWorldReward(key,silver,xp);
     return true;
   }
 
@@ -17089,6 +17157,7 @@ function start(gl) {
       updateForestAudio(ambientActive);
     }
     byId('stampNotice').hidden = worldTime >= stampUntil;
+    expireWorldReward(worldTime);
     if (worldTime >= autosaveDue && safeToSave() && !guideDialog.open && !jobDialog.open && !townDialog.open
         && !atlas.open && !tpDialog.open) {
       autosaveDue = worldTime + 60;
