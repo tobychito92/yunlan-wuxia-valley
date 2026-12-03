@@ -465,6 +465,11 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #guideDialog .adventure-path p{grid-column:1/-1;color:#e1d4b1;font-size:12px;line-height:1.42;margin:2px 0 4px}
 .adventure-path button{grid-column:1/-1;justify-self:start;min-height:40px;padding:5px 9px;letter-spacing:.05em}
 @media(max-width:390px){#worldJournal .adventure-paths{grid-template-columns:1fr}}
+#atlas{width:min(94vw,650px)}
+.atlas-legend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0;list-style:none;margin:10px 0 3px;font-size:11px;color:#eadbbf}
+.atlas-legend b{display:inline-block;min-width:15px;margin-right:3px;color:#f0cb82}
+.atlas-legend li:nth-child(3) b{color:#a8e8c8}
+.atlas-legend li:nth-child(4) b{color:#ec8a73}
 </style>
 </head>
 <body>
@@ -701,7 +706,8 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 <dialog id="atlas" aria-labelledby="mapTitle">
   <div class="maphead"><h2 id="mapTitle">江湖地圖</h2><button id="closeMap">關閉</button></div>
   <canvas id="mapImage" width="780" height="478" aria-label="山谷地形與敵蹤分布"></canvas>
-  <p id="mapNote">金菱為你的所在；赤點為玄煞門敵蹤；青環為已清據點。點擊任何「已踏足」地標可立即縮地傳送。</p>
+  <ul class="atlas-legend" aria-label="地圖圖例"><li><b aria-hidden="true">◆</b>你的位置</li><li><b aria-hidden="true">■</b>追蹤目標</li><li><b aria-hidden="true">○</b>已到地標</li><li><b aria-hidden="true">●</b>附近敵蹤</li></ul>
+  <p id="mapNote">點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。</p>
 </dialog>
 
 <div id="failure" role="alert" hidden></div>
@@ -5364,6 +5370,7 @@ function start(gl) {
   }
 
   const mapRange = { rangeX: 520, rangeZ: 478, centerZ: 183 };
+  let atlasPaper=null;
   function drawAtlas() {
     const map = byId('mapImage'), ctx = map.getContext('2d');
     if (!ctx) return;
@@ -5371,24 +5378,31 @@ function start(gl) {
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
-    const image = ctx.createImageData(w, h);
-    for (let py = 0; py < h; py += 5) for (let px = 0; px < w; px += 5) {
-      const x = px / sx + left, z = py / sy + top, y = height(x, z), isW = y < waterLevel;
-      const band = Math.floor(y / 3.0), edge = Math.floor(height(x + 1.8, z + 1.8) / 3.0) !== band;
-      let col = isW ? [50, 88, 92] : [40 + band * 3, 66 + band * 3, 56 + band * 2];
-      if (!isW && inPalace(x,z)) col=[128,98,66];
-      else if (!isW && Math.abs(x) < 76 && z > 368 && z < 512) col = [122, 114, 96]; // Canglan Ancient City
-      else if (!isW && y > 19 && z < -100) col = [148, 166, 174]; // Snow peaks
-      else if (!isW && Math.hypot(x - 115, z - 38) < 42) col = [104, 64, 48]; // Autumn east
-      else if (!isW && Math.hypot(x + 128, z - 42) < 42) col = [66, 74, 76]; // Sword graveyard
-      const grit = (Math.sin(x * 11.1 + z * 9.7) + 1.0) * 2 - (edge ? 10 : 0);
-      for (let iy = py; iy < Math.min(py + 5, h); iy++) for (let ix = px; ix < Math.min(px + 5, w); ix++) {
-        const j = (iy * w + ix) * 4;
-        image.data[j] = clamp(col[0] + grit, 0, 255); image.data[j + 1] = clamp(col[1] + grit, 0, 255); image.data[j + 2] = clamp(col[2] + grit, 0, 255); image.data[j + 3] = 255;
+    if(!atlasPaper||atlasPaper.width!==w||atlasPaper.height!==h){
+      const image=ctx.createImageData(w,h);
+      for(let py=0;py<h;py+=4)for(let px=0;px<w;px+=4){
+        const x=px/sx+left,z=py/sy+top,y=height(x,z),wet=y<waterLevel;
+        const band=Math.floor(y/3);
+        const contour=Math.floor(height(x+1.8,z+1.8)/3)!==band;
+        let col=wet?[50,77,78]:[157+band*2,141+band*2,104+band*2];
+        if(!wet&&inPalace(x,z))col=[173,133,91];
+        else if(!wet&&Math.abs(x)<76&&z>368&&z<512)col=[161,127,86];
+        else if(!wet&&y>19&&z<-100)col=[190,192,172];
+        else if(!wet&&Math.hypot(x-115,z-38)<42)col=[162,111,75];
+        else if(!wet&&Math.hypot(x+128,z-42)<42)col=[118,121,99];
+        const ink=(contour&&!wet)?-15:0,age=4*Math.sin(x*.16+z*.093)+3*Math.cos(z*.23-x*.05);
+        for(let iy=py;iy<Math.min(py+4,h);iy++)for(let ix=px;ix<Math.min(px+4,w);ix++){
+          const j=(iy*w+ix)*4, fibre=((ix*13+iy*39+(ix^iy)*3)%17)*.38-3;
+          const border=Math.min(ix,iy,w-ix,h-iy);
+          const grain=ink+age+fibre-(1-smooth(0,41,border))*20;
+          for(let c=0;c<3;c++) image.data[j+c]=clamp(col[c]+grain,0,255);
+          image.data[j+3]=255;
+        }
       }
+      atlasPaper={image,width:w,height:h};
     }
-    ctx.putImageData(image, 0, 0);
-    ctx.strokeStyle = '#cfba8899'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]);
+    ctx.putImageData(atlasPaper.image,0,0);
+    ctx.strokeStyle = '#503c29bc'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 4]);
     for (const [points] of [...branches,[tideRoad]]) {
       ctx.beginPath();
       points.forEach(([x, z], i) => ctx[i ? 'lineTo' : 'moveTo'](ux(x), uz(z)));
@@ -5427,7 +5441,7 @@ function start(gl) {
       ctx.beginPath(); ctx.arc(x,z,6,0,TAU); ctx.strokeStyle='#a7dcea'; ctx.lineWidth=2; ctx.stroke();
       ctx.fillStyle='#d2f0f3'; ctx.fillText(rumor.name,x+9,z+12);
     }
-    const task = cloudObjective() ?? encounterObjective() ?? economyObjective() ?? trackedObjective();
+    const task = visibleRouteObjective();
     for (const [key,quest] of Object.entries(jianghuQuests)) {
       const position=encounterPoint(key);
       if (!position||key==='governor'&&!targetNight&&!questStages(key)) continue;
@@ -5437,15 +5451,23 @@ function start(gl) {
     }
     if (task) {
       const x = ux(task.x), z = uz(task.z);
-      ctx.strokeStyle = '#f2d37a';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x - 7, z - 7, 14, 14);
+      ctx.strokeStyle = '#3b2416';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(x-8,z-8,16,16);
+      ctx.strokeStyle = '#f6d686';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x-8,z-8,16,16);
     }
     // Player diamond
     const mx = clamp(ux(player.x), 10, w - 10), my = clamp(uz(player.z), 10, h - 10);
     ctx.beginPath(); ctx.moveTo(mx, my - 10); ctx.lineTo(mx + 7, my); ctx.lineTo(mx, my + 10); ctx.lineTo(mx - 7, my); ctx.closePath();
     ctx.fillStyle = '#f3bd5e'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#201f19'; ctx.stroke();
-    ctx.fillStyle = '#d7c395'; ctx.font = '16px system-ui'; ctx.fillText('北', w - 33, 27);
+    ctx.strokeStyle='#765330';ctx.lineWidth=2;ctx.strokeRect(7,7,w-14,h-14);
+    ctx.strokeStyle='#dac098';ctx.lineWidth=1;ctx.strokeRect(11,11,w-22,h-22);
+    const northX=w-38,northY=52;
+    ctx.beginPath();ctx.moveTo(northX,northY-12);ctx.lineTo(northX+5,northY+6);ctx.lineTo(northX,northY+3);ctx.lineTo(northX-5,northY+6);ctx.closePath();
+    ctx.fillStyle='#512d22';ctx.fill();
+    ctx.font='700 16px serif';ctx.fillText('北',northX-7,northY-19);
   }
 
   const townDialog=byId('townDialog');
