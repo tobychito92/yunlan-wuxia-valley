@@ -516,6 +516,50 @@ def fight(t,seq):
     for s,k in [('Right',1),('Left',-1)]: rot(s+'Coat',-.15*compress,-.37*turn,k*.15*compress)
     bpy.context.view_layer.update()
     leg('Left',foot_target('Left',-.165,-.14,0,0,.15),0,.15); leg('Right',foot_target('Right',.165,.19,0,0,-.15),0,-.15)
+def arm_to_hand(side, target):
+    upper,lower,hand=[pb[side+n] for n in ('Arm','ForeArm','Hand')]
+    shoulder=upper.head.copy()
+    d=Vector(target)-shoulder
+    a=(lower.bone.head_local-upper.bone.head_local).length
+    b=(hand.bone.head_local-lower.bone.head_local).length
+    u=d.normalized();length=max(.17,min(a+b-.003,d.length))
+    elbow_dir=Vector((.62 if side=='Right' else -.62,-.22,-1))
+    pole=(elbow_dir-u*elbow_dir.dot(u)).normalized()
+    along=(a*a-b*b+length*length)/(2*length)
+    joint=shoulder+u*along+pole*math.sqrt(max(0,a*a-along*along))
+    aim(upper,joint-shoulder)
+    aim(lower,shoulder+u*length-lower.head)
+
+def polearm(t,sweeping=False):
+    hand_y,angle,drive=keyed(([
+      (0,(.020,-.09,0)),(.18,(-.102,-.65,.10)),(.37,(.044,-.74,.22)),
+      (.60,(.168,.62,.86)),(.77,(.127,.48,.46)),(1,(.020,-.09,0))]
+      if sweeping else [
+      (0,(.020,-.09,0)),(.17,(-.117,-.10,.07)),(.35,(-.062,-.12,.17)),
+      (.51,(.207,-.115,1)),(.63,(.183,-.076,.86)),(.81,(.066,-.066,.28)),(1,(.020,-.09,0))]),t)
+    turn=angle*.28
+    offset('Hips',.013*angle,.078*drive,-.058-.07*drive)
+    rot('Hips',-.08-.11*drive,turn*.45,.018*angle)
+    rot('Waist',-.019-.063*drive,turn*.45,-.024*angle)
+    rot('Chest',-.042-.07*drive,turn*.55,-.046*angle)
+    rot('Head',.087+.082*drive,-turn*.80,.018*angle)
+    for side,sign in [('Left',-1),('Right',1)]:
+        rot(side+'Coat',-.14*drive,sign*.11*angle,sign*.067*drive)
+    bpy.context.view_layer.update()
+    leg('Left',foot_target('Left',-.135,.168,0,0,.09),0,.09)
+    leg('Right',foot_target('Right',.144,-.134,0,0,-.11),0,-.11)
+    shaft=Vector((math.sin(angle),math.cos(angle),.16-.085*drive)).normalized()
+    target=Vector((.111+.020*angle,hand_y,1.216+.07*drive))
+    arm_to_hand('Right',target)
+    hand=pb['RightHand'];rest=hand.bone.matrix_local.to_quaternion()
+    socket0=Vector((0,math.sin(.78),math.cos(.78)))
+    parent_rest=hand.parent.bone.matrix_local.to_quaternion()
+    base=hand.parent.matrix.to_quaternion()@parent_rest.inverted()@rest
+    hand.rotation_quaternion=base.inverted()@(socket0.rotation_difference(shaft)@rest)
+    bpy.context.view_layer.update()
+    arm_to_hand('Left',hand.head+.278*shaft)
+    rot('LeftHand',-.31,.26*angle,.18)
+
 def quiet(t,mode):
     w=math.sin(math.tau*t)
     weight=.012*w
@@ -572,7 +616,8 @@ for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),
                    ('StrafeLeft',21,lambda t:scuffle(t,-1)),('StrafeRight',21,lambda t:scuffle(t,1)),('Retreat',24,lambda t:scuffle(t,0)),('Jump',24,air),('Land',9,land),('Dodge',15,lambda t:air(t,True)),
                    ('DodgeLeft',13,lambda t:side_evade(t,-1)),('DodgeRight',13,lambda t:side_evade(t,1)),
                    ('Sword1',17,lambda t:fight(t,1)),('Sword2',17,lambda t:fight(t,2)),('Sword3',23,lambda t:fight(t,3)),
-                   ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3))]:
+                   ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3)),
+                   ('Spear',18,polearm),('SpearSweep',23,lambda t:polearm(t,True))]:
     bake(name,n,fn)
 scene.frame_set(1)
 activate(arm)

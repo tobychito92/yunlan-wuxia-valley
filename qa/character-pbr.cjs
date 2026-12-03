@@ -423,7 +423,7 @@ async function gpuChecks() {
   activeHeroRig();
   const fullTraveler=await yunlanTravelerLoad;
   check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
-  check(fullTraveler.asset.clips.length===19,'full-body traveler retains existing clips and adds Land');
+  check(fullTraveler.asset.clips.length===21,'full-body traveler retains existing clips and adds the two polearm motions');
   assets.push(fullTraveler.asset);
   for(const joint of ['Waist','Neck','LeftClavicle','RightClavicle','LeftCoat','RightCoat']) {
     check(findCharacterNode(fullTraveler.asset,joint)!==undefined,'fitted motion joint '+joint);
@@ -480,7 +480,22 @@ async function gpuChecks() {
   checks.push('new Blender joints, hip translation, velocity-aware gait, phase-preserving transition and jump apex');
   checks.push('locked-on sidestep and retreat dispatch use actual target heading');
 
-  for(const name of ['run','jump','land','dodge','sword1','sword2','sword3','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
+  Object.assign(player,{grounded:true,attackStyle:'spear',attackDur:.39,attackTimer:.24,heavyCut:false,combo:1});
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='spear','a light polearm attack needs a dedicated thrust');
+  player.combo=3;
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='spearsweep','polearm chain finisher needs a sweeping clip');
+  Object.assign(player,{combo:1,heavyCut:true,attackDur:.83,attackTimer:.46});
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing?.name.toLowerCase()==='spear','heavy polearm preserves the existing retreat-then-thrust move');
+  Object.assign(player,{attackStyle:'sword',heavyCut:false,combo:2,attackDur:.28,attackTimer:.17});
+  stepImportedHeroAnimation(.06);
+  check(fullTraveler.playing===fullTraveler.actions.get('sword2'),'straight sword animation is unchanged');
+  player.attackTimer=0;
+  checks.push('thrust, sweeping finisher, heavy polearm and original sword dispatch');
+
+  for(const name of ['run','jump','land','dodge','sword1','sword2','sword3','spear','spearsweep','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
     const clip=fullTraveler.actions.get(name);
     const matrices=new Map();
     for(const [node,trs] of sampleCharacterClip(fullTraveler.asset,clip,clip.duration*.5))
@@ -493,7 +508,7 @@ async function gpuChecks() {
     gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,rigFrame);
     check(rigFrame.some((value,i)=>i%4===3&&value>0),name+' draws the full-body traveler');
   }
-  checks.push('default full-body traveler, twelve action silhouettes and both animated sockets');
+  checks.push('default full-body traveler, fourteen action silhouettes and both animated sockets');
 
   const edge=[[0,.2,0],[0,1.2,0]];
   Object.assign(player,{attackTimer:.4,attackDur:.50,attackStyle:'sword'});
