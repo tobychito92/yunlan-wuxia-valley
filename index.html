@@ -661,6 +661,35 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #townChoices button .loot-icon{order:-1;width:32px;height:32px}
 #townChoices button:disabled{opacity:.57}
 @media(max-width:430px){#townDialog{padding:13px 10px 17px}#townChoices{padding:5px}}
+#routeStack{display:contents}
+@media(max-width:700px) and (orientation:portrait){
+  #routeStack{position:absolute;top:max(154px,calc(env(safe-area-inset-top) + 147px));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;align-items:start;pointer-events:none;z-index:2}
+  #routeStack #compass{position:static;transform:none;max-width:100%;min-width:0;grid-column:1/-1;justify-self:center;box-sizing:border-box}
+  #routeStack #compassHint{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  #routeStack #journeyCue{position:static;grid-column:1/-1;width:min(100%,295px);min-width:0;box-sizing:border-box}
+  #routeStack #banner{position:static;transform:none;grid-column:1/-1;justify-self:start;width:max-content;
+    max-width:100%;padding:4px 9px;line-height:1.35;font-size:12px;letter-spacing:.07em;text-align:left;
+    background:linear-gradient(90deg,#203229eb,#20322988 90%,transparent);border:0;border-left:2px solid #d3ae72;box-sizing:border-box}
+  #routeStack #banner:not(.show){display:none}
+  #routeStack #frontierHud,#routeStack #practiceHud{position:static;grid-column:2;width:100%;min-width:0;box-sizing:border-box;padding:6px 7px;gap:3px 6px}
+  #routeStack:has(#frontierHud:not([hidden])) #journeyCue,#routeStack:has(#practiceHud:not([hidden])) #journeyCue{grid-column:1;grid-row:2;width:100%;align-self:stretch}
+  #routeStack:has(#frontierHud:not([hidden])) #frontierHud,#routeStack:has(#practiceHud:not([hidden])) #practiceHud{grid-row:2}
+  #routeStack .frontier-flame-title{font-size:11px;align-items:start;gap:4px}
+  #routeStack #frontierWindLabel{font-size:10px}
+  #hud.is-rewarding #routeStack{visibility:hidden}
+  body:has(#enemyBar.show) #routeStack #banner{display:none}
+  #stampNotice{top:max(121px,calc(env(safe-area-inset-top) + 114px));right:max(8px,env(safe-area-inset-right));font-size:10px;letter-spacing:.08em;padding:4px 6px}
+  #playHint{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 228px);max-width:min(87vw,420px);width:max-content;padding:5px 9px;font-size:12px;line-height:1.4}
+  #hud:has(#interactPrompt.show) #playHint{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 284px)}
+  body.large-controls #playHint{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 256px)}
+  body.large-controls #hud:has(#interactPrompt.show) #playHint{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 307px)}
+  #introLesson{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 227px);padding:5px 8px}
+  #hud:has(#interactPrompt.show) #introLesson{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 284px)}
+  body.large-controls #introLesson{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 254px)}
+  body.large-controls #hud:has(#interactPrompt.show) #introLesson{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 307px)}
+  body.skiff-running #playHint{display:none}
+}
 </style>
 </head>
 <body>
@@ -705,26 +734,29 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     </div>
   </header>
 
+  <aside id="skiffHud" hidden aria-label="滄瀾試舟">
+    <div class="skiff-top"><strong>滄瀾試舟</strong><output id="skiffBuoys" aria-label="已過浮標"></output></div>
+    <p id="skiffCue" role="status"></p><button id="skiffLeave" type="button">返回渡頭</button>
+  </aside>
+  <div id="routeStack">
+  <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
+  <aside id="journeyCue" aria-label="江湖下一步" hidden>
+    <div id="journeyChapter" class="journey-seal"></div>
+    <strong id="journeyAction" aria-live="polite"></strong>
+    <span id="journeyReason"></span>
+  </aside>
+  <aside id="frontierHud" hidden aria-label="紅沙風燈">
+    <div class="frontier-flame-title"><strong>逆風燈</strong><span id="frontierWindLabel" role="status"></span></div>
+    <meter id="frontierFuel" min="0" max="1" value="1" aria-label="火種"></meter>
+  </aside>
   <aside id="practiceHud" aria-label="紅楓限時試招" hidden>
     <div class="practice-seal" aria-hidden="true">試</div>
     <strong id="practiceLabel"></strong><output id="practiceTime" aria-label="剩餘時間"></output>
     <progress id="practiceProgress" aria-label="命中進度" max="1" value="0"></progress>
     <output id="practiceCount" aria-label="已命中次數"></output>
   </aside>
-  <aside id="journeyCue" aria-label="江湖下一步" hidden>
-    <div id="journeyChapter" class="journey-seal"></div>
-    <strong id="journeyAction" aria-live="polite"></strong>
-    <span id="journeyReason"></span>
-  </aside>
-  <aside id="skiffHud" hidden aria-label="滄瀾試舟">
-    <div class="skiff-top"><strong>滄瀾試舟</strong><output id="skiffBuoys" aria-label="已過浮標"></output></div>
-    <p id="skiffCue" role="status"></p><button id="skiffLeave" type="button">返回渡頭</button>
-  </aside>
-  <aside id="frontierHud" hidden aria-label="紅沙風燈">
-    <div class="frontier-flame-title"><strong>逆風燈</strong><span id="frontierWindLabel" role="status"></span></div>
-    <meter id="frontierFuel" min="0" max="1" value="1" aria-label="火種"></meter>
-  </aside>
-  <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
+  <div id="banner" role="status"></div>
+  </div>
 
   <div id="enemyBar" aria-live="polite">
     <div class="enemy-head"><strong id="enemyName">玄煞刺客</strong><span id="enemyState">戒備</span></div>
@@ -778,7 +810,6 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     </div>
   </div>
 
-  <div id="banner" role="status"></div>
   <aside id="questSeal" role="status" aria-live="polite" aria-atomic="true" hidden>
     <span id="questSealBadge" aria-hidden="true">收<br>訖</span>
     <div class="quest-seal-body">
@@ -10765,7 +10796,7 @@ function start(gl) {
 
   function renderHint() {
     const line = byId('playHint');
-    const lesson = playOptions.hints && worldTime < hintUntil ? hint : '';
+    const lesson = playOptions.hints&&byId('introLesson').hidden&&worldTime<hintUntil?hint:'';
     const information = worldTime < timingNoteUntil ? timingNote : questSealUntil>worldTime?'':lesson;
     line.hidden = !information;
     if (line.textContent !== information) line.textContent = information;
@@ -11371,6 +11402,7 @@ function start(gl) {
     proof: { title: '兩張貨帖', stages: ['open','inspect','return','done'] },
     herbalist: { title: '南道落難藥販', stages: ['open','crate','return','done'] },
     convoy: { title: '爭道鏢隊', stages: ['open','done'] },
+    qingTeaRun:{title:'清風 · 一壺茶',stages:['open','carry','done']},
     qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] },
     teaRoad: { title: '茶馬古道 · 驛信', stages: ['open','ridge','gardens','deliver','done'] },
     riceCanal: { title: '梯田河寨 · 尋水', stages: ['open','learned','east','flow','done'] },
@@ -11395,6 +11427,44 @@ function start(gl) {
   ];
   const worldNpc = name => cityNpcs.find(npc => npc.name === name);
   const dockKeeper = worldNpc('渡頭 · 何伯');
+  const qingTeaHosts={
+    shed:{actor:worldNpc('茶棚 · 謝伯'),label:'竹影茶棚 · 謝伯',clue:'多謝呢壺茶。回龍橋西有四塊踏石，橋頭木牌會指正橋同西徑。唔想同守橋人打，可以沿踏石過。'},
+    dock:{actor:dockKeeper,label:'望川渡 · 何伯',clue:'茶香仲喺度。阿水條纜繩未收齊，有閒就返嚟聽下渡口嘅消息。你要過橋嘅話，可以由南岸石徑繞過正門。'}
+  };
+  function qingTeaRunPanel(){
+    const stage=jobStage('qingTeaRun'),d=district(),route=qingTeaHosts[d.qingTeaTo];
+    if(stage==='done')return openJob('清風客棧 · 一壺茶','剩低嘅茶留喺壺入面，客棧照常開門。送茶嘅謝銀已記低。',[],'何掌櫃 · 清風客棧');
+    if(stage==='carry'&&route)return openJob('清風客棧 · 茶已包好',
+      '而家嗰壺茶要送去'+route.label+'。你行路又好、縮地又好，茶包都唔會散。',[
+      ['繼續追蹤'+route.label,()=>{d.tracking='qingTeaRun';saveAdventure();}]
+    ],'何掌櫃 · 清風客棧');
+    openJob('清風客棧 · 一壺茶',
+      '有兩位老熟客喺官道上。揀一位送茶，順路問下附近嘅事。唔使急，今日送就得。',[
+      ...Object.entries(qingTeaHosts).map(([key,q])=>['送茶去'+q.label,()=>{
+        if(jobStage('qingTeaRun')!=='open'||!reachable(contacts.inn,3.6))return;
+        d.qingTeaTo=key;d.tracking='qingTeaRun';setJob('qingTeaRun','carry');announce('茶已包好 · 去'+q.label);
+      },!q.actor,key==='shed'?'沿官道北行經竹影茶棚。':'再向北，望川渡木亭前。'])
+    ],'何掌櫃 · 清風客棧');
+  }
+  function qingTeaDeliveryPrompt(){
+    const key=district().qingTeaTo,q=qingTeaHosts[key];
+    if(jobStage('qingTeaRun')!=='carry'||!q?.actor||!reachable(q.actor,2.7)||inBattle())return null;
+    return ['送茶 · '+q.label,()=>openJob(q.label,q.clue,[
+      ['交茶包 · 收下謝銀',()=>{
+        if(jobStage('qingTeaRun')!=='carry'||district().qingTeaTo!==key||!reachable(q.actor,2.8))return;
+        rewardJob('qingTeaRun',14);
+      }]],q.actor.name)];
+  }
+  function qingTeaObjective(){
+    const q=qingTeaHosts[district().qingTeaTo];
+    if(jobStage('qingTeaRun')!=='carry'||!q?.actor)return null;
+    if(player.z>94&&player.z<142&&Math.abs(player.x-24)<26){
+      const sign=earlyRoad.slice(1,-1).reverse().find(p=>p.z<player.z-4.3)??earlyRoad[2];
+      return {...sign,task:'帶茶沿南道向北 · '+q.label};
+    }
+    return {...q.actor,task:'將茶包送畀'+q.label};
+  }
+
   const freightNpc = worldNpc('鏢師 · 方青');
   const herbTrader = worldNpc('藥販 · 沈七');
   const physician = worldNpc('趙大夫');
@@ -11812,7 +11882,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
+    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
@@ -11843,6 +11913,8 @@ function start(gl) {
       for(let i=0;i<3;i++)if([0,1,2].includes(raw.grottoAngles?.[i]))state.grottoAngles[i]=raw.grottoAngles[i];
       if(['lit','done'].includes(state.jobs.grottoLight))state.grottoAngles=grottoGoal.slice();
     }
+    state.qingTeaTo=['shed','dock'].includes(raw.qingTeaTo)?raw.qingTeaTo:'';
+    if(state.jobs.qingTeaRun==='carry'&&!state.qingTeaTo)state.jobs.qingTeaRun='open';
     if(!['deliver','done'].includes(state.jobs.canalCargo))state.canalDelivery='';
     else state.canalDelivery ||= 'bridge';
     if(['ridge','sheltered'].includes(state.jobs.frostPass))state.frostRoute=state.jobs.frostPass;
@@ -11905,6 +11977,7 @@ function start(gl) {
     freight:'鏢旗已入手，望川渡同南邊驗票處可以通行。',
     proof:'兩張貨帖已入江湖錄，可再查滄瀾線索。',
     qingfeng:'借燈案已記低，可返江湖錄睇其他委託。',
+    qingTeaRun:'茶包送到，熟客嘅路況可留心；羅盤返主線。',
     teaRoad:'想再試路，可到歧路牌接北棧或南圃急腳。',
     riceCanal:'田水已接通，沿田埂嘅回谷門可以返清風。',
     stoneEcho:'可以留低再敲三聲石，或者由回谷門返山口。',
@@ -11959,6 +12032,7 @@ function start(gl) {
     if (key === 'freight') district().freightStep = 0;
     if (key === 'proof') district().proofSeen = [];
     if (key === 'qingfeng') district().qingfengClues = 0;
+    if(key==='qingTeaRun')district().qingTeaTo='';
     if (key === 'rainWalk') district().rainHerbs = 0;
     if (key === 'frostPass') district().frostRoute='';
     if(key==='mineCart')mineCartTrip=null;
@@ -12584,6 +12658,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='qingTeaRun')return qingTeaObjective();
     if(key==='frontierTorch'){
       if(!inFrontierRegion(player.x,player.z)){
         if(player.z>-21&&player.z<-9&&player.x>8&&player.x<24.9)
@@ -12741,6 +12816,7 @@ function start(gl) {
     const districtRoute=excursionsByRegion[where];
     const selectedRoute=excursionByJob[key];
     if(districtRoute){
+      if(key==='qingTeaRun'&&primary)return {...districtRoute.exit,task:'送清風茶 · 先由'+(districtRoute.exitLabel??'回谷門')+'返回舊谷'};
       if(selectedRoute&&selectedRoute!==districtRoute){
         return {...districtRoute.exit,task:'往'+selectedRoute.name+' · 先到'+(districtRoute.exitLabel??'回谷門')+'返舊谷'};
       }
@@ -13069,6 +13145,7 @@ function start(gl) {
         changePeriod(!targetNight,true);
         resetPatrols();
       }],
+      ...(adventure.phase!=='offer'&&jobStage('qingTeaRun')!=='done'?[[jobStage('qingTeaRun')==='carry'?'睇送茶路線':'清風 · 代送一壺茶',qingTeaRunPanel]]:[]),
       ['聽說書 · 記南道奇遇',()=>openJob('說書人 · 南道兩車','由客棧沿官道南行，過咗歇馬棚右手有水溝。日間留意翻車藥販，入夜去南邊窄口可以幫鏢車分流。',[
         ['追蹤南道 · 落難藥販',()=>{
           if (jobStage('herbalist')==='done') return announce('你已經幫過藥販。');
@@ -16130,6 +16207,7 @@ function start(gl) {
     if(minePrompt)return minePrompt;
     const trailPrompt=saltScalePrompt()??saltRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
+    const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
     if (intro) return intro;
     const secret=vaultPrompt();
@@ -16224,7 +16302,32 @@ function start(gl) {
     }
   }
 
+  const qingFlask=(()=>{
+    const m=new MeshData(),basket=rgb('a48964'),cloth=rgb('8b5042'),thread=rgb('d1b18e');
+    for(let j=0;j<8;j++){
+      const t=j/7,h=-.147+j*.029,r=(.094+Math.sin(t*Math.PI)*.024)*(1-.17*t);
+      tube(m,[0,h,0],[0,h+.031,0],r,r*(1+.019*Math.sin(j)),scale(basket,.82+j*.027),14);
+    }
+    ovoid(m,0,.129,0,.102,.056,.103,cloth,12,6,.081);
+    for(const a of [-1,1]){
+      const x=a*.075;
+      cord(m,[[x,-.119,-.050],[x*.91,-.001,-.108],[x*.85,.111,-.092],[x*.72,.185,-.014]],
+        [.008,.010,.009,.006],thread,6);
+    }
+    tube(m,[0,.122,0],[0,.147,0],.104,.102,thread,14);
+    oval(m,[.034,.154,-.082],[.055,.016,.029],cloth,9,12);
+    return m.upload();
+  })();
+  function drawQingTeaParcel(){
+    if(jobStage('qingTeaRun')!=='carry'||player.dead||trial||inspectView.active)return;
+    const a=player.facing,c=Math.cos(a),s=Math.sin(a);
+    const x=player.x+c*.283+s*.111,z=player.z-s*.283+c*.111;
+    const t=.055*Math.sin(player.stride*.81+worldTime*1.4);
+    draw(qingFlask,0,model(x,player.y+1.083,z,a,t,.10+.078*Math.sin(worldTime*4.10)));
+  }
+
   function drawAdventureProps() {
+    drawQingTeaParcel();
     for (const node of allMaterialNodes) {
       if (!near(node, 38) || nodeTaken(node)) continue;
       draw(suppliesMesh[node.kind], 0, model(node.x, node.y, node.z, node.x*.23));
