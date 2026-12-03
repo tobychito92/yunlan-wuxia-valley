@@ -315,6 +315,21 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 .guide-settings label{display:block;margin:8px 0}
 .guide-settings select,.guide-settings textarea{color:#fff4dc;background:#112523;border:1px solid #b49e6690;font:inherit;padding:6px}
 .guide-settings textarea{width:100%;min-height:52px;box-sizing:border-box}
+#optionsPanel{background:#202e25;border-color:#aa8b5a85;box-shadow:inset 0 0 0 2px #142018}
+.options-heading{display:flex;align-items:center;gap:8px;margin:1px 0 9px}
+.options-heading span{display:grid;place-items:center;background:#773d30;color:#ffe2a7;border:1px solid #c09060;width:27px;height:27px;font-family:serif}
+#guideDialog .options-heading h3{margin:0;font-size:16px;color:#ffdfaa;letter-spacing:.1em}
+.options-clusters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.options-clusters fieldset{min-width:0;margin:0;padding:5px 9px 9px;border:1px solid #a689566d;background:#16261fe6}
+.options-clusters legend{color:#f6daa5;font-weight:700;padding:0 5px;font-size:13px}
+.options-clusters label{font-size:13px;color:#f3e4c9}
+.options-clusters input[type=checkbox],.options-clusters input[type=range]{accent-color:#ccaa72}
+.options-clusters .setting-range{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1px 7px;margin:4px 0 0}
+.setting-range output{color:#ffdc9d;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.setting-range input{grid-column:1/-1;width:100%;min-width:0;min-height:28px;margin:0}
+#guideDialog .options-clusters p,#guideDialog .options-shortcuts{font-size:12px;line-height:1.55;color:#dbceb0;margin:4px 0}
+#guideDialog .options-shortcuts{padding-top:6px;margin-top:8px;border-top:1px solid #a6895648}
+@media(max-width:580px){.options-clusters{grid-template-columns:minmax(0,1fr)}.options-clusters label:has(input[type=checkbox]){padding:5px 0}}
 .touch-actions button{touch-action:none}
 .touchmode .touch-actions{--control:44px;grid-template-columns:repeat(4,var(--control))}
 .touchmode .touch-actions button{width:var(--control);height:var(--control)}
@@ -711,23 +726,38 @@ body.compact-hud #journeyAction{margin-bottom:0}
     <label>存檔碼 <textarea id="saveCode" rows="2" spellcheck="false" autocomplete="off"></textarea></label>
     <p id="saveStatus" role="status"></p>
   </section>
-  <section id="optionsPanel" class="guide-settings" hidden>
-    <label>畫質 <select id="graphicsMode"><option value="auto">均衡</option><option value="low">流暢</option><option value="high">極致</option></select></label>
-    <label>主音量 <input id="masterGain" type="range" min="0" max="1" step=".05"></label>
-    <label>背景音 <input id="musicGain" type="range" min="0" max="1" step=".05"></label>
-    <label>音效 <input id="effectsGain" type="range" min="0" max="1" step=".05"></label>
-    <label>鏡頭靈敏度 <input id="cameraSpeed" type="range" min=".4" max="2" step=".1"></label>
-    <label><input id="invertCamera" type="checkbox"> 反轉垂直視角</label>
-    <label><input id="bigButtons" type="checkbox"> 放大觸控按鈕</label>
-    <label><input id="cameraShake" type="checkbox"> 戰鬥鏡頭晃動</label>
-    <label><input id="showHints" type="checkbox"> 顯示玩法提示</label>
-    <label><input id="compactHud" type="checkbox" aria-describedby="compactHelp"> 精簡探索介面</label>
-    <p id="compactHelp">收起常駐鍵位同標題；保留血氣、體力、羅盤、戰鬥警示同觸控。</p>
-    <button id="replayHints" type="button">重播提示</button>
-    <p id="optionsFeedback" role="status"></p>
-    <label>戰鬥難度 <select id="difficultyChoice" aria-describedby="difficultyHelp"><option value="standard">標準</option><option value="gentle">寬容</option></select></label>
-    <p id="difficultyHelp">寬容延長敵方預兆同完美格擋窗口，同一時間最多一名敵人出招。</p>
-    <p>輕、輕、重（J、J、U）破架。點按擋（B）接反斬（J），再接武技（Z／X）。向側移動時閃（V），避開長刺再撳斬突刺。</p>
+  <section id="optionsPanel" class="guide-settings" aria-labelledby="optionsTitle" hidden>
+    <header class="options-heading"><span aria-hidden="true">調</span><h3 id="optionsTitle">設定及操作</h3></header>
+    <div class="options-clusters">
+      <fieldset>
+        <legend>畫質與介面</legend>
+        <label>畫質 <select id="graphicsMode"><option value="auto">均衡</option><option value="low">流暢</option><option value="high">極致</option></select></label>
+        <label><input id="compactHud" type="checkbox" aria-describedby="compactHelp"> 精簡探索介面</label>
+        <p id="compactHelp">收起常駐鍵位同標題，保留氣血、羅盤同觸控。</p>
+      </fieldset>
+      <fieldset>
+        <legend>音量</legend>
+        <label class="setting-range"><span>主音量</span><output id="masterGainValue" for="masterGain"></output><input id="masterGain" type="range" min="0" max="1" step=".05"></label>
+        <label class="setting-range"><span>背景音</span><output id="musicGainValue" for="musicGain"></output><input id="musicGain" type="range" min="0" max="1" step=".05"></label>
+        <label class="setting-range"><span>音效</span><output id="effectsGainValue" for="effectsGain"></output><input id="effectsGain" type="range" min="0" max="1" step=".05"></label>
+      </fieldset>
+      <fieldset>
+        <legend>鏡頭與操作</legend>
+        <label class="setting-range"><span>鏡頭靈敏度</span><output id="cameraSpeedValue" for="cameraSpeed"></output><input id="cameraSpeed" type="range" min=".4" max="2" step=".1"></label>
+        <label><input id="invertCamera" type="checkbox"> 反轉垂直視角</label>
+        <label><input id="bigButtons" type="checkbox"> 放大觸控按鈕</label>
+        <label><input id="cameraShake" type="checkbox"> 戰鬥鏡頭晃動</label>
+      </fieldset>
+      <fieldset>
+        <legend>戰鬥與教學</legend>
+        <label>戰鬥難度 <select id="difficultyChoice" aria-describedby="difficultyHelp"><option value="standard">標準</option><option value="gentle">寬容</option></select></label>
+        <p id="difficultyHelp">寬容延長敵方預兆同完美格擋窗口，同一時間最多一名敵人出招。</p>
+        <label><input id="showHints" type="checkbox"> 顯示玩法提示</label>
+        <button id="replayHints" type="button">重播提示</button>
+        <p id="optionsFeedback" role="status"></p>
+      </fieldset>
+    </div>
+    <p class="options-shortcuts">輕、輕、重（J、J、U）破架。點按擋（B）接反斬（J），再接武技（Z／X）。側閃（V）後可突刺。</p>
   </section>
   <p id="guideMessage" role="status"></p>
 </dialog>
@@ -7586,6 +7616,11 @@ function start(gl) {
     hintUntil = worldTime + duration;
   }
 
+  function showOptionValue(id){
+    const value=Number(byId(id).value);
+    byId(id+'Value').textContent=id==='cameraSpeed'?value.toFixed(1)+'×':Math.round(value*100)+'%';
+  }
+
   function applyOptions() {
     document.body.classList.toggle('large-controls', playOptions.largeButtons);
     document.body.classList.toggle('compact-hud', playOptions.compactHud);
@@ -7595,7 +7630,10 @@ function start(gl) {
     byId('cameraShake').checked = playOptions.shake;
     byId('showHints').checked = playOptions.hints;
     byId('invertCamera').checked = playOptions.invertCamera;
-    for (const id of Object.keys(optionRanges)) byId(id).value = String(playOptions[id]);
+    for (const id of Object.keys(optionRanges)){
+      byId(id).value=String(playOptions[id]);
+      showOptionValue(id);
+    }
     sfx.configure(playOptions);
     byId('difficultyChoice').value=trial?.rules.difficulty??adventure.difficulty;
     byId('difficultyChoice').disabled=Boolean(trial);
@@ -7626,6 +7664,7 @@ function start(gl) {
       showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
       byId('optionsFeedback').textContent = '提示已重設。完整招式操作見下方。';
     });
+    for(const id of Object.keys(optionRanges))byId(id).addEventListener('input',()=>showOptionValue(id));
     for (const id of ['graphicsMode', 'bigButtons', 'cameraShake', 'showHints', 'invertCamera', 'compactHud', ...Object.keys(optionRanges)]) {
       byId(id).addEventListener('change', () => {
         Object.assign(playOptions, { graphics: byId('graphicsMode').value, largeButtons: byId('bigButtons').checked,
