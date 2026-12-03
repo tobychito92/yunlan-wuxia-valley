@@ -576,6 +576,10 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .outland-card{--seal:#d5ad70;display:grid;grid-template-columns:48px minmax(0,1fr);gap:3px 12px;position:relative;border:1px solid #a587536e;padding:9px 12px;background:linear-gradient(113deg,#292e25,#242a23 60%,#342d22);box-shadow:inset 0 0 0 2px #141d16}
 .outland-card.rice{--seal:#a8c47f}.outland-card.stone{--seal:#a7c5b9}.outland-card.rain{--seal:#aac797}.outland-card.frost{--seal:#adcee3}
 .outland-seal{grid-row:1/4;display:grid;place-items:center;width:47px;height:54px;margin:3px 0;color:var(--seal);border:1px solid currentColor;outline:1px solid #171b14;outline-offset:-4px;background:#191f18}
+.short-activity-board{border-top:1px solid #ac8d6355;margin-top:7px;padding-top:3px}
+.short-activity-board>p{color:#dac9aa;font-size:12px}
+.short-activity-status{display:block;color:#b9cfac;font-size:11px;padding:0 0 4px}
+.short-activity-card button:disabled{opacity:.67}
 .outland-seal svg{width:37px;height:37px}
 .outland-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
 .outland-heading h4{margin:0;color:#ffdfab;font-size:15px;letter-spacing:.08em}
@@ -12517,7 +12521,7 @@ function start(gl) {
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -13290,6 +13294,14 @@ function start(gl) {
 
   function worldObjective(key) {
     if(key==='qingTeaRun')return qingTeaObjective();
+    if(key==='trySkiff'){
+      const where=outlandRegion(player.x,player.z),link=trailRouteObjective(where,'canalCargo');
+      if(where==='canal')return {...skiffDrillStart,quickGame:true,task:'沿外埠東水道到試舟渡頭'};
+      if(link)return {...link,quickGame:true};
+      const zone=excursionsByRegion[where];
+      if(zone)return {...zone.exit,quickGame:true,task:'先由'+(zone.exitLabel??'回谷門')+'返舊谷，再往滄瀾外埠'};
+      return {...canalGateway,quickGame:true,task:'到滄瀾東關 · 經水門入外埠試舟'};
+    }
     if(key==='grainTrade')return grainTradeObjective();
     if(key==='shoreFishing')return {...shoreFishSpot,task:'沿斜坡往淺灣釣座 · 河邊看浮標'};
     if(key==='frontierTorch'){
@@ -13467,7 +13479,7 @@ function start(gl) {
     if(courier)return courier;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
-    if(key==='grainTrade')return primary;
+    if(key==='grainTrade'||key==='trySkiff')return primary;
     if(key==='main'&&primary?.escortCue)return primary;
     const where=outlandRegion(player.x,player.z);
     if(key==='storyHome')return storyReturnPoint(where)??primary;
@@ -15596,6 +15608,35 @@ function start(gl) {
     return list;
   }
 
+  function renderShortActivityBoard(world){
+    const section=rpgElement('section','','short-activity-board');
+    const group=rpgElement('div','','adventure-paths');
+    const barter=world.jobs.grainTrade==='done';
+    const rows=[
+      {key:'shoreFishing',tag:'魚',title:'望川垂釣',copy:'等浮標沉落水先收線，三尾入簍。',badge:world.jobs.shoreFishing==='done'?'首通已領 · 可再試':'三尾試釣'},
+      {key:'grainTrade',tag:'糧',title:'穗茶互市',copy:'來回北坡同南埂，交米袋與茶箱。',badge:barter?'兩份已交訖':(world.grainRelayBits?'一份已交':'可揀先後'),done:barter},
+      {key:'trySkiff',tag:'舟',title:'滄瀾試舟',copy:'喺東水道自己划艇，穿過四個浮標。',badge:'最佳 '+(world.skiffDrillBest??0)+'／4'}
+    ];
+    for(const v of rows){
+      const card=rpgElement('article','','adventure-path short-activity-card');
+      const tag=rpgElement('span',v.tag,'adventure-path-seal');
+      tag.setAttribute('aria-hidden','true');
+      const heading=rpgElement('h4',v.title);
+      const ctl=makeChoice(v.done?'已完成':world.tracking===v.key?'追蹤中':'追蹤',()=>{
+        world.tracking=v.key;saveAdventure();
+        if(guideDialog.open)guideDialog.close();
+        updateHud();announce('追蹤 · '+v.title);
+      },Boolean(v.done));
+      ctl.setAttribute('aria-label','追蹤 '+v.title);
+      ctl.setAttribute('aria-pressed',String(world.tracking===v.key));
+      for(const n of [tag,heading,rpgElement('p',v.copy),rpgElement('small',v.badge,'short-activity-status'),ctl])card.appendChild(n);
+      group.appendChild(card);
+    }
+    section.appendChild(rpgElement('h3','茶餘短局'));
+    section.appendChild(rpgElement('p','揀一樣落手玩。追蹤只改羅盤，唔會傳送。'));
+    section.appendChild(group);
+    return section;
+  }
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
@@ -15604,6 +15645,7 @@ function start(gl) {
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
+    choices.push(['trySkiff','滄瀾試舟']);
     if(!hasJob('grainTrade')&&(world.tracking==='grainTrade'||world.grainRelayBits&&world.grainRelayBits<3))choices.push(['grainTrade','穗茶互市']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
     if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
@@ -15653,7 +15695,7 @@ function start(gl) {
     const vaultLead=!adventure.vault.claimed&&(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done')
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
-    section.replaceChildren(rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),
+    section.replaceChildren(rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
@@ -15912,6 +15954,7 @@ function start(gl) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.returnStory)return {chapter:'返回舊谷 · 續走主線',action:objective.task,reason:'支線進度會保留。沿羅盤指引返去，唔會即時傳送。'};
+    if(objective?.quickGame)return {chapter:'滄瀾試舟 · 小艇',action:objective.task,reason:'去到東水道，行過四個浮標。羅盤唔會幫你傳送。'};
     if(objective?.grainRelay)return {chapter:'穗茶互市 · 兩份山貨',action:objective.task,reason:'跟著羅盤過驛道；轉去主線亦唔會掉失貨物。'};
     if(objective?.saltLeg)return {chapter:'古鹽路 · 紅沙與青砂',action:objective.task,reason:'跟雙車轍行；到鹽井棚可以睇返兩邊方向。'};
     if(objective?.searchHerbs)return {chapter:'回龍橋失蹤案 · 崖下採藥',action:objective.task,reason:'認紅莖。唔想採，可以隨時直去阿禾身邊。'};
