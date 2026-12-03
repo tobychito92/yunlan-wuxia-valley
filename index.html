@@ -976,6 +976,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
         </g>
         </g>
         <path fill="none" stroke="#60573f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M310 258Q363 252 414 270"/>
+        <path fill="none" stroke="#69482f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M62 81Q105 133 82 203"/>
         <g transform="translate(42 251)" stroke="#615638" fill="#86663a" opacity=".79"><path d="M0-17 5 0 0 19-5 0Z"/><path fill="none" d="M-13 0h26M0-22v44"/><text x="0" y="-25" stroke="none" text-anchor="middle" font-size="12">北</text></g>
       </svg>
       <div id="overviewSketchPins" class="overview-pins"></div>
@@ -1208,9 +1209,37 @@ function frontierShelterIndex(x,z){
     Math.abs(p.z-z)<frontierRoofSizes[i][1]-.13);
 }
 
+// The salt route is continuous terrain joining the north side of the mine to the frontier.
+const saltRoadBounds=Object.freeze({minX:-1332,maxX:-1056,minZ:-285,maxZ:184});
+const saltUnit=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
+const saltSoft=(x,a,b)=>{const t=saltUnit(x,a,b);return t*t*(3-2*t);};
+function saltRoadAxis(z){
+  const t=saltUnit(z,saltRoadBounds.minZ,saltRoadBounds.maxZ);
+  return -1291+187*t+22*Math.sin(2*Math.PI*t)+12*Math.sin(3*Math.PI*t);
+}
+function saltRoadHalf(z){
+  const t=saltUnit(z,saltRoadBounds.minZ,saltRoadBounds.maxZ);
+  return 26+15*Math.sin(t*8.4)**2-10*Math.exp(-((z+47)**2/590));
+}
+function inSaltRoad(x,z){
+  return z>=saltRoadBounds.minZ&&z<=saltRoadBounds.maxZ&&Math.abs(x-saltRoadAxis(z))<=saltRoadHalf(z);
+}
+function saltRoadHeight(x,z){
+  const t=saltUnit(z,saltRoadBounds.minZ,saltRoadBounds.maxZ),dx=x-saltRoadAxis(z),side=Math.abs(dx);
+  const track=9.6+4.5*t+1.4*Math.sin(t*9.0)+1.02*Math.sin(z*.038);
+  const rim=saltSoft(side,9,saltRoadHalf(z))*((2.3+.35*Math.sin(z*.08))+.70*Math.sin(x*.12+z*.035)**2);
+  const bed=track+rim+.08*Math.sin(x*.19+z*.15)+.10*Math.cos(z*.10-x*.14);
+  if(z<-198){const m=saltSoft(z,-249,-198);return frontierHeight(x,z)*(1-m)+bed*m;}
+  if(z>119){const m=saltSoft(z,119,154);return bed*(1-m)+mineLandHeight(x,z)*m;}
+  return bed;
+}
+
+const saltFrontMarkData=[[-1233.94,-361.69],[-1243.24,-352.39],[-1243.24,-339.99],[-1244.79,-327.59],[-1244.79,-315.19],[-1252.54,-302.79],[-1255.64,-295.04],[-1260.29,-290.39],[-1269.59,-287.29],[-1280.44,-279.54],[-1281.99,-277.99]];
+
 function outlandRegion(x,z){
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
+  if(inSaltRoad(x,z))return 'saltroad';
   if(inWetTrail(x,z))return 'wettrail';
   if(inGrottoRegion(x,z))return 'grotto';
   if(inCanalRegion(x,z))return "canal";
@@ -1235,9 +1264,9 @@ const outlandAir={
   rain:[-.044,.063,.046,.00245],
   frost:[-.023,.029,.098,.00193],
   canal:[.041,.034,.013,.00128],
-  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183]
+  grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183],saltroad:[.068,.046,.006,.00182]
 };
-const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛'};
+const outlandTitles={tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -2204,7 +2233,7 @@ function start(gl) {
     const inMaple=Math.hypot(player.x-115,player.z-38)<59;
     const quayStorm=targetNight&&player.x<-82&&player.x>-174&&player.z>426&&player.z<519;
     const rain=(inRainRegion(player.x,player.z)||quayStorm||Math.sin(worldTime*.014+1.7)>.43) && player.z>75 && !trial && !adventure.vault.inside;
-    const kind=inFrontierRegion(player.x,player.z)?4:inSnow?2:inMaple?3:rain?1:0;
+    const kind=(inFrontierRegion(player.x,player.z)||outlandRegion(player.x,player.z)==='saltroad')?4:inSnow?2:inMaple?3:rain?1:0;
     if (kind!==weatherKind) { oldWeatherKind=weatherKind; weatherKind=kind; weatherMix=0; }
     weatherMix=Math.min(1,weatherMix+dt*.7);
     rainAmount=mix(rainAmount,Number(kind===1),1-Math.exp(-dt*1.1));
@@ -2609,6 +2638,7 @@ function start(gl) {
     if(inWetTrail(x,z))return wetTrailHeight(x,z);
     if(inMineRegion(x,z))return mineLandHeight(x,z);
     if(inFrontierRegion(x,z))return frontierHeight(x,z);
+    if(inSaltRoad(x,z))return saltRoadHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -2711,6 +2741,7 @@ function start(gl) {
     if(inWetTrail(x,z))return wetTrailHeight(x,z);
     if(inMineRegion(x,z))return mineLandHeight(x,z);
     if(inFrontierRegion(x,z))return frontierHeight(x,z);
+    if(inSaltRoad(x,z))return saltRoadHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -6034,6 +6065,147 @@ function start(gl) {
     return {ground:ground.uploadTiles(18,true),stone:stone.uploadTiles(18,true),props:props.uploadTiles(22,true),needles:needles.uploadTiles(22,true),cliff:cliff.uploadTiles(22,true)};
   }
 
+  function buildSaltCaravanRoad(){
+    const saved=seed, ground=new MeshData(), mineral=new MeshData(), timber=new MeshData();
+    const umber=rgb('795344'), sage=rgb('777a65'), clay=rgb('ad8a63'),
+      shade=rgb('604e41'), pale=rgb('cdbb98'), chalk=rgb('ddd2b8'), wood=rgb('775c47'), oxidized=rgb('566c62');
+    const Y=(x,z)=>height(x,z);
+    const lo=saltRoadBounds.minZ,hi=saltRoadBounds.maxZ;
+    function point(z,c){
+      const x=saltRoadAxis(z)+c*saltRoadHalf(z),y=Y(x,z)-(inMineRegion(x,z)||inFrontierRegion(x,z)?.045:0);
+      const n=norm([Y(x-.5,z)-Y(x+.5,z),1,Y(x,z-.5)-Y(x,z+.5)]);
+      const side=Math.abs(x-saltRoadAxis(z)),wheel=Math.min(Math.abs(side-1.18),.70);
+      const track=1-smooth(2.5,7.6,side);
+      const tone=colorMix(colorMix(umber,clay,saltSoft(z,-230,-107)),
+        colorMix(sage,pale,Math.sin((x-z)*.044)**2),.23 + .42*saltSoft(z,-15,150));
+      const open=colorMix(tone,pale,track*(.46+.11*Math.sin(z*.17))+saltSoft(z,-13,63)*.12);
+      const grit=.83+.18*Math.sin(z*.31+x*.67)**2+.034*Math.cos((z+2*x)*1.11);
+      const packedRut=.94-.13*(1-smooth(.11,.46,wheel))*track;
+      return [[x,y,z],n,scale(open,grit*packedRut)];
+    }
+    const levels=234,columns=31,crossPt=f=>Math.sign(f)*Math.abs(f)**1.46;
+    for(let j=0;j<levels;j++)for(let i=0;i<columns;i++){
+      const a=mix(lo,hi,j/levels),b=mix(lo,hi,(j+1)/levels),c=crossPt(-1+2*i/columns),d=crossPt(-1+2*(i+1)/columns);
+      const q=[point(a,c),point(b,c),point(b,d),point(a,d)];for(const k of [0,1,2,0,2,3])ground.vertex(...q[k]);
+    }
+    // In consecutive strata, the bank resembles sandstone washed out to travertine rather than boulder scatters.
+    const lip=(a,side,l)=>{
+      const edge=saltRoadAxis(a)+side*(saltRoadHalf(a)-.78), y=Y(edge,a),t=l/4;
+      const rise=2.0+2.5*Math.sin((a+249)*.031+side)**2+2.60*saltSoft(a,-147,-115)*(1-saltSoft(a,-65,-28));
+      const offset=-.36+(1.7+.57*Math.sin(a*.14+side))*(t**.75);
+      return [edge+side*offset,y-.16+rise*t,a+.05*Math.sin(a*.19)*t];
+    };
+    for(let j=0;j<102;j++)for(const side of [-1,1]){
+      const z=-251+j*4.08,v=z+4.08;
+      const tones=[shade,colorMix(umber,clay,.37),colorMix(clay,pale,.33),z>30?pale:clay];
+      for(let l=0;l<4;l++){
+        const a=lip(z,side,l),b=lip(v,side,l),c=lip(v,side,l+1),d=lip(z,side,l+1);
+        const tone=scale(tones[l],.84+.10*Math.sin(j*.54+l*.94)**2);
+        if(side>0)mineral.quad(a,b,c,d,tone);
+        else mineral.quad(b,a,d,c,tone);
+      }
+      const a=lip(z,side,4),b=lip(v,side,4);
+      mineral.quad(a,b,[b[0]+side*9.7,b[1]-.34,v],[a[0]+side*9.7,a[1]-.34,z],scale(tones[3],.72),[0,1,0]);
+    }
+    // Indigenous crust in discrete, raised shelves, generously off the cart track.
+    for(let j=0;j<68;j++){
+      const side=j%2?1:-1,z=14+j*1.79,x=saltRoadAxis(z)+side*(7.5+11*Math.sin(j*.75)**2);
+      const y=Y(x,z),w=.60+1.40*Math.sin(j*2.52)**2;
+      ovoid(mineral,x,y+.082,z,w,.12+w*.063,w*.87,scale(colorMix(chalk,pale,.36),.85+.14*Math.sin(j*.52)**2),12,7,.19);
+      if(j%3===0)for(let k=0;k<4;k++){
+        const xx=x+(k-1.5)*.24,zz=z+Math.sin(k*1.51+j)*.65,yy=Y(xx,zz);
+        tube(mineral,[xx,yy-.025,zz],[xx+.16*Math.sin(k),yy+.103+.031*k,zz+.053],.19,.036,scale(chalk,.83+.04*k),6);
+      }
+    }
+    for(let j=0;j<66;j++){
+      const z=-243+6.22*j,side=j%2?1:-1,x=saltRoadAxis(z)+side*(5.3+13.0*Math.sin(j*.94)**2),y=Y(x,z);
+      if(!inSaltRoad(x,z)||Math.abs(z+54)<10||Math.abs(z-68)<9)continue;
+      const r=.22+.87*Math.sin(j*2.46)**2;
+      ovoid(mineral,x,y+.07,z,r,.18+r*.43,r*.83,scale(colorMix(umber,pale,.25+j*.006),.82+.17*Math.sin(j*.88)**2),11,6,.27);
+      if(j%5===0){
+        const hue=scale(rgb('827b50'),.86+.13*Math.sin(j*.64)**2);
+        for(let k=0;k<8;k++){
+          const a=k*TAU/8,xx=x+.62*Math.cos(a),zz=z+.59*Math.sin(a);
+          cord(timber,[[xx,y,zz],[xx+.27*Math.cos(a),y+.34,zz+.24*Math.sin(a)],
+            [xx+.41*Math.cos(a),y+.60+.04*k,zz+.38*Math.sin(a)]],[.028,.014,.003],hue,5);
+        }
+      }
+    }
+    function waypost(label,z,side,large=false){
+      const x=saltRoadAxis(z)+side*(large?6.5:4.55),y=Y(x,z);
+      const h=large?2.84:1.96;
+      footing(mineral,x,y-.12,z,.77,.25,.64,shade,.08);
+      post(timber,[x,y,z],[x,y+h+.16,z],.105,.078,wood,8);
+      for(let i=0;i<(large?3:2);i++)bevelBox(timber,x,y+h-.23+i*.17,z,large?2.92:2.08,.155,.13,scale(wood,.88+i*.07));
+      signboard(label,x,y+h-.06,z+.094,large?2.35:1.63,.39);
+      if(large)lantern(x+.75,y+h-.62,z+.14,.58);
+      return {x,z,y};
+    }
+    waypost('紅沙邊城',-251,1,true);
+    waypost('斷石隘',-105,-1);
+    waypost('鹽井棚',-55,1,true);
+    waypost('白鹽臺',61,-1);
+    waypost('西南礦谷',161,-1,true);
+    // Walled cistern and raised salt trays flank a roofed stop, preserving an open through lane.
+    const z=-55,x=saltRoadAxis(z)+10.1,y=Y(x,z);
+    footing(mineral,x,y-.18,z,6.32,.33,4.6,colorMix(clay,shade,.42),.09);
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const a=x+i*2.72,b=z+j*1.83,base=Y(a,b);
+      post(timber,[a,base,b],[a,y+2.62,b],.116,.093,wood,8);
+      colliderBox(a,base-.12,b,.24,2.78,.26);
+    }
+    roof(x,y+2.58,z,3.18,2.31,1.33,rgb('675d49'));
+    for(const side of [-1,1]){
+      footing(mineral,x+side*1.48,y+.053,z-1.37,1.14,.46,1.35,shade,.04);
+      ovoid(timber,x+side*1.25,y+.71,z-1.41,.37,.40,.37,scale(clay,.79+.08*side),10,7,0);
+    }
+    tube(timber,[x-2.5,y+2.04,z+1.81],[x+2.5,y+2.04,z+1.81],.118,.108,wood,8);
+    lantern(x-.77,y+1.89,z+1.83,.64);
+    const pansZ=62,pansX=saltRoadAxis(pansZ)-9.4,pansY=Y(pansX,pansZ);
+    for(let j=0;j<3;j++){
+      const a=pansX+(j%2)*3.5,b=pansZ-j*3.45,py=Y(a,b);
+      footing(mineral,a,py-.18,b,3.19,.30,2.68,shade,.04);
+      bevelBox(mineral,a,py+.10,b,2.51,.064,1.97,scale(chalk,.77+.10*j));
+      for(const side of [-1,1]){
+        bevelBox(mineral,a+side*1.43,py+.13,b,.24,.19,2.48,pale);
+        bevelBox(mineral,a,py+.13,b+side*1.17,2.57,.19,.24,pale);
+      }
+    }
+    // Actual traversable switchback in the old frontier, not a beacon pointing through the cliffs.
+    for(let i=0;i<saltFrontMarkData.length-1;i++){
+      const [a,b]=saltFrontMarkData[i],[c,d]=saltFrontMarkData[i+1];
+      const seg=Math.hypot(c-a,d-b),direction=Math.atan2(c-a,d-b);
+      for(let k=0;k<seg;k+=2.8){
+        const f=k/seg,x=mix(a,c,f),z=mix(b,d,f),y=Y(x,z);
+        bevelBox(mineral,x,y-.024,z,1.21,.063,.66,scale(colorMix(clay,pale,.81),.91+.07*Math.sin(i+k)),direction);
+      }
+      if(i%3===1){
+        const x=a+.76,z=b,y=Y(x,z);
+        footing(mineral,x,y-.12,z,.38,.49,.46,shade,.05);
+        bevelBox(mineral,x,y+.23,z,.31,.098,.37,pale,.05);
+      }
+    }
+    // One remote salt basket: supports the area identity without filling the walk lane.
+    const bx=pansX-2.8,by=Y(bx,pansZ+1.4);
+    tube(timber,[bx,by,pansZ+1.4],[bx,by+.52,pansZ+1.4],.34,.45,oxidized,14);
+    ovoid(mineral,bx,by+.48,pansZ+1.4,.39,.14,.39,chalk,12,5,0);
+    // Vegetation clings to the sheltered ridge and saltbush gathers in irregular beds.
+    for(let i=0;i<41;i++){
+      const z=-235+i*9.55,side=i%2?1:-1,x=saltRoadAxis(z)+side*(13.6+4.7*Math.sin(i*.99)**2);
+      if(!inSaltRoad(x,z)||Math.abs(z-60)<9)continue;
+      const h=.40+.25*Math.sin(i*1.09)**2,y=Y(x,z),stem=rgb('777553'),leaf=rgb('9b967b');
+      for(let k=0;k<6;k++){
+        const a=TAU*k/6+.40*i,v=.21+.24*Math.sin(i+k*.89)**2;
+        const px=x+Math.cos(a)*v,pz=z+Math.sin(a)*v;
+        cord(timber,[[x,y,z],[x+.16*Math.cos(a),y+h*.57,z+.14*Math.sin(a)],[px,y+h,pz]],[.025,.016,.006],stem,5);
+        ovoid(timber,px,y+h,pz,.125+v*.24,.087,.092+v*.19,scale(leaf,.85+.17*Math.sin(a)**2),7,4,.16);
+      }
+      if(i%4===0)ovoid(mineral,x+.55,y+.42,z+.65,1.35,.58,1.16,scale(umber,.86),13,7,.22);
+    }
+    seed=saved;
+    return {ground:ground.uploadTiles(27,true,true),mineral:mineral.uploadTiles(30,true,true),timber:timber.uploadTiles(30,true,true)};
+  }
+
   function buildMineBasin(){
     const saved=seed,ground=new MeshData(),rock=new MeshData(),timber=new MeshData(),metal=new MeshData();
     const shale=rgb('736751'),ironOre=rgb('604942'),gravel=rgb('aa9471'),wood=rgb('5f4b3f'),dark=rgb('4b3d31');
@@ -6841,6 +7013,7 @@ function start(gl) {
   const bridgeThresholdArt=buildBridgeThreshold();
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
+  const saltRoadArt=buildSaltCaravanRoad();
   const mineArt=buildMineBasin();
   const skiffDrillArt=buildSkiffDrillArt();
   const eastEstuary=buildEastEstuary();
@@ -8806,6 +8979,35 @@ function start(gl) {
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();ctx.fillStyle='#fbc478';ctx.fill();ctx.stroke();
   }
+  function drawSaltRoadAtlas(ctx,w,h,target){
+    const x=v=>26+(v-saltRoadBounds.minX)/(saltRoadBounds.maxX-saltRoadBounds.minX)*(w-52);
+    const z=v=>68+(v-saltRoadBounds.minZ)/(saltRoadBounds.maxZ-saltRoadBounds.minZ)*(h-121);
+    ctx.fillStyle='#c5aa7b';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#73563f';ctx.lineWidth=2;ctx.strokeRect(12,12,w-24,h-24);
+    ctx.fillStyle='#493427';ctx.font='bold 24px serif';ctx.fillText('古鹽路 · 紅沙與青砂',33,42);
+    for(const edge of [-1,1])for(let k=0;k<9;k++){
+      ctx.beginPath();ctx.strokeStyle=k%3?'#977551a0':'#8a624bac';ctx.lineWidth=k%3?1:2;
+      for(let i=0;i<=60;i++){
+        const u=mix(saltRoadBounds.minZ,saltRoadBounds.maxZ,i/60);
+        const t=saltRoadAxis(u)+edge*(saltRoadHalf(u)+5.2+k*4.3+.90*Math.sin(i*.44+k*.24));
+        ctx[i?'lineTo':'moveTo'](x(t),z(u));
+      }
+      ctx.stroke();
+    }
+    ctx.beginPath();ctx.strokeStyle='#6b553b';ctx.lineWidth=5;
+    for(let i=0;i<=60;i++){
+      const u=mix(saltRoadBounds.minZ,saltRoadBounds.maxZ,i/60);ctx[i?'lineTo':'moveTo'](x(saltRoadAxis(u)),z(u));
+    }
+    ctx.stroke();
+    ctx.font='bold 17px serif';
+    for(const p of [saltFrontMouth,saltWaymarks[3],saltWaymarks[5],saltMineMouth]){
+      const a=x(p.x),b=z(p.z);ctx.beginPath();ctx.arc(a,b,6,0,TAU);
+      ctx.fillStyle='#f7e1ac';ctx.fill();ctx.strokeStyle='#665031';ctx.lineWidth=1.7;ctx.stroke();
+      ctx.fillStyle='#423124';ctx.fillText(p.name,a+12,b-9);
+    }
+    drawLocalAtlasSeal(ctx,target,x,z);
+    drawAtlasSeal(ctx,x(player.x),z(player.z));
+  }
+
   function drawAtlas() {
     const map = byId('mapImage'), ctx = map.getContext('2d');
     if (!ctx) return;
@@ -8819,6 +9021,11 @@ function start(gl) {
     byId('mapNote').textContent=region
       ? (localTarget?'目標：'+localTarget.name+'。':'')+'此圖不設傳送。離開此地請走'+(excursionsByRegion[region]?.exitLabel??'回谷門')+'。'
       : '點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。';
+    if(region==='saltroad'){
+      const saltTarget=task?.saltLeg?task:null;
+      byId('mapNote').textContent=(saltTarget?'目標：'+saltTarget.task+'。':'')+'古鹽路兩頭步行可到。喺鹽井棚可以睇路牌改方向。';
+      drawSaltRoadAtlas(ctx,w,h,saltTarget);return;
+    }
     if(region==='wettrail'){
       byId('mapNote').textContent=(localTarget?'目標：'+localTarget.task+'。':'')+'沿石徑兩頭都行得通。可喺歇腳亭睇路牌。';
       drawWetTrailAtlas(ctx,w,h,localTarget);return;
@@ -11034,6 +11241,66 @@ function start(gl) {
     mine:{key:'mineCart',name:'西南礦谷',entry:'劍塚南坡',exit:mineArrival,exitLabel:'回谷牌'},
     frontier:{key:'frontierTorch',name:'紅沙邊城',entry:'棲霞北麓',exit:frontierArrival,exitLabel:'回山牌'}
   };
+  const saltMineMouth=placeAt('青砂寨 · 古鹽路石口',saltRoadAxis(177),177);
+  const saltFrontMouth=placeAt('紅沙南坡 · 古鹽路口',saltRoadAxis(-277),-277);
+  const saltMineGuide=[
+    placeAt('青砂寨 · 舊窯背坡',-1099,231),placeAt('青砂寨 · 石脊北口',-1100,199),saltMineMouth
+  ];
+  const saltFrontGuide=[...saltFrontMarkData.map(([x,z],i)=>
+    placeAt(i<4?'逆風驛南坡 · 鹽道踏石':'石燈沙脊 · 古鹽路',x,z)),saltFrontMouth];
+  const saltMineOuter=[placeAt('青砂寨 · 煤火棚北側',-988,273),
+    placeAt('青砂寨 · 礦契牌西',-1038,267),placeAt('青砂寨 · 舊窯道',-1080,mineRoadZ(-1080)),...saltMineGuide];
+  function saltGuideProjection(points){
+    let best=null;
+    for(let i=0;i<points.length-1;i++){
+      const a=points[i],b=points[i+1],dx=b.x-a.x,dz=b.z-a.z,span=dx*dx+dz*dz||.01;
+      const t=clamp(((player.x-a.x)*dx+(player.z-a.z)*dz)/span,0,1);
+      const distance=Math.hypot(a.x+dx*t-player.x,a.z+dz*t-player.z);
+      if(!best||distance<best.distance)best={distance,point:points[Math.min(points.length-1,i+(t>.81?2:1))]};
+    }
+    return best;
+  }
+  const saltNoticeSites=[
+    placeAt('紅沙路石 · 借光',saltRoadAxis(-250)+3.9,-250),
+    placeAt('鹽井棚 · 古路牌',saltRoadAxis(-55)+5.9,-55),
+    placeAt('青砂路石 · 鹽車',saltRoadAxis(160)-4.3,160)
+  ];
+  const saltWaymarks=[-216,-158,-106,-55,-4,61,114,157].map((z,i)=>
+    placeAt(i===3?'鹽井棚':i===5?'白鹽臺':'古鹽路 · 鹽車石徑',saltRoadAxis(z),z));
+  function saltRoadPrompt(){
+    if(trial||adventure.vault.inside||inBattle()||isEscorting())return null;
+    const cue=saltNoticeSites.find(p=>reachable(p,2.75));
+    if(!cue)return null;
+    const msg=cue===saltNoticeSites[1]?
+      '白鹽臺嘅石盤擱低過貨。跟車轍向南係礦谷，向北係紅沙。古井已封，商隊喺瓦棚歇腳，兩頭都可以步行。':
+      '見到低處嘅雙車轍就一直跟住，經鹽井棚；唔使返舊谷，亦唔使縮地。';
+    return [cue.name+' · 看路牌',()=>openJob(cue.name,msg,[
+      ['沿古鹽路去紅沙邊城',()=>trackTrailNeighbour('frontierTorch'),false,'北行沿鹽井棚，去逆風驛嘅南坡。'],
+      ['沿古鹽路去西南礦谷',()=>trackTrailNeighbour('mineCart'),false,'南行經白鹽臺，去青砂寨北面。']
+    ],'','routes')];
+  }
+
+  function saltRouteObjective(where,key){
+    // Approach using signed side of the old districts without moving old quest actors.
+    if(where==='mine'&&key==='frontierTorch')
+      return {...saltGuideProjection(saltMineOuter).point,saltLeg:true,task:'往紅沙邊城 · 先沿舊窯背坡入古鹽路'};
+    if(where==='frontier'&&key==='mineCart')
+      return {...saltGuideProjection(saltFrontGuide).point,saltLeg:true,task:'往西南礦谷 · 由逆風驛南坡踏石入古鹽路'};
+    if(where==='frontier'&&key==='frontierTorch'&&player.z>-351){
+      const guide=saltGuideProjection(saltFrontGuide.slice().reverse());
+      if(guide.distance<22) return {...guide.point,saltLeg:true,task:'沿南坡踏石上逆風驛'};
+    }
+    if(where==='mine'&&key==='mineCart'&&player.z<226&&player.x<-1076){
+      const guide=saltGuideProjection(saltMineOuter.slice().reverse());
+      if(guide.distance<26)return {...guide.point,saltLeg:true,task:'沿背坡返回青砂舊窯道'};
+    }
+    if(where!=='saltroad')return null;
+    const north=key==='frontierTorch'||key!=='mineCart'&&player.z<-55;
+    const next=north?saltWaymarks.slice().reverse().find(p=>p.z<player.z-7):saltWaymarks.find(p=>p.z>player.z+7);
+    return {...(next??(north?saltFrontMouth:saltMineMouth)),saltLeg:true,
+      task:north?'沿鹽車石徑往紅沙邊城':'沿白鹽臺石徑往西南礦谷'};
+  }
+
   const trailRainEntry=placeAt('雨林苔谷 · 棧道口',wetTrailAxis(515),515);
   const trailCanalEntry=placeAt('滄瀾外埠 · 棧道口',wetTrailAxis(655),655);
   const trailRainExit=placeAt('棧道 · 往雨林苔谷',wetTrailAxis(519.5),519.5);
@@ -11994,7 +12261,7 @@ function start(gl) {
     const key=district().tracking;
     if(key==='off')return cloudObjective();
     const where=outlandRegion(player.x,player.z);
-    const trail=trailRouteObjective(where, key);
+    const trail=saltRouteObjective(where,key)??trailRouteObjective(where, key);
     if(trail)return trail;
     const districtRoute=excursionsByRegion[where];
     const selectedRoute=excursionByJob[key];
@@ -14241,13 +14508,15 @@ function start(gl) {
     const wetTrailPosition=inWetTrail(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const minePosition=inMineRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const frontierPosition=inFrontierRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const saltPosition=outlandRegion(safe.x,safe.z)==='saltroad'?[safe.x,safe.z,player.facing]:null;
+    const saltFallback=safe.z<-55?frontierGateway:mineGateway;
     const trailFallback=safe.z<585?rainGateway:canalGateway;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),health: [player.hp, player.qi],
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -14330,7 +14599,9 @@ function start(gl) {
       mineCartTrip=null;
       const frontierBook=data.frontierPosition;
       const resumeFrontier=Array.isArray(frontierBook)&&frontierBook.length===3&&frontierBook.every(Number.isFinite)&&inFrontierRegion(frontierBook[0],frontierBook[1]);
-      const [x,z,facing] = resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const saltBook=data.saltPosition;
+      const resumeSalt=Array.isArray(saltBook)&&saltBook.length===3&&saltBook.every(Number.isFinite)&&outlandRegion(saltBook[0],saltBook[1])==='saltroad';
+      const [x,z,facing] = resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -14361,6 +14632,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(objective?.saltLeg)return {chapter:'古鹽路 · 紅沙與青砂',action:objective.task,reason:'跟雙車轍行；到鹽井棚可以睇返兩邊方向。'};
     if(options.frontier)return objective?.task?{chapter:'紅沙邊城 · 逆風燈',action:objective.task,reason:'猛風時走入牆龕；風燈熄咗唔使重接任務。'}:null;
     if(options.mine)return objective?.task?{chapter:'西南礦谷 · 青旗礦車',action:objective.task,reason:'青旗去舊窯；白旗落廢砂場，揀錯等礦車返岔口再試。'}:null;
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
@@ -15360,7 +15632,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=wetTrailPrompt();
+    const trailPrompt=saltRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const intro=tutorialPrompt();
     if (intro) return intro;
@@ -15653,7 +15925,7 @@ function start(gl) {
     ['riceCanal','梯田',85,64],['mineCart','青砂',17,65],['rainWalk','雨林',64,81],['canalCargo','外埠',87,86]
   ];
   function drawOverviewPins(current,active){
-    const location=excursionsByRegion[current]?.key??(current==='wettrail'?'wettrail':'main');
+    const location=excursionsByRegion[current]?.key??(current==='wettrail'||current==='saltroad'?current:'main');
     const pins=[];
     for(const [key,word,x,y] of overviewPlatePins){
       const route=excursionByJob[key];
@@ -15679,7 +15951,7 @@ function start(gl) {
     byId('mapOverviewTab').setAttribute('aria-pressed',String(overview));
     if(!overview){drawAtlas();return;}
     const current=outlandRegion(player.x,player.z);
-    byId('mapOverviewHere').textContent='你在：'+(current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
+    byId('mapOverviewHere').textContent='你在：'+(current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
     const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
     const pins=drawOverviewPins(current,follow);
@@ -15781,6 +16053,7 @@ function start(gl) {
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
     const localRegion=outlandRegion(player.x,player.z);
+    if(localRegion==='saltroad'){toast('此圖只作指引 · 沿古鹽路往紅沙或西南礦谷。');return;}
     if(localRegion==='wettrail'){toast('此圖只作指引 · 沿石徑去雨林或外埠。');return;}
     if(localRegion){toast('當地圖只作指引 · 請從'+(excursionsByRegion[localRegion]?.exitLabel??'回谷門')+'返舊谷。');return;}
     const map = byId('mapImage'), rect = map.getBoundingClientRect();
@@ -18864,6 +19137,20 @@ function start(gl) {
       draw(openingLandingArt.stone,20);
       draw(openingLandingArt.wood,0);
       draw(openingLandingArt.cloth,0);
+    }
+    const saltNearby=player.z>=-352&&player.z<=231&&Math.abs(player.x-saltRoadAxis(player.z))<112;
+    if(saltNearby){
+      draw(saltRoadArt.ground,6,identity,1,low?193:0);
+      draw(saltRoadArt.mineral,24,identity,1,low?147:0);
+      draw(saltRoadArt.timber,0,identity,1,low?126:0);
+      if(!inFrontierRegion(player.x,player.z)&&player.z<-187){
+        draw(frontierArt.land,6,identity,1,low?161:0);
+        draw(frontierArt.duneStone,24,identity,1,low?120:0);
+      }
+      if(!inMineRegion(player.x,player.z)&&player.z>99){
+        draw(mineArt.ground,6,identity,1,low?168:0);
+        draw(mineArt.rock,24,identity,1,low?136:0);
+      }
     }
     if(inFrontierRegion(player.x,player.z)){
       draw(frontierArt.land,6,identity,1,low?195:0);
