@@ -170,7 +170,8 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #combatFloat span.critical{font-size:25px;color:#ffcf75}
 #combatFloat span.broken{font-size:23px;color:#f0a187}
 #introLesson{position:absolute;z-index:4;left:50%;bottom:22%;transform:translateX(-50%);max-width:min(88vw,32rem);width:max-content;padding:6px 10px;border-left:2px solid #c7a878;background:#1b302ccc;color:#f5e2bc;font-size:13px}
-#introLesson button{margin-left:9px;padding:3px 5px;font-size:11px}
+#introLesson button{margin-left:9px;padding:3px 8px;font-size:11px;pointer-events:auto;min-height:32px}
+@media(pointer:coarse){#introLesson button{min-height:44px}}
 @media(pointer:coarse){#introLesson{bottom:35%;font-size:12px}}
 #bossIntro{position:absolute;z-index:5;right:8%;top:19%;display:flex;flex-direction:row-reverse;gap:12px;writing-mode:vertical-rl;padding:15px 13px;background:linear-gradient(270deg,#201e1cdd,#201e1c55);border-right:2px solid #bd7f59;color:#f5e1bb;pointer-events:none}
 #bossIntro[hidden]{display:none}#bossNameplate{font:700 clamp(22px,4vw,44px) Georgia,serif;letter-spacing:.18em}#bossVoice{font-size:14px;letter-spacing:.13em}
@@ -1297,6 +1298,24 @@ function dustSoleFade(age,span=10.5){
   if(!Number.isFinite(age)||age<0||age>=span)return 0;
   const t=1-age/span;
   return t*t*(3-2*t);
+}
+
+const earlyGuideData=Object.freeze([
+  ['望川渡 · 官道起步',2,32],['溪旁 · 南路石柱',8.1,53.5],
+  ['竹影茶棚 · 官道口',15.4,79.6],['清風北道 · 牌樓前',22.0,102],
+  ['清風北道 · 青石門邊',31.95,118],['清風客棧 · 燈籠前',23.6,128],
+  ['清風客棧 · 碎石巷',23.5,136],['清風客棧 · 何掌櫃',28.6,138.0]
+]);
+function firstRoadNext(x,z){
+  if(!Number.isFinite(x+z))return 0;
+  let distance=Infinity,next=0;
+  for(let i=0;i<earlyGuideData.length-1;i++){
+    const [,a,b]=earlyGuideData[i],[,c,d]=earlyGuideData[i+1],dx=c-a,dz=d-b;
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+    const gap=Math.hypot(x-a-dx*t,z-b-dz*t);
+    if(gap<distance){distance=gap;next=Math.min(earlyGuideData.length-1,i+(t>=.82?2:1));}
+  }
+  return z<earlyGuideData[0][2]-3?0:next;
 }
 
 function outlandRegion(x,z){
@@ -3507,7 +3526,7 @@ function start(gl) {
       const x=36.6+i*.69;
       goodsJar(x,y+.83,158,.18,rgb(i%2?'986d44':'667a60'));
     }
-    addTownNpc(30,136.5,Math.PI,'innkeeper','清風客棧 · 何掌櫃','進來坐一陣先。沿門前官道向南，可去十里長亭同滄瀾古城。');
+    addTownNpc(30,136.5,Math.PI,'qingHost','清風客棧 · 何掌櫃','進來坐一陣先。沿門前官道向南，可去十里長亭同滄瀾古城。');
     addTownNpc(44,136.6,Math.PI,'merchant','雜貨販 · 阿牛','我這裏有米缸、油瓶同路上用的水壺。');
     addTownNpc(39,153.3,.05,'grain','街販 · 田嫂','一早送到嘅菜同山栗都擺在棚下，井就在街口。',.55);
   }
@@ -3606,6 +3625,16 @@ function start(gl) {
       for(let i=0;i<3;i++)bevelBox(dressedStone,x+2.4+i*.68,y-.11,z,.51,.34+(i%2)*.19,.53,rgb('797c70'),i*.4);
     }
     roadEdging(southRoad.slice(0,-1),4.4);
+    const pins=[['南道・清風',9.8,54.8],['竹影茶棚',17.75,80.6],['清風客棧',25.35,103.2]];
+    for(const [i,[copy,x,z]] of pins.entries()){
+      const y=terrainHeight(x,z),brown=rgb('6b5143');
+      footing(dressedStone,x,y-.15,z,.53,.22,.52,rgb('777267'));
+      post(worldData,[x,y,z],[x,y+2.15,z],.086,.069,brown,9);
+      for(let k=0;k<2;k++)bevelBox(worldData,x,y+1.70+k*.176,z,2.43,.181,.116,scale(brown,.86+.12*k),.04);
+      signboard(copy,x,y+1.85,z+.091,1.94,.371);
+      signboard(copy,x,y+1.85,z-.106,1.94,.371,-1);
+      if(i!==1)lantern(x+.69,y+1.39,z+.08,.54);
+    }
     roadEdging(eastRoad.slice(3),3.5);
   }
 
@@ -7620,7 +7649,7 @@ function start(gl) {
     guard:['533946','7e6555','military'], imperial:['783733','bd925b','helmet'],
     citizen:['5a7251','a68d64','knot'],dockKeeper:['435e5d','968a6c','wovenHat'], merchant:['855748','aa8c63','cap'],
     host:['66455b','b997a0','loops'], smith:['5d4434','68554a','band'],
-    banker:['42594a','d0ad69','cap'], innkeeper:['914f53','c4a382','loops'],
+    banker:['42594a','d0ad69','cap'], qingHost:['81484d','bb9a79','qingLoops'], innkeeper:['914f53','c4a382','loops'],
     tea:['6d7049','887966','band'], doctor:['526a63','baae8a','scholar'],
     grain:['855d43','b39b79','wrap'], tailor:['704c79','be8e9f','loops'],
     stable:['576e50','9e8569','band'], courier:['3e6078','ba9c66','cap'],
@@ -7760,7 +7789,23 @@ function start(gl) {
   addTownNpc(-41,441,1.2,'merchant','黑市 · 邢三');
   function crowdAccessories(costume,role,cloth,lining,build){
     const copper=rgb('9e7951'), dark=rgb('40362d');
-    if(role==='dockKeeper'){
+    if(role==='qingHost'){
+      const flap=scale(cloth,.77),thread=rgb('bc9b75'),ink=rgb('613f44');
+      tailored(costume,[[.70,.264*build,.195],[.91,.255*build,.198],[1.10,.213*build,.166],[1.26,.190*build,.153]],flap,.011,11,22);
+      cord(costume,[[-.146,1.627,-.124],[-.165,1.51,-.152],[-.117,1.396,-.158],[-.029,1.31,-.158],[.161,1.269,-.139]],
+        [.014,.015,.014,.013,.009],thread,7);
+      for(const side of [-1,1]){
+        const x=side*.168*build,z=-.175;
+        cord(costume,[[x,1.083,z],[x+side*.014,1.004,z-.006],[x+side*.023,.905,z-.008]],
+          [.006,.006,.005],thread,6);
+        for(let j=0;j<4;j++){
+          const a=x+side*.018*(j/3),y=.998+.027*j;
+          cord(costume,[[a-.016,y-.013,z-.009],[a-.005,y,z-.013],[a+.015,y+.005,z-.012]],[.0025,.0022,.0015],thread,4);
+        }
+      }
+      bevelBox(costume,.164,1.174,-.14,.114,.129,.062,ink,.14);
+      cord(costume,[[.110,1.225,-.173],[.159,1.251,-.177],[.204,1.221,-.169]],[.006,.008,.006],scale(lining,.86),6);
+    }else if(role==='dockKeeper'){
       const apron=rgb('726351'),hem=rgb('9f8a67');
       tailored(costume,[[.68,.25*build,.181],[.89,.246*build,.188],[1.05,.222*build,.170],
         [1.13,.202*build,.154]],apron,.006,13,23);
@@ -7865,6 +7910,10 @@ function start(gl) {
   addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
 
   function portTradePose(role,time,phase,attentive){
+    if(role==='qingHost'){
+      const breath=Math.sin(time*.91+phase),tip=attentive?.10:0,pitch=.32+.043*breath+tip,bend=.69+.066*breath+tip*.6;
+      return {pitch,bend,roll:-.35,turn:.114-.034*breath,bookTilt:-pitch-bend+.16+tip*.42+.023*breath};
+    }
     if(role==='frontierKeeper'||role==='frontierWatch'){
       const keeper=role==='frontierKeeper';
       const wave=Math.sin(time*(keeper?.86:.52)+phase);
@@ -7884,7 +7933,35 @@ function start(gl) {
   }
 
   function makePortTool(role){
-    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch'].includes(role))return null;
+    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost'].includes(role))return null;
+    if(role==='qingHost'){
+      const m=new MeshData(),celadon=rgb('779b88'),glaze=rgb('a1b8a0'),brown=rgb('5b493b');
+      const x=.019,z=-.143,y=-.525;
+      const belly=[[-.10,.068,.074],[-.082,.094,.092],[-.051,.113,.102],[-.014,.116,.106],[.036,.099,.093],[.064,.071,.068]]
+        .map(([h,w,d])=>[y+h,w,d]);
+      const cores=new MeshData();
+      tailored(cores,belly,celadon,.003,10,27);
+      for(let i=0;i<cores.vertices.length;i+=9)m.vertex([x+cores.vertices[i],cores.vertices[i+1],z+cores.vertices[i+2]],
+        cores.vertices.slice(i+3,i+6),cores.vertices.slice(i+6,i+9));
+      tube(m,[x,y+.062,z],[x,y+.082,z],.066,.058,glaze,24);
+      oval(m,[x,y+.094,z],[.027,.018,.027],glaze,9,14);
+      cord(m,[[x-.080,y-.025,z],[x-.135,y+.010,z],[x-.167,y+.064,z-.019],[x-.196,y+.076,z-.035]],
+        [.047,.037,.023,.018],celadon,12);
+      const arc=[];
+      for(let i=0;i<=16;i++){
+        const a=-.93+i*2.04/16;
+        arc.push([x+.069+.098*Math.cos(a),y+.016+.091*Math.sin(a),z+.014-.066*Math.cos(a)]);
+      }
+      cord(m,arc,arc.map((_,i)=>.012+.003*Math.sin(i*Math.PI/16)),brown,8);
+      for(const i of [0,16]){
+        const p=arc[i];
+        tube(m,p,[x+.084,y+(i===0?-.035:.039),z-.018],.012,.014,brown,8);
+      }
+      const trayY=-.644;
+      tube(m,[x,trayY-.015,z],[x,trayY,z],.113,.151,brown,22);
+      tube(m,[x,trayY+.010,z],[x,trayY+.023,z],.146,.137,scale(brown,1.23),22);
+      return {type:'teaTray',vertexCount:m.vertices.length/m.stride,mesh:m.upload(),side:1};
+    }
     if(role==='frontierKeeper'||role==='frontierWatch'){
       const m=new MeshData(),brass=rgb('b18952'),cordColor=rgb('a48b64');
       if(role==='frontierKeeper'){
@@ -8020,7 +8097,18 @@ function start(gl) {
       oval(head,[0,1.818-grain(2)*.019,-.071-grain(8)*.013],[w,.038+grain(6)*.026,.028],hair,11,19);
     }
     oval(head,[0,2.067,.030],[.122*brow,.099,.116],hair,14,24);
-    if(cut==='loops'){
+    if(cut==='qingLoops'){
+      for(const side of [-1,1]){
+        oval(head,[side*.083,2.106,.051],[.068,.056,.079],hair,14,20);
+        cord(head,[[side*.068,2.141,.106],[side*.118,2.123,.089],[side*.131,2.089,.054],[side*.099,2.050,.047]],
+          [.014,.016,.012,.009],scale(hair,1.12),8);
+        tube(head,[side*.110,1.924,.012],[side*.116,1.872,.016],.007,.008,lining,6);
+        oval(head,[side*.116,1.866,.017],[.014,.020,.008],rgb('8ca190'),8,10);
+      }
+      oval(head,[.008,2.156,.084],[.089,.053,.067],hair,13,19);
+      tube(head,[-.143,2.128,.087],[.162,2.152,.115],.009,.009,lining,8);
+      oval(head,[.162,2.153,.115],[.018,.015,.015],rgb('a76353'),9,12);
+    }else if(cut==='loops'){
       for(const a of [-1,1]){
         oval(head,[a*.095,2.120,.030],[.045,.061,.052],hair,11,17);
         oval(head,[a*.132,2.107,.017],[.016,.015,.014],lining,8,12);
@@ -11631,7 +11719,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
+    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
@@ -11639,7 +11727,7 @@ function start(gl) {
   function restoreWorld(raw) {
     const state = freshWorld();
     if (!raw || typeof raw !== 'object') return state;
-    for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec']) state[key] = raw[key] === true;
+    for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec','firstRoadWalk']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
     state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
     const balance=saltScaleRead(raw.saltScaleRound,raw.saltScaleMask);
@@ -14076,6 +14164,22 @@ function start(gl) {
   const introCreek=placeAt('望川 · 輕功練習',4,24);
   const introTarget=placeAt('望川 · 練劍木樁',5.5,25);
   const introStone=placeAt('望川渡 · 千里傳送陣',1,29);
+  const earlyRoad=earlyGuideData.map(([label,x,z])=>placeAt(label,x,z));
+  function firstWalkObjective(){
+    if(!district().firstRoadWalk||adventure.phase!=='offer'||player.z>137.3||Math.abs(player.x-18)>95||player.z<-17)return null;
+    if(Math.hypot(player.x-contacts.inn.x,player.z-contacts.inn.z)<5.8)return null;
+    const i=firstRoadNext(player.x,player.z),p=earlyRoad[i];
+    const cue=i<=2?'沿南路行到竹影茶棚':i<5?'由竹影茶棚沿官道去清風牌樓':'沿清風巷行到客棧門前';
+    return {...p,firstRoad:true,task:cue};
+  }
+  function startFirstInnWalk(){
+    if(adventure.phase!=='offer'||!canTravel()||!reachable(introStone,4.2))return;
+    district().firstRoadWalk=true;district().tracking='main';
+    if(adventure.tutorial.step<5)advanceTutorial(5);
+    else {saveAdventure();updateHud();}
+    announce('步行去清風客棧 · 睇羅盤下一個路標');
+  }
+
   const introInstructions=[
     touchMode?'推動搖桿走向溪邊。':'WASD 行向溪邊。',
     touchMode?'向前移動，連按「躍」三次。':'向前行時連按三次 Space，練習踏水輕功。',
@@ -14139,10 +14243,11 @@ function start(gl) {
   }
 
   function tutorialPrompt() {
-    if (!storyStarted||!playOptions.hints||adventure.tutorial.step!==4||!canTravel()||!reachable(introStone,4.2)) return null;
+    const step=adventure.tutorial.step,walk=adventure.phase==='offer'&&!district().firstRoadWalk;
+    if(!storyStarted||!playOptions.hints||!(step===4||step===5&&walk)||!canTravel()||!reachable(introStone,4.2))return null;
     const destinations=[['清風客棧','去客棧接回龍橋委託'],['滄瀾古城 · 鼓樓廣場','先遊滄瀾古城']];
     return ['初啟千里陣 · 揀第一站',()=>openJob('望川渡石陣',
-      '想追主線，就去清風客棧搵何掌櫃。回龍橋有正橋同橋西石徑，去到橋頭可以再揀。',destinations.flatMap(([name,label])=>{
+      '搵何掌櫃就揀去清風客棧。想認路，可以由南道行過竹影茶棚，或者用石陣直接到埗。',[...destinations.flatMap(([name,label])=>{
         const index=spots.findIndex(spot=>spot.name===name);
         if(index<0) return [];
         return [[label,()=>{
@@ -14150,9 +14255,10 @@ function start(gl) {
           advanceTutorial(5);
           visited.add(index);
           adventure.explored.add(index);
+          district().firstRoadWalk=false;
           teleportToSpot(index);
         }]];
-      }))];
+      }),...(walk?[['沿官道步行去清風客棧',startFirstInnWalk,false,'沿路有木牌，唔會傳送。']]:[])],'','routes')];
   }
 
   const masterRecordsKey='yunlan-wuxia-masters-v1';
@@ -14927,6 +15033,7 @@ function start(gl) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.saltLeg)return {chapter:'古鹽路 · 紅沙與青砂',action:objective.task,reason:'跟雙車轍行；到鹽井棚可以睇返兩邊方向。'};
+    if(objective?.firstRoad)return {chapter:'回龍橋失蹤案 · 步行起程',action:objective.task,reason:'跟羅盤同行路牌。到客棧向何掌櫃打聽。'};
     if(options.frontier)return objective?.task?{chapter:'紅沙邊城 · 逆風燈',action:objective.task,reason:'猛風時走入牆龕；風燈熄咗唔使重接任務。'}:null;
     if(options.mine)return objective?.task?{chapter:'西南礦谷 · 青旗礦車',action:objective.task,reason:'青旗去舊窯；白旗落廢砂場，揀錯等礦車返岔口再試。'}:null;
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
@@ -14990,7 +15097,7 @@ function start(gl) {
     const phase = adventure.phase;
     if (adventure.merchant === 'following') return { ...northBank, task: '護送余叔過橋，抵達北岸' };
     if (phase === 'offer' && adventure.medicine.accepted && !adventure.followUp) return medicineObjective();
-    if (phase === 'offer') return { ...contacts.inn, name: '清風客棧 · 何掌櫃', task: '到清風客棧向何掌櫃打聽藥童' };
+    if(phase==='offer')return firstWalkObjective()??{...contacts.inn,name:'清風客棧 · 何掌櫃',task:'到清風客棧向何掌櫃打聽藥童'};
     if (phase === 'bridge') return bridgeStoryObjective();
     if (phase === 'search') return { ...contacts.apprentice, name: '飛泉崖 · 藥童阿禾', task: '到飛泉崖找受傷的阿禾' };
     if (phase === 'escort') {
@@ -20387,8 +20494,10 @@ function start(gl) {
       for(const side of [-1,1]){
         const lift=Math.max(0,pose.stride*side)*.043;
         drawCharacterPart(buffers.leg,10,multiply(bodyM,model(side*.106,.75+lift,0,0,.40*pose.stride*side,-side*.024)));
-        const carrying=look.tradeProp&&side===(look.tradeProp.type==='ledger'?1:-1);
-        const trade=carrying?portTradePose(n.role,worldTime,n.phase,jobDialog.open&&byId('jobSpeaker').textContent===n.name):null;
+        const carrying=look.tradeProp&&side===(look.tradeProp.side??(look.tradeProp.type==='ledger'?1:-1));
+        const speaker=jobDialog.open?byId('jobSpeaker').textContent:'';
+        const listening=speaker===n.name||n.role==='qingHost'&&speaker==='何掌櫃 · 清風客棧';
+        const trade=carrying?portTradePose(n.role,worldTime,n.phase,listening):null;
         const armM=multiply(bodyM,model(side*.22*look.build,1.60,.01,trade?.turn??0,
           trade?.pitch??(-.29*pose.stride*side+.019*pose.breath),trade?.roll??(-side*(.125+.019*pose.pace))));
         if(look.tradeSleeves){
