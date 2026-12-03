@@ -1819,6 +1819,16 @@ function start(gl) {
       outColor=sceneOutput(vec4(vec3(1.,.59,.24)*(1.+uHdr*.96),uAlpha*glow));
       return;
     }
+    if(uMode==27.){
+      vec2 uv=vLeafUV;
+      float bend=.11*sin(uv.y*9.-uTime*2.1)*uv.y+.024*sin(uTime*.96);
+      float r=(uv.x-.5-bend)/(.076+.19*uv.y);
+      float grains=.50+.50*fbm(vec2(uv.x*7.1,(uv.y-uTime*.21)*8.7));
+      float a=exp(-2.3*r*r)*smoothstep(.01,.22,uv.y)*(1.-smoothstep(.55,1.,uv.y))*grains*.36*uAlpha;
+      if(a<.012)discard;
+      outColor=sceneOutput(vec4(mix(vec3(.84,.79,.65),vec3(.60,.65,.64),uNight*.62),a));
+      return;
+    }
     if(uMode==26.){
       vec3 ink=mix(vec3(.155,.116,.079),vec3(.205,.169,.115),vColor.g);
       outColor=sceneOutput(vec4(ink*mix(.95,.47,uNight),vColor.r));
@@ -4320,6 +4330,88 @@ function start(gl) {
     seed=saved;
   }
 
+  const qingInnTea={x:35.68,z:129.52};
+  function dressInnTea(ix,y,iz){
+    const wood=rgb('67483a'),red=rgb('82503c'),edge=rgb('a38462'),linen=rgb('d3bd91'),
+      glaze=rgb('789c88'),ash=rgb('615d56'),coal=rgb('654439');
+    // Wall-bound shelves and front service props are genuine geometry; the centre aisle stays free.
+    for(const side of [-1,1]){
+      const x=ix+side*2.04;
+      post(worldData,[x,y+.16,iz-3.23],[x,y+2.19,iz-3.23],.062,.052,wood,9);
+      for(const h of [1.11,1.59,2.10]){
+        bevelBox(worldData,ix,y+h,iz-3.15,4.10,.092,.41,wood);
+        bevelBox(worldData,ix,y+h-.023,iz-2.895,4.04,.036,.054,edge);
+      }
+    }
+    for(let i=0;i<9;i++){
+      const x=ix-1.75+i*.43,z=iz-3.07;
+      if(i%3===0){
+        goodsJar(x,y+1.676,z,.091+.02*(i%2),i%2?edge:glaze);
+        continue;
+      }
+      const base=y+(i%2?1.716:2.189);
+      for(let k=0;k<3;k++){
+        const h=base+.038*k;
+        tube(worldData,[x,h,z],[x,h+.025,z],.081+.009*k,.088+.009*k,scale(glaze,.89+.09*k),12);
+        if(k===2)tube(worldData,[x,h+.023,z],[x,h+.030,z],.099,.097,linen,13);
+      }
+    }
+    const x=ix-.52,z=iz-2.07;
+    bevelBox(worldData,x,y+.989,z,.66,.046,.44,darkTeaLinen(),.12);
+    for(let i=0;i<7;i++){
+      const a=x-.219+i*.067;
+      tube(worldData,[a,y+1.018,z-.15],[a+.013,y+1.020,z+.147],.009,.009,scale(linen,.91+.10*Math.sin(i)**2),5);
+    }
+    for(const a of [-1,1]){
+      const u=x+a*.171;
+      tube(worldData,[u,y+1.01,z],[u,y+1.093,z],.047,.073,glaze,17);
+      tube(worldData,[u,y+1.089,z],[u,y+1.102,z],.074,.069,linen,17);
+    }
+    bevelBox(worldData,ix+1.37,y+.985,iz-2.00,.36,.027,.28,linen,-.22);
+    for(let i=0;i<5;i++)tube(worldData,[ix+1.25,y+1.004,iz-2.079+i*.029],
+      [ix+1.44,y+1.004,iz-2.109+i*.029],.004,.004,coal,4);
+    const {x:kx,z:kz}=qingInnTea;
+    const h=height(kx,kz);
+    footing(dressedStone,kx,h-.078,kz,.86,.17,.82,ash,.09);
+    tube(worldData,[kx,h+.08,kz],[kx,h+.24,kz],.276,.247,ash,21);
+    tube(worldData,[kx,h+.22,kz],[kx,h+.49,kz],.214,.222,coal,19);
+    for(let n=0;n<4;n++){
+      const a=TAU*n/4+.35;
+      const dx=Math.cos(a)*.207,dz=Math.sin(a)*.207;
+      tube(worldData,[kx+dx,h+.28,kz+dz],[kx+dx*.97,h+.52,kz+dz*.97],.029,.018,red,6);
+    }
+    ovoid(worldData,kx,h+.635,kz,.18,.135,.157,glaze,16,9,.063);
+    tube(worldData,[kx,h+.739,kz],[kx,h+.762,kz],.095,.090,edge,17);
+    oval(worldData,[kx,h+.77,kz],[.034,.027,.033],glaze,8,13);
+    cord(worldData,[[kx-.12,h+.633,kz],[kx-.182,h+.677,kz+.036],
+      [kx-.225,h+.749,kz+.081],[kx-.252,h+.770,kz+.10]],[.047,.039,.031,.019],glaze,12);
+    const loop=[];
+    for(let j=0;j<=18;j++){
+      const a=Math.PI*j/18;
+      loop.push([kx+Math.cos(a)*.164,h+.677+Math.sin(a)*.22,kz-.038]);
+    }
+    cord(worldData,loop,loop.map((_,j)=>.012+.007*Math.sin(Math.PI*j/18)),coal,8);
+    lantern(kx+.73,h+1.77,kz-.58,.57);
+  }
+  function darkTeaLinen(){return rgb('978266');}
+  const qingTeaSteam=(()=>{
+    const m=new MeshData(true),c=rgb('ded8ba'),N=[0,0,1];
+    for(const a of [0,Math.PI*.5]){
+      function p(x,y){return [x*Math.cos(a),y,x*Math.sin(a)];}
+      m.vertex(p(-.35,0),N,c,[0,0]);m.vertex(p(.35,0),N,c,[1,0]);m.vertex(p(.35,1.08),N,c,[1,1]);
+      m.vertex(p(-.35,0),N,c,[0,0]);m.vertex(p(.35,1.08),N,c,[1,1]);m.vertex(p(-.35,1.08),N,c,[0,1]);
+    }
+    return m.upload();
+  })();
+  function drawQingTeaSteam(){
+    const {x,z}=qingInnTea;
+    const dist=Math.hypot(player.x-x,player.z-z);
+    if(dist>42)return;
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    draw(qingTeaSteam,27,model(x-.21,terrainHeight(x,z)+.745,z+.07),smooth(42,29,dist));
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
+
   // Region 4: 南域 · 清風客棧古鎮 (32, 138)
   function buildQinfengTown(cx, cz) {
     const y = height(cx, cz);
@@ -4341,6 +4433,7 @@ function start(gl) {
     for(const a of [-1,1])bench(ix+a*3.3,y+.10,iz+.85);
     structure(worldData,ix,y+.10,iz-2.35,4.4,.81,.95,palette.wood);
     for(let i=-2;i<=2;i++)goodsJar(ix+i*.67,y+.91,iz-2.38,.19,rgb(i%2?'946749':'697c67'));
+    dressInnTea(ix,y,iz);
     roof(ix, y + 3.65, iz, 6.8, 4.7, 1.7);
     structure(worldData, ix, y + 4.6, iz, 8.8, 2.7, 5.6, scale(palette.white, 0.94));
     roof(ix, y + 7.25, iz, 5.6, 3.8, 1.8);
@@ -20525,6 +20618,7 @@ function start(gl) {
     drawLanternHalos(eye, right, up);
     gl.depthMask(true); gl.disable(gl.BLEND);
     drawDustSoles();
+    drawQingTeaSteam();
     drawWeather(multiply(projection,viewMatrix(eye,forward,right,up)),right,up);
     if (postFx) finishPost(width,heightPixels,forward,right,up,tx,ty);
     finishInspectionPhoto();
