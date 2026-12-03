@@ -1237,7 +1237,7 @@ const optionRanges = { masterGain:[0,1,.8], musicGain:[0,1,.45], effectsGain:[0,
 const sfx = (() => {
   let ctx = null;
   let enabled = true;
-  let master, effects, melody, percussion, forestVoices=null;
+  let master, effects, melody, percussion, forestVoices=null,frontierVoices=null;
   let nextBeat=0, beat=0;
   const scaleNotes=[146.83,164.81,196,220,246.94,293.66,329.63,392,440,493.88];
   const theme=[2,4,5,4,1,2,4,0,1,4,6,5,4,2,1,0];
@@ -1328,8 +1328,41 @@ const sfx = (() => {
       forestVoices[2].setTargetAtTime(.088*harbor,now,.29);
     }
   }
+  function mixFrontier(gains){
+    if(!ctx)return;
+    const {low=0,whistle=0,frequency=260}=enabled&&gains?gains:{};
+    if(!frontierVoices&&(low>.002||whistle>.002)){
+      const n=Math.floor(ctx.sampleRate*3.1),loop=ctx.createBuffer(1,n,ctx.sampleRate),data=loop.getChannelData(0);
+      let state=0x221c4f37,lowWhite=0,drift=0;
+      for(let i=0;i<n;i++){
+        state=(Math.imul(state,1664525)+1013904223)>>>0;
+        const it=state/2147483648-1;
+        lowWhite=.80*lowWhite+.20*it;
+        drift=.994*drift+.006*it;
+        data[i]=(.66*lowWhite+.32*it+.35*drift)*(.77+.14*Math.cos(i*6.283185/n)+.066*Math.sin(i*18.849555/n));
+      }
+      const seam=Math.min(600,Math.floor(n/10));
+      for(let i=0;i<seam;i++){
+        const blend=(1-i/seam)*.50,last=n-1-i,a=data[i],b=data[last];
+        data[i]=a+(b-a)*blend;data[last]=b+(a-b)*blend;
+      }
+      frontierVoices=[['lowpass',264,.81,.64],['bandpass',310,1.18,1.74]].map(([type,hz,rate,q])=>{
+        const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain();
+        src.buffer=loop;src.loop=true;src.playbackRate.value=rate;
+        filter.type=type;filter.frequency.value=hz;filter.Q.value=q;
+        amp.gain.value=0;src.connect(filter);filter.connect(amp);amp.connect(effects);src.start();
+        return {volume:amp.gain,frequency:filter.frequency};
+      });
+    }
+    if(!frontierVoices)return;
+    const now=ctx.currentTime;
+    frontierVoices[0].volume.setTargetAtTime(low,now,.26);
+    frontierVoices[1].volume.setTargetAtTime(whistle,now,.19);
+    frontierVoices[1].frequency.setTargetAtTime(frequency,now,.28);
+  }
   return {
     forest:mixForest,
+    frontier:mixFrontier,
     get enabled() { return enabled; },
     configure(options) {
       levels = [options.masterGain, options.musicGain, options.effectsGain];
@@ -1339,7 +1372,7 @@ const sfx = (() => {
     toggle() {
       enabled = !enabled;
       if (enabled) ensure();
-      else mixForest(0,0);
+      else {mixForest(0,0);mixFrontier(null);}
       if (master) master.gain.value = enabled ? levels[0] : 0;
       return enabled;
     },
@@ -2121,6 +2154,11 @@ function start(gl) {
     rainAmount=mix(rainAmount,Number(kind===1),1-Math.exp(-dt*1.1));
   }
 
+  function frontierWindGains(active,wind,cover){
+    if(!active||!Number.isFinite(wind)||!Number.isFinite(cover))return {low:0,whistle:0,frequency:260};
+    wind=clamp(wind,0,1);cover=clamp(cover,0,1);
+    return {low:(.019+.093*wind)*(1-.56*cover),whistle:(.004+.059*wind**1.7)*(1-.86*cover),frequency:236+wind*132-cover*30};
+  }
   function updateForestAudio(active){
     const forest=active&&inRainRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
@@ -2129,6 +2167,10 @@ function start(gl) {
     if(forest)updateWeatherRoofs();
     const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
     sfx.forest(forest?rainAmount*(1-.74*cover):0,brook,wash);
+    const frontier=active&&inFrontierRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
+    if(frontier)updateWeatherRoofs();
+    const shade=frontier?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
+    sfx.frontier(frontierWindGains(frontier,frontier?frontierWind(worldTime):0,shade));
   }
 
   function drawWeather(matrix,right,up) {

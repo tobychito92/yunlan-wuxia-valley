@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const a=s.indexOf('  function frontierWindGains('),b=s.indexOf('  function updateForestAudio(',a);
+assert.ok(a>0&&b>a);
+const n=new Function('clamp',s.slice(a,b)+';return frontierWindGains;')((v,a,b)=>Math.min(b,Math.max(a,v)));
+const zero={low:0,whistle:0,frequency:260};
+assert.deepEqual(n(false,.88,0),zero);
+assert.deepEqual(n(true,Infinity,0),zero);
+const calm=n(true,.14,0),gust=n(true,.95,0),shelter=n(true,.95,1);
+assert.ok(gust.low>calm.low*3&&gust.whistle>calm.whistle*4);
+assert.ok(shelter.low<gust.low*.5&&shelter.whistle<gust.whistle*.2);
+assert.ok(shelter.frequency<gust.frequency&&gust.frequency>calm.frequency);
+assert.deepEqual(n(true,8,-1),n(true,1,0));
+assert.match(s,/else \{mixForest\(0,0\);mixFrontier\(null\);\}/);
+console.log('PASS frontier wind gains follow actual gust, attenuate under local roof and stop outside or on mute');
