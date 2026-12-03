@@ -443,6 +443,27 @@ def air(t,dodge=False):
     leg('Left',(-.137,-.20*tuck,.135+.31*tuck),.35*tuck)
 
 
+def land(t):
+    # Hold both boot soles on the floor. The pelvis absorbs the drop, then
+    # the shoulders follow through before returning to the resting stance.
+    drop,lean,counter,flare=keyed([
+      (0,(.060,.08,.16,.07)),(.18,(.162,.19,.22,.17)),
+      (.36,(.177,.24,.16,.20)),(.57,(.136,.19,.10,.11)),
+      (.80,(.071,.07,.035,.03)),(1,(.038,.0,0,0))],t)
+    offset('Hips',.014*math.sin(math.pi*t),.018*math.sin(math.pi*t),-drop)
+    rot('Hips',-.53*lean,.024*counter,.05*counter)
+    rot('Waist',-.34*lean,0,-.19*counter)
+    rot('Chest',-.48*lean-.032,-.21*counter,.13*counter)
+    rot('Neck',.34*lean)
+    rot('Head',.62*lean+.020,.08*counter)
+    for side,sign in [('Right',1),('Left',-1)]:
+        rot(side+'Arm',-.08-.57*lean,-sign*.28*counter,-sign*(.18+.62*flare))
+        rot(side+'ForeArm',-.215-1.10*lean,0,-sign*.26*counter)
+        rot(side+'Coat',-.48*lean,-sign*.38*flare,sign*.31*flare)
+    bpy.context.view_layer.update()
+    leg('Right',foot_target('Right',.124,.025,0,0,-.10),0,-.10)
+    leg('Left',foot_target('Left',-.124,-.035,0,0,.10),0,.10)
+
 def side_evade(t,direction):
     # Anticipation, lateral plant, then recovery: neither foot crosses through the other.
     drop,lean,shift,leadLift,trailLift=keyed([
@@ -548,7 +569,7 @@ arm.animation_data_create()
 for name,n in [('Idle',75),('Ready',66),('Guard',57),('Meditate',85)]:
     bake(name,n,lambda t,name=name:quiet(t,name))
 for name,n,fn in [('Walk',32,walk),('Run',21,lambda t:move(t,True)),
-                   ('StrafeLeft',21,lambda t:scuffle(t,-1)),('StrafeRight',21,lambda t:scuffle(t,1)),('Retreat',24,lambda t:scuffle(t,0)),('Jump',24,air),('Dodge',15,lambda t:air(t,True)),
+                   ('StrafeLeft',21,lambda t:scuffle(t,-1)),('StrafeRight',21,lambda t:scuffle(t,1)),('Retreat',24,lambda t:scuffle(t,0)),('Jump',24,air),('Land',9,land),('Dodge',15,lambda t:air(t,True)),
                    ('DodgeLeft',13,lambda t:side_evade(t,-1)),('DodgeRight',13,lambda t:side_evade(t,1)),
                    ('Sword1',17,lambda t:fight(t,1)),('Sword2',17,lambda t:fight(t,2)),('Sword3',23,lambda t:fight(t,3)),
                    ('Attack',17,lambda t:fight(t,1)),('Heavy',24,lambda t:fight(t,3))]:

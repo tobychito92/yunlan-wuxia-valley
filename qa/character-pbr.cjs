@@ -423,7 +423,7 @@ async function gpuChecks() {
   activeHeroRig();
   const fullTraveler=await yunlanTravelerLoad;
   check(activeHeroRig()===fullTraveler&&fullTraveler.fullBody,'default full-body traveler resolves');
-  check(fullTraveler.asset.clips.length===18,'full-body traveler retains eighteen clips');
+  check(fullTraveler.asset.clips.length===19,'full-body traveler retains existing clips and adds Land');
   assets.push(fullTraveler.asset);
   for(const joint of ['Waist','Neck','LeftClavicle','RightClavicle','LeftCoat','RightCoat']) {
     check(findCharacterNode(fullTraveler.asset,joint)!==undefined,'fitted motion joint '+joint);
@@ -448,6 +448,17 @@ async function gpuChecks() {
   stepImportedHeroAnimation(.18);
   const apex=fullTraveler.pose.get(hip).translation;
   check(Math.hypot(...apex.map((v,i)=>v-launch[i]))>.015,'jump selects a different pose at apex');
+  Object.assign(player,{grounded:true,vx:0,vz:0,vy:0,pace:0,heroLandTime:.30});
+  stepImportedHeroAnimation(.016);
+  check(fullTraveler.playing?.name.toLowerCase()==='land','grounded contact selects the Blender recoil instead of snapping to idle');
+  const compression=sampleCharacterClip(fullTraveler.asset,fullTraveler.playing,.085).get(hip).translation;
+  const recovery=sampleCharacterClip(fullTraveler.asset,fullTraveler.playing,.29).get(hip).translation;
+  check(Math.hypot(...compression.map((v,i)=>v-recovery[i]))>.075,'animated hip compression and recovery');
+  player.grounded=false;player.vy=8;
+  stepImportedHeroAnimation(.016);
+  check(fullTraveler.playing===fullTraveler.actions.get('jump'),'immediate re-jump takes visual priority');
+  player.heroLandTime=0;
+  checks.push('ground contact recoil and immediate re-jump priority');
   Object.assign(player,{pace:1,x:0,z:0,facing:-Math.PI*.5,vx:7,vz:0,vy:0,grounded:true});
   lockedEnemy={x:0,z:-5};
   stepImportedHeroAnimation(.07);
@@ -469,7 +480,7 @@ async function gpuChecks() {
   checks.push('new Blender joints, hip translation, velocity-aware gait, phase-preserving transition and jump apex');
   checks.push('locked-on sidestep and retreat dispatch use actual target heading');
 
-  for(const name of ['run','jump','dodge','sword1','sword2','sword3','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
+  for(const name of ['run','jump','land','dodge','sword1','sword2','sword3','strafeleft','straferight','retreat','dodgeleft','dodgeright']) {
     const clip=fullTraveler.actions.get(name);
     const matrices=new Map();
     for(const [node,trs] of sampleCharacterClip(fullTraveler.asset,clip,clip.duration*.5))
@@ -482,7 +493,7 @@ async function gpuChecks() {
     gl.readPixels(0,0,64,64,gl.RGBA,gl.UNSIGNED_BYTE,rigFrame);
     check(rigFrame.some((value,i)=>i%4===3&&value>0),name+' draws the full-body traveler');
   }
-  checks.push('default full-body traveler, eleven action silhouettes and both animated sockets');
+  checks.push('default full-body traveler, twelve action silhouettes and both animated sockets');
 
   const edge=[[0,.2,0],[0,1.2,0]];
   Object.assign(player,{attackTimer:.4,attackDur:.50,attackStyle:'sword'});

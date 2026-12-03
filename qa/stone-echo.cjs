@@ -59,7 +59,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
-    chapterGuardsCleared, stoneEchoPrompt, stoneGateway, stoneArrival, stoneClue, stoneGongs, stoneDoor, outlandRegion, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
+    chapterGuardsCleared, stoneEchoPrompt, stoneGateway, stoneArrival, stoneClue, stoneGongs, stoneDoor, teaGateway, teaRoadPrompt, teaSign, outlandRegion, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
     collectScroll, saveAdventure, walkY, blockedAt, reachable, nearbyTownInteraction,
     stepPlayer, stepEnemies, stepEscort, earnXp, triggerDodge, triggerAttack, hurtPlayer,
     damageEnemy, triggerQiWave, resetGame, teleportToSpot, temperSteel, collectMaterial,
@@ -148,4 +148,35 @@ assert.equal(again.stoneEchoPrompt(),null);
 prompt(again,again.stoneArrival)[1]();
 assert.equal(again.outlandRegion(again.player.x,again.player.z),'');
 assert.ok(again.player.x<0);
+const trail=boot(new Map(),true);
+prompt(trail,trail.stoneGateway)[1]();pick(trail);
+walk(trail,trail.stoneClue.x,trail.stoneClue.z);
+prompt(trail,trail.stoneClue)[1]();pick(trail);
+trail.document.getElementById('guideBtn').click();
+trail.document.getElementById('guideTab-quest').click();
+const dig=(el,match)=>match(el)?el:el.children.map(c=>dig(c,match)).find(Boolean);
+const excursion=dig(trail.document.getElementById('worldJournal'),el=>el.textContent==='茶馬古道 · 清風東口'&&el.events.click?.length);
+assert.ok(excursion,'Tea route button in journal');
+excursion.click();
+assert.equal(trail.state.world.tracking,'teaRoad');
+assert.equal(trail.visibleRouteObjective().name,trail.stoneArrival.name,'Cross-province compass points at the local return gate');
+assert.match(trail.visibleRouteObjective().task,/往茶馬古道.*回谷門/);
+assert.equal(trail.state.world.jobs.stoneEcho,'listening','selecting another province must not abandon the old job');
+const resumed=boot(trail.store,true);
+assert.equal(resumed.visibleRouteObjective().name,resumed.stoneArrival.name,'reload keeps the exit route');
+walk(resumed,resumed.stoneArrival.x,resumed.stoneArrival.z);
+prompt(resumed,resumed.stoneArrival)[1]();
+assert.equal(resumed.visibleRouteObjective().name,resumed.teaGateway.name,'after exit points at the selected mainland gateway');
+moveTo(resumed,resumed.teaGateway);
+resumed.teaRoadPrompt()[1]();pick(resumed);
+assert.equal(resumed.visibleRouteObjective().name,resumed.teaSign.name,'after entry points at the new region objective');
+resumed.document.getElementById('mapBtn').click();
+assert.match(resumed.document.getElementById('mapNote').textContent,/目標.*歧路/);
+assert.match(resumed.document.getElementById('mapNote').textContent,/不設傳送/);
+resumed.document.getElementById('closeMap').click();
+resumed.state.world.tracking='off';
+resumed.document.getElementById('mapBtn').click();
+assert.doesNotMatch(resumed.document.getElementById('mapNote').textContent,/目標/);
+assert.equal(resumed.visibleRouteObjective(),null);
+console.log('PASS Cross-province journal, return waypoint, reload, mainland gate, district chart and tracking off');
 console.log('PASS Stone Forest entry, physically walking to each gong, wrong-answer recovery, three-note order, once-only reward, return and save/reload');
