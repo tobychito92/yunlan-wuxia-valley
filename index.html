@@ -4135,6 +4135,112 @@ function start(gl) {
   }
 
   const scarlet = rgb('bd5235'), orange = rgb('cf8d44');
+  function buildTeaPacking(){
+    const mesh=new MeshData(),x=986.4,z=-65.7,y=teaLandHeight(x,z);
+    const timber=rgb('664936'),endgrain=rgb('a68352'),lacquer=rgb('355e52');
+    const stone=rgb('6d7468'),soft=rgb('8b7659'),brass=rgb('b99256');
+    const roofHeight=(q,u)=>y+3.66-.94*q+.12*q**4+.105*Math.abs(u)**4*q;
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const px=x+a*3.11,pz=z+b*1.91,base=teaLandHeight(px,pz);
+      bevelBox(mesh,px,base-.10,pz,.58,.32,.57,stone);
+      bevelBox(mesh,px,base+.15,pz,.43,.18,.42,soft);
+      post(mesh,[px,base+.24,pz],[px,y+2.99,pz],.143,.104,timber,8);
+      addBlenderMesh(mesh,'dougong',px,y+2.77,pz,.54,.59,.49,b===1?Math.PI:0);
+      colliderBox(px,base,pz,.42,3.13,.42);
+      bevelBox(mesh,px,y+2.60,pz,.27,.096,.29,endgrain);
+    }
+    for(const side of [-1,1]){
+      bevelBox(mesh,x,y+2.80,z+side*1.97,7.14,.22,.27,timber);
+      bevelBox(mesh,x+side*3.13,y+2.70,z,.23,.22,4.33,endgrain);
+      for(let i=0;i<13;i++){
+        const px=x-3.30+i*.55;
+        tube(mesh,[px,y+3.56,z],[px,y+2.84,z+side*2.49],.042,.044,timber,5);
+      }
+      // Scalloped, overlapped pantiles laid from the low eave to the ridge.
+      for(let i=0;i<18;i++)for(let j=0;j<6;j++){
+        const low=x-4.05+i*.45,q1=j/6,q2=(j+1)/6;
+        const col=scale(lacquer,.80+.30*Math.sin(i*2.16+j*.77+side)**2);
+        const vtx=(u,q,peak)=>[low+u*.45,roofHeight(q,(low+u*.45-x)/4.05)+peak,z+side*q*2.69];
+        for(let band=0;band<3;band++){
+          const u1=band/3,u2=(band+1)/3;
+          const uPeak=u=>.095*Math.sin(u*Math.PI);
+          const outerA=vtx(u1,q2,uPeak(u1)+.024),outerB=vtx(u2,q2,uPeak(u2)+.024);
+          const innerB=vtx(u2,q1,uPeak(u2)),innerA=vtx(u1,q1,uPeak(u1));
+          const n=norm(cross(sub(outerB,outerA),sub(innerA,outerA)));
+          const up=n[1]<0?n.map(v=>-v):n;
+          if(side>0)mesh.quad(outerA,outerB,innerB,innerA,col,up);
+          else mesh.quad(outerB,outerA,innerA,innerB,col,up);
+        }
+        if(j===5)tube(mesh,vtx(.48,.98,.079),vtx(.48,1.0,.109),.093,.088,scale(col,.89),7);
+      }
+    }
+    tube(mesh,[x-4.09,y+3.72,z],[x+4.09,y+3.72,z],.109,.109,scale(lacquer,.59),10);
+    for(const side of [-1,1]){
+      const px=x+4.04*side;
+      tube(mesh,[px,y+3.72,z],[px+side*.16,y+3.92,z],.123,.064,brass,8);
+      lantern(x+side*2.43,y+2.49,z+2.14,.73);
+    }
+    const counter={x:x-.35,z:z+.76};
+    const cy=teaLandHeight(counter.x,counter.z);
+    for(const a of [-1,1])for(const b of [-1,1])
+      post(mesh,[counter.x+a*2.2,cy,counter.z+b*.36],[counter.x+a*2.2,cy+.91,counter.z+b*.36],.084,.071,timber,6);
+    for(let i=0;i<5;i++)bevelBox(mesh,counter.x,cy+.90,counter.z-.47+i*.23,4.93,.111,.221,scale(endgrain,.76+.12*(i%3)),.001*i);
+    bevelBox(mesh,counter.x,cy+.34,counter.z,4.65,.075,.90,scale(timber,.81));
+    colliderBox(counter.x,cy,counter.z,4.79,.99,1.14);
+    const wrapped=(px,py,pz,w,h,d,cloth)=>{
+      bevelBox(mesh,px,py,pz,w,h,d,cloth);
+      bevelBox(mesh,px,py+h-.02,pz,.039,.035,d+.023,brass);
+      bevelBox(mesh,px,py+h-.012,pz,w+.023,.029,.035,brass);
+      for(const side of [-1,1])
+        tube(mesh,[px,py+h+.021,pz],[px+side*.069,py+h+.059,pz+side*.043],.013,.007,brass,5);
+    };
+    wrapped(counter.x-1.34,cy+1.015,counter.z,.77,.23,.52,rgb('8e6a51'));
+    wrapped(counter.x-1.34,cy+1.24,counter.z+.025,.69,.17,.43,rgb('9c9271'));
+    wrapped(counter.x-.37,cy+1.02,counter.z-.12,.72,.37,.52,rgb('647252'));
+    wrapped(counter.x+.48,cy+1.02,counter.z+.10,.57,.21,.40,rgb('96734d'));
+    const sx=counter.x+1.49,sz=counter.z-.07,sy=cy+1.02;
+    bevelBox(mesh,sx,sy,sz,.56,.084,.37,scale(timber,.68));
+    tube(mesh,[sx,sy+.07,sz],[sx,sy+.73,sz],.033,.030,brass,9);
+    tube(mesh,[sx-.42,sy+.63,sz],[sx+.42,sy+.70,sz],.035,.025,brass,8);
+    for(const side of [-1,1]){
+      const px=sx+side*.38,h=sy+.66+side*.034;
+      for(const a of [-1,1])
+        tube(mesh,[px,h,sz],[px+a*.143,sy+.29,sz+a*.054],.008,.008,brass,5);
+      ovoid(mesh,px,sy+.275,sz,.16,.030,.16,scale(brass,.76),10,5,.05);
+    }
+    for(const [i,dx,dz] of [[0,-2.15,-1.15],[1,.94,-1.19],[2,2.13,-1.21]]){
+      const px=x+dx,pz=z+dz,base=teaLandHeight(px,pz),w=1.08+i%2*.17,h=.70+i%2*.18;
+      bevelBox(mesh,px,base,pz,w,h,.78,scale(timber,.78));
+      for(const side of [-1,1]){
+        bevelBox(mesh,px+side*w*.36,base+.035,pz+.40,.111,h-.095,.071,endgrain);
+        bevelBox(mesh,px,base+.10+(side===1?h-.23:0),pz+.423,w,.065,.057,scale(endgrain,.76));
+      }
+      wrapped(px,base+h,pz,w*.91,.18,.71,scale(soft,.87+i*.08));
+      colliderBox(px,base,pz,w,h+.18,.78);
+    }
+    for(const side of [-1,1]){
+      const px=x+side*1.86,front=z+1.99;
+      tube(mesh,[px-.16,y+2.71,front],[px+.16,y+2.71,front],.019,.019,endgrain,6);
+      const dye=side<0?rgb('713729'):rgb('2d5d53');
+      const edge=q=>y+2.683-q*.83;
+      const fold=(u,q)=>[px+(u-.5)*(.265+q*.027),edge(q),front+.037*Math.sin(u*Math.PI*2)*q];
+      for(let u=0;u<6;u++)for(let j=0;j<5;j++)
+        mesh.quad(fold(u/6,j/5),fold(u/6,(j+1)/5),fold((u+1)/6,(j+1)/5),fold((u+1)/6,j/5),scale(dye,.85+.21*Math.sin(u*.47)**2));
+      for(const h of [.79,.85])
+        tube(mesh,fold(.08,h),fold(.92,h),.011,.011,brass,4);
+    }
+    signboard('聽松封茶棚',x,y+2.66,z+2.13,2.38,.39);
+    // Silhouette only: no out-of-district floor or navigable land implied.
+    const backdrop=new MeshData(),tones=[rgb('537264'),rgb('647c6b'),rgb('45645b')];
+    for(const [i,[px,pz,sx,h,sz]] of [
+      [1002,-93,16,18,19],[1016,-67,19,18,20],[1013,-43,17,20,20],[1001,-21,12,17,16],
+      [1034,-108,21,27,22],[1041,-72,23,28,25],[1039,-38,24,27,22],[1051,-12,23,22,18]
+    ].entries()){
+      ovoid(backdrop,px,5+h*.32,pz,sx,h,sz,tones[i%3],11,8,.26+.08*(i%2));
+    }
+    return {mesh:mesh.uploadTiles(16),backdrop:backdrop.uploadTiles(42),counter};
+  }
+
   function buildTeaRidge(){
     const saved=seed, surface=new MeshData(), stepsX=32,stepsZ=28;
     const clay=rgb('778152'), forest=rgb('365d44'), road=rgb('b49c69'), stone=rgb('727970');
@@ -4240,8 +4346,9 @@ function start(gl) {
     const exitX=52.2,exitZ=132,exitY=height(exitX,exitZ);
     post(worldData,[exitX,exitY,exitZ],[exitX,exitY+2.24,exitZ],.071,.065,palette.wood);
     signboard('茶馬古道 · 驛路',exitX,exitY+1.96,exitZ+.035,2.35,.38);
+    const packing=buildTeaPacking();
     seed=saved;
-    return surface.uploadTiles(32);
+    return {terrain:surface.uploadTiles(32),packing};
   }
 
   function buildRiceTerraces(){
@@ -14654,7 +14761,11 @@ function start(gl) {
   function drawLandscape(mirrored) {
     const low=playOptions.graphics==='low';
     draw(buffers.ground,6,identity,1,low?435:0);
-    if(inTeaRegion(player.x,player.z))draw(teaGround,6,identity,1,low?230:0);
+    if(inTeaRegion(player.x,player.z)){
+      draw(teaGround.terrain,6,identity,1,low?230:0);
+      draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
+      draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
+    }
     if(inStoneRegion(player.x,player.z)){
       draw(stoneGround.ground,6,identity,1,low?220:0);
       const answered=['return','done'].includes(jobStage('stoneEcho'));

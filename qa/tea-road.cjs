@@ -59,7 +59,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
-    chapterGuardsCleared, teaRoadPrompt, stepTeaSprint: typeof stepTeaSprint==='function'?stepTeaSprint:null, teaGateway, teaArrival, teaSign, teaRidge, teaGardens, teaInn, terrainHeight, inTeaRegion, canCrossWorld, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
+    chapterGuardsCleared, teaRoadPrompt, stepTeaSprint: typeof stepTeaSprint==='function'?stepTeaSprint:null, teaGateway, teaArrival, teaSign, teaRidge, teaGardens, teaInn, teaGround, terrainHeight, inTeaRegion, canCrossWorld, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
     collectScroll, saveAdventure, walkY, blockedAt, reachable, nearbyTownInteraction,
     stepPlayer, stepEnemies, stepEscort, earnXp, triggerDodge, triggerAttack, hurtPlayer,
     damageEnemy, triggerQiWave, resetGame, teleportToSpot, temperSteel, collectMaterial,
@@ -129,6 +129,16 @@ for(const branch of ['ridge','gardens']){
   const store=new Map(),g=boot(store,true);
   const original=g.player.x;
   prompt(g,g.teaGateway)[1]();pick(g,0);assertTea(g);
+  const packing=g.teaGround.packing;
+  assert.ok(packing,'the real trail model includes a caravan packing shelter');
+  const artistVerts=packing.mesh.tiles.reduce((n,chunk)=>n+chunk.count,0);
+  assert.ok(artistVerts>5600&&artistVerts<24000,'detailed but bounded geometry');
+  assert.ok(packing.mesh.tiles.every(tile=>tile.min[0]>978&&tile.max[0]<997),'new model stays away from both trails');
+  const {x:counterX,z:counterZ}=packing.counter;
+  assert.ok(g.blockedAt(counterX,g.terrainHeight(counterX,counterZ),counterZ,g.playerBody),
+    'the visible packing counter is a real obstacle');
+  assert.equal(g.blockedAt(974,g.terrainHeight(974,-73),-73,g.playerBody),false,'existing courier finish remains unblocked');
+
   const x=g.player.x,z=g.player.z;
   g.player.vx=5;g.moveActor(g.player,.1,g.playerBody);
   assert.ok(g.player.x>x&&g.player.x>840,'new engine coordinates must accept walk, not just teleport');
