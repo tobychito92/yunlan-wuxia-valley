@@ -1,0 +1,10 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2],'utf8');
+assert.match(s,/id="inspectScenery"[^>]*data-view="scenery"/);
+const a=s.indexOf('  const inspectAngles = {'), b=s.indexOf('  function setInspectAngle(',a);
+const modes=new Function(s.slice(a,b)+'return inspectAngles;')();
+assert.ok(modes.scenery.distance>modes.hand.distance*3);
+for(const v of ['portrait','hand','back'])assert.ok(modes[v].distance<3);
+assert.ok(modes.scenery.pitch>.25&&modes.scenery.pitch<.65);
+assert.match(s,/finishInspectionPhoto\(\)[\s\S]*canvas\.toBlob/);
+console.log('PASS scenic camera preset alongside the original outfit views and clean PNG capture');

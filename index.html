@@ -143,6 +143,11 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 .inspecting .touch,.inspecting .keys{display:none}
 #inspectModes{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:94vw;padding:4px;background:var(--panel);border:1px solid var(--line);pointer-events:auto;white-space:nowrap}
 #inspectModes[hidden]{display:none}
+@media(max-width:420px){
+  #inspectModes{width:min(319px,95vw);max-width:95vw;flex-wrap:wrap;justify-content:center}
+  #inspectModes output{flex:0 0 100%;text-align:center}
+  #inspectModes button{padding-inline:6px}
+}
 #inspectModes button{min-width:44px;min-height:44px;padding:4px 9px}
 #inspectModes output{font-size:12px;color:var(--paper);padding:0 6px}
 .inspecting .top>button:not(#light):not(#inspect),.inspecting .bottom,.inspecting #compass,
@@ -819,11 +824,12 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <button type="button" id="trialExitBar" hidden>離開試煉</button>
   </nav>
 
-  <div id="inspectModes" role="group" aria-label="人物近看角度" hidden>
+  <div id="inspectModes" role="group" aria-label="人物同山水留影角度" hidden>
     <output id="inspectGear" aria-label="已裝備兵器"></output>
     <button type="button" id="inspectPortrait" data-view="portrait" aria-pressed="true">人物</button>
     <button type="button" id="inspectHand" data-view="hand" aria-pressed="false">持兵</button>
     <button type="button" id="inspectBack" data-view="back" aria-pressed="false">背負</button>
+    <button type="button" id="inspectScenery" data-view="scenery" aria-pressed="false">山水</button>
     <button type="button" id="inspectPhoto" title="儲存遊戲畫面 PNG">留影</button>
   </div>
   <div id="comboHud">
@@ -9305,7 +9311,8 @@ function start(gl) {
   const inspectAngles = {
     portrait:{id:'inspectPortrait',yaw:Math.PI-.34,pitch:.075,distance:1.82,height:1.58,side:0},
     hand:{id:'inspectHand',yaw:2.12,pitch:.10,distance:2.92,height:1.04,side:.24},
-    back:{id:'inspectBack',yaw:-.30,pitch:.055,distance:2.46,height:1.18,side:0}
+    back:{id:'inspectBack',yaw:-.30,pitch:.055,distance:2.46,height:1.18,side:0},
+    scenery:{id:'inspectScenery',yaw:-.56,pitch:.40,distance:13.8,height:1.47,side:-1.28}
   };
 
   function setInspectAngle(mode) {
@@ -9314,7 +9321,11 @@ function start(gl) {
     for(const [key,entry] of Object.entries(inspectAngles)) {
       byId(entry.id).setAttribute('aria-pressed',String(key===mode));
     }
-    byId('inspectGear').textContent=itemCatalog[adventure.rpg.equipped.weapon].name;
+    const readout=byId('inspectGear');
+    readout.setAttribute('aria-label',mode==='scenery'?'留影位置':'已裝備兵器');
+    readout.textContent=mode==='scenery'
+      ?(outlandTitles[outlandRegion(player.x,player.z)]??byId('place').textContent)+' · 山水留影'
+      :itemCatalog[adventure.rpg.equipped.weapon].name;
   }
 
   function setInspect(active) {
@@ -11770,6 +11781,7 @@ function start(gl) {
   const introTargetPlinth=introPostFoot.upload(),introTargetPost=introPostBody.upload();
   const trainingTargets = [placeAt('近木靶',126,18.4),placeAt('遠木靶',126,16.3)];
   const worldJobs = {
+    grainTrade:{title:'穗茶互市 · 兩份山貨',stages:['open','carryRice','carryTea','done']},
     shoreFishing:{title:'望川渡 · 三尾試釣',stages:['open','done']},
     missing: { title: '渡口未歸', stages: ['open','search','return','done'] },
     freight: { title: '渡口護運', stages: ['open','road','bank','return','done'] },
@@ -12320,12 +12332,101 @@ function start(gl) {
   const grainRiceEntry=placeAt('稻雲水路 · 北埂茶棧',grainRoadAxis(132.8),132.8);
   const grainRoadBoard=placeAt('穗茶歇腳亭 · 路牌',grainRoadAxis(67)-4.2,68.65);
   const grainRoadStops=[23,43,66,89,112].map(z=>placeAt(z===66?'穗茶歇腳亭':'穗茶驛道 · 青石雙轍',grainRoadAxis(z),z));
+  const grainTradeStops={
+    rice:{...placeAt('聽松南坡 · 米貨木架',grainRoadAxis(2)-2.9,2),bit:1,stage:'carryRice',cargo:'米袋',to:'茶馬古道'},
+    tea:{...placeAt('稻雲北埂 · 茶箱棚',grainRoadAxis(134.2)+3.0,134.2),bit:2,stage:'carryTea',cargo:'茶箱',to:'梯田河寨'}
+  };
+  function grainTradeParcel(){
+    const cur=jobStage('grainTrade');
+    return Object.values(grainTradeStops).find(e=>e.stage===cur)??null;
+  }
+  function openGrainRelay(){
+    const parcel=grainTradeParcel(),flags=district().grainRelayBits;
+    if(jobStage('grainTrade')==='done'){
+      openJob('穗茶互市 · 貨簿已齊','米已上北坡，茶已到南埂；兩筆腳錢已一併記低。歇腳亭照常開放。');
+      return;
+    }
+    if(parcel){
+      openJob('穗茶互市 · 已出貨','你仲帶住'+parcel.cargo+'。交到'+parcel.name+'先可以再拎另一件。',[
+        ['繼續追蹤'+parcel.cargo,()=>{district().tracking='grainTrade';saveAdventure();updateHud();}]
+      ]);
+      return;
+    }
+    openJob('穗茶互市 · 兩份山貨','米袋送去聽松南坡，茶箱送到稻雲北埂。一次帶一份，可以自選先後；兩份都交妥先領腳錢。',[
+      ...Object.values(grainTradeStops).map(e=>['取'+e.cargo+' · 往'+e.to,()=>{
+        if(jobStage('grainTrade')!=='open'||district().grainRelayBits&e.bit||!reachable(grainRoadBoard,3.3))return;
+        district().tracking='grainTrade';setJob('grainTrade',e.stage);updateHud();
+      },Boolean(flags&e.bit),(flags&e.bit)?'已交到。':e.name])
+    ]);
+  }
+  function grainTradeReceivePrompt(){
+    const parcel=grainTradeParcel();
+    if(!parcel||trial||isEscorting())return null;
+    const spot=Object.values(grainTradeStops).find(e=>reachable(e,2.8));
+    if(!spot||inBattle())return null;
+    if(spot!==parcel)return ['互市貨簿 · 查收貨地',()=>openJob('睇清貨牌','呢托係收'+spot.cargo+'嘅。你拎緊'+parcel.cargo+'，要到'+parcel.name+'交。')];
+    return ['交收'+parcel.cargo+' · 穗茶互市',()=>openJob('穗茶互市 · 貨物已至','貨牌吻合，終於等到'+parcel.cargo+'。登記好，交收一欄就可以畫押。',[
+      ['確認交收',()=>{
+        if(grainTradeParcel()!==parcel||!reachable(parcel,3.1))return;
+        const d=district();d.grainRelayBits|=parcel.bit;
+        if(d.grainRelayBits===3){rewardJob('grainTrade',34);return;}
+        d.tracking='grainTrade';setJob('grainTrade','open');announce('第一份交妥 · 可返穗茶亭拎另一份');updateHud();
+      }]
+    ])];
+  }
+  function grainTradeObjective(){
+    if(jobStage('grainTrade')==='done')return null;
+    const parcel=grainTradeParcel(),where=outlandRegion(player.x,player.z);
+    const target=parcel===grainTradeStops.rice?'tea':parcel===grainTradeStops.tea?'rice':'';
+    const line=parcel?'交'+parcel.cargo:'取另一份貨';
+    function flag(point,task){return {...point,grainRelay:true,task};}
+    if(where===target&&parcel)return flag(parcel,line+' · '+parcel.name);
+    if(where==='grainroad'){
+      if(!target)return flag(grainRoadBoard,'返穗茶亭貨簿 · '+line);
+      const onward=grainRouteObjective(where,target==='tea'?'teaRoad':'riceCanal');
+      return flag(onward,line+' · '+onward.task);
+    }
+    if(where==='tea'||where==='rice')return flag(where==='tea'?grainTeaEntry:grainRiceEntry,line+' · 經穗茶驛道');
+    if(excursionsByRegion[where]){
+      const e=excursionsByRegion[where];
+      return flag(e.exit,line+' · 先由'+(e.exitLabel??'回谷門')+'返舊谷');
+    }
+    const entrance=target==='rice'?riceGateway:teaGateway;
+    return flag(entrance,line+' · 先入'+(target==='rice'?'梯田河寨':'茶馬古道'));
+  }
+  const grainParcelMeshes=(()=>{
+    const bag=new MeshData(),box=new MeshData(),rack=new MeshData(),sack=rgb('a58d65'),twine=rgb('d5b680'),wood=rgb('876342');
+    ovoid(bag,0,0,0,.23,.285,.158,sack,10,6);
+    for(const yy of [-.15,.04,.19])tube(bag,[0,yy-.015,0],[0,yy+.015,0],.166,.162,twine,10);
+    tube(bag,[0,.19,0],[.03,.31,0],.105,.044,sack,9);
+    bevelBox(box,0,.02,0,.425,.334,.315,wood,.047);
+    for(const xx of [-.131,.13])bevelBox(box,xx,.024,0,.035,.355,.329,twine,.014);
+    bevelBox(box,.009,.036,.157,.103,.126,.025,rgb('a04732'),.012);
+    bevelBox(rack,0,.31,0,1.18,.115,.61,wood,.025);
+    for(const x of [-.48,.48])for(const z of [-.21,.21])tube(rack,[x,-.075,z],[x,.31,z],.041,.042,rgb('5f4933'),6);
+    for(const x of [-.34,.34])tube(rack,[x,.38,-.22],[x,.70,-.22],.037,.035,wood,6);
+    bevelBox(rack,0,.63,-.22,.81,.20,.082,rgb('635039'),.015);
+    return {rice:bag.upload(),tea:box.upload(),rack:rack.upload()};
+  })();
+  function drawGrainRelayCargo(){
+    for(const [kind,post] of Object.entries(grainTradeStops))if(near(post,29)){
+      draw(grainParcelMeshes.rack,0,model(post.x+.34,post.y,post.z-.42));
+      draw(grainParcelMeshes[kind],0,model(post.x+.31,post.y+.50,post.z-.39,0,0,0,.78));
+    }
+    const parcel=grainTradeParcel();
+    if(!parcel||trial||player.dead)return;
+    const a=player.facing,carry=parcel.bit===1?'rice':'tea';
+    draw(grainParcelMeshes[carry],0,model(player.x+Math.cos(a)*.27+Math.sin(a)*.15,player.y+.87,
+      player.z-Math.sin(a)*.27+Math.cos(a)*.15,a,.04,Math.sin(worldTime*5.2)*.065,.77));
+  }
+
   function grainRoadPrompt(){
     if(!inGrainRoad(player.x,player.z)||!reachable(grainRoadBoard,3.05))return null;
     return ['穗茶歇腳亭 · 查看路牌',()=>openJob('穗茶歇腳亭 · 山路牌',
       '北接聽松驛路，南通稻雲水路。茶箱落南埂，稻袋往北坡。沿住青石雙轍行，唔使行返舊谷。',[
         ['向北 · 去茶馬古道',()=>trackTrailNeighbour('teaRoad'),false,'過石燈後上到聽松驛南坡。'],
-        ['向南 · 去梯田河寨',()=>trackTrailNeighbour('riceCanal'),false,'落緩坡直行到稻雲北埂。']
+        ['向南 · 去梯田河寨',()=>trackTrailNeighbour('riceCanal'),false,'落緩坡直行到稻雲北埂。'],
+        ['查看穗茶互市貨簿',openGrainRelay,false,'收起米袋同茶箱，先後由你揀。']
       ],'','routes')];
   }
   const trailRainEntry=placeAt('雨林苔谷 · 棧道口',wetTrailAxis(515),515);
@@ -12367,7 +12468,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -12377,6 +12478,7 @@ function start(gl) {
     for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec','firstRoadWalk','followFeiquanHerbs']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
     state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
+    state.grainRelayBits=Number.isInteger(raw.grainRelayBits)?clamp(raw.grainRelayBits,0,3):0;
     const balance=saltScaleRead(raw.saltScaleRound,raw.saltScaleMask);
     state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
@@ -12392,6 +12494,10 @@ function start(gl) {
     for (const [key, job] of Object.entries(worldJobs)) {
       if (job.stages.includes(raw.jobs?.[key])) state.jobs[key] = raw.jobs[key];
     }
+    if(state.jobs.grainTrade==='done'||state.grainRelayBits===3){
+      state.jobs.grainTrade='done';state.grainRelayBits=3;
+    }else if((state.jobs.grainTrade==='carryRice'&&state.grainRelayBits&1)
+      ||(state.jobs.grainTrade==='carryTea'&&state.grainRelayBits&2))state.jobs.grainTrade='open';
     state.qingfengClues=Number.isInteger(raw.qingfengClues)?clamp(raw.qingfengClues,0,7):0;
     if(['reflect','lit','done'].includes(state.jobs.grottoLight)){
       for(let i=0;i<3;i++)if([0,1,2].includes(raw.grottoAngles?.[i]))state.grottoAngles[i]=raw.grottoAngles[i];
@@ -12457,6 +12563,7 @@ function start(gl) {
   }
 
   const worldRewardNext={
+    grainTrade:'米袋同茶箱都交妥，兩頭驛路照樣可以步行。',
     missing:'何伯已收到消息，可再問渡口護運嘅事。',
     freight:'鏢旗已入手，望川渡同南邊驗票處可以通行。',
     proof:'兩張貨帖已入江湖錄，可再查滄瀾線索。',
@@ -13150,6 +13257,7 @@ function start(gl) {
 
   function worldObjective(key) {
     if(key==='qingTeaRun')return qingTeaObjective();
+    if(key==='grainTrade')return grainTradeObjective();
     if(key==='shoreFishing')return {...shoreFishSpot,task:'沿斜坡往淺灣釣座 · 河邊看浮標'};
     if(key==='frontierTorch'){
       if(!inFrontierRegion(player.x,player.z)){
@@ -13326,6 +13434,7 @@ function start(gl) {
     if(courier)return courier;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
+    if(key==='grainTrade')return primary;
     if(key==='main'&&primary?.escortCue)return primary;
     const where=outlandRegion(player.x,player.z);
     if(key==='storyHome')return storyReturnPoint(where)??primary;
@@ -15462,6 +15571,7 @@ function start(gl) {
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
+    if(!hasJob('grainTrade')&&(world.tracking==='grainTrade'||world.grainRelayBits&&world.grainRelayBits<3))choices.push(['grainTrade','穗茶互市']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
     if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
@@ -15769,6 +15879,7 @@ function start(gl) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.returnStory)return {chapter:'返回舊谷 · 續走主線',action:objective.task,reason:'支線進度會保留。沿羅盤指引返去，唔會即時傳送。'};
+    if(objective?.grainRelay)return {chapter:'穗茶互市 · 兩份山貨',action:objective.task,reason:'跟著羅盤過驛道；轉去主線亦唔會掉失貨物。'};
     if(objective?.saltLeg)return {chapter:'古鹽路 · 紅沙與青砂',action:objective.task,reason:'跟雙車轍行；到鹽井棚可以睇返兩邊方向。'};
     if(objective?.searchHerbs)return {chapter:'回龍橋失蹤案 · 崖下採藥',action:objective.task,reason:'認紅莖。唔想採，可以隨時直去阿禾身邊。'};
     if(objective?.firstRoad)return {chapter:'回龍橋失蹤案 · 步行起程',action:objective.task,reason:'跟羅盤同行路牌。到客棧向何掌櫃打聽。'};
@@ -16826,7 +16937,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -17048,6 +17159,7 @@ function start(gl) {
     return [m.upload(),bob.upload(),thread.upload()];
   })();
   function drawAdventureProps() {
+    drawGrainRelayCargo();
     drawShoreFishing();
     drawRiverReeds();
     if(adventure.phase==='search'||adventure.phase==='escort'){

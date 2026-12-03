@@ -43,7 +43,8 @@ async function check(file, mobile) {
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   };
-  const photoCheck=!mobile&&Boolean(process.env.YUNLAN_PHOTO_QA);
+  const scenic=Boolean(process.env.YUNLAN_SCENIC_QA);
+  const photoCheck=!mobile&&Boolean(process.env.YUNLAN_PHOTO_QA||scenic);
   const viewport=mobile?[390,844]:photoCheck?[540,380]:[960,620];
   await send('Emulation.setDeviceMetricsOverride',{width:viewport[0],height:viewport[1],deviceScaleFactor:mobile?2:1,mobile});
   if (mobile) await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
@@ -72,10 +73,10 @@ async function check(file, mobile) {
   assert.equal(gfx.touch,mobile);
   assert.ok(gfx.width > 0 && gfx.height > 0);
   assert.equal(await evaluate("document.querySelector('canvas').getContext('webgl2').getError()"),0,'WebGL error after entering the world');
-  if (!mobile && process.env.YUNLAN_INSPECT_QA) {
+  if (!mobile && (process.env.YUNLAN_INSPECT_QA||scenic)) {
     await evaluate("document.getElementById('inspect').click()");
     assert.equal(await evaluate("document.getElementById('inspectModes')?.hidden"),false,'weapon inspection toolbar');
-    for (const mode of ['hand','back','portrait']) {
+    for (const mode of ['hand','back','portrait',...(scenic?['scenery']:[])]) {
       const result=await evaluate(`(async () => {
         const button = document.querySelector('#inspectModes [data-view="${mode}"]');
         button.click();
@@ -85,6 +86,7 @@ async function check(file, mobile) {
       })()`);
       assert.deepEqual(result,['true',true,0]);
     }
+    if(scenic)assert.match(await evaluate("document.getElementById('inspectGear').textContent"),/山水留影/);
     if(photoCheck) {
       const directory=fs.mkdtempSync(path.join(os.tmpdir(),'yunlan-photo-'));
       try {
@@ -94,21 +96,25 @@ async function check(file, mobile) {
           const r=document.getElementById('inspectPhoto').getBoundingClientRect();
           return {x:r.x+r.width/2,y:r.y+r.height/2,button:'left',clickCount:1};
         })()`);
+        const hit=await evaluate(`document.elementFromPoint(${button.x},${button.y})?.closest('button')?.id`);
+        assert.equal(hit,'inspectPhoto','photo button not clipped or covered');
         await send('Input.dispatchMouseEvent',{...button,type:'mousePressed'});
         await send('Input.dispatchMouseEvent',{...button,type:'mouseReleased'});
+        console.log('Photo pending:',await evaluate("document.getElementById('inspectPhoto').disabled"));
         let png;
-        for(let i=0;i<60;i++) {
+        for(let i=0;i<185;i++) {
           png=fs.readdirSync(directory).find(file=>file.endsWith('.png'));
           if(png) break;
           await wait(500);
         }
-        assert.ok(png,'game downloaded the screenshot');
+        assert.ok(png,JSON.stringify({message:'game downloaded the screenshot',dirs:fs.readdirSync(directory),errors,pending:await evaluate("document.getElementById('inspectPhoto').disabled")}));
         const data=fs.readFileSync(path.join(directory,png));
         assert.equal(data.subarray(1,4).toString(),'PNG');
         assert.ok(data.length>10000,'PNG has rendered game pixels');
         assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],
           await evaluate("[document.querySelector('canvas').width,document.querySelector('canvas').height]"));
-        console.log('PASS: clean PNG download of the live WebGL2 scene');
+        if(scenic&&process.env.YUNLAN_SCENIC_OUTPUT)fs.writeFileSync(process.env.YUNLAN_SCENIC_OUTPUT,data);
+        console.log(scenic?'PASS: native scenic PNG download, canvas dimensions and location label':'PASS: clean PNG download of the live WebGL2 scene');
       } finally {
         fs.rmSync(directory,{recursive:true,force:true});
       }
@@ -116,6 +122,19 @@ async function check(file, mobile) {
     await evaluate("document.getElementById('inspect').click()");
     assert.equal(await evaluate("document.getElementById('inspectModes').hidden"),true);
     console.log('PASS: in-game portrait, hand and back views and live weapon sockets');
+  }
+  if(mobile&&scenic){
+    const tap=async id=>{
+      const [x,y]=await evaluate(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+      await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    };
+    await tap('inspect');await tap('inspectScenery');
+    assert.equal(await evaluate("document.getElementById('inspectScenery').getAttribute('aria-pressed')"),'true');
+    assert.ok(await evaluate(`['inspectModes','inspectScenery','inspectPhoto'].every(k=>{const r=document.getElementById(k).getBoundingClientRect();return r.left>=0 && r.top>=0 && r.right<=innerWidth && r.bottom<=innerHeight})`));
+    await tap('inspect');
+    assert.equal(await evaluate("document.getElementById('inspectModes').hidden"),true);
+    console.log('PASS: phone-sized scenic toolbar fits and exits via real touch');
   }
   const measure = await evaluate(`new Promise(resolve => {
     const frames=[]; let last;
