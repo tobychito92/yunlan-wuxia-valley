@@ -910,6 +910,12 @@ function canalHeight(x,z){
   const slope=smooth(width-2,width+13,r);
   return -1.98+.31*Math.sin((x-866)*.053)+slope*(quayHeight+1.98-.31*Math.sin((x-866)*.053));
 }
+const canalFerryX=971.8,canalFerryZ=canalChannel(canalFerryX),canalPierInner=21.25,canalPierOuter=36.8;
+const canalFerryHullDock=18.10,canalFerryDeck=1.36;
+function canalPierY(z){
+  const dz=z-canalFerryZ,edge=canalFerryZ+Math.sign(dz)*canalPierOuter;
+  return mix(canalFerryDeck+.05,canalHeight(canalFerryX,edge)+.07,smooth(canalPierInner,canalPierOuter,Math.abs(dz)));
+}
 const canalBridgeX=992,canalBridgeSpan=35.5;
 const canalBridgeZ=canalChannel(canalBridgeX);
 function canalBridgeY(z){
@@ -2282,7 +2288,10 @@ function start(gl) {
     const ground = groundAt(x, z, .15);
     const bridge = Math.abs(x - bridgeX) < 2.23 && Math.abs(z - bridgeZ) < bridgeHalf;
     const onCanalArch=Math.abs(x-canalBridgeX)<2.63&&Math.abs(z-canalBridgeZ)<canalBridgeSpan;
-    const ceiling=bridge?Math.max(ground+2.1,bridgeY(z)+.27):onCanalArch?canalBridgeY(z)+.27:ground+2.1;
+    const distanceDock=Math.abs(z-canalFerryZ);
+    const atCanalPier=Math.abs(x-canalFerryX)<1.49&&distanceDock>=canalPierInner&&distanceDock<=canalPierOuter;
+    const ceiling=bridge?Math.max(ground+2.1,bridgeY(z)+.27):onCanalArch?canalBridgeY(z)+.27:
+      atCanalPier?Math.max(ground+2.1,canalPierY(z)+.23):ground+2.1;
     return Math.max(ground, supportAt(x, z, ceiling, { radius: .15, tall: 2.18 }, true));
   }
 
@@ -5332,8 +5341,68 @@ function start(gl) {
     cargoAwning(961.3,canalChannel(961.3)+43,1);
     cargoAwning(1012.4,canalChannel(1012.4)-48,0);
     cargoAwning(1049.8,canalChannel(1049.8)-44,1);
+    // The slopes, landing planks and pilings are real geometry and participate in local physics.
+    for(const side of [-1,1]){
+      const centre=canalFerryZ+side*(canalPierInner+canalPierOuter)*.5,half=(canalPierOuter-canalPierInner)*.5;
+      const collider=colliderBox(canalFerryX,0,centre,3.17,0,half*2,0,true);
+      collider.section=(_,z)=>{const top=canalPierY(centre+z);return [top-.19,top];};
+      const wide=1.59,start=canalPierInner,steps=31;
+      for(let i=0;i<steps;i++){
+        const z1=canalFerryZ+side*mix(start,canalPierOuter,i/steps),z2=canalFerryZ+side*mix(start,canalPierOuter,(i+1)/steps);
+        const y1=canalPierY(z1),y2=canalPierY(z2);
+        const left=canalFerryX-wide,right=canalFerryX+wide,tone=scale(ochre,.72+.204*Math.sin(i*1.61)**2);
+        const p=[left,y1,z1],q=[left,y2,z2],t=[right,y2,z2],u=[right,y1,z1];
+        if(side>0)timber.quad(p,q,t,u,tone,[0,1,0]);else timber.quad(u,t,q,p,tone,[0,1,0]);
+        for(const x of [left,right]){
+          tube(timber,[x,y1-.085,z1],[x,y2-.085,z2],.098,.098,brown,6);
+          if(i%6===1){
+            tube(timber,[x,-.42,z1],[x,y1+.77,z1],.074,.103,brown,7);
+            bevelBox(timber,x,y1+.71,z1,.19,.11,.19,ochre);
+          }
+        }
+      }
+      const z=canalFerryZ+side*(canalPierInner+1.0),y=canalPierY(z);
+      for(const a of [-1,1])lantern(canalFerryX+a*1.43,y+1.11,z,.53);
+      const signZ=canalFerryZ+side*37.2,signY=canalHeight(canalFerryX,signZ);
+      post(timber,[canalFerryX-1.89,signY,signZ],[canalFerryX-1.89,signY+2.1,signZ],.078,.064,brown,8);
+      signboard(side>0?'南岸渡頭':'北岸渡頭',canalFerryX-1.89,signY+1.82,signZ,1.51,.38,side);
+    }
+    const ferry=new MeshData(),bow=[[0,3.52,.07],[.23,3.02,.44],[.66,2.18,.75],[.93,1.36,.87],[1.04,.21,.92],[.99,-1.49,.90],[.64,-2.69,.78],[.26,-3.32,.53],[0,-3.62,.12]];
+    const hull=rgb('634936'),lacquer=rgb('754d40'),wheat=rgb('b6a279');
+    for(let i=1;i<bow.length;i++){
+      const [a,z1,k1]=bow[i-1],[b,z2,k2]=bow[i];
+      for(const side of [-1,1]){
+        const top1=[side*a,1.52+.16*(1-k1),z1],top2=[side*b,1.52+.16*(1-k2),z2];
+        const low1=[side*a*.64,.20+.26*(1-k1),z1],low2=[side*b*.64,.20+.26*(1-k2),z2];
+        ferry.quad(low1,low2,top2,top1,scale(hull,.86+.14*Math.sin(i*1.11)**2));
+        ferry.quad([low1[0]*1.25,.61,z1],[low2[0]*1.25,.61,z2],top2,top1,scale(lacquer,.88+.10*(i%3)));
+        ferry.quad([side*a*.94,canalFerryDeck,z1],[side*b*.94,canalFerryDeck,z2],top2,top1,scale(ochre,.70));
+        tube(ferry,top1,top2,.057,.050,wheat,6);
+      }
+      ferry.quad([-a*.94,canalFerryDeck,z1],[-b*.94,canalFerryDeck,z2],
+        [b*.94,canalFerryDeck,z2],[a*.94,canalFerryDeck,z1],scale(ochre,.81+.17*Math.sin(i*1.41)**2),[0,1,0]);
+    }
+    for(const pos of [-2.33,1.66]){
+      bevelBox(ferry,0,canalFerryDeck+.04,pos,1.51,.149,.24,hull);
+      for(const a of [-1,1])tube(ferry,[a*.71,canalFerryDeck,pos],[a*.71,canalFerryDeck+.43,pos],.047,.041,brown,6);
+    }
+    for(const a of [-1,1]){
+      const x=a*.72;
+      tube(ferry,[x,1.26,1.33],[x,2.44,1.33],.068,.054,hull,7);
+      tube(ferry,[x,1.26,2.73],[x,2.47,2.73],.067,.050,hull,7);
+      for(let i=0;i<5;i++){
+        const z=1.34+i*.283;
+        const rim=2.46+.054*Math.cos(i*.62)**2,ridge=rim+.23;
+        ferry.quad([0,ridge,z],[0,ridge,z+.284],[x*1.04,rim,z+.284],[x*1.04,rim,z],scale(wheat,.77+.071*(i%3)),[a*.15,.99,0]);
+        tube(ferry,[x*1.04,rim,z],[0,ridge,z],.025,.025,hull,5);
+      }
+    }
+    const ferryWake=new MeshData(),foam=rgb('a8c8b8');
+    ferryWake.quad([-.23,.258,2.04],[-1.28,.266,5.34],[-1.13,.266,5.48],[-.14,.258,2.04],foam,[0,1,0]);
+    ferryWake.quad([.14,.258,2.04],[1.13,.266,5.48],[1.28,.266,5.34],[.23,.258,2.04],foam,[0,1,0]);
     seed=saved;
-    return {land:bank.uploadTiles(24),water:water.upload(),stone:masonry.uploadTiles(27),timber:timber.uploadTiles(22)};
+    return {land:bank.uploadTiles(24),water:water.upload(),stone:masonry.uploadTiles(27),timber:timber.uploadTiles(22),
+      ferry:ferry.upload(),ferryWake:ferryWake.upload()};
   }
 
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
@@ -6765,7 +6834,8 @@ function start(gl) {
 
   function resetGame(respawn = false) {
     practiceUntil=0;practiceRun=null;teaSprint=null;
-    if (!respawn && !canTravel()) { toast('完成正在進行嘅護送或對決先可以離開'); return; }
+    if (!respawn && !canTravel()) { toast('完成正在進行嘅護送、搭船或對決先可以離開'); return; }
+    canalFerry.trip=null;canalFerry.bank=0;
     setInspect(false);
     cloudRun=null;
     lockedEnemy=null;
@@ -6936,7 +7006,7 @@ function start(gl) {
     ctx.lineWidth=2;ctx.strokeStyle='#624b36';ctx.setLineDash([5,4]);ctx.beginPath();
     [canalArrival,canalDispatch,canalBridgeSouth,canalBridgeNorth,canalReceipt].forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));
     ctx.stroke();ctx.setLineDash([]);ctx.font='700 14px serif';
-    for(const p of [canalArrival,canalDispatch,canalReceipt]){
+    for(const p of [canalArrival,canalDispatch,canalReceipt,...canalMoorings]){
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
       ctx.strokeStyle='#65503d';ctx.stroke();
       ctx.fillStyle='#412b24';ctx.fillText(p.name.split(' · ')[0],x(p.x)+8,z(p.z)-8);
@@ -8972,6 +9042,71 @@ function start(gl) {
   const frostNotice=placeAt('古關岔口 · 風紋牌',899.5,-431.8);
   const frostSignals=[placeAt('北脊 · 風火燈',931,-457.0),placeAt('南棚 · 護風燈',930.7,-407.7)];
   const frostOffice=placeAt('望旗臺 · 守關人',970,-434.4);
+  const canalMoorings=[1,-1].map((side,index)=>({
+    name:index===0?'南岸渡頭':'北岸渡頭',
+    ...safeSpawn(canalFerryX,canalFerryZ+side*(canalPierInner+.44))
+  }));
+  const canalFerry={bank:0,trip:null};
+
+  function canalFerryPose(){
+    const flight=canalFerry.trip,{bank}=canalFerry;
+    const t=flight?smooth(0,1,flight.rider?clamp((flight.elapsed-.61)/7.15,0,1):flight.elapsed/4.7):0;
+    const from=flight?.from??bank,to=flight?.to??bank;
+    const heading=from===0?0:Math.PI;
+    const x=canalFerryX+Math.sin(Math.PI*t)*1.96;
+    const a=from===0?canalFerryHullDock:-canalFerryHullDock,b=to===0?canalFerryHullDock:-canalFerryHullDock;
+    const z=canalFerryZ+mix(a,b,t),yaw=flight?Math.sin(TAU*t)*-.12:0;
+    return {x,z,yaw,heading,bank,phase:t,mode:flight?(flight.rider?'riding':'summon'):'docked'};
+  }
+
+  function requestCanalFerry(bank){
+    if(!canalMoorings[bank]||canalFerry.trip||!canTravel()||!reachable(canalMoorings[bank],2.45)||inBattle())return false;
+    if(canalFerry.bank!==bank){
+      canalFerry.trip={from:canalFerry.bank,to:bank,elapsed:0,rider:false};
+      announce('已招渡船 · 稍候靠岸');
+      return true;
+    }
+    canalFerry.trip={from:bank,to:1-bank,elapsed:0,rider:true,
+      board:[player.x,player.y,player.z]};
+    clearControls();
+    Object.assign(player,{vx:0,vy:0,vz:0,pace:0,grounded:true,meditating:false,attackTimer:0,dodgeTimer:0});
+    announce('渡船離岸 · 自動送往'+canalMoorings[1-bank].name);
+    return true;
+  }
+
+  function stepCanalFerry(dt){
+    const trip=canalFerry.trip;
+    if(!trip||gameOver)return false;
+    trip.elapsed+=Math.max(0,dt);
+    const end=trip.rider?8.54:4.7,pose=canalFerryPose();
+    if(trip.rider){
+      const target=canalMoorings[trip.to],a=smooth(0,.61,trip.elapsed),b=smooth(7.78,end,trip.elapsed);
+      player.x=mix(mix(trip.board[0],pose.x,a),target.x,b);
+      player.z=mix(mix(trip.board[2],pose.z,a),target.z,b);
+      player.y=mix(mix(trip.board[1],canalFerryDeck+.024*Math.sin(trip.elapsed*2.3)*Math.sin(Math.PI*pose.phase),a),target.y,b);
+      Object.assign(player,{grounded:true,facing:pose.heading+pose.yaw,pace:0,vx:0,vy:0,vz:0,jumpsLeft:maxJumps()});
+      const lerp=1-Math.exp(-9*dt);
+      camera.tx=mix(camera.tx,player.x,lerp);camera.tz=mix(camera.tz,player.z,lerp);camera.ty=mix(camera.ty,player.y+2.17,lerp);
+    }
+    if(trip.elapsed>=end){
+      canalFerry.bank=trip.to;canalFerry.trip=null;
+      if(trip.rider){
+        clearControls();saveAdventure();
+        announce(canalMoorings[trip.to].name+' · 已靠岸');
+      }else announce(canalMoorings[trip.to].name+' · 渡船已到，可以上船');
+    }
+    return trip.rider;
+  }
+
+  function canalFerryPrompt(){
+    if(trial||!inCanalRegion(player.x,player.z)||isEscorting()||adventure.vault.inside||inBattle())return null;
+    const bank=canalMoorings.findIndex(point=>reachable(point,2.2));
+    if(bank<0)return null;
+    if(canalFerry.trip)return canalFerry.trip.rider?null:['船正在靠岸 · 請稍候',()=>toast('睇到船靠岸再上船。')];
+    if(canalFerry.bank!==bank)return [canalMoorings[bank].name+' · 招渡船',()=>requestCanalFerry(bank)];
+    return [canalMoorings[bank].name+' · 搭船過埠',()=>requestCanalFerry(bank)];
+  }
+
   const canalGateway=placeAt('滄瀾東關 · 外埠水門',78.3,476.3);
   const canalArrival=placeAt('滄瀾外埠 · 回城門',909.4,canalChannel(909.4)+58.8);
   const canalDispatch=placeAt('驗貨棧 · 櫃頭',947,canalChannel(945)+51.7);
@@ -9265,14 +9400,14 @@ function start(gl) {
   function canalCargoPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(canalGateway,3.2))return ['外埠水門 · 出門往外埠',()=>openJob('滄瀾 · 外埠水門',
-      '出城係驗貨棧。沿河南岸向東行就會見到雙潮橋，再過去係福順行棧。回城門一直開放。',[
+      '出城係驗貨棧。沿河南岸向東係雙潮橋，西少少亦有渡頭；北岸就係福順行棧。回城門一直開放。',[
         ['沿水門出城',()=>{moveByRoute(canalArrival,'滄瀾外埠 · 回城門');if(inCanalRegion(player.x,player.z))camera.yaw=player.facing=-Math.PI*.5;}]
       ])];
     if(!inCanalRegion(player.x,player.z))return null;
     if(reachable(canalArrival,2.8))return ['回城門 · 返回滄瀾東關',()=>moveByRoute(canalGateway,'滄瀾東關 · 已返舊谷')];
     const stage=jobStage('canalCargo');
     if(stage==='open'&&reachable(canalDispatch,2.4))return ['驗貨棧 · 接貨簿委託',()=>openJob('滄瀾外埠 · 貨簿辨封',
-      '請你驗三個箱。貨簿寫住：「荷花封、福順行棧收，封紙要完整乾爽。」唔好單憑個章揀。揀啱之後，經雙潮橋過北岸交貨。',[
+      '請你驗三個箱。貨簿寫住：「荷花封、福順行棧收，封紙要完整乾爽。」唔好單憑個章揀。揀啱後行雙潮橋，或者由南岸渡頭搭船去北岸。',[
         ['接下貨簿委託',()=>{district().tracking='canalCargo';setJob('canalCargo','inspect');}]
       ],'驗貨棧 · 章實')];
     if(stage==='inspect'){
@@ -9285,7 +9420,7 @@ function start(gl) {
               if(jobStage('canalCargo')!=='inspect')return;
               if(i!==2){toast('唔啱貨簿。再查其他箱，冇扣錢。');return;}
               setJob('canalCargo','deliver');
-              announce('丙號箱已驗 · 經雙潮橋送去福順行棧');
+              announce('丙號箱已驗 · 行橋或搭船送去福順行棧');
             }]
           ])];
       }
@@ -9529,6 +9664,7 @@ function start(gl) {
     if(key==='canalCargo'){
       if(!inCanalRegion(player.x,player.z))return {...canalGateway,task:'滄瀾東關 · 從外埠水門出城'};
       const stage=jobStage('canalCargo');
+      if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'渡船航行中 · 往'+canalMoorings[canalFerry.trip.to].name};
       if(stage==='done')return {...canalArrival,task:'貨簿已結 · 可由回城門返滄瀾'};
       if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
       if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
@@ -11790,7 +11926,7 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
+  const canTravel = () => !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
@@ -11850,11 +11986,11 @@ function start(gl) {
     }
   }
 
-  const safeToSave = () => started && !trial && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
+  const safeToSave = () => started && !canalFerry.trip?.rider && !trial && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
 
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
-    const safe = player.grounded ? player : safeSpawn(player.x, player.z);
+    const safe = canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
     const teaPosition=inTeaRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const ricePosition=inRiceRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const stonePosition=inStoneRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
@@ -12938,7 +13074,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -13471,7 +13607,7 @@ function start(gl) {
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   function stepPlayer(dt) {
-    if (gameOver) return;
+    if (gameOver || stepCanalFerry(dt)) return;
     counterTime = Math.max(0, counterTime - dt);
     const wasGrounded = player.grounded;
     if (player.comboReset > 0) player.comboReset -= dt;
@@ -16075,6 +16211,10 @@ function start(gl) {
       draw(canalArt.stone,20,identity,1,low?204:0);
       draw(canalArt.timber,0,identity,1,low?179:0);
       if(!mirrored)draw(canalArt.water,21);
+      const boat=canalFerryPose();
+      const bob=boat.phase>0&&boat.phase<1?.029*Math.sin(worldTime*2.3)*Math.sin(Math.PI*boat.phase):0;
+      draw(canalArt.ferry,0,model(boat.x,bob,boat.z,boat.yaw,0,.035*Math.sin(boat.phase*Math.PI)*Math.sin(worldTime*1.92)));
+      if(boat.phase>.08&&boat.phase<.94&&!mirrored)draw(canalArt.ferryWake,21,model(boat.x,0,boat.z,boat.heading+boat.yaw),.65);
       const freight=jobStage('canalCargo');
       const crates=freight==='done'?[...canalSeals.slice(0,2),{...canalReceipt,x:canalReceipt.x+1.82}]:freight==='deliver'?canalSeals.slice(0,2):canalSeals;
       for(const [i,p] of crates.entries()){
@@ -16674,6 +16814,7 @@ function start(gl) {
     drawLandscape(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     draw(buffers.foam, 3, identity, .40);
+    if(canalFerry.trip?.rider)draw(buffers.shadow,7,model(player.x,player.y+.025,player.z,0,0,0,.56),.48);
     const contactCount=fillHeroContactField();
     if(contactCount>0){
       heroContactShadow.count=contactCount;
