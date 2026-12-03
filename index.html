@@ -479,6 +479,13 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #guideDialog .outland-track[aria-pressed=true]{background:#503421;border-color:#ebc07a}
 #guideDialog .outland-track:focus-visible{outline:2px solid #ffe5a9;outline-offset:2px}
 @media(max-width:385px){.outland-card{grid-template-columns:39px minmax(0,1fr);gap:3px 8px;padding:8px}.outland-seal{width:38px;height:47px}.outland-seal svg{width:30px;height:30px}}
+body.compact-hud .brand{width:min(198px,44vw);padding:8px 10px;background:#172521ce}
+body.compact-hud .brand h1,body.compact-hud .brand #objectiveText,
+body.compact-hud .brand .scroll-tracker,body.compact-hud .bottom .keys,
+body.compact-hud #journeyReason{display:none}
+body.compact-hud .brand .vitals{margin:0}
+body.compact-hud #journeyCue{padding:6px 9px 7px}
+body.compact-hud #journeyAction{margin-bottom:0}
 #atlas{width:min(94vw,650px)}
 .atlas-legend{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0;list-style:none;margin:10px 0 3px;font-size:11px;color:#eadbbf}
 .atlas-legend b{display:inline-block;min-width:15px;margin-right:3px;color:#f0cb82}
@@ -701,6 +708,8 @@ body:has(#enemyBar.show) #journeyCue{display:none}
     <label><input id="bigButtons" type="checkbox"> 放大觸控按鈕</label>
     <label><input id="cameraShake" type="checkbox"> 戰鬥鏡頭晃動</label>
     <label><input id="showHints" type="checkbox"> 顯示玩法提示</label>
+    <label><input id="compactHud" type="checkbox" aria-describedby="compactHelp"> 精簡探索介面</label>
+    <p id="compactHelp">收起常駐鍵位同標題；保留血氣、體力、羅盤、戰鬥警示同觸控。</p>
     <button id="replayHints" type="button">重播提示</button>
     <p id="optionsFeedback" role="status"></p>
     <label>戰鬥難度 <select id="difficultyChoice" aria-describedby="difficultyHelp"><option value="standard">標準</option><option value="gentle">寬容</option></select></label>
@@ -7459,12 +7468,12 @@ function start(gl) {
 
   const optionsKey = 'yunlan-wuxia-options-v1';
   let playOptions = { graphics: 'auto', largeButtons: false, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true,
-    invertCamera:false, ...Object.fromEntries(Object.entries(optionRanges).map(([key,[,,value]]) => [key,value])) };
+    invertCamera:false, compactHud:false, ...Object.fromEntries(Object.entries(optionRanges).map(([key,[,,value]]) => [key,value])) };
   try {
     const record = JSON.parse(localStorage.getItem(optionsKey) || 'null');
     if (record && ['auto', 'low', 'high'].includes(record.graphics)) {
       Object.assign(playOptions, { graphics: record.graphics, largeButtons: record.largeButtons === true, shake: record.shake === true,
-        hints: record.hints !== false, invertCamera:record.invertCamera === true });
+        hints: record.hints !== false, invertCamera:record.invertCamera === true, compactHud:record.compactHud===true });
       for (const [id,[min,max]] of Object.entries(optionRanges)) {
         if (Number.isFinite(record[id])) playOptions[id] = clamp(record[id],min,max);
       }
@@ -7484,6 +7493,8 @@ function start(gl) {
 
   function applyOptions() {
     document.body.classList.toggle('large-controls', playOptions.largeButtons);
+    document.body.classList.toggle('compact-hud', playOptions.compactHud);
+    byId('compactHud').checked=playOptions.compactHud;
     byId('graphicsMode').value = playOptions.graphics;
     byId('bigButtons').checked = playOptions.largeButtons;
     byId('cameraShake').checked = playOptions.shake;
@@ -7520,10 +7531,10 @@ function start(gl) {
       showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
       byId('optionsFeedback').textContent = '提示已重設。完整招式操作見下方。';
     });
-    for (const id of ['graphicsMode', 'bigButtons', 'cameraShake', 'showHints', 'invertCamera', ...Object.keys(optionRanges)]) {
+    for (const id of ['graphicsMode', 'bigButtons', 'cameraShake', 'showHints', 'invertCamera', 'compactHud', ...Object.keys(optionRanges)]) {
       byId(id).addEventListener('change', () => {
         Object.assign(playOptions, { graphics: byId('graphicsMode').value, largeButtons: byId('bigButtons').checked,
-          shake: byId('cameraShake').checked, hints: byId('showHints').checked, invertCamera:byId('invertCamera').checked });
+          shake: byId('cameraShake').checked, hints: byId('showHints').checked, invertCamera:byId('invertCamera').checked, compactHud:byId('compactHud').checked });
         for (const [field,[min,max]] of Object.entries(optionRanges)) {
           playOptions[field] = clamp(Number(byId(field).value),min,max);
         }
