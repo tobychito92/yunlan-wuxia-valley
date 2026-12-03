@@ -3261,6 +3261,11 @@ function start(gl) {
         hx,hy+hh-.44,hz+hd*.5+.165,hw*.51,.43);
 
     }
+    const noticeX=cx+8.8,noticeZ=cz+7.6,noticeY=height(noticeX,noticeZ);
+    for(const side of [-1,1])
+      post(worldData,[noticeX+side*.66,noticeY,noticeZ],[noticeX+side*.66,noticeY+1.97,noticeZ],.058,.05,palette.wood);
+    bevelBox(worldData,noticeX,noticeY+1.23,noticeZ,1.45,.67,.077,rgb('796341'));
+    signboard('清風告示',noticeX,noticeY+1.745,noticeZ+.06,1.31,.34);
     // Village stone courtyard & North entrance gate
     gate(cx, cz - 19);
     for (let i = 0; i < 8; i++) {
@@ -7044,7 +7049,8 @@ function start(gl) {
     freight: { title: '渡口護運', stages: ['open','road','bank','return','done'] },
     proof: { title: '兩張貨帖', stages: ['open','inspect','return','done'] },
     herbalist: { title: '南道落難藥販', stages: ['open','crate','return','done'] },
-    convoy: { title: '爭道鏢隊', stages: ['open','done'] }
+    convoy: { title: '爭道鏢隊', stages: ['open','done'] },
+    qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] }
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -7074,6 +7080,13 @@ function start(gl) {
   };
   const proofPosts = [placeAt('東市青釉箱 · 貨帖', 35, 447), cargoDesk];
   const lostCrate = placeAt('松樁 · 紅繩藥箱', 25, 186);
+  const qingfengBoard=placeAt('清風告示 · 借燈案',40.8,145.8);
+  const qingfengClues=[
+    {...placeAt('清風茶寮 · 油壺旁',18,146.0),copy:'茶寮油壺冇開封。掌櫃冇將燈借畀茶棚，而係托人拎去修。'},
+    {...placeAt('百草藥房 · 借物薄',46,147.0),copy:'借物簿寫住「丙字銅燈，燈扣已斷，送往南巷鍛坊」。底下係藥房主人嘅印。'},
+    {...placeAt('鐵衣鍛坊 · 入爐牌',20,158.0),copy:'入爐牌刻咗「丙字，換扣，聽朝交還」。木架上嘅銅燈同借物簿記號一致。'}
+  ];
+
   const convoyPost = placeAt('南道鏢隊 · 窄口', 21, 207);
   const herbalistPost = placeAt('官道藥販 · 水溝旁', 20, 202);
   const closedBridge = placeAt('南岸舊纜樁', bridgeX - 8, bridgeZ + 14);
@@ -7086,7 +7099,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, tracking: 'main',
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0 };
+      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0 };
   }
 
   function restoreWorld(raw) {
@@ -7104,6 +7117,10 @@ function start(gl) {
     for (const [key, job] of Object.entries(worldJobs)) {
       if (job.stages.includes(raw.jobs?.[key])) state.jobs[key] = raw.jobs[key];
     }
+    state.qingfengClues=Number.isInteger(raw.qingfengClues)?clamp(raw.qingfengClues,0,7):0;
+    if(state.jobs.qingfeng==='inspect'&&state.qingfengClues===7)state.jobs.qingfeng='return';
+    if(state.jobs.qingfeng==='return'&&state.qingfengClues!==7)state.jobs.qingfeng='inspect';
+    if(state.jobs.qingfeng==='done')state.qingfengClues=7;
     for (const key of Object.keys(trustReasons)) if (raw.trust?.[key] === true) state.trust[key] = true;
     for (const stand of Object.keys(tradingGoods)) {
       const counts = {};
@@ -7156,6 +7173,7 @@ function start(gl) {
     if (key === 'missing') district().seekLead = -1;
     if (key === 'freight') district().freightStep = 0;
     if (key === 'proof') district().proofSeen = [];
+    if (key === 'qingfeng') district().qingfengClues = 0;
     if (district().tracking === key) district().tracking = 'main';
     setJob(key,'open');
   }
@@ -7284,7 +7302,47 @@ function start(gl) {
     saveAdventure();
   }
 
+  function qingfengPrompt(){
+    if(inBattle()||trial||isEscorting()||adventure.vault.inside)return null;
+    const key='qingfeng',stage=jobStage(key),bits=district().qingfengClues;
+    if(stage==='done')return null;
+    if(reachable(qingfengBoard,2.8)){
+      if(stage==='open')return ['清風告示 · 接借燈案',()=>openJob('清風借燈案',
+        '客棧借畀藥房嘅銅燈未歸。有人話係茶客拎走，有人話有人送咗去修。幫我去茶寮、藥房同鍛坊睇清楚，唔好冤枉人。',[
+        ['接下委託並追蹤',()=>{
+          district().qingfengClues=0;district().tracking=key;setJob(key,'inspect');announce('清風借燈案 · 查三處線索');
+        }]
+      ],'清風客棧 · 記帳伙計')];
+      if(stage==='return')return ['清風告示 · 交代借燈案',()=>openJob('清風借燈案 · 對證',
+        '三份記錄都齊。借物簿同入爐牌都寫住丙字，茶寮嘅油壺亦冇開過。你認為銅燈去咗邊？',[
+          ['茶客借咗去照夜路',()=>openJob('對證未合','茶寮油壺冇開封，入爐牌亦唔係茶棚寫嘅。重睇兩個丙字印，再對一次。')],
+          ['送去鐵衣鍛坊換燈扣',()=>rewardJob(key,28)],
+          ['暫不作答',()=>{}]
+        ],'清風客棧 · 記帳伙計')];
+    }
+    if(stage==='inspect'){
+      const n=qingfengClues.findIndex((p,i)=>!(bits&(1<<i))&&reachable(p,2.6));
+      if(n>=0)return ['查線索 · '+qingfengClues[n].name,()=>openJob('借燈案 · 查問',qingfengClues[n].copy,[
+        ['記低線索',()=>{
+          if(jobStage(key)!=='inspect')return;
+          district().qingfengClues|=1<<n;
+          if(district().qingfengClues===7){
+            setJob(key,'return');announce('已齊三份線索 · 返回清風告示');
+          }else {saveAdventure();toast('已記低線索');}
+        }]
+      ])];
+    }
+    return null;
+  }
+
   function worldObjective(key) {
+    if(key==='qingfeng'&&hasJob(key)){
+      if(jobStage(key)==='return')return {...qingfengBoard,task:'帶三份證物返清風告示，決定銅燈去向'};
+      const bits=district().qingfengClues;
+      const next=qingfengClues.find((_,index)=>!(bits&(1<<index)));
+      if(next)return {...next,task:'清風借燈案 · 查'+next.name};
+    }
+
     if (key === 'missing' && hasJob(key)) {
       const lead = district().seekLead;
       return jobStage(key) === 'return' ? { ...dockKeeper,task:'返望川渡向何伯交口信' }
@@ -9181,6 +9239,10 @@ function start(gl) {
     const notes = document.createElement('ul');
     const found = discovery.map((_,index)=>index).filter(index=>world.notes.includes(index)||learnt(index));
     for (const index of found) notes.appendChild(rpgElement('li',discovery[index].join(' · ')));
+    const qingfengRecord=hasJob('qingfeng')?rpgElement('ul','','local-case-notes'):null;
+    if(qingfengRecord)for(const [i,clue] of qingfengClues.entries()){
+      if(world.qingfengClues&(1<<i))qingfengRecord.appendChild(rpgElement('li',clue.name+' · '+clue.copy));
+    }
     const openJobs = Object.keys(worldJobs).filter(key=>hasJob(key)).map(key=>
       makeChoice('暫放「'+worldJobs[key].title+'」',()=>{abandonSide(key); renderGuide('可返原委託人重接。');}));
     const reputation = Object.entries(trustReasons).filter(([key])=>world.trust[key]).map(([,value])=>value[2]);
@@ -9192,6 +9254,7 @@ function start(gl) {
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
       ...(vaultLead?[vaultLead]:[]),
       ...openJobs,
+      ...(qingfengRecord?.children.length?[rpgElement('h3','清風借燈案 · 已知線索'),qingfengRecord]:[]),
       rpgElement('h3','見聞'),
       found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
       rpgElement('h3','江湖聲望'),
@@ -10339,7 +10402,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
