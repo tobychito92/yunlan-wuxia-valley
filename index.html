@@ -458,6 +458,13 @@ body:has(#enemyBar.show) #journeyCue{display:none}
  .place{padding:4px 9px}
 }
 @media(max-height:490px) and (orientation:landscape){#journeyCue{top:max(173px,calc(env(safe-area-inset-top) + 161px));width:185px}}
+#worldJournal .adventure-paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 12px}
+.adventure-path{position:relative;display:grid;grid-template-columns:22px 1fr;align-items:start;gap:3px 7px;border:1px solid #a182547a;padding:8px;background:linear-gradient(147deg,#3b372b,#202c22);box-shadow:inset 0 0 0 2px #1a2119}
+.adventure-path .adventure-path-seal{display:grid;place-items:center;width:20px;height:23px;border:1px solid #bc7e67;background:#6e362a;color:#ffdcb0;font:700 13px/1 "PMingLiU",serif}
+.adventure-path h4{color:#ffe6bb;font-size:14px;line-height:1.4;margin:1px 0}
+#guideDialog .adventure-path p{grid-column:1/-1;color:#e1d4b1;font-size:12px;line-height:1.42;margin:2px 0 4px}
+.adventure-path button{grid-column:1/-1;justify-self:start;min-height:40px;padding:5px 9px;letter-spacing:.05em}
+@media(max-width:390px){#worldJournal .adventure-paths{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -4724,7 +4731,7 @@ function start(gl) {
     byId('qiVal').textContent = Math.floor(player.qi);
 
     const gotCount = scrolls.filter(s => s.collected).length;
-    const objective = tutorialObjective() ?? cloudObjective() ?? encounterObjective() ?? economyObjective() ?? trackedObjective();
+    const objective = visibleRouteObjective();
     const questLine=byId('jianghuTrack');
     const encounter=encounterObjective();
     questLine.hidden=!encounter||Boolean(trial)||adventure.vault.inside;
@@ -7221,7 +7228,7 @@ function start(gl) {
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','case','vault','off','tide',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','case','vault','off','tide','skywalk','training',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
     state.freightStep = Number.isInteger(raw.freightStep) ? clamp(raw.freightStep,0,3) : 0;
     state.proofSeen = Array.isArray(raw.proofSeen) ? [...new Set(raw.proofSeen.filter(id => id === 0 || id === 1))] : [];
@@ -7448,6 +7455,15 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='skywalk'){
+      const options=adventure.phase==='done'?jumpRoutes.slice(0,6):jumpRoutes.slice(0,3);
+      const unused=options.filter(route=>!adventure.exploration.trails.includes(route.id));
+      const available=unused.length?unused:options;
+      const route=available.reduce((best,p)=>!best||Math.hypot(p.x-player.x,p.z-player.z)<Math.hypot(best.x-player.x,best.z-player.z)?p:best,null);
+      return route?{...route,task:'到'+route.name+'起點 · 限時穿過三重靈環'}:null;
+    }
+    if(key==='training')return {...trainingPost,task:adventure.phase==='done'?'到紅楓試招木靶練連斬同格擋':'先到紅楓試招木靶練招；正式切磋要完成首案'};
+    if(key==='qingfeng'&&jobStage(key)==='open')return {...qingfengBoard,task:'到清風告示接借燈案'};
     if(key==='qingfeng'&&hasJob(key)){
       if(jobStage(key)==='return')return {...qingfengBoard,task:'帶三份證物返清風告示，決定銅燈去向'};
       const bits=district().qingfengClues;
@@ -7474,6 +7490,15 @@ function start(gl) {
       return {...herbalistPost,task:jobStage(key)==='return'?'將紅繩藥箱帶返俾藥販':'南道水溝 · 察看翻車藥販'};
     }
     return null;
+  }
+
+  function visibleRouteObjective(){
+    const primary=trackedObjective();
+    if(trial||adventure.vault.inside)return primary;
+    const key=district().tracking;
+    if(key==='off')return cloudObjective();
+    return tutorialObjective()??cloudObjective()??
+      (key==='main'?(encounterObjective()??economyObjective()??primary):(primary??encounterObjective()??economyObjective()));
   }
 
   function trackedObjective() {
@@ -9324,12 +9349,42 @@ function start(gl) {
     });
   }
 
+  function adventurePaths(townState, track){
+    return [
+      {id:'main',tag:'章',title:'主線 · 尋劍',copy:'跟下一段劇情；八頁殘篇最後會帶你去承天宮。'},
+      {id:'training',tag:'武',title:'練招 · 紅楓',copy:'試兩輕接重、完美格擋同反斬。首案完結可同陸衡切磋。'},
+      {id:'skywalk',tag:'行',title:'探索 · 踏雲',copy:'循羅盤搵起點，限時穿三個靈環；最後一關要用輕功。'},
+      ...(townState!=='done'?[{id:'qingfeng',tag:'察',title:'查證 · 借燈',copy:townState==='open'?'去清風告示接案，不用打鬥。':'查茶寮、藥房同鍛坊，憑證詞交案。'}]:[]),
+    ].map(path=>({...path,active:path.id===track}));
+  }
+  function renderAdventurePaths(){
+    const list=rpgElement('div','','adventure-paths');
+    const paths=adventurePaths(jobStage('qingfeng'),district().tracking);
+    for(const path of paths){
+      const card=rpgElement('article','','adventure-path');
+      const tag=rpgElement('span',path.tag,'adventure-path-seal');
+      tag.setAttribute('aria-hidden','true');
+      const button=makeChoice(path.active?'追蹤中':'追蹤',()=>{
+        district().tracking=path.id;
+        saveAdventure();
+        if(guideDialog.open)guideDialog.close();
+        announce('追蹤 · '+path.title);
+      });
+      button.setAttribute('aria-label','追蹤'+path.title);
+      button.setAttribute('aria-pressed',String(path.active));
+      for(const node of [tag,rpgElement('h4',path.title),rpgElement('p',path.copy),button])card.appendChild(node);
+      list.appendChild(card);
+    }
+    return list;
+  }
+
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
-    const choices = [['main','主線'],['off','關閉追蹤']];
+    const choices = [['main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
+    if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
     if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
@@ -9362,7 +9417,7 @@ function start(gl) {
     const vaultLead=!adventure.vault.claimed&&(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done')
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
-    section.replaceChildren(rpgElement('h3','羅盤追蹤'),select,
+    section.replaceChildren(rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
       ...(vaultLead?[vaultLead]:[]),
       ...openJobs,
@@ -14006,7 +14061,7 @@ function start(gl) {
     const far = profile.far, nearPlane = .1;
     updateCombatProjection(eye,forward,right,up,tx,ty);
     const objectivePin = byId('questPin');
-    const tracked = tutorialObjective() ?? cloudObjective() ?? encounterObjective() ?? economyObjective() ?? trackedObjective();
+    const tracked = visibleRouteObjective();
     objectivePin.hidden = true;
     if (tracked && !trial && landing.hidden && !inspectView.active && !gameOver) {
       const delta = [tracked.x - eye[0], (tracked.y ?? walkY(tracked.x, tracked.z)) + 2.7 - eye[1], tracked.z - eye[2]];
