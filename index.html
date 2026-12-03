@@ -475,6 +475,16 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #enemyResponse[data-tone=danger]{border-color:#ef8a69;color:#ffe1c8;background:#512a23}
 #enemyResponse[data-tone=opening]{border-color:#9cc8a4;color:#ddf8d9;background:#23392d}
 @media(max-width:540px){#enemyResponse{font-size:11px;padding:3px 6px}}
+#guideBag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 10px}
+#guideBag .loot-row{padding:7px 8px;min-height:62px;border:1px solid #9d825a73;background:linear-gradient(132deg,#383225,#252e25);box-shadow:inset 0 0 0 2px #1c221a}
+#guideBag .loot-row button{min-height:38px;flex-shrink:0;white-space:nowrap}
+.loot-id{display:flex;align-items:center;gap:7px;min-width:0}
+.loot-icon{width:36px;height:36px;padding:3px;background:radial-gradient(ellipse at 42% 38%,#55513a,#25271f);border:1px solid #a8885299;object-fit:contain;flex-shrink:0}
+.loot-info{min-width:0}
+.loot-info strong{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.loot-info small{font-size:11px;line-height:1.38;color:#ded2b0}
+.loot-info .loot-count{font-variant-numeric:tabular-nums;color:#efd091}
+@media(max-width:560px){#guideBag{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -4561,6 +4571,53 @@ function start(gl) {
   addBlenderMesh(bossBody,'warrior_armor',0,.02,0,1.12,.99,1.22,0,[1.44,1.12,.85]);
   addBlenderMesh(bossBody,'boss_mask',0,.034,0,1.05,1,1.05,0,[1.15,.87,.81]);
 
+  const enemyRoleGear=Object.fromEntries(['guard','archer','spearman','raider','boss'].map(role=>{
+    const mesh=new MeshData(true), steel=rgb('5b6867'), copper=rgb('b28c54'), red=rgb('843c36');
+    if(role==='guard'||role==='boss'){
+      const edge=role==='boss'?bossGold:copper;
+      for(const side of [-1,1]){
+        for(let row=0;row<3;row++){
+          const x=side*(.23+row*.026), y=1.66-row*.091;
+          bevelBox(mesh,x,y,-.014,.157-row*.013,.124,.28,scale(steel,.80+.11*row),side*.16);
+          bevelBox(mesh,x,y+.011,-.159,.120-row*.011,.033,.022,edge,side*.14);
+        }
+        for(let i=0;i<3;i++){
+          const x=side*(.075+.056*i);
+          bevelBox(mesh,x,1.136,-.139,.046,.123,.039,scale(steel,.80+.06*i));
+          bevelBox(mesh,x,1.241,-.163,.032,.022,.014,edge);
+        }
+      }
+      if(role==='boss'){
+        for(const side of [-1,1]){
+          cord(mesh,[[side*.14,1.74,-.09],[side*.21,1.60,-.18],[side*.10,1.38,-.186]], [.018,.018,.014],edge,8);
+          oval(mesh,[side*.21,1.58,-.19],[.039,.037,.022],red,7,11);
+        }
+      }
+    }else if(role==='archer'){
+      const base=[.142,.81,.166], tip=[-.126,1.75,.227];
+      tube(mesh,base,tip,.082,.114,rgb('5a4533'),10);
+      for(const t of [.16,.52,.90]){
+        const a=base.map((v,i)=>v+(tip[i]-v)*t);
+        tube(mesh,[a[0],a[1]-.027,a[2]],[a[0],a[1]+.027,a[2]],.112,.117,copper,10);
+      }
+      for(let i=0;i<4;i++){
+        const x=-.155+i*.056,z=.25+(i%2)*.046,y=1.81+(i%3)*.062;
+        tube(mesh,[x+.08,1.50,z],[x,y+.24,z],.011,.009,rgb('836d4f'),5);
+        mesh.tri([x,y+.05,z],[x-.048,y+.19,z+.018],[x,y+.24,z],rgb('cbbda1'),[0,0,1]);
+      }
+      cord(mesh,[[-.20,1.69,-.075],[-.05,1.55,-.173],[.145,1.26,-.154]],[.019,.025,.018],copper,7);
+    }else if(role==='spearman'){
+      tailored(mesh,[[1.66,.126,.109],[1.71,.117,.108],[1.78,.105,.10]],red,.002,8,19);
+      cord(mesh,[[.115,1.73,.041],[.192,1.43,.124],[.189,1.17,.18],[.157,1.03,.169]],
+        [.036,.055,.049,.012],red,7);
+      for(const side of [-1,1])bevelBox(mesh,side*.188,1.509,-.095,.066,.191,.075,copper,side*.08);
+    }else{
+      cord(mesh,[[-.14,1.70,-.074],[-.046,1.57,-.155],[.103,1.49,-.169],[.211,1.27,-.10]],
+        [.015,.018,.025,.014],rgb('a06941'),6);
+      oval(mesh,[.15,1.14,-.146],[.065,.073,.04],rgb('7c4633'),8,10);
+    }
+    return [role,mesh.upload()];
+  }));
   const townWardrobe = {
     guard:['533946','7e6555','military'], imperial:['783733','bd925b','helmet'],
     citizen:['5a7251','a68d64','knot'], merchant:['855748','aa8c63','cap'],
@@ -6541,6 +6598,36 @@ function start(gl) {
     renderLoadoutOptions();
   }
 
+  const lootMarks={
+    herb:['#96c787','M15 28c-2-8 2-13 11-17M16 24C6 23 5 17 7 12c6-1 10 3 12 8M20 18c-1-6 3-11 10-13 1 8-2 13-10 13'],
+    frost:['#aad9e4','M18 4v27M7 10l22 15M29 10L7 25M14 7l4 5 4-5M14 27l4-5 4 5M9 13L9 8l5 2M27 21l1 6-5-2M27 13V8l-5 2M9 21l-1 6 5-2'],
+    ore:['#a5a8cc','M5 24 9 12l10-7 9 5 4 13-10 8H11zM9 12l13 6 6-8M22 18v13M5 24l17-6 10 5'],
+    bandage:['#d4b590','M9 10l5-5h10l4 5-1 8c5 4 5 11 0 12H9c-5-2-5-8 0-11zM9 10h18M11 19c5-3 10-3 15 0M16 23h6m-3-3v6'],
+    tonic:['#82c9ad','M14 4h8v5l-2 2v5c6 3 7 9 4 13-3 4-10 4-13 0-3-5-1-10 4-13v-5l-1-2zM14 8h8M12 23c4-2 8-2 13 0'],
+    blade:['#d4bf91','M9 29l17-18 1-7 4 4-1 7L13 32zM8 21l8 7M5 30l5 4M25 10 13 27'],
+    pole:['#b2c9b2','M6 32l20-22M23 11l1-7 7-1-1 7-6 3zM9 26l3 3'],
+    armor:['#d0a682','M16 6l-8 2-4 7 6 4 3-4v15h15V15l2 4 5-4-4-7-9-2c0 5-6 5-6 0M14 23h13M14 27h13'],
+    charm:['#add5c2','M18 5l12 9-12 15L6 14zM18 5v24M6 14h24M15 30l3 4 3-4'],
+    scroll:['#dbb979','M8 7h19c3 0 4 4 1 6l-3 1v13H9c-4 0-5-6 0-6V12c-4 0-5-5-1-5zM11 13h11m-11 4h9m-11 7h12']
+  };
+  function lootIcon(kind){
+    const [color,path]=lootMarks[kind]??lootMarks.scroll;
+    const img=rpgElement('img','','loot-icon');
+    img.alt=''; img.setAttribute('aria-hidden','true'); img.width=40;img.height=40;
+    img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><path d="'+path+
+      '" fill="none" stroke="'+color+'" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    return img;
+  }
+  function lootIdentity(kind,name,extra='',rarity=''){
+    const wrap=rpgElement('div','','loot-id');
+    wrap.appendChild(lootIcon(kind));
+    const info=rpgElement('div','','loot-info');
+    info.appendChild(rpgElement('strong',name,rarity));
+    if(extra)info.appendChild(rpgElement('small',extra));
+    wrap.appendChild(info);
+    return {wrap,info};
+  }
+
   function renderInventory() {
     byId('guideWallet').textContent=walletText();
     const filters={ all:'全部', materials:'素材', medicine:'丹藥', gear:'裝備', quest:'任務物' };
@@ -6551,18 +6638,19 @@ function start(gl) {
     }));
     const contents=Object.entries(supplies).filter(([key])=>
       inventoryFilter==='all'||inventoryFilter===(Object.hasOwn(recipes,key)?'medicine':'materials')).map(([key,label])=>{
-      const node=rpgElement('div','','rpg-row');
-      node.appendChild(rpgElement('strong',label+' ×'+adventure.bag[key]));
+      const node=rpgElement('div','','rpg-row loot-row');
+      const identity=lootIdentity(key,label,Object.hasOwn(recipes,key)?'丹藥 · 可使用':'採集素材');
+      identity.info.appendChild(rpgElement('small','持有 ×'+adventure.bag[key],'loot-count'));
+      node.appendChild(identity.wrap);
       if(Object.hasOwn(recipes,key)) node.appendChild(makeChoice('使用',()=>renderGuide(useSupply(key)),!adventure.bag[key]));
       return node;
     });
     if(inventoryFilter==='all'||inventoryFilter==='gear') for(const key of adventure.rpg.owned){
-      const item=itemCatalog[key], row=rpgElement('div','','rpg-row');
-      const info=rpgElement('div');
-      info.appendChild(rpgElement('strong',item.name,'rarity-'+item.rarity));
-      info.appendChild(rpgElement('small',item.origin));
-      info.appendChild(rpgElement('small',compareGear(key)));
-      row.appendChild(info);
+      const item=itemCatalog[key], row=rpgElement('div','','rpg-row loot-row');
+      const art=item.slot==='weapon' ? (item.style==='spear'?'pole':'blade') : item.slot==='armor'?'armor':'charm';
+      const identity=lootIdentity(art,item.name,item.origin,'rarity-'+item.rarity);
+      identity.info.appendChild(rpgElement('small',compareGear(key)));
+      row.appendChild(identity.wrap);
       row.appendChild(rpgElement('small',adventure.rpg.equipped[item.slot]===key ? '已穿戴' : slots[item.slot]));
       contents.push(row);
     }
@@ -6575,7 +6663,11 @@ function start(gl) {
         [adventure.vault.recovered&&!adventure.vault.claimed,'廢藥庫原始貨冊'],
         [jobStage('missing')==='return','船伕阿水口信']
       ].filter(([present])=>present);
-      for (const [,name] of objects) contents.push(rpgElement('div',name+' · 任務保管','rpg-row'));
+      for(const [,name] of objects){
+        const row=rpgElement('div','','rpg-row loot-row');
+        row.appendChild(lootIdentity('scroll',name,'任務保管').wrap);
+        contents.push(row);
+      }
       if (inventoryFilter==='quest' && !objects.length) contents.push(rpgElement('small','暫無任務物件。'));
     }
     byId('guideBag').replaceChildren(...contents);
@@ -14361,7 +14453,29 @@ function start(gl) {
   const heroSpear=heroSpearData.upload();
 
 
-  function drawEnemies() {
+  function enemyBodyGesture(enemy,dt,stride) {
+    const threat=enemy.state,ar=enemy.style==='archer',pole=enemy.style==='spearman';
+    let shoulder=-.42-stride*.38, support=stride*.47, bend=0;
+    if(threat==='windup'){
+      shoulder=enemy.telegraphType==='nova'?-2.12:ar?-1.23:pole?-1.35:-1.85;
+      support=ar?-.90:pole?-.87:-.41;
+      bend=.084;
+    }else if(threat==='strike'){
+      shoulder=ar?-.83:pole?-1.22:.57;
+      support=ar?-.72:pole?-.73:.34;
+      bend=-.11;
+    }else if(threat==='recover'){
+      shoulder=-.40;support=-.12;bend=-.02;
+    }
+    const f=1-Math.exp(-Math.min(.07,Math.max(0,dt))*(threat==='strike'?39:13));
+    return enemy.gesture={
+      attack:mix(enemy.gesture?.attack??-.42,shoulder,f),
+      support:mix(enemy.gesture?.support??0,support,f),
+      bend:mix(enemy.gesture?.bend??0,bend,f)
+    };
+  }
+
+  function drawEnemies(dt=1/60) {
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
       if (Math.hypot(e.x - player.x, e.z - player.z) > 85 || !actorInView(e)) continue;
@@ -14369,18 +14483,16 @@ function start(gl) {
       const stride = Math.sin(e.stride) * e.pace;
       const bob = Math.abs(Math.sin(e.stride)) * .05 * e.pace + Math.sin(worldTime * 2.8 + e.homeX*.16 + e.homeZ*.12) * .012;
       const stunTilt = e.stunTimer > 0 ? Math.sin(worldTime * 18) * 0.14 : 0;
-      const body = model(e.x, e.y + bob, e.z, e.facing, stunTilt, 0, sc);
+      const pose=enemyBodyGesture(e,dt,stride);
+      const body = model(e.x, e.y + bob, e.z, e.facing, stunTilt+pose.bend, -.025*stride, sc);
       const bodyMode = e.hitFlash > 0 ? 4 : 10;
       drawCharacterPart(e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
       drawCharacterPart(e.boss ? buffers.bossCrown : buffers.foeHat, e.boss ? 14 : 10, body);
+      const detail=e.boss?'boss':Object.hasOwn(enemyRoleGear,e.style)?e.style:'raider';
+      if(near(e,touchMode?36:54))drawCharacterPart(enemyRoleGear[detail],bodyMode,body);
       for (const a of [-1, 1]) {
         const legPitch = stride * .62 * a;
-        let armPitch = -stride * a * .52;
-        if (a === 1) {
-          if (e.state === 'windup') armPitch = -2.1;
-          else if (e.state === 'strike') armPitch = 0.75;
-          else armPitch = -0.42;
-        }
+        const armPitch=a===1?pose.attack:pose.support;
         drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .11, .75, 0, 0, legPitch, -a * .05)));
         const arm = multiply(body, model(a * .23, 1.60, .01, 0, armPitch, -a * .15));
         drawCharacterPart(buffers.foeArm, bodyMode, arm);
@@ -14626,7 +14738,7 @@ function start(gl) {
 
     beginCharacterPass();
     drawHero();
-    drawEnemies();
+    drawEnemies(dt);
     if(adventure.tide.stage==='rescue'&&!trial&&!adventure.vault.inside&&near(tide.prisoner,45)) {
       const captive=model(tide.prisoner.x+.65,tide.prisoner.y,tide.prisoner.z,Math.PI,0,.09,.9);
       drawCharacterPart(buffers.foeBody,10,captive);

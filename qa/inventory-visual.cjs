@@ -1,0 +1,13 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const source=fs.readFileSync(process.argv[2]||'index.html','utf8');
+assert.match(source,/lootIdentity\(key,label/);
+assert.match(source,/lootIdentity\(art,item.name/);
+assert.match(source,/lootIdentity\('scroll',name/);
+assert.match(source,/lootIcon\(kind\)/);
+assert.match(source,/loot-row[^{]*\{[\s\S]{0,400}min-height/);
+assert.match(source,/loot-count/);
+assert.match(source,/renderGuide\(useSupply\(key\)\),!adventure.bag\[key\]/);
+assert.match(source,/renderGuide\(craftSupply\(key\)\)/);
+new Function(source.split('<script>',2)[1].split('</script>',1)[0]);
+console.log('PASS illustrated martial inventory; original equip, use and craft data retained');

@@ -1,0 +1,21 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const part=s.slice(s.indexOf('  function enemyBodyGesture('),s.indexOf('  function drawEnemies('));
+const move=new Function('mix',part+'\nreturn enemyBodyGesture;')((a,b,t)=>a+(b-a)*t);
+const enemy=(style,state='windup',kind='slash')=>({style,state,telegraphType:kind});
+const raider=enemy('raider'), archer=enemy('archer'), spear=enemy('spearman'), boss=enemy('boss','windup','nova');
+const first=move(raider,1/60,0).attack;
+assert.ok(first<-.42&&first>-1.0,'windup should not snap');
+let target;
+for(let i=0;i<20;i++)target=move(raider,1/60,0);
+assert.ok(target.attack<-1.75);
+raider.state='strike';
+const hit=move(raider,1/60,0);
+assert.ok(hit.attack>target.attack&&hit.bend<target.bend);
+for(let i=0;i<35;i++){move(archer,1/60,0);move(spear,1/60,0);move(boss,1/60,0);}
+assert.ok(archer.gesture.support<-.89&&spear.gesture.support<-.84);
+assert.ok(boss.gesture.attack<-2.10);
+assert.match(s,/const enemyRoleGear=Object.fromEntries\(\['guard','archer','spearman','raider','boss'\]/);
+assert.match(s,/near\(e,touchMode\?36:54\)/);
+console.log('PASS distinct guards and weapon gestures, windup easing, actual strike response and near-only kit');
