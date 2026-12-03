@@ -724,6 +724,19 @@ const TAU = Math.PI * 2;
 const touchMode = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 950);
 document.body.classList.toggle('touchmode', touchMode);
 const terrainLimit = 780;
+const teaRegion=Object.freeze({minX:866,maxX:994,minZ:-106,maxZ:6});
+function inTeaRegion(x,z){
+  return x>=teaRegion.minX&&x<=teaRegion.maxX&&z>=teaRegion.minZ&&z<=teaRegion.maxZ;
+}
+function canCrossWorld(x,z) {
+  return Math.hypot(x,z+7)<=terrainLimit || inTeaRegion(x,z);
+}
+function teaLandHeight(x,z){
+  const u=x-teaRegion.minX,v=z+54;
+  return 12+u*.019+2.03*Math.exp(-((v+37)**2)/480)
+    +.62*Math.cos(u*.066)*Math.sin(v*.071)
+    +1.18*Math.exp(-((u-69)**2+(v-29)**2)/685);
+}
 const worldGl = canvas.getContext('webgl2', { alpha: false, antialias: !touchMode, powerPreference: 'high-performance' });
 const failure = byId('failure');
 const landing = byId('startOverlay');
@@ -1770,6 +1783,7 @@ function start(gl) {
   }
 
   function height(x, z) {
+    if(inTeaRegion(x,z))return teaLandHeight(x,z);
     const d = Math.abs(z - river(x)), w = channelWidth(x);
     const hills = 2.4 + Math.sin(x * .073 + z * .049) * .77 + Math.cos(z * .105 - x * .04) * .63 + Math.sin(x * .141 - z * .151) * .25;
     let y = mix(-1.5 + .58 * smooth(1, w, d), hills, smooth(w - 1.5, w + 4.8, d));
@@ -1862,6 +1876,7 @@ function start(gl) {
   }
 
   function terrainHeight(x, z) {
+    if(inTeaRegion(x,z))return teaLandHeight(x,z);
     if (!terrainGrid) return height(x, z);
     const { xs, zs, heights } = terrainGrid;
     const i = gridIndex(xs, x), j = gridIndex(zs, z), width = xs.length;
@@ -1963,7 +1978,7 @@ function start(gl) {
     const steps = Math.max(1, Math.ceil(travel / .12), Math.ceil(dt * 100));
     const tick = dt / steps;
     function slide(x, z) {
-      if (Math.hypot(x, z + 7) > terrainLimit) return false;
+      if (!canCrossWorld(x,z)) return false;
       const allowedRise = actor.grounded ? stepUp : 0;
       const floor = supportAt(x, z, actor.y + allowedRise, body);
       const lifted = actor.grounded && floor > actor.y ? floor : actor.y;
@@ -4019,8 +4034,118 @@ function start(gl) {
   }
 
   const scarlet = rgb('bd5235'), orange = rgb('cf8d44');
+  function buildTeaRidge(){
+    const saved=seed, surface=new MeshData(), stepsX=32,stepsZ=28;
+    const clay=rgb('778152'), forest=rgb('365d44'), road=rgb('b49c69'), stone=rgb('727970');
+    const paths=[[[881,-56],[901,-69],[931,-79],[973,-73]],[[881,-56],[905,-39],[933,-21],[973,-73]]];
+    const distance=(p,a,b)=>{
+      const dx=b[0]-a[0],dz=b[1]-a[1];
+      const t=clamp(((p[0]-a[0])*dx+(p[2]-a[1])*dz)/(dx*dx+dz*dz),0,1);
+      return Math.hypot(p[0]-a[0]-t*dx,p[2]-a[1]-t*dz);
+    };
+    const point=(i,j)=>{const x=teaRegion.minX+i*4,z=teaRegion.minZ+j*4;return [x,teaLandHeight(x,z),z];};
+    for(let j=0;j<stepsZ;j++)for(let i=0;i<stepsX;i++){
+      const ps=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)];
+      for(const k of [0,3,1,1,3,2]){
+        const p=ps[k],x=p[0],z=p[2];
+        const normal=norm([teaLandHeight(x-.5,z)-teaLandHeight(x+.5,z),1,teaLandHeight(x,z-.5)-teaLandHeight(x,z+.5)]);
+        let dist=1e5;
+        for(const trail of paths)for(let n=1;n<trail.length;n++)dist=Math.min(dist,distance(p,trail[n-1],trail[n]));
+        const color=colorMix(colorMix(clay,forest,.30+.26*Math.sin(x*.13+z*.15)),road,1-smooth(1.65,3.6,dist));
+        surface.vertex(p,normal,scale(color,.92+.12*Math.sin(x*.93+z*.81)));
+      }
+    }
+    // Fold the terrain down into the rock edge outside the actual walkable bounds.
+    // These are only silhouette triangles; collision continues to use the narrow sector.
+    const edgeSkirt=(a,b,dx,dz)=>{
+      const n=norm([dx,.39,dz]);
+      const lower=p=>[p[0]+dx*8,p[1]-13-.85*Math.sin(p[0]*.48+p[2]*.41),p[2]+dz*8];
+      surface.quad(a,b,lower(b),lower(a),scale(stone,.88+.08*Math.sin(a[0]*.82+a[2]*.49)),n);
+    };
+    for(let i=0;i<stepsX;i++){
+      edgeSkirt(point(i,0),point(i+1,0),0,-1);
+      edgeSkirt(point(i+1,stepsZ),point(i,stepsZ),0,1);
+    }
+    for(let j=0;j<stepsZ;j++){
+      edgeSkirt(point(0,j+1),point(0,j),-1,0);
+      edgeSkirt(point(stepsX,j),point(stepsX,j+1),1,0);
+    }
+    // Two legs: exposed stone gallery and a lower tea-garden path.
+    const archX=879,archZ=-58,archY=teaLandHeight(archX,archZ);
+    for(const s of [-1,1]){
+      const px=archX+s*2.85, y=teaLandHeight(px,archZ);
+      footing(dressedStone,px,y-.12,archZ,.9,.40,.86,stone);
+      post(worldData,[px,y+.22,archZ],[px,y+3.18,archZ],.145,.12,palette.wood);
+      lantern(px,y+2.35,archZ+.13,.76);
+    }
+    bevelBox(worldData,archX,archY+2.93,archZ,6.49,.30,.31,palette.red);
+    signboard('茶馬古道',archX,archY+2.82,archZ+.25,2.84,.48);
+    const innX=975,innZ=-80,innY=teaLandHeight(innX,innZ);
+    footing(dressedStone,innX,innY-.43,innZ,9.5,.56,7.2,stone);
+    structure(worldData,innX,innY+.12,innZ-3.05,8.5,3.1,.19,palette.white);
+    for(const s of [-1,1]){
+      structure(worldData,innX+s*4.16,innY+.12,innZ,.17,3.1,6.0,palette.white);
+      const px=innX+s*2.7, pz=innZ+3.11;
+      post(worldData,[px,innY+.13,pz],[px,innY+3.28,pz],.119,.095,palette.wood);
+      qingfengShutters(px,innY+1.19,innZ-2.91,1.42,1.13,rgb('52685b'));
+      lantern(px,innY+2.32,pz+.18,.82);
+      bench(innX+s*2.55,innY+.14,innZ+.27);
+      goodsJar(innX+s*3.5,innY+.16,innZ-.68,.235,rgb('77634e'));
+    }
+    roof(innX,innY+3.2,innZ,5.05,3.73,1.72,rgb('405d51'));
+    const elm=rgb('745140'), trim=rgb('b99562');
+    for(const s of [-1,1]){
+      const x=innX+s*3.7;
+      addBlenderMesh(worldData,'dougong',x,innY+2.99,innZ+3.08,.68,.74,.72,Math.PI);
+      bevelBox(worldData,x,innY+.12,innZ+3.27,.23,.12,.23,trim);
+      bevelBox(worldData,x,innY+2.91,innZ+3.05,.45,.15,.31,elm);
+    }
+    for(const s of [-1,1]){
+      const x=innX+s*6.35,z=innZ+2.5,y=teaLandHeight(x,z);
+      bench(x,y,z,.10*s);
+      goodsJar(x+s*.62,y+.58,z,.24,rgb('7b6d54'));
+      goodsJar(x-s*.43,y+.58,z,.18,rgb('64745d'));
+      for(let i=0;i<3;i++)
+        bevelBox(worldData,x+s*(.90+i*.24),y+.035,z-.69,(.51-.065*i),.71+i*.108,.48,scale(elm,.85+i*.12),s*.11);
+    }
+    const distantRidge=rgb('607565');
+    for(const [x,z,peak,sx,sz] of [[964,-132,23,17,24],[983,-140,28,23,21],[1002,-127,19,19,16],
+      [944,-120,14,16,24],[922,-132,17,21,22],[990,-110,11,13,12]]){
+      ovoid(worldData,x,4+peak*.30,z,sx,peak,sz,scale(distantRidge,.87+.18*Math.sin(x*.042)**2),11,8,.34);
+    }
+
+    signboard('聽松驛',innX,innY+2.87,innZ+3.22,2.4,.44);
+    // Rock cuts border the northern route; tea rows mark the lower fork.
+    for(let i=0;i<14;i++){
+      const x=902+i*4.78,z=-88-1.4*Math.sin(i*1.37),y=teaLandHeight(x,z);
+      const h=1.7+1.05*Math.sin(i*1.4)**2;
+      ovoid(worldData,x,y+h*.34,z,2.06,h,2.45,scale(stone,.87+.05*(i%4)),9,6,.2);
+      colliderRock([x,y+h*.27,z],[1.7,h*.78,2.0]);
+    }
+    for(let row=0;row<4;row++)for(let k=0;k<13;k++){
+      const x=902+k*3.2,z=-12+row*4.45, y=teaLandHeight(x,z);
+      const shade=scale(forest,1.22+((row+k)%3)*.12);
+      ovoid(worldData,x,y+.33,z,.9,.42,.73,shade,8,5,.12);
+    }
+    for(const [x,z] of [[888,-82],[897,-94],[956,-98],[989,-88],[941,-68],[957,-34],[980,-22],[877,-27],[905,-60]]){
+      pine(x,z,3.8+Math.sin(x*.38)**2*2.8);
+    }
+    for(const [name,x,z] of [['北石棧／南茶圃',902.7,-61.5],['石棧路印',931.9,-80.9],['茶圃路印',934.3,-21.1]]){
+      const y=teaLandHeight(x,z);
+      post(worldData,[x,y,z],[x,y+1.72,z],.059,.045,palette.wood);
+      signboard(name,x,y+1.52,z+.04,1.62,.39);
+    }
+    // Small old-world sign points at the optional boundary crossing.
+    const exitX=52.2,exitZ=132,exitY=height(exitX,exitZ);
+    post(worldData,[exitX,exitY,exitZ],[exitX,exitY+2.24,exitZ],.071,.065,palette.wood);
+    signboard('茶馬古道 · 驛路',exitX,exitY+1.96,exitZ+.035,2.35,.38);
+    seed=saved;
+    return surface.uploadTiles(32);
+  }
+
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
   buildMapleArena(115, 38); buildSwordGraveyard(-128, 42); buildSnowSummit(-18, -155); buildQinfengTown(32, 138); buildCloudTemple(132, -108);
+  const teaGround=buildTeaRidge();
   buildWaysidePavilion(14, 265);
   buildCanglanCity(0, 440);
   buildCityServices();
@@ -5371,10 +5496,32 @@ function start(gl) {
 
   const mapRange = { rangeX: 520, rangeZ: 478, centerZ: 183 };
   let atlasPaper=null;
+  function drawTeaAtlas(ctx,w,h){
+    const x=v=>45+(v-teaRegion.minX)/(teaRegion.maxX-teaRegion.minX)*(w-90);
+    const z=v=>55+(v-teaRegion.minZ)/(teaRegion.maxZ-teaRegion.minZ)*(h-110);
+    ctx.fillStyle='#8e7b57';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#463524';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.font='700 20px serif';ctx.fillStyle='#2c201a';ctx.fillText('茶馬古道 · 聽松驛路',33,38);
+    for(const rows of [[[880,-53],[901,-59],[931,-79],[974,-73]],[[901,-59],[933,-21],[974,-73]]]){
+      ctx.strokeStyle='#4c3a28';ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.beginPath();
+      rows.forEach(([a,b],i)=>ctx[i?'lineTo':'moveTo'](x(a),z(b)));ctx.stroke();
+    }
+    ctx.setLineDash([]);ctx.font='700 14px serif';
+    for(const place of [teaArrival,teaSign,teaRidge,teaGardens,teaInn]){
+      ctx.beginPath();ctx.arc(x(place.x),z(place.z),5,0,TAU);ctx.fillStyle='#f9df99';ctx.fill();
+      ctx.lineWidth=2.3;ctx.strokeStyle='#3c2a1d';ctx.stroke();
+      ctx.lineWidth=3;ctx.strokeStyle='#302219';ctx.strokeText(place.name,x(place.x)+8,z(place.z)-11);
+      ctx.fillStyle='#fff0c7';ctx.fillText(place.name,x(place.x)+8,z(place.z)-11);
+    }
+    const playerX=x(player.x),playerZ=z(player.z);
+    ctx.beginPath();ctx.moveTo(playerX,playerZ-8);ctx.lineTo(playerX+6,playerZ);ctx.lineTo(playerX,playerZ+8);ctx.lineTo(playerX-6,playerZ);ctx.closePath();
+    ctx.fillStyle='#f4b657';ctx.fill();ctx.stroke();
+  }
   function drawAtlas() {
     const map = byId('mapImage'), ctx = map.getContext('2d');
     if (!ctx) return;
     const w = map.width, h = map.height;
+    if(inTeaRegion(player.x,player.z)){drawTeaAtlas(ctx,w,h);return;}
     const { rangeX, rangeZ, centerZ } = mapRange;
     const sx = w / (2 * rangeX), sy = h / (2 * rangeZ), left = -rangeX, top = centerZ - rangeZ;
     const ux = x => (x - left) * sx, uz = z => (z - top) * sy;
@@ -7231,7 +7378,8 @@ function start(gl) {
     proof: { title: '兩張貨帖', stages: ['open','inspect','return','done'] },
     herbalist: { title: '南道落難藥販', stages: ['open','crate','return','done'] },
     convoy: { title: '爭道鏢隊', stages: ['open','done'] },
-    qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] }
+    qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] },
+    teaRoad: { title: '茶馬古道 · 驛信', stages: ['open','ridge','gardens','deliver','done'] }
   };
   const discovery = [
     ['聽竹', '聽竹旋係闊弧近招。先用聽竹旋掃近身敵人，再閃身離開。'],
@@ -7261,6 +7409,12 @@ function start(gl) {
   };
   const proofPosts = [placeAt('東市青釉箱 · 貨帖', 35, 447), cargoDesk];
   const lostCrate = placeAt('松樁 · 紅繩藥箱', 25, 186);
+  const teaGateway=placeAt('清風東口 · 茶馬驛路',51.2,133.7);
+  const teaArrival=placeAt('茶馬古道 · 回谷門',880,-53);
+  const teaSign=placeAt('茶馬古道 · 歧路木牌',901,-59);
+  const teaRidge=placeAt('石棧 · 路印',931,-79);
+  const teaGardens=placeAt('茶圃 · 路印',933,-21);
+  const teaInn=placeAt('聽松驛 · 驛丞',974,-73);
   const qingfengBoard=placeAt('清風告示 · 借燈案',40.8,145.8);
   const qingfengClues=[
     {...placeAt('清風茶寮 · 油壺旁',18,146.0),copy:'茶寮油壺冇開封。掌櫃冇將燈借畀茶棚，而係托人拎去修。'},
@@ -7483,6 +7637,32 @@ function start(gl) {
     saveAdventure();
   }
 
+  function teaRoadPrompt(){
+    if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
+    const stage=jobStage('teaRoad');
+    if(reachable(teaGateway,3.4))return ['驛路 · 去茶馬古道',()=>openJob('茶馬古道 · 東口',
+      '由呢條山口去聽松驛。過咗回谷門，可以揀石棧或茶圃路。呢段係可遊玩嘅古道首區。',[
+      ['前往古道',()=>{moveByRoute(teaArrival,'茶馬古道 · 回谷門');if(inTeaRegion(player.x,player.z))camera.yaw=player.facing=-Math.PI*.5;}]
+    ])];
+    if(!inTeaRegion(player.x,player.z))return null;
+    if(reachable(teaArrival,3))return ['回谷門 · 返回清風',()=>moveByRoute(teaGateway,'清風東口 · 已返舊谷')];
+    if(stage==='open'&&reachable(teaSign,3.5))return ['查歧路木牌 · 接驛信',()=>openJob('茶馬古道 · 驛信',
+      '請送封信去聽松驛。北面石棧短，邊坡高；南面茶圃較平，可以經茶園睇下。兩條路都要喺路印蓋一個過路章。',[
+      ['行北面石棧',()=>{district().tracking='teaRoad';setJob('teaRoad','ridge');}],
+      ['行南面茶圃',()=>{district().tracking='teaRoad';setJob('teaRoad','gardens');}]
+    ],'茶馬古道 · 過路商販')];
+    const stamp=stage==='ridge'?teaRidge:stage==='gardens'?teaGardens:null;
+    if(stamp&&reachable(stamp,3.4))return ['過路石印 · 蓋章',()=>{setJob('teaRoad','deliver');announce('已蓋路章 · 往聽松驛交信');}];
+    if(reachable(teaInn,3.9)){
+      if(stage==='deliver')return ['聽松驛 · 交送驛信',()=>openJob('聽松驛 · 收信',
+        '路章齊備，今晚嘅信同茶都可以上路。收好呢份腳錢；想返清風就沿原路行到回谷門。',[
+          ['交信並領腳錢',()=>rewardJob('teaRoad',32)]
+        ],'聽松驛 · 驛丞')];
+      return ['聽松驛 · 歇腳',()=>{player.hp=player.maxHp;player.qi=100;announce('聽松驛 · 調息回復');saveAdventure();}];
+    }
+    return null;
+  }
+
   function qingfengPrompt(){
     if(inBattle()||trial||isEscorting()||adventure.vault.inside)return null;
     const key='qingfeng',stage=jobStage(key),bits=district().qingfengClues;
@@ -7517,6 +7697,12 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='teaRoad'){
+      const stage=jobStage(key);
+      if(stage==='done')return inTeaRegion(player.x,player.z)?{...teaArrival,task:'沿路返回谷門，返回清風東口'}:null;
+      const dest=!inTeaRegion(player.x,player.z)?teaGateway:stage==='ridge'?teaRidge:stage==='gardens'?teaGardens:stage==='deliver'?teaInn:teaSign;
+      return {...dest,task:stage==='deliver'?'聽松驛 · 交送驛信':'古道驛信 · 前往'+dest.name};
+    }
     if(key==='skywalk'){
       const options=adventure.phase==='done'?jumpRoutes.slice(0,6):jumpRoutes.slice(0,3);
       const unused=options.filter(route=>!adventure.exploration.trails.includes(route.id));
@@ -7559,6 +7745,7 @@ function start(gl) {
     if(trial||adventure.vault.inside)return primary;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
+    if(inTeaRegion(player.x,player.z))return worldObjective('teaRoad')??primary;
     return tutorialObjective()??cloudObjective()??
       (key==='main'?(encounterObjective()??economyObjective()??primary):(primary??encounterObjective()??economyObjective()));
   }
@@ -9481,6 +9668,7 @@ function start(gl) {
     if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
+    if(inTeaRegion(player.x,player.z)&&jobStage('teaRoad')==='open')choices.push(['teaRoad','茶馬驛路']);
     if (!choices.some(([id])=>id===world.tracking)) world.tracking='main';
     for (const [id,label] of choices) {
       const option = document.createElement('option');
@@ -9627,10 +9815,13 @@ function start(gl) {
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
     const safe = player.grounded ? player : safeSpawn(player.x, player.z);
+    const teaPosition=inTeaRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
-      position: [safe.x, safe.z, player.facing], health: [player.hp, player.qi],
+      // Older releases safely resume at the old gateway, not outside their terrain grid.
+      position: teaPosition?[teaGateway.x,teaGateway.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaPosition?{teaPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -9689,7 +9880,9 @@ function start(gl) {
       recalculateStats();
       player.hp = clamp(data.health[0], 1, player.maxHp);
       player.qi = clamp(data.health[1], 0, player.maxQi);
-      const [x, z, facing] = data.position;
+      const bookmark = data.teaPosition;
+      const canResumeTea=Array.isArray(bookmark)&&bookmark.length===3&&bookmark.every(Number.isFinite)&&inTeaRegion(bookmark[0],bookmark[1]);
+      const [x,z,facing] = canResumeTea ? bookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -9720,6 +9913,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(options.tea)return objective?.task?{chapter:'茶馬古道 · 聽松驛路',action:objective.task,reason:'喺歧路可揀北石棧或南茶圃；由回谷門可返清風。'}:null;
     if (tracking!=='main'||merchant==='following'||(phase==='offer'&&options.sideCase)){
       return objective?.task ? {chapter:'行蹤 · 已追蹤',action:objective.task,reason:'睇羅盤方向，沿現有道路前往。'} : null;
     }
@@ -9742,7 +9936,7 @@ function start(gl) {
   function updateJourneyCue(objective, gotCount){
     const cue=byId('journeyCue');
     const value=journeyDescription(objective,{
-      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,
+      phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),
       merchant:adventure.merchant, allDone:adventure.palace==='done',
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),
@@ -10667,7 +10861,7 @@ function start(gl) {
     }
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = bridgeExplorePrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -10944,6 +11138,7 @@ function start(gl) {
   byId('interactPrompt').addEventListener('click', () => { if (activePromptAction) activePromptAction(); });
   byId('mapBtn').addEventListener('click', toggleMap);
   byId('mapImage').addEventListener('click', event => {
+    if(inTeaRegion(player.x,player.z)){toast('當地圖只作指引 · 請從回谷門返舊谷。');return;}
     const map = byId('mapImage'), rect = map.getBoundingClientRect();
     const cx = (event.clientX - rect.left) * (map.width / rect.width);
     const cy = (event.clientY - rect.top) * (map.height / rect.height);
@@ -11388,7 +11583,7 @@ function start(gl) {
     const found = spots.findIndex(p => Math.hypot(player.x - p.x, player.z - p.z) < p.r);
     if (found !== displayedSpot) {
       displayedSpot = found;
-      byId('place').textContent = found < 0 ? '雲嵐大江湖' : spots[found].name;
+      byId('place').textContent = inTeaRegion(player.x,player.z) ? '茶馬古道 · 聽松驛路' : found < 0 ? '雲嵐大江湖' : spots[found].name;
       if (found >= 0) {
         const firstVisit = !adventure.explored.has(found);
         visited.add(found);
@@ -13650,6 +13845,7 @@ function start(gl) {
   function drawLandscape(mirrored) {
     const low=playOptions.graphics==='low';
     draw(buffers.ground,6,identity,1,low?435:0);
+    if(inTeaRegion(player.x,player.z))draw(teaGround,6,identity,1,low?230:0);
     draw(buffers.terrain,0,identity,1,mirrored?315:low?410:0);
     draw(buffers.details,0,identity,1,touchMode?52:77);
     draw(buffers.dressedStone, 20);
