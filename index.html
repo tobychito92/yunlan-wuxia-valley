@@ -18300,6 +18300,72 @@ function start(gl) {
     };
   }
 
+  function buildBridgeWatchLooks(){
+    const helmet=new MeshData(),hood=new MeshData(),collar=new MeshData(),runnerTail=new MeshData(),guardShield=new MeshData();
+    const steel=rgb('615f5d'),dark=rgb('302d2c'),bronze=rgb('ae8c60'),leather=rgb('674639'),
+      lacquer=rgb('5a4240'),red=rgb('6d3434'),thread=rgb('a36851');
+    tailored(helmet,[[2.036,.151,.147],[2.066,.174,.156],[2.114,.169,.145],[2.155,.147,.131],
+      [2.186,.114,.106],[2.210,.066,.078],[2.226,.019,.034]],steel,.004,15,25);
+    tailored(helmet,[[2.036,.152,.155],[2.057,.185,.167],[2.069,.186,.166],[2.083,.176,.152]],scale(bronze,.75),.002,8,32);
+    tailored(helmet,[[2.078,.187,.168],[2.099,.178,.163]],scale(dark,.89),.002,6,28);
+    for(const side of [-1,1]){
+      for(let row=0;row<4;row++){
+        const dy=2.051-row*.049,x=side*(.164-.011*row);
+        bevelBox(helmet,x,dy-.047,.020,.057,.062,.192-row*.018,scale(steel,.71+.073*row),side*.073);
+        tube(helmet,[x+side*.018,dy-.031,-.055],[x+side*.030,dy-.031,-.054],.012,.013,bronze,7);
+      }
+      cord(helmet,[[side*.005,2.232,-.051],[side*.088,2.194,-.087],[side*.134,2.142,-.102],[side*.154,2.089,-.104]],
+        [.005,.008,.008,.008],scale(bronze,.89),6);
+    }
+    oval(helmet,[0,2.220,-.011],[.030,.039,.029],scale(bronze,.92),9,10);
+    cord(helmet,[[-.129,2.073,-.112],[-.062,2.054,-.163],[0,2.069,-.190],[.065,2.058,-.163],[.131,2.079,-.112]],
+      [.012,.014,.014,.013,.012],scale(steel,.91),8);
+    tailored(hood,[[2.012,.121,.123],[2.065,.133,.127],[2.129,.120,.112],[2.164,.089,.086],[2.174,.047,.053]],
+      lacquer,.005,14,25);
+    tailored(hood,[[2.028,.132,.126],[2.050,.138,.133],[2.067,.139,.127]],red,.004,7,26);
+    cord(hood,[[.106,2.116,-.069],[.029,2.150,-.098],[-.071,2.112,-.102],[-.121,2.075,-.079]],
+      [.008,.007,.010,.009],scale(thread,.83),6);
+    cord(hood,[[.113,2.068,.028],[.133,2.078,.089],[.101,2.056,.124],[.077,2.025,.102]],[.017,.024,.017,.009],red,8);
+    tailored(collar,[[1.73,.128,.109],[1.774,.107,.088],[1.821,.078,.074],[1.853,.092,.081]],red,.005,11,23);
+    tailored(collar,[[1.756,.126,.116],[1.771,.122,.098]],scale(thread,.88),.002,5,20);
+    cord(collar,[[-.039,1.784,-.086],[.026,1.743,-.147],[.108,1.513,-.161],[.15,1.435,-.130]],
+      [.019,.039,.042,.014],red,9);
+    for(let i=0;i<16;i++){
+      const a=i/16,b=(i+1)/16,stitch=(u,k)=>[.015+Math.sin(u*4.1)*.084+k*(.062-.036*u),-.64*u+.083*Math.sin(u*5),.43*u+.014*k];
+      const A=stitch(a,-1),B=stitch(a,1),C=stitch(b,1),D=stitch(b,-1),tone=scale(red,.77+.19*Math.sin(i*.55)**2);
+      runnerTail.quad(A,B,C,D,tone,[0,.20,1]);runnerTail.quad(D,C,B,A,scale(tone,.84),[0,-.20,-1]);
+    }
+    const shieldShape=[[0,.111],[-.191,.076],[-.286,-.023],[-.303,-.275],[-.230,-.469],[-.105,-.612],
+      [0,-.662],[.105,-.612],[.230,-.469],[.303,-.275],[.286,-.023],[.191,.076]];
+    const point=([x,y],scaleX=1,z=0)=>[x*scaleX,-.25+(y+.25)*scaleX,z+.12*(Math.abs(x)/.303)**1.5];
+    for(let i=0;i<shieldShape.length;i++){
+      const j=(i+1)%shieldShape.length,A=point(shieldShape[i]),B=point(shieldShape[j]),
+        C=point(shieldShape[j],.86,-.075),D=point(shieldShape[i],.86,-.075);
+      guardShield.quad(A,D,C,B,scale(bronze,.78+.19*Math.sin(i*.86)**2),[0,0,-1]);
+      guardShield.tri([0,-.25,-.087],C,D,scale(steel,.74+.15*Math.sin(i*.75)**2),[0,0,-1]);
+      guardShield.tri([0,-.25,.087],A,B,scale(leather,.80+.07*(i%2)),[0,0,1]);
+      const rivet=point(shieldShape[i],.92,-.091);
+      tube(guardShield,rivet,[rivet[0],rivet[1],rivet[2]-.013],.024,.022,scale(bronze,.87),7);
+    }
+    for(const side of [-1,1]){
+      cord(guardShield,[[0,-.061,-.089],[side*.125,-.194,-.086],[side*.102,-.314,-.078],[0,-.482,-.091]],
+        [.010,.014,.014,.008],scale(bronze,.88),7);
+    }
+    oval(guardShield,[0,-.257,-.085],[.061,.061,.045],bronze,10,15);
+    oval(guardShield,[0,-.257,-.129],[.026,.026,.011],lacquer,9,10);
+    tube(guardShield,[-.084,-.322,.105],[.092,-.309,.104],.027,.027,leather,8);
+    return {helmet:helmet.upload(),hood:hood.upload(),collar:collar.upload(),runnerTail:runnerTail.upload(),shield:guardShield.upload()};
+  }
+  const bridgeWatchLooks=buildBridgeWatchLooks();
+
+  function bridgeWatchSettle(now,desired,dt){
+    const start=Number.isFinite(now)?clamp(now,0,1):0;
+    return mix(start,desired?1:0,1-Math.exp(-clamp(dt,0,.06)*(desired?14:18)));
+  }
+  function bridgeGuardActive(e){
+    return e.group===1&&e.style==='guard'&&e.poise>0&&!(e.stunTimer>0)&&['idle','chase'].includes(e.state);
+  }
+
   function drawEnemies(dt=1/60) {
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
@@ -18312,16 +18378,27 @@ function start(gl) {
       const body = model(e.x, e.y + bob, e.z, e.facing, stunTilt+pose.bend, -.025*stride, sc);
       const bodyMode = e.hitFlash > 0 ? 4 : 10;
       drawCharacterPart(e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
-      drawCharacterPart(e.boss ? buffers.bossCrown : buffers.foeHat, e.boss ? 14 : 10, body);
+      const bridgeGuard=e.group===1&&e.style==='guard',bridgeScout=e.group===1&&e.style==='fast';
+      const brace=bridgeGuard?(e.bridgeBrace=bridgeWatchSettle(e.bridgeBrace,bridgeGuardActive(e),dt)):0;
+      drawCharacterPart(bridgeGuard?bridgeWatchLooks.helmet:bridgeScout?bridgeWatchLooks.hood:e.boss?buffers.bossCrown:buffers.foeHat,
+        bridgeGuard?14:e.boss?14:10,body);
+      if(bridgeScout){
+        drawCharacterPart(bridgeWatchLooks.collar,10,body);
+        if(near(e,touchMode?29:44))drawCharacterPart(bridgeWatchLooks.runnerTail,10,multiply(body,
+          model(.033,1.81,.089,.105*Math.sin(worldTime*2.4+e.homeZ),-.12*stride-.16*e.pace,0)));
+      }
       const detail=e.boss?'boss':Object.hasOwn(enemyRoleGear,e.style)?e.style:'raider';
       if(near(e,touchMode?36:54))drawCharacterPart(enemyRoleGear[detail],bodyMode,body);
       for (const a of [-1, 1]) {
         const legPitch = stride * .62 * a;
-        const armPitch=a===1?pose.attack:pose.support;
+        const armPitch=a===1?pose.attack:bridgeGuard?mix(pose.support,.81,brace):pose.support;
         drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .11, .75, 0, 0, legPitch, -a * .05)));
         const arm = multiply(body, model(a * .23, 1.60, .01, 0, armPitch, -a * .15));
         drawCharacterPart(buffers.foeArm, bodyMode, arm);
-        if (a === -1 && e.style === 'guard') drawCharacterPart(shield, 0, multiply(arm, model(-.03, -.28, -.22)));
+        if(a===-1&&e.style==='guard'){
+          const grip=bridgeGuard?model(-.040+.14*brace,-.26+.10*brace,-.175-.07*brace,.064,-armPitch*.68,.045):model(-.03,-.28,-.22);
+          drawCharacterPart(bridgeGuard?bridgeWatchLooks.shield:shield,0,multiply(arm,grip));
+        }
         if (a === 1) {
           const ranged=e.style==='archer', polearm=e.style==='spearman';
           const weapon=ranged?bowMesh:polearm?spearMesh:buffers.foeBlade;
