@@ -4874,7 +4874,7 @@ function start(gl) {
   }
 
   function buildFrostPass(){
-    const saved=seed,ground=new MeshData(),trees=new MeshData(),heritage=new MeshData(),beacon=new MeshData();
+    const saved=seed,ground=new MeshData(),trees=new MeshData(),boughs=new MeshData(),heritage=new MeshData(),beacon=new MeshData();
     const drift=rgb('a9b5b5'),ice=rgb('7f98a1'),rock=rgb('626975'),snow=rgb('d0d5cf');
     const cedar=rgb('5f5146'),gold=rgb('bc994f');
     const ways=[[[881,-430],[899.5,-431.8],[931,-457],[970,-434.4]],[[899.5,-431.8],[930.7,-407.7],[970,-434.4]]];
@@ -4905,22 +4905,48 @@ function start(gl) {
       const y=frostLandHeight(x,z);
       tube(trees,[x,y-.17,z],[x+.16,y+h*.90,z-.18],.235,.058,cedar,9);
       colliderBox(x,y-.08,z,.46,h*.84,.46);
-      for(let tier=0;tier<5;tier++){
-        const base=y+h*(.25+tier*.139),r=h*(.30-tier*.044);
-        const center=[x+.065*tier,base+h*.26,z-.055*tier];
-        for(let n=0;n<10;n++){
-          const vertex=(k)=>{
-            const a=k*TAU/10+i*.50+tier*.31,scale=1+.12*Math.cos(k*3.4+i);
-            return [center[0]+r*Math.cos(a)*scale,base+Math.sin(k*1.83+i)*.17,center[2]+r*Math.sin(a)*scale*.89];
-          };
-          const a=vertex(n),b=vertex(n+1);
-          const midA=[(a[0]+center[0]*5)/6,(a[1]+center[1]*5)/6+.10,(a[2]+center[2]*5)/6];
-          const midB=[(b[0]+center[0]*5)/6,(b[1]+center[1]*5)/6+.10,(b[2]+center[2]*5)/6];
-          trees.tri(center,b,a,scale(rgb('4d6559'),.77+.13*(n%3)));
-          const capA=[a[0]+(center[0]-a[0])*.18,a[1]+h*.065,a[2]+(center[2]-a[2])*.18];
-          const capB=[b[0]+(center[0]-b[0])*.21,b[1]+h*.071,b[2]+(center[2]-b[2])*.21];
-          trees.quad(midA,midB,capB,capA,scale(snow,.78+.071*((n+tier)%4)));
+      // Scalloped spruce sprays overlap on swept branch ends. Snow occupies the same
+      // top faces as the sprays, avoiding floating ice and retaining a dark underside.
+      const spray=(cx,cy,cz,length,width,depth,angle,phase,dusting)=>{
+        const dx=Math.cos(angle),dz=Math.sin(angle),ring=[];
+        const green=colorMix(rgb('294c42'),rgb('506c54'),.22+.28*Math.sin(phase*.64)**2);
+        for(let j=0;j<8;j++){
+          const t=TAU*j/8,lh=Math.cos(t),w=Math.sin(t),jag=j%2===0?1.03:.66;
+          const lx=lh*length*jag,lz=w*width*jag;
+          ring.push({p:[cx+dx*lx-dz*lz,cy+depth*(.14*lh+.19*Math.sin(phase+j*2.49)),cz+dz*lx+dx*lz],
+            n:norm([dx*lh-dz*w,.42,dz*lh+dx*w])});
         }
+        const crown=[cx-dx*length*.17,cy+depth,cz-dz*length*.17];
+        const belly=[cx-dx*length*.12,cy-depth*.55,cz-dz*length*.12];
+        for(let j=0;j<8;j++){
+          const a=ring[j],b=ring[(j+1)%8];
+          const moss=scale(green,.86+.19*Math.sin(j*1.85+phase)**2);
+          const frost=scale(snow,.89+.075*Math.sin(phase+j*.61)**2);
+          const upper=dusting&&(j===2||j===3||j===4||j===5)?frost:moss;
+          boughs.vertex(crown,[-dx*.1,.99,-dz*.1],dusting?frost:moss);
+          boughs.vertex(b.p,b.n,upper);boughs.vertex(a.p,a.n,upper);
+          boughs.tri(belly,a.p,b.p,scale(moss,.71),norm([a.n[0]+b.n[0],-.92,a.n[2]+b.n[2]]));
+        }
+      };
+      for(let tier=0;tier<6;tier++){
+        const base=y+h*(.28+tier*.109),span=h*(.307-tier*.040),arms=tier<4?6:5;
+        for(let n=0;n<arms;n++){
+          const a=n*TAU/arms+i*.49+tier*1.017,dx=Math.cos(a),dz=Math.sin(a);
+          const twist=h*.042*Math.sin(n*1.47+tier*.81+i);
+          const tipLength=span*(.72+.34*Math.sin(n*1.88+i*.31)**2);
+          const dir=a+.43*Math.sin(tier+n+i);
+          const twig=[x+dx*tipLength*.93,base+twist-.13,z+dz*tipLength*.93];
+          if(tier<3)tube(boughs,[x,base+.09,z],twig,.073-.011*tier,.019,scale(cedar,.77+.18*Math.sin(n*.67)**2),4);
+          spray(x+dx*tipLength*.43,base+twist+.088,z+dz*tipLength*.43,tipLength*.59,tipLength*.36,.26+tipLength*.125,
+            dir,i*3.1+n+tier*.74,(n+tier+i)%4!==0);
+          spray(x+dx*tipLength*.80,base+twist-.16,z+dz*tipLength*.80,tipLength*.42,tipLength*.257,.16+tipLength*.10,
+            a+Math.sin(n*2.78+i)*.66,i+n*3.7+tier,(n+tier+i)%3===0);
+        }
+      }
+      for(let i0=0;i0<4;i0++){
+        const a=i0*2.39+i,offset=.23-i0*.04,sz=h*(.091-i0*.014);
+        spray(x+.14+offset*Math.cos(a),y+h*(.829+i0*.044),z-.18+offset*Math.sin(a),
+          sz,sz*.68,h*.066,a,i0+i,i0%2===0);
       }
     }
     // Rock talus and ski-shaped drifts flank, rather than intersect, the routes.
@@ -4983,7 +5009,7 @@ function start(gl) {
     signboard('白雪古關',-9.48,gateY+1.72,-169.12,1.87,.41);
     ovoid(beacon,0,0,0,.166,.20,.09,rgb('e5a641'),8,5,.1);
     seed=saved;
-    return {ground:ground.uploadTiles(31),trees:trees.uploadTiles(24),heritage:heritage.uploadTiles(19),beacon:beacon.upload()};
+    return {ground:ground.uploadTiles(31),trees:trees.uploadTiles(24),boughs:boughs.uploadTiles(22),heritage:heritage.uploadTiles(19),beacon:beacon.upload()};
   }
 
   terrain(); bridge(); pavilion(); stairsAndCourt(); gate(bridgeX, bridgeZ + bridgeHalf + 3.05, .45); waterfall();
@@ -15502,6 +15528,7 @@ function start(gl) {
     if(inFrostRegion(player.x,player.z)){
       draw(frostArt.ground,6,identity,1,low?230:0);
       draw(frostArt.trees,0,identity,1,mirrored?190:low?220:0);
+      draw(frostArt.boughs,0,identity,1,mirrored?148:low?176:0);
       draw(frostArt.heritage,0,identity,1,low?180:0);
       const progress=jobStage('frostPass'),chosen=district().frostRoute;
       if(['office','done'].includes(progress)&&chosen){
