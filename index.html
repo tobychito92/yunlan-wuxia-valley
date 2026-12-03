@@ -1349,6 +1349,19 @@ function firstRoadNext(x,z){
   return z<earlyGuideData[0][2]-3?0:next;
 }
 
+function herbalEscortLook(phase,treated,t,stride,pace){
+  stride=Number.isFinite(stride)?Math.max(-1,Math.min(1,stride)):0;
+  pace=Number.isFinite(pace)?Math.max(0,Math.min(1,pace)):0;
+  const br=Number.isFinite(t)?Math.sin(t*2.2):0;
+  if(phase==='search')return {drop:.097+.007*br,bend:.115+.016*br,roll:-.079,short:.13,wrap:false,head:.10,arms:.18,limping:false};
+  if(phase==='escort'){
+    if(treated)return {drop:.023,bend:.034,roll:-.014,short:.90,wrap:true,head:.021,arms:.078,limping:false};
+    const hitch=.025*stride*pace;
+    return {drop:.055+Math.abs(hitch),bend:.081+.026*pace,roll:-.047+hitch,short:.51,wrap:false,head:.052,arms:.13,limping:true};
+  }
+  return {drop:0,bend:0,roll:0,short:1,wrap:false,head:0,arms:0,limping:false};
+}
+
 function outlandRegion(x,z){
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
@@ -7778,7 +7791,7 @@ function start(gl) {
     grain:['855d43','b39b79','wrap'], tailor:['704c79','be8e9f','loops'],
     stable:['576e50','9e8569','band'], courier:['3e6078','ba9c66','cap'],
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
-    minister:['57686a','bfa981','scholar'],
+    minister:['57686a','bfa981','scholar'],herbalYouth:['647856','bdb28b','band'],
     frontierKeeper:['3b5666','b39b74','windwrap'],frontierWatch:['775040','c3a06d','windhood'],
     portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band']
   };
@@ -7888,7 +7901,7 @@ function start(gl) {
   const gateCollider=colliderBox(vaultX+7.58,vaultY,vaultZ-9,1.9,3.45,.53);
 
   const palaceArena = { name: '承天宮 · 朝會廣場', ...safeSpawn(145, 524) };
-  addTownNpc(-33, -20, .26, 'attendant', '藥童 · 阿禾');
+  addTownNpc(-33, -20, .26, 'herbalYouth', '藥童 · 阿禾');
   addTownNpc(3, bridgeZ + 15.4, 1.7, 'merchant', '行商 · 余叔');
   addTownNpc(119.5, 30.5, .25, 'imperial', '紅楓劍師 · 陸衡');
   addTownNpc(-40, 489, -.7, 'official', '城巡 · 蘇荷');
@@ -7913,7 +7926,18 @@ function start(gl) {
   addTownNpc(-41,441,1.2,'merchant','黑市 · 邢三');
   function crowdAccessories(costume,role,cloth,lining,build){
     const copper=rgb('9e7951'), dark=rgb('40362d');
-    if(role==='qingHost'){
+    if(role==='herbalYouth'){
+      const strap=rgb('927c59'),bag=rgb('635442'),paper=rgb('c5b496');
+      cord(costume,[[.16,1.704,-.097],[.108,1.558,-.147],[-.032,1.402,-.157],[-.133,1.235,-.147]],
+        [.019,.016,.018,.017],strap,8);
+      bevelBox(costume,-.158,1.131,-.147,.18,.209,.092,bag,-.25);
+      bevelBox(costume,-.145,1.319,-.131,.181,.062,.099,colorMix(strap,lining,.25),-.25);
+      for(const z of [-.211,-.192])tube(costume,[-.166,1.121,z],[-.141,1.205,z-.004],.009,.011,paper,5);
+      const back=p=>[p[0]*build,p[1],p[2]];
+      const caps=[[-.079,1.364,.155],[-.046,1.251,.190],[.0,1.154,.196],[.064,1.093,.204]];
+      cord(costume,caps.map(back),[.029,.036,.039,.025],scale(cloth,.74),8);
+      oval(costume,[.12,1.198,-.151],[.054,.066,.038],scale(lining,.83),8,13);
+    }else if(role==='qingHost'){
       const flap=scale(cloth,.77),thread=rgb('bc9b75'),ink=rgb('613f44');
       tailored(costume,[[.70,.264*build,.195],[.91,.255*build,.198],[1.10,.213*build,.166],[1.26,.190*build,.153]],flap,.011,11,22);
       cord(costume,[[-.146,1.627,-.124],[-.165,1.51,-.152],[-.117,1.396,-.158],[-.029,1.31,-.158],[.161,1.269,-.139]],
@@ -8146,6 +8170,16 @@ function start(gl) {
     return {type:clerk?'ledger':'stamp',vertexCount:m.vertices.length/m.stride,mesh:m.upload()};
   }
 
+  const herbalEscortWrap=(()=>{
+    const m=new MeshData(),linen=rgb('d2c4a5'),edge=rgb('a8a088');
+    tailored(m,[[-.422,.091,.088,.003],[-.389,.094,.092,.003],[-.328,.098,.092,0],[-.273,.103,.093,0]],
+      linen,.004,8,19);
+    for(let i=0;i<5;i++){
+      const y=-.403+i*.026;
+      tube(m,[0,y,0],[0,y+.006,0],.097+i*.002,.097+i*.002,edge,18);
+    }
+    return m.upload();
+  })();
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -11342,6 +11376,58 @@ function start(gl) {
     }
     return [key, mesh.upload()];
   }));
+  function makeFallenHerbKit(){
+    const m=new MeshData(), straw=rgb('9e815d'),rim=rgb('bba27a'),linen=rgb('b4b6a3'),dark=rgb('6a5d4b');
+    const x=.09,z=.17,y=.08;
+    const loops=[ [.0,.19],[.055,.21],[.155,.254],[.264,.286],[.31,.299] ];
+    const p=(h,r,a)=>[x+r*Math.cos(a),y+h+Math.sin(a)*r*.34,z+r*Math.sin(a)-h*.71];
+    for(let j=0;j<loops.length-1;j++)for(let i=0;i<32;i++){
+      const a=i*TAU/32,b=(i+1)*TAU/32;
+      const [h,r]=loops[j],[H,R]=loops[j+1];
+      m.quad(p(h,r,a),p(h,r,b),p(H,R,b),p(H,R,a),scale(straw,.79+.20*Math.sin(i*1.02+j*.97)**2));
+    }
+    for(const [i,[h,r]] of loops.entries())for(let k=0;k<32;k++)
+      tube(m,p(h,r,k*TAU/32),p(h,r,(k+1)*TAU/32),i===4?.017:.009,i===4?.017:.009,rim,5);
+    for(let k=0;k<12;k++){
+      const a=k*TAU/12,arc=loops.map(([h,r],i)=>p(h,r+.006,a+.11*Math.sin(i*2.6+k)));
+      cord(m,arc,[.009,.010,.009,.008,.007],dark,6);
+    }
+    const cloth=[[-.32,.025,-.15],[-.125,.018,-.277],[.07,.040,-.214],[.088,.037,.03],[-.179,.026,.053]];
+    const center=[-.137,.057,-.103];
+    for(let i=0;i<cloth.length;i++)m.tri([center[0],center[1]+.007*Math.sin(i),center[2]],cloth[i],cloth[(i+1)%cloth.length],scale(linen,.78+.19*Math.sin(i*.94)**2),[0,1,0]);
+    cord(m,cloth.map(([a,b,c])=>[a,b+.014,c]),[.005,.005,.004,.005,.004],scale(linen,.94),6);
+    const ring=[];
+    for(let i=0;i<=18;i++){
+      const a=i*TAU/18;
+      ring.push([x+.16*Math.cos(a),y+.33+.046*Math.sin(a),z-.26-.06*Math.sin(a)]);
+    }
+    cord(m,ring,ring.map((p,k)=>.016+.005*Math.sin(k*.6)**2),rim,7);
+    return m.upload();
+  }
+
+  function makeFeiquanHerb(){
+    const m=new MeshData(),stem=rgb('87594c'),leaf=rgb('789750'),young=rgb('aec272'),flower=rgb('a99275');
+    for(let i=0;i<6;i++){
+      const a=TAU*i/6+.3,dx=Math.cos(a),dz=Math.sin(a),h=.34+.16*Math.sin(i*1.47)**2;
+      const p=[dx*.11,h*.56,dz*.11],q=[dx*.23,h,dz*.23];
+      cord(m,[[0,.01,0],p,q],[.018,.013,.009],stem,6);
+      for(let j=0;j<3;j++){
+        const o=mix(.10,.86,j/3),b=p.map((v,k)=>mix(v,q[k],o));
+        const dir=a+(j%2?.78:-.78),x=Math.cos(dir),z=Math.sin(dir);
+        const length=.12+.08*Math.sin(i+j*.81)**2;
+        const tip=[b[0]+x*length,b[1]+.075,b[2]+z*length];
+        const r=[b[0]+x*length*.58-z*.07,b[1]+.041,b[2]+z*length*.58+x*.07];
+        const l=[b[0]+x*length*.53+z*.071,b[1]+.037,b[2]+z*length*.53-x*.071];
+        const mid=[b[0]+x*length*.51,b[1]+.061,b[2]+z*length*.51];
+        m.tri(b,l,mid,leaf);m.tri(l,tip,mid,young);m.tri(tip,r,mid,scale(leaf,.92));m.tri(r,b,mid,scale(leaf,.87));
+        cord(m,[b,mid,tip],[.004,.004,.002],scale(young,.88),5);
+      }
+      ovoid(m,q[0],q[1]+.019,q[2],.031,.033,.029,flower,8,4,.12);
+    }
+    return m.upload();
+  }
+
+  const feiquanKit=makeFallenHerbKit(),feiquanSprigs=makeFeiquanHerb();
   const kitMesh = new MeshData();
   bevelBox(kitMesh, 0, .03, 0, .72, .34, .52, rgb('8a5840'));
   bevelBox(kitMesh, 0, .30, 0, .74, .11, .55, rgb('b58b56'));
@@ -11882,7 +11968,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
+    return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
@@ -11890,7 +11976,7 @@ function start(gl) {
   function restoreWorld(raw) {
     const state = freshWorld();
     if (!raw || typeof raw !== 'object') return state;
-    for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec','firstRoadWalk']) state[key] = raw[key] === true;
+    for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec','firstRoadWalk','followFeiquanHerbs']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
     state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
     const balance=saltScaleRead(raw.saltScaleRound,raw.saltScaleMask);
@@ -15203,6 +15289,7 @@ function start(gl) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.saltLeg)return {chapter:'古鹽路 · 紅沙與青砂',action:objective.task,reason:'跟雙車轍行；到鹽井棚可以睇返兩邊方向。'};
+    if(objective?.searchHerbs)return {chapter:'回龍橋失蹤案 · 崖下採藥',action:objective.task,reason:'認紅莖。唔想採，可以隨時直去阿禾身邊。'};
     if(objective?.firstRoad)return {chapter:'回龍橋失蹤案 · 步行起程',action:objective.task,reason:'跟羅盤同行路牌。到客棧向何掌櫃打聽。'};
     if(options.frontier)return objective?.task?{chapter:'紅沙邊城 · 逆風燈',action:objective.task,reason:'猛風時走入牆龕；風燈熄咗唔使重接任務。'}:null;
     if(options.mine)return objective?.task?{chapter:'西南礦谷 · 青旗礦車',action:objective.task,reason:'青旗去舊窯；白旗落廢砂場，揀錯等礦車返岔口再試。'}:null;
@@ -15269,7 +15356,7 @@ function start(gl) {
     if (phase === 'offer' && adventure.medicine.accepted && !adventure.followUp) return medicineObjective();
     if(phase==='offer')return firstWalkObjective()??{...contacts.inn,name:'清風客棧 · 何掌櫃',task:'到清風客棧向何掌櫃打聽藥童'};
     if (phase === 'bridge') return bridgeStoryObjective();
-    if (phase === 'search') return { ...contacts.apprentice, name: '飛泉崖 · 藥童阿禾', task: '到飛泉崖找受傷的阿禾' };
+    if(phase==='search')return feiquanHerbObjective()??{...contacts.apprentice,name:'飛泉崖 · 藥童阿禾',task:'到飛泉崖找受傷的阿禾'};
     if (phase === 'escort') {
       const path = adventure.treated ? escortPaths.treated : escortPaths.road;
       return { ...path[adventure.escortStep], task: '護送阿禾到崖後歇腳處 · 等佢跟上' };
@@ -16018,11 +16105,13 @@ function start(gl) {
     '何掌櫃 · 清風客棧':{role:'清風客棧 · 掌櫃',style:'inn',colors:['423431','ba8a59','874d49','#c3947a','#e2ac81','#58434a']},
     '逆風驛 · 盧掌驛':{role:'逆風驛 · 掌驛',style:'windkeeper',colors:['393c34','b08458','35566b','#8eaaac','#c6a17a','#675546']},
     '赤燈關 · 戍卒':{role:'赤燈關 · 守關人',style:'windwatch',colors:['3e362c','956340','794637','#b58a64','#c2946f','#685347']},
+    '藥童 · 阿禾':{role:'飛泉崖 · 採藥人',style:'apprentice',colors:['2f463d','829470','667951','#a79e75','#d1a680','#42433d']},
     '煤火棚 · 伍掌窯':{role:'青砂寨 · 掌窯',style:'kiln',colors:['412c26','a67c56','644332','#aa886c','#bf8860','#4c3931']}
   };
   function engravedDialoguePortrait({style,colors}){
     const [dark,shade,cloth,lapel,skin,hair]=colors;
     const scenes={
+      apprentice:`<path d="M0 72 13 46l9 16 8-26 19 38m15-11 11-25 11 16 7-18 11 22" stroke="#c6be8a" fill="none" opacity=".42"/><path d="M8 83q0-7 13-14m-6 6q9-3 12 1m-16 4q-3-4-3-9m79 10q-.6-8 6-13m-3 6 8-1m-7 0q-4-3-2-6" stroke="#d8c69a" fill="none"/>`,
       windkeeper:`<path d="M0 68q15-14 36-14t36 14 37-10M0 78q26-13 52-5t56-8M0 85q26-12 60-6t58-9" fill="none" stroke="#d4ae76" opacity=".72"/>
         <path d="M4 49 22 36l8 9 11 2-18 3H11v21H7V51z" fill="#856344" stroke="#c29560" stroke-width=".6"/><path d="M6 65h20m-4-14v18M80 64q11-7 21-4m-13 10 13-5" stroke="#dcc48d" fill="none"/>`,
       windwatch:`<path d="M0 44h20v-6h4v6h8v-6h4v6h9v-6h4v6h10v-6h4v6h17v-6h4v6h20v40H0z" fill="#75533e" stroke="#ad8358" stroke-width=".9"/>
@@ -16034,6 +16123,7 @@ function start(gl) {
         <path d="M8 81h21v-9q-10-11-21 0z" fill="#664d3c" stroke="#b6936f"/><path d="M17 78q-5-5 3-9-2 4 3 6" fill="none" stroke="#d7a462"/>`
     };
     const hats={
+      apprentice:`<path d="M31 35q-5-15 6-21 13-14 33 1l6 12-4 11-6-4q-10-6-25 1l-5 11z" fill="#424339" stroke="#a7a981"/><path d="M31 29q24-9 45-3l-1 5q-23-4-44 4z" fill="#b9b08c"/><path d="M72 32q6 1 9 6m-11-4q2 5 7 9" stroke="#ccc29b" fill="none"/>`,
       windkeeper:`<path d="M27 39q-5-19 10-26 16-9 35 3l7 16-5 8-7-7q-16-4-27 2l-5 11z" fill="#41616e" stroke="#bb9b71"/>
         <path d="M29 31q22-13 47-4m-45-3q16-14 39-3m-44 18q28-15 51-9m-12 4q4 9 10 11l8-1-4-7" fill="none" stroke="#9daaa5" stroke-width="1.35"/>
         <path d="M38 55l5 3m20-3-4 4m-15 4 4 3" fill="none" stroke="#9b7555" stroke-width=".65"/>`,
@@ -16051,7 +16141,7 @@ function start(gl) {
       kiln:`<path d="M30 34q5-14 10-18 14-8 26 1 8 7 12 19l-6 7-5-9q-10-5-19-4-7 3-11 12z" fill="#5c4944" stroke="#947456"/>
         <path d="M31 31q26-14 45 1l-1 6q-23-10-43 1z" fill="#85704c"/><path d="M36 34q17-8 32-2" fill="none" stroke="#c6a47c"/>`
     };
-    const beard=['inn','windwatch'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
+    const beard=['inn','windwatch','apprentice'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
       <path d="M46 66l2 6m5-5v6m3-7-1 5" stroke="#d1b18b" stroke-width=".65"/>`;
     return `<defs><linearGradient id="dialogPaintSky" x2="0" y2="1"><stop stop-color="#${dark}"/><stop offset="1" stop-color="#${shade}"/></linearGradient></defs>
       <rect x="0" y="0" width="104" height="112" fill="url(#dialogPaintSky)"/><rect x="4" y="4" width="96" height="104" fill="none" stroke="#be9b67"/>
@@ -16131,6 +16221,30 @@ function start(gl) {
     }
   }
 
+  function isFeiquanHerb(n){
+    return n?.kind==='herb'&&Math.hypot(n.x-fieldBench.x,n.z-fieldBench.z)<12.4;
+  }
+  function feiquanHerbObjective(){
+    if(adventure.phase!=='search'||!district().followFeiquanHerbs||adventure.bag.herb>=2||adventure.bag.bandage>0)return null;
+    const nodes=allMaterialNodes.filter(n=>isFeiquanHerb(n)&&!nodeTaken(n));
+    let chosen=null,dist=Infinity;
+    for(const n of nodes){
+      const d=Math.hypot(n.x-fieldBench.x,n.z-fieldBench.z);
+      if(d<dist){chosen=n;dist=d;}
+    }
+    return chosen?{...chosen,name:'飛泉崖 · 紅莖止血草',searchHerbs:true,
+      task:'崖下採止血草 · '+Math.min(adventure.bag.herb,2)+'／2'}:null;
+  }
+  function examineFeiquanKit(){
+    const enable=adventure.phase==='search'&&adventure.bag.herb<2&&adventure.bag.bandage===0;
+    openJob('崖下藥簍','濕布壓住散開嘅藥枝，腳印走向飛泉崖西面。要包紮可採兩株紅莖嘅止血草；唔採都可以即刻護送阿禾。',[
+      ...(enable?[['追蹤崖下止血草',()=>{
+        district().followFeiquanHerbs=true;district().tracking='main';saveAdventure();updateHud();
+      },false,'羅盤只指未採嘅草；夠兩株就指返阿禾。']]:[]),
+      ['直去搵阿禾',()=>{district().followFeiquanHerbs=false;district().tracking='main';saveAdventure();updateHud();}]
+    ],'','routes');
+  }
+
   function rescueApprentice() {
     const onRoad = () => {
       adventure.escortStep = 0;
@@ -16147,7 +16261,7 @@ function start(gl) {
       }]);
     }
     options.push(['扶阿禾沿古道撤離', onRoad]);
-    openJob('飛泉崖 · 阿禾', '我跌傷咗隻腳。兩株止血草或者一包止血散就可以包紮。冇藥都行得，護住我沿路慢慢走。', options);
+    openJob('飛泉崖 · 阿禾', '我跌傷咗隻腳。兩株止血草或者一包止血散就可以包紮。冇藥都行得，護住我沿路慢慢走。', options,'藥童 · 阿禾');
   }
 
   function collectMaterial(node) {
@@ -16237,8 +16351,7 @@ function start(gl) {
         ],'回龍橋 · 岔路牌','routes')];
     }
     if (phase === 'search' && adventure.merchant !== 'following' && reachable(contacts.apprentice, 3.3)) return ['查看受傷藥童', rescueApprentice];
-    if ((phase === 'bridge' || phase === 'search') && reachable(fieldBench, 2.6)) return ['翻查崖下藥簍', () =>
-      openJob('崖下藥簍', '藥簍壓住一條濕布，腳印朝飛泉崖西面。附近有止血草，採兩株可以替阿禾包紮。')];
+    if((phase==='bridge'||phase==='search')&&reachable(fieldBench,2.6))return ['翻查崖下藥簍',examineFeiquanKit];
     if (chapterGuardsCleared() && adventure.merchant === 'waiting' && !isEscorting() && reachable(contacts.merchant, 3)) {
       return ['救出被扣行商', () => openJob('護送余叔', '守衛散咗。可唔可以送我過橋？我同你行，行慢少少就得。', [
         ['護送過橋', () => {
@@ -16273,7 +16386,9 @@ function start(gl) {
     const economyAction=economyPrompt();
     if (economyAction) return economyAction;
     if (!inBattle() && reachable(forge,4.2)) return ['神兵鍛造坊 · 武器特性及飾物',smithMenu];
-    const material = allMaterialNodes.find(node => !nodeTaken(node) && reachable(node, 2.15));
+    const trackedHerb=feiquanHerbObjective();
+    const preferred=trackedHerb&&reachable(trackedHerb,2.15)?allMaterialNodes.find(n=>n.id===trackedHerb.id):null;
+    const material=preferred??allMaterialNodes.find(node=>!nodeTaken(node)&&reachable(node,2.15));
     if (material) return ['採集' + supplies[material.kind], () => collectMaterial(material)];
     return explorePrompt();
   }
@@ -16327,10 +16442,14 @@ function start(gl) {
   }
 
   function drawAdventureProps() {
+    if(adventure.phase==='search'||adventure.phase==='escort'){
+      const n=contacts.apprentice;
+      if(near(n,26))draw(buffers.shadow,7,model(n.x,n.y+.043,n.z,0,0,0,.54),.36);
+    }
     drawQingTeaParcel();
     for (const node of allMaterialNodes) {
       if (!near(node, 38) || nodeTaken(node)) continue;
-      draw(suppliesMesh[node.kind], 0, model(node.x, node.y, node.z, node.x*.23));
+      draw(isFeiquanHerb(node)?feiquanSprigs:suppliesMesh[node.kind],0,model(node.x,node.y,node.z,node.x*.23));
     }
     if (adventure.medicine.accepted) {
       if (near(cargoDesk, 28)) draw(fieldKit, 0, model(cargoDesk.x + 1.4, cargoDesk.y, cargoDesk.z, .25));
@@ -16352,7 +16471,7 @@ function start(gl) {
         for (const target of trainingTargets) draw(trainingMesh,0,model(target.x,target.y,target.z,Math.PI));
       }
     }
-    if (near(fieldBench, 38)) draw(fieldKit, 0, model(fieldBench.x, fieldBench.y, fieldBench.z, .25));
+    if(near(fieldBench,38))draw(feiquanKit,0,model(fieldBench.x,fieldBench.y,fieldBench.z,.25));
   }
 
   function walletText(){
@@ -20682,20 +20801,26 @@ function start(gl) {
       if (Math.hypot(n.x - player.x, n.z - player.z) > 86 || !actorInView(n)) continue;
       const look=townAppearances[i];
       const pose=crowdMotion(n,worldTime,dt,player);
-      const bodyM=model(n.x,n.y+pose.bob,n.z,pose.facing,-.056*pose.pace,-.027*pose.stride,
-        look.heightScale*(n===contacts.apprentice?.82:1));
+      const apprentice=n===contacts.apprentice;
+      const youth=apprentice?herbalEscortLook(adventure.phase,adventure.treated,worldTime,pose.stride,pose.pace):null;
+      const bodyM=model(n.x,n.y+pose.bob-(youth?.drop??0),n.z,pose.facing,-.056*pose.pace+(youth?.bend??0),
+        -.027*pose.stride+(youth?.roll??0),look.heightScale*(apprentice?.82:1));
       drawCharacterPart(look.costume,10,bodyM);
-      const neck=multiply(model(0,1.74,0,pose.glance,.012*pose.breath),model(0,-1.74,0));
+      const neck=multiply(model(0,1.74,0,pose.glance,.012*pose.breath+(youth?.head??0)),model(0,-1.74,0));
       drawCharacterPart(look.head,13,multiply(bodyM,neck));
       for(const side of [-1,1]){
-        const lift=Math.max(0,pose.stride*side)*.043;
-        drawCharacterPart(buffers.leg,10,multiply(bodyM,model(side*.106,.75+lift,0,0,.40*pose.stride*side,-side*.024)));
+        const aid=side<0&&youth?youth.short:1;
+        const lift=Math.max(0,pose.stride*side)*.043*aid;
+        const bend=(adventure.phase==='search'&&youth)?(side<0?.23:-.14):.40*pose.stride*side*aid;
+        const boot=multiply(bodyM,model(side*.106,.75+lift+(youth?.drop??0)*.54,0,0,bend,-side*.024));
+        drawCharacterPart(buffers.leg,10,boot);
+        if(side<0&&youth?.wrap)drawCharacterPart(herbalEscortWrap,10,boot);
         const carrying=look.tradeProp&&side===(look.tradeProp.side??(look.tradeProp.type==='ledger'?1:-1));
         const speaker=jobDialog.open?byId('jobSpeaker').textContent:'';
         const listening=speaker===n.name||n.role==='qingHost'&&speaker==='何掌櫃 · 清風客棧';
         const trade=carrying?portTradePose(n.role,worldTime,n.phase,listening):null;
         const armM=multiply(bodyM,model(side*.22*look.build,1.60,.01,trade?.turn??0,
-          trade?.pitch??(-.29*pose.stride*side+.019*pose.breath),trade?.roll??(-side*(.125+.019*pose.pace))));
+          trade?.pitch??(-.29*pose.stride*side+.019*pose.breath+(youth?.arms??0)*(side<0?1:.34)),trade?.roll??(-side*(.125+.019*pose.pace))));
         if(look.tradeSleeves){
           drawCharacterPart(look.tradeSleeves.shoulder,10,armM);
           const forearm=multiply(armM,model(0,-.272,0,0,trade?.bend??.09,0));
