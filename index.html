@@ -485,6 +485,10 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button:hover,#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button:focus-visible{border-color:#f0d69c;box-shadow:inset 0 0 0 1px #e7b97066}
 #jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button:before{border:1px solid #ceb1828c;transform:translateY(-50%);width:30px;height:35px;left:12px;background:#241d18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23e1bd8a' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M7 26 23 8l.7 4-14 15m11-8L9 8 9 13l10 10m-11 0 5 5m6-5 5 5'/%3E%3C/g%3E%3C/svg%3E") center/cover}
 #jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button+button:before{background:#1d2b22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23ddcf98' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 27q6-2 11 0t12 0M7 24l5-5 5 4m-1-5 5-5 5 4M8 15q3-7 11-6m-3-3 5 3-4 3'/%3E%3C/g%3E%3C/svg%3E") center/cover}
+#jobDialog[data-kind="tea"] #jobScaleVisual{padding:0;margin:8px 11px;border:1px solid #b9955e85;background:#1e261e}
+.pine-tasting-plate{margin:0;background:radial-gradient(ellipse at 50% 0%,#75614430,#1d221800);text-align:center}
+.pine-tasting-plate svg{display:block;width:100%;height:auto;max-height:112px;margin:auto}
+.pine-tasting-plate figcaption{padding:5px 7px 7px;color:#e9cf9f;border-top:1px solid #9c7c454b;font-size:12px}
 #jobDialog[data-kind="shipping"] #jobChoices button:before{background:#241d18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23e1bd8a' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 25h24M6 22h20M7 21q9-15 18 0M5 15h22M8 15v3m8-3v1m8-1v3M4 29q6-3 12 0t12 0'/%3E%3C/g%3E%3C/svg%3E") center/cover}
 #jobDialog[data-kind="shipping"] #jobChoices button+button:before{background:#1d2b22 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 34'%3E%3Cg fill='none' stroke='%23ddcf98' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 22h24l-5 6H10l-6-6m3 9q5-3 10 0 5 2 10 0M9 21l5-9h6l5 9m-10-3h6m-9-9 4-5m0 0 4 5'/%3E%3C/g%3E%3C/svg%3E") center/cover}
 .job-choice-detail{display:block;color:#e4d4af;font-size:.82em;font-weight:400;margin-top:4px}
@@ -12765,7 +12769,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, pineCourierEnding:'', freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -12781,6 +12785,8 @@ function start(gl) {
     state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
+    state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
+    state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
     state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
@@ -13524,6 +13530,23 @@ function start(gl) {
     ],'', 'shipping')];
     return null;
   }
+  const pineTeaTrayMesh=(()=>{
+    const m=new MeshData(),brown=rgb('785334'),blue=rgb('9fb8ad');
+    bevelBox(m,0,-.024,0,1.04,.071,.55,rgb('604532'),.037);
+    for(const x of [-.37,.37])for(const z of [-.195,.195])tube(m,[x,-.38,z],[x,-.045,z],.044,.038,rgb('604532'),7);
+    bevelBox(m,0,.028,0,.90,.056,.43,brown,.036);
+    for(const x of [-.27,-.075,.13]){
+      tube(m,[x,.062,.01],[x,.155,.01],.072,.090,blue,12);
+      tube(m,[x,.155,.01],[x,.165,.01],.090,.092,scale(blue,1.17),12);
+      tube(m,[x,.166,.01],[x,.170,.01],.066,.066,rgb('a97845'),12);
+    }
+    ovoid(m,.329,.124,0,.102,.072,.077,rgb('8f6651'),10,6);
+    return m.upload();
+  })();
+  function drawPineTeaTray(){
+    if(!district().pineTasting||!near(teaInn,27)||trial)return;
+    draw(pineTeaTrayMesh,0,model(teaInn.x-1.43,teaInn.y+.36,teaInn.z-.75,.12,0,0,1.02));
+  }
   function drawPineCourierCargo(){
     const stage=jobStage('pineCourier');
     if(stage==='open'||trial)return;
@@ -13572,6 +13595,57 @@ function start(gl) {
     return null;
   }
   function followPineRoad(key){district().tracking=key;saveAdventure();updateHud();}
+  const pineTeaRules=Object.freeze({
+    direct:{name:'西口焙香',color:'#a85c36',water:'rolling',vessel:'clay',evidence:'乾茶色深，葉形較厚，聞到栗香。驛簿記：焙得深嘅葉用大泡熱水先開得透，厚陶壺可以保溫。'},
+    wrapped:{name:'亭封嫩芽',color:'#75a467',water:'rested',vessel:'porcelain',evidence:'防濕封拆開仍見嫩芽，葉尖翠綠，聞到花香。驛簿記：嫩葉宜等大泡停，開口薄瓷盞有助散熱。'}
+  });
+  const pineTeaWater={rolling:['用大泡熱水','水面翻滾，壺內仍有大泡。'],rested:['等大泡停先注水','大泡收細，壺口仲有薄霧。'],cool:['直接用未暖嘅泉水','壺口冇霧，水摸落仲凍。']};
+  const pineTeaVessels={clay:['揀厚陶壺','陶身厚、有蓋，保溫較好。'],porcelain:['揀開口薄瓷盞','無蓋、薄胎，杯口散熱較快。'],glass:['揀大口公杯','用嚟分茶，比沖泡器大。']};
+  const pineTeaPrice=12;
+  const pineTeaSample=()=>jobStage('pineCourier')==='done'?pineTeaRules[district().pineCourierEnding]:null;
+  function canUseTeaDesk(){return !trial&&!inBattle()&&!isEscorting()&&!adventure.vault.inside&&reachable(teaInn,3.9);}
+  function drawPineTeaCard(sample,mode){
+    const wrap=byId('jobScaleVisual');wrap.hidden=false;wrap.setAttribute('data-scale-state','tea');
+    const clay=sample.vessel==='clay',shade=sample.color;
+    wrap.innerHTML='<figure class="pine-tasting-plate"><svg viewBox="0 0 310 118" aria-hidden="true"><path d="M21 85h268l-11 16H32z" fill="#67472c" stroke="#c09860" stroke-width="2"/><ellipse cx="80" cy="76" rx="47" ry="15" fill="#d8c496" stroke="#614737" stroke-width="2"/><path d="M55 72q8-16 25-14-2 14-25 14m21 2q9-15 26-15-6 18-26 15m-12 5q12-10 34-6-14 13-34 6" fill="'+shade+'" stroke="#513d2b" stroke-width="1.2"/><path d="M204 51q24-15 27 4t-24 20m2-14q14-9 13 1t-13 5" fill="'+(clay?'#824b34':'#bcc9b0')+'" stroke="#644735" stroke-width="2"/><path d="M142 46h70l-8 34q-25 9-55 0z" fill="'+(clay?'#9f6744':'#c9d4b8')+'" stroke="#644735" stroke-width="2"/><ellipse cx="177" cy="46" rx="35" ry="7" fill="'+shade+'" stroke="#ded0a8" stroke-width="2"/><path d="M162 32q-7-5 0-10t0-9m18 19q-7-5 0-10t0-9m17 19q-7-5 0-10t0-9" fill="none" stroke="#e2dec0" stroke-width="2" stroke-linecap="round"/><path d="M257 39v30m-9-23h18m-18 17h18" stroke="#d9b478" stroke-width="3" stroke-linecap="round"/></svg><figcaption>茶樣簽：'+sample.name+' · '+(mode==='water'?'觀葉選水':mode==='vessel'?'揀器試泡':'聽松驛茶席')+'</figcaption></figure>';
+  }
+  function restAtTeaInn(){
+    if(!canUseTeaDesk())return;
+    player.hp=player.maxHp;player.qi=player.maxQi;announce('聽松驛 · 調息回復');updateHud();saveAdventure();
+  }
+  function buyPineTeaSupply(){
+    if(!canUseTeaDesk()||!pineTeaSample()||!district().pineTasting||district().pineTeaDay===district().day||townState.silver<pineTeaPrice)return false;
+    townState.silver-=pineTeaPrice;adventure.bag.tonic++;district().pineTeaDay=district().day;
+    saveAdventure();updateHud();return true;
+  }
+  function openPineTeaInn(message=''){
+    const tea=pineTeaSample();if(!tea||!canUseTeaDesk())return;
+    const complete=district().pineTasting,sold=district().pineTeaDay===district().day;
+    openJob('聽松驛 · 茶席',[message,complete?'你試過呢款茶。茶席每日留一粒回氣丸，歇腳亦照舊免費。':'你送到嘅茶樣已開封。驛丞請你揀水同茶器，答錯可以再試，唔使交材料。'].filter(Boolean).join('｜'),[
+      ['免費歇腳 · 回復氣血同內力',restAtTeaInn],
+      ...(complete?[[sold?'回氣丸 · 今日已售':'買回氣丸 ×1 · '+pineTeaPrice+' 銀',()=>openPineTeaInn(buyPineTeaSupply()?'回氣丸已入行囊。':'補給未能買入。'),sold||townState.silver<pineTeaPrice,walletText()]]:[]),
+      [complete?'重泡一盞（唔重領）':'試泡「'+tea.name+'」',()=>openPineTasting('water')]
+    ],'聽松驛 · 驛丞','tea');
+    drawPineTeaCard(tea,'lounge');
+  }
+  function openPineTasting(step,feedback=''){
+    const tea=pineTeaSample();if(!tea||!canUseTeaDesk())return;
+    const water=step==='water',options=water?pineTeaWater:pineTeaVessels;
+    openJob('聽松試茶 · '+(water?'先揀水':'再揀茶器'),[feedback,tea.evidence].filter(Boolean).join('｜'),
+      [...Object.entries(options).map(([key,[label,detail]])=>[label,()=>{
+        if(!canUseTeaDesk()||pineTeaSample()!==tea)return;
+        if(key!==(water?tea.water:tea.vessel)){
+          openPineTasting(step,water?(tea.water==='rolling'?'栗香未開，留意水要夠熱。':'茶尖走咗香，留意水唔好仲滾緊。'):(tea.vessel==='clay'?'熱散得太快，揀能留住熱力嘅茶器。':'嫩芽怕悶，揀開口、散熱快嘅茶器。'));
+          return;
+        }
+        if(water){openPineTasting('vessel','水啱啱好。沿同一張茶簽再揀器。');return;}
+        const first=!district().pineTasting;
+        if(first){district().pineTasting=true;adventure.bag.tonic++;saveAdventure();updateHud();}
+        openPineTeaInn(first?'試泡成功 · 送你回氣丸，亦開咗茶席補給。':'試泡成功 · 茶香同上次一樣。');
+      },false,detail]),['先唔試 · 返茶席',()=>openPineTeaInn()]],
+      '聽松驛 · 驛丞','tea');
+    drawPineTeaCard(tea,step);
+  }
   function teaRoadPrompt(){
     if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
     const stage=jobStage('teaRoad');
@@ -13617,7 +13691,8 @@ function start(gl) {
         '路章齊備，今晚嘅信同茶都可以上路。收好呢份腳錢；想返清風就沿原路行到回谷門。',[
           ['交信並領腳錢',()=>rewardJob('teaRoad',32)]
         ],'聽松驛 · 驛丞')];
-      return ['聽松驛 · 歇腳',()=>{player.hp=player.maxHp;player.qi=100;announce('聽松驛 · 調息回復');saveAdventure();}];
+      if(pineTeaSample()&&!teaSprint)return ['聽松驛 · 試茶同歇腳',()=>openPineTeaInn()];
+      return ['聽松驛 · 歇腳',restAtTeaInn];
     }
     return null;
   }
@@ -17265,7 +17340,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -17643,6 +17718,7 @@ function start(gl) {
   function drawAdventureProps() {
     drawGrainRelayCargo();
     drawPineCourierCargo();
+    drawPineTeaTray();
     drawShoreFishing();
     drawRiverReeds();
     if(adventure.phase==='search'||adventure.phase==='escort'){

@@ -187,7 +187,8 @@ for(const branch of ['ridge','gardens']){
 
   prompt(reload,reload.teaArrival)[1]();
   assert.ok(reload.player.x<780);assert.equal(reload.state.world.jobs.teaRoad,'done');
-  assert.equal(reload.canCrossWorld(849,z),false);
+  assert.equal(reload.canCrossWorld(849,z),true,'East Road now connects the original western gate by foot');
+  assert.equal(reload.canCrossWorld(849,z-25),false,'adjacent land outside the marked connector remains blocked');
   assert.equal(reload.canCrossWorld(901,-59),true);
   assert.equal(reload.canCrossWorld(998,-59),false);
 }
