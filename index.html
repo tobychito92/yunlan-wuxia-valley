@@ -283,6 +283,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #questPin{position:absolute;z-index:1;pointer-events:none;transform:translate(-50%,-100%);padding:3px 8px;
   background:#132825e8;border:1px solid #f5d189a9;color:#ffeac1;font-size:12px;white-space:nowrap}
 #questPin[hidden]{display:none}
+body.touchmode #questPin{max-width:min(56vw,224px);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:720px){
   .top{flex-wrap:wrap;justify-content:flex-end;max-width:min(40vw,190px)}
   #interactPrompt{max-width:62vw;white-space:normal;text-align:center}
@@ -21797,6 +21798,26 @@ function start(gl) {
   syncSchedule();
   updateHud();
 
+  function mobileQuestPinFits(px,py,screenW,screenH,label,blocks){
+    if(!Number.isFinite(px)||!Number.isFinite(py)||screenW<=0||screenH<=0)return false;
+    const width=Math.min(224,screenW*.56,18+Array.from(String(label??'')).length*13);
+    const left=px*screenW-width*.5,right=px*screenW+width*.5,top=py*screenH-24,bottom=py*screenH;
+    if(left<4||right>screenW-4||top<5||bottom>screenH-5)return false;
+    return !blocks.some(b=>right>b.left-5&&left<b.right+5&&bottom>b.top-5&&top<b.bottom+5);
+  }
+  // Keep the compass and touch input readable; omit only the redundant world-space tag.
+  let questPinPlacement={next:0,w:0,h:0,blocks:[]};
+  function allowQuestPin(px,py,label,now){
+    if(!touchMode||typeof document.querySelectorAll!=='function') return true;
+    const w=innerWidth,h=innerHeight;
+    if(now>=questPinPlacement.next||w!==questPinPlacement.w||h!==questPinPlacement.h){
+      const active=document.querySelectorAll('.top,.brand,.touch-actions,#stick,#compass,#journeyCue:not([hidden]),#introLesson:not([hidden]),#playHint:not([hidden]),#interactPrompt.show,#banner.show,#skiffHud:not([hidden]),#shoreFishingHud:not([hidden])');
+      const blocks=Array.from(active,e=>e.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0);
+      questPinPlacement={next:now+170,w,h,blocks};
+    }
+    return mobileQuestPinFits(px,py,w,h,label,questPinPlacement.blocks);
+  }
+
   let lastQuality = '', nextHudFrame = 0, ambientAt=0, lampRefreshAt=0;
   function frame(now) {
     if (!started) return;
@@ -21922,7 +21943,7 @@ function start(gl) {
       if (depth > .5 && depth < 110) {
         const px = .5 + .5 * dot(delta, right) / (depth * tx);
         const py = .5 - .5 * dot(delta, up) / (depth * ty);
-        if (px > .12 && px < .88 && py > .13 && py < .86) {
+        if (px > .12 && px < .88 && py > .13 && py < .86 && allowQuestPin(px,py,tracked.name,now)) {
           objectivePin.hidden = false;
           objectivePin.style.left = (px * 100) + '%';
           objectivePin.style.top = (py * 100) + '%';

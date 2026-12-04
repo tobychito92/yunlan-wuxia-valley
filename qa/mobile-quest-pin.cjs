@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const a=s.indexOf('  function mobileQuestPinFits('),b=s.indexOf('  // Keep the compass',a);
+assert.ok(a>0&&b>a,'mobile pins must have a collision gate');
+const gate=new Function(s.slice(a,b)+'return mobileQuestPinFits;')();
+const menu=[{left:205,top:5,right:380,bottom:142},{left:12,top:164,right:375,bottom:350},{left:179,top:599,right:385,bottom:810}];
+assert.equal(gate(.54,.16,390,844,'茶馬西口 · 古道相接',menu),false);
+assert.equal(gate(.48,.55,390,844,'茶馬西口 · 古道相接',menu),true);
+assert.equal(gate(.66,.85,390,844,'野外營地',menu),false);
+assert.equal(gate(.10,.55,390,844,'極端長的標題超出畫布',[]),false);
+assert.match(s,/!touchMode\|\|typeof document.querySelectorAll/);
+assert.match(s,/allowQuestPin\(px,py,tracked.name,now\)/);
+console.log('PASS mobile world labels do not obstruct HUD or controls, and unobstructed labels remain');
