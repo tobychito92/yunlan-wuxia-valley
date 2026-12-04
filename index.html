@@ -10007,6 +10007,11 @@ function start(gl) {
     {z:-354.0,side:-8.83,h:4.36,turn:1.58}
   ];
   const frostFlagXZ=[snowShelterSite.x-2.51,snowShelterSite.z+1.68];
+  const ridgeFlagXZ=[946.4,-331.7];
+  function snowFlagMotion(time,exposed){
+    const pulse=.13*Math.sin(time*2.2)+.068*Math.sin(time*4.18+.56);
+    return exposed?.45+pulse*2.4:.13+pulse*.42;
+  }
   let frostVistasMeshes;
   function composeFrostVistas(){
     if(frostVistasMeshes)return frostVistasMeshes;
@@ -10062,7 +10067,19 @@ function start(gl) {
     tube(tag,[0,.05,0],[0,-.118,0],.010,.010,bark,5);
     ovoid(tag,0,-.210,0,.096,.111,.082,lit,11,6);
     tube(tag,[0,-.280,0],[0,-.399,.002],.015,.004,stone,6);
-    frostVistasMeshes={pine:m.uploadTiles(22,true,true),flags:flags.deferStatic(),tag:tag.deferStatic()};
+    const [rx,rz]=ridgeFlagXZ,ry=snowStepHeight(rx,rz),cairn=rgb('7b8081'),lacing=rgb('be8950');
+    for(let i=0;i<3;i++)ovoid(m,rx,ry+.06+i*.12,rz,.39-i*.077,.126,.29-i*.049,cairn,9,4,i*.67);
+    tube(m,[rx,ry+.2,rz],[rx,ry+2.08,rz],.063,.046,bark,10);
+    tube(m,[rx,ry+1.86,rz],[rx+.71,ry+1.87,rz],.041,.030,bark,9);
+    tube(m,[rx,ry+1.71,rz],[rx+.54,ry+1.86,rz],.036,.020,lacing,7);
+    for(let i=0;i<3;i++)tube(m,[rx,ry+1.58+i*.044,rz],[rx,ry+1.618+i*.044,rz],.063,.063,lacing,9);
+    const banner=new MeshData(),cloth=rgb('bd6442');
+    for(let i=0;i<10;i++){
+      const t=i/10,u=(i+1)/10,corner=(a,b)=>[a*.70,.055*Math.sin(a*6)-.36*b*(1-a*.72),.057*Math.sin(a*4.4)];
+      banner.quad(corner(t,0),corner(u,0),corner(u,1),corner(t,1),scale(cloth,.82+.18*Math.cos(i*.43)**2),[0,0,1]);
+      banner.quad(corner(t,1),corner(u,1),corner(u,0),corner(t,0),cloth,[0,0,-1]);
+    }
+    frostVistasMeshes={pine:m.uploadTiles(22,true,true),flags:flags.deferStatic(),tag:tag.deferStatic(),ridge:banner.deferStatic()};
     return frostVistasMeshes;
   }
   function drawFrostVistas(){
@@ -10070,9 +10087,11 @@ function start(gl) {
     const p=composeFrostVistas();draw(p.pine,0,identity,1,56);
     const [x,z]=frostFlagXZ,y=snowStepHeight(x,z)+2.03;
     if(Math.hypot(player.x-x,player.z-z)>37)return;
-    const wobble=.13*Math.sin(worldTime*2.20)+.068*Math.sin(worldTime*4.18+.56);
-    draw(p.flags,0,model(x,y,z,.13+wobble,.03));
-    if(snowShelterUsed())draw(p.tag,5,model(x+.13,y-.22,z+.08,-wobble*.8,.08));
+    const lee=snowFlagMotion(worldTime,false);
+    draw(p.flags,0,model(x,y,z,lee,.03));
+    const [rx,rz]=ridgeFlagXZ;
+    draw(p.ridge,0,model(rx,snowStepHeight(rx,rz)+1.87,rz,snowFlagMotion(worldTime,true),.08));
+    if(snowShelterUsed())draw(p.tag,5,model(x+.13,y-.22,z+.08,-lee*.8,.08));
   }
 
   const ricePressZ=350.8,ricePressX=riceRainAxis(ricePressZ)-8.63;
@@ -21569,7 +21588,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], plateauPigments:0,plateauPigmentShown:'',quayFlagCase:null, roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
+    return { jobs: {}, notes: [], snowFlagBits:0,plateauPigments:0,plateauPigmentShown:'',quayFlagCase:null, roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       danGardenPlot:null,       mineFoundryPlan:'', steadyPolishKnown:false,       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       shadowCourtBits:0, shadowCourtLast:'',       quaySignalBits:0, quaySignalTally:0, quaySignalLast:'',       templeEchoBits:0,       bambooAwningOpen:false,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
@@ -21741,6 +21760,7 @@ function start(gl) {
         &&meal.servedDay>=0&&meal.servedDay<=state.day;
       state.riceMeal={invited:true,last:valid?meal.last:'',servedDay:valid?meal.servedDay:-1};
     }
+    state.snowFlagBits=Number.isInteger(raw.snowFlagBits)&&raw.snowFlagBits>=0&&raw.snowFlagBits<=3?raw.snowFlagBits:0;
     state.snowWarmedDay=Number.isSafeInteger(raw.snowWarmedDay)&&raw.snowWarmedDay>=0&&raw.snowWarmedDay<=state.day?raw.snowWarmedDay:-1;
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
@@ -21753,7 +21773,7 @@ function start(gl) {
     state.patrolLesson=restorePatrolLesson(raw.patrolLesson);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
     state.patrolFocus=patrolIds.has(raw.patrolFocus)?raw.patrolFocus:'';
-    state.tracking = ['plateauPigments','bambooAwning','templeEcho','quaySignals','fieldPatrol','shadowCourt','plateauSketch','estuaryPilot','roadLetters','glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['snowFlags','plateauPigments','bambooAwning','templeEcho','quaySignals','fieldPatrol','shadowCourt','plateauSketch','estuaryPilot','roadLetters','glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -27388,9 +27408,33 @@ function start(gl) {
     ];
     openJob('迎雪暖亭 · 炭爐',story,choices,used?'今日已補給':!needsRest?'你而家氣血同內力都滿':'每日一份補給','hearth');
   }
+  const snowFlagSites=[
+    {...placeAt('霜脊露脊旗',...ridgeFlagXZ),bit:1,copy:'赤旗喺雪坡外邊，旗尾搖得闊。唔好喺露脊停太耐，想歇就沿矮雪堤行去暖亭。'},
+    {...placeAt('迎雪背風旗',...frostFlagXZ),bit:2,copy:'青旗喺暖亭西南面，擺幅收細。呢段貼住石堤，背風可歇；補給另喺暖亭炭爐。'}
+  ];
+  function mayReadSnowFlag(site){
+    return outlandRegion(player.x,player.z)==='snowStep'&&plateauUse()&&reachable(site,1.8);
+  }
+  function snowFlagObjective(){
+    if(outlandRegion(player.x,player.z)!=='snowStep')return null;
+    const flags=district().snowFlagBits;
+    const site=snowFlagSites.find(f=>!(flags&f.bit))??snowFlagSites[0];
+    return {...site,task:flags===3?'霜脊風旗簿 · 已錄兩處風勢':'霜脊風旗簿 · 讀'+site.name};
+  }
+  function logSnowFlag(site){
+    const w=district();
+    if(!snowFlagSites.includes(site)||!mayReadSnowFlag(site)||(w.snowFlagBits&site.bit))return false;
+    w.snowFlagBits|=site.bit;
+    saveAdventure();updateHud();
+    announce(w.snowFlagBits===3?'霜脊風旗簿 · 兩處風勢已錄':'霜脊風旗簿 · 記低'+site.name);return true;
+  }
   function snowStepPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside||teaSprint)return null;
     if(canUseSnowShelter())return ['迎雪暖亭 · 避雪補給',openSnowShelter];
+    const flag=snowFlagSites.find(mayReadSnowFlag);
+    if(flag)return [flag.name+' · 睇風',()=>openJob('霜脊風旗簿 · '+flag.name,flag.copy,
+      !(district().snowFlagBits&flag.bit)?[['記低風勢',()=>logSnowFlag(flag)]]:[],
+      district().snowFlagBits===3?'雙旗已錄 · 冇額外補給':'行去另一面旗，對比擺幅','windbook')];
     const mid=reachable(snowStepBoard,3),north=reachable(snowStepFrost,2.9),south=reachable(snowStepStone,2.9);
     if(!mid&&!north&&!south)return null;
     return ['霜脊古道 · 睇路牌',()=>openJob('霜脊古道 · 迎雪坡',
@@ -27465,7 +27509,7 @@ function start(gl) {
     const watch=harborWatchObjective();if(watch)return watch;
     const key=district().tracking;
     if(basinRun)return basinGoal('saltBasinTry');
-    if((key==='fieldPatrol'||key==='plateauPigments')&&primary)return primary;
+    if((key==='fieldPatrol'||key==='snowFlags'||key==='plateauPigments')&&primary)return primary;
     if(cloudRun?.route.id==='mist-cloud')return cloudObjective();
     if(key==='off')return cloudObjective();
     const teaStoneWhere=outlandRegion(player.x,player.z);
@@ -28015,6 +28059,7 @@ function start(gl) {
     const key = district().tracking;
     if (key === 'outerPatrol') return outerPatrolObjective();
     if(key==='fieldPatrol')return fieldPatrolObjective();
+    if(key==='snowFlags')return snowFlagObjective();
     if(key==='plateauPigments')return pigmentObjective();
     if(key==='patrolLesson')return patrolLessonObjective();
     if (key === 'southPatrol') return southPatrolObjective();
@@ -31127,6 +31172,7 @@ function start(gl) {
       {area:'canal',place:'滄瀾北埠東頭',stamp:'旗',name:'潮牌信旗場',key:'quaySignals',detail:'讀來艇兩個旗形，行去配對回旗樁。',done:Boolean(world.quaySignalBits)},
       {area:'',place:'雲隱禪寺東麓',stamp:'鐘',name:'雲隱迴鐘廊',key:'templeEcho',detail:'行向銅頁等回聲返嚟；金紋同文字同樣提示。',done:Boolean(world.templeEchoBits)},
       {area:'bambooReturn',place:'墨竹古棧側徑',stamp:'簷',name:'墨竹卷雨廊',key:'bambooAwning',detail:'兩頭都可以展收墨竹布簷。下方遮雨，原路照行。',done:Boolean(world.bambooAwningOpen)},
+      {area:'snowStep',place:'霜脊古道近迎雪暖亭',stamp:'風',name:'霜脊風旗簿',key:'snowFlags',detail:'行去露脊赤旗同暖亭背風青旗，記低兩處風勢。',done:world.snowFlagBits===3},
       {area:'riceRain',place:'石渠南徑西岸',stamp:'米',name:'石渠舂米棚',key:'ricePress',detail:'按金燈踏碓六拍，慢快各有紀錄。',done:Boolean(world.ricePressBest?.easy||world.ricePressBest?.quick)}
     ];
   }
@@ -31209,6 +31255,7 @@ function start(gl) {
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座'],['southPatrol','南道巡防臺 · 雙哨路簿']);
+    if(world.tracking==='snowFlags'||outlandRegion(player.x,player.z)==='snowStep')choices.push(['snowFlags','霜脊風旗簿 · 兩處風勢']);
     if(world.tracking==='fieldPatrol')choices.push(['fieldPatrol','附近巡隊 · 已揀目標']);
     if(southPatrolState().visits)choices.push(['patrolLesson','南道巡防臺 · 輪值課']);
     if(world.roadLetters.route||world.tracking==='roadLetters')choices.push(['roadLetters','青篷兩封信']);

@@ -56,7 +56,7 @@ class Canvas extends Element {
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const withDraw = compiled.replace('    if (!part.count && !part.tiles) return;','    window.seen??=[];window.seen.push(part);if (!part.count && !part.tiles) return;');
 const probeSource = withDraw.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
-  capture({ frostVistas,frostFlagXZ,snowStepAxis,composeFrostVistas,drawFrostVistas, normalPatrolWindup,startBowReposition,isReturningPatrol,patrolCanReturn,patrolStrikeDamage,stepPatrolReturns,patrolRestMs,restorePatrolLog,setPatrolClock:t=>worldTime=t,clayTerraceAxis,clayTerraceHeight,clayTrail,clayOldPath,clayGate,clayClues,clayKilnCourt,clayCourtyardColliders,
+  capture({ snowFlagSites, snowFlagMotion, logSnowFlag, snowFlagObjective, chooseLocalLead, restoreWorld, landmarkAtlasEntries, frostVistas,frostFlagXZ,snowStepAxis,composeFrostVistas,drawFrostVistas, normalPatrolWindup,startBowReposition,isReturningPatrol,patrolCanReturn,patrolStrikeDamage,stepPatrolReturns,patrolRestMs,restorePatrolLog,setPatrolClock:t=>worldTime=t,clayTerraceAxis,clayTerraceHeight,clayTrail,clayOldPath,clayGate,clayClues,clayKilnCourt,clayCourtyardColliders,
     clayTerraceObjective,clayTerracePrompt,beginClayBook,noteClayClue,fireClayVerdict,warmClayTerrace,getClay:()=>clayTerraceArt,get state() { return adventure; }, get enemies() { return enemies; },
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
@@ -155,3 +155,30 @@ assert.ok(g.window.seen.includes(bundle.pine));assert.ok(g.window.seen.includes(
 g.window.seen=[];w.snowWarmedDay=w.day;g.drawFrostVistas();assert.ok(g.window.seen.includes(bundle.tag));
 moveTo(g,g.safeSpawn(11,35));g.window.seen=[];g.drawFrostVistas();assert.equal(g.window.seen.length,0);
 console.log('PASS six distinctive snow cedars and sheltered warm flag follow real regional state, road unchanged, lazy visibility verified');
+
+const two=g.snowFlagSites;
+assert.equal(two.length,2);
+assert.equal(g.restoreWorld({snowFlagBits:4}).snowFlagBits,0);
+assert.equal(g.restoreWorld({snowFlagBits:2,tracking:'snowFlags'}).tracking,'snowFlags');
+assert.equal(g.logSnowFlag(two[0]),false);
+for(const point of two){
+ assert.ok(g.canCrossWorld(point.x,point.z));
+ assert.equal(g.outlandRegion(point.x,point.z),'snowStep');
+ assert.ok(!g.blockedAt(point.x,point.y,point.z,g.playerBody));
+}
+moveTo(g,two[0],-.42,0);
+assert.equal(g.chooseLocalLead(w,'snowFlags','霜脊風旗簿'),true);
+assert.match(g.snowFlagObjective().task,/露脊旗/);
+const xp=g.state.xp,money=g.townState.silver,qi=g.player.qi;
+interact(g,'露脊旗');g.choose('記低風勢');assert.equal(w.snowFlagBits,1);
+assert.equal(g.logSnowFlag(two[0]),false);
+assert.match(g.snowFlagObjective().task,/背風旗/);
+moveTo(g,two[1],-.46,.03);interact(g,'背風旗');g.choose('記低風勢');
+assert.equal(w.snowFlagBits,3);assert.equal(g.state.xp,xp);assert.equal(g.townState.silver,money);assert.equal(g.player.qi,qi);
+assert.equal(g.restoreWorld(w).snowFlagBits,3);
+assert.ok(g.landmarkAtlasEntries(w).find(r=>r.key==='snowFlags')?.done);
+assert.equal(g.landmarkAtlasEntries(w).length,23);
+g.window.seen=[];g.drawFrostVistas();assert.ok(g.window.seen.includes(bundle.ridge));
+const span=exposed=>{let a=Array.from({length:140},(_,i)=>g.snowFlagMotion(i*.07,exposed));return Math.max(...a)-Math.min(...a);};
+assert.ok(span(true)>span(false)*5);
+console.log('PASS actual physical snow flags reached independently, correct staged objectives and distinct wind motion, no payout, validated durable records and new atlas entry');

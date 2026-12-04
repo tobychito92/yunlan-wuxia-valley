@@ -138,7 +138,7 @@ function interact(g, label) {
 
 
 const g=boot(),w=g.district(),e=g.landmarkAtlasEntries(w);
-const expectedCount=Number(process.argv[3]??22);assert.equal(e.length,expectedCount);assert.equal(new Set(e.map(r=>r.name)).size,expectedCount);
+const expectedCount=Number(process.argv[3]??23);assert.equal(e.length,expectedCount);assert.equal(new Set(e.map(r=>r.name)).size,expectedCount);
 const text=el=>[el.textContent,...el.children.map(text)].join(' ');
 const btns=el=>[...el.children.flatMap(btns),...(el.attributes?.['aria-label']?.startsWith('指路 ')?[el]:[])];
 let d=g.renderLandmarkAtlas(w);
