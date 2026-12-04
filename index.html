@@ -895,6 +895,21 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 .outer-stamp-panel .tp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,127px),1fr))}
 .outer-stamp-panel button{min-height:49px}
 #jobDialog:is([data-paint-style="estuaryweaver"],[data-paint-style="lakehost"]) #jobCharacterCard{border-color:#b89a6d;background:#3a5953}
+#jobDialog[data-kind="lake-go"] #jobScaleVisual[data-scale-state="lake-go"]:not([hidden]){display:block;width:calc(100% - 22px);background:#24251c;border:1px solid #998053;margin:6px 11px;padding:5px 7px;box-sizing:border-box}
+#jobDialog[data-kind="lake-go"] .dialog-crest b{background:#536b59;color:#ffebbc}
+.lake-go-title{display:block;text-align:center;margin:2px 0 4px;color:#fff1c7}
+.lake-go-grid{display:grid;width:clamp(164px,55vw,232px);height:clamp(164px,55vw,232px);max-width:100%;margin:4px auto;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));border:1px solid #d6ac6f;box-shadow:0 0 0 2px #463726;background:linear-gradient(132deg,#bea16c,#93754a)}
+.lake-go-cell{display:block!important;position:relative;background:transparent!important;box-shadow:none!important;border:none!important;border-radius:0!important;padding:0!important;margin:0;min-width:0;min-height:0;overflow:visible;cursor:pointer}
+.lake-go-cell::before,.lake-go-cell::after{content:"";position:absolute;pointer-events:none}
+.lake-go-cell::before{inset:0;background:linear-gradient(90deg,transparent calc(50% - .5px),#6c502f calc(50% - .5px),#6c502f calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(0deg,transparent calc(50% - .5px),#6c502f calc(50% - .5px),#6c502f calc(50% + .5px),transparent calc(50% + .5px));opacity:.85}
+.lake-go-cell[data-piece="B"]::after,.lake-go-cell[data-piece="W"]::after{width:69%;aspect-ratio:1;left:15.5%;top:15.5%;border-radius:50%;box-shadow:1px 2px 2px #2d2522a0;background:radial-gradient(circle at 35% 27%,#655e52,#1a1c1a 62%)}
+.lake-go-cell[data-piece="W"]::after{background:radial-gradient(circle at 35% 27%,#fffce8,#c8c3a9 65%,#8c8267)}
+.lake-go-cell[data-target="true"]::after{outline:2px solid #dba94c;outline-offset:2px}
+.lake-go-cell[data-click="miss"]{box-shadow:inset 0 0 0 2px #903e2c!important}
+.lake-go-cell[data-click="win"]::after{outline:2px solid #dcbe6f;outline-offset:2px}
+.lake-go-cell:focus-visible{outline:2px solid #fff4c4!important;outline-offset:-3px;z-index:2}
+.lake-go-status{margin:6px 2px 2px!important;text-align:center;line-height:1.5;color:#ead3a0;font-size:.85rem}
+
 #jobDialog[data-kind="estuary-net"] .dialog-crest b{background:#38605a;color:#ffe5b2}
 #jobScaleVisual[data-scale-state="estuary-net"]{display:block;box-sizing:border-box;width:calc(100% - 22px);padding:5px 7px;margin-block:2px 7px}
 .estuary-net-grid{display:grid;width:min(100%,248px);min-width:min(100%,218px);grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(37px,6.5vh,54px);box-sizing:border-box;margin:1px auto;border:1px solid #796046;background:#332f29}
@@ -1598,6 +1613,40 @@ function estuaryCastScore(t,lane,used){
 }
 
 const estuaryNetBase=Object.freeze([10,10,12,6,10,9,3,10,10]);
+// Three hand-authored capture problems. Stones are intentionally static until
+// the player finds a move that captures the highlighted group(s).
+const lakeGoPuzzles=Object.freeze([
+  {name:'收一氣',board:['.....','..B..','.BWB.','.....','.....'].join(''),targets:[12]},
+  {name:'斷雙子',board:['.....','.BB..','BWWB.','..B..','.....'].join(''),targets:[11,12]},
+  {name:'雙提',board:['.....','.B.B.','BW.WB','.B.B.','.....'].join(''),targets:[11,13]}
+]);
+function lakeGoNeighbors(i){
+  const r=i/5|0,c=i%5,p=[];
+  if(c>0)p.push(i-1);if(c<4)p.push(i+1);
+  if(r>0)p.push(i-5);if(r<4)p.push(i+5);return p;
+}
+function lakeGoGroup(cells,at){
+  const stone=cells[at],group=[at],neighbors=new Set([at]),liberty=new Set();
+  for(let i=0;i<group.length;i++)for(const q of lakeGoNeighbors(group[i])){
+    if(cells[q]==='.')liberty.add(q);
+    else if(cells[q]===stone&&!neighbors.has(q)){neighbors.add(q);group.push(q);}
+  }
+  return {group,liberty};
+}
+function tryLakeGo(board,idx,targets){
+  if(typeof board!=='string'||board.length!==25||!Array.isArray(targets)||!Number.isInteger(idx)||idx<0||idx>=25||board[idx]!=='.')return null;
+  const cells=board.split('');cells[idx]='B';
+  const seen=new Set(),captures=[];
+  for(const q of lakeGoNeighbors(idx)){
+    if(cells[q]!=='W'||seen.has(q))continue;
+    const {group,liberty}=lakeGoGroup(cells,q);
+    for(const e of group)seen.add(e);
+    if(!liberty.size)for(const e of group){captures.push(e);cells[e]='.';}
+  }
+  if(!lakeGoGroup(cells,idx).liberty.size)return null;
+  return {captures,solved:targets.length>0&&targets.every(q=>captures.includes(q)),board:cells.join('')};
+}
+
 const estuaryNetDefault=1+2*4+1*16+2*64+3*256+3*1024+1*4096+2*16384;
 const estuaryNetTurnCode=(code,i)=>{const k=i*2,n=(code>>k)&3;return (code&~(3<<k))|(((n+1)&3)<<k);};
 function estuaryNetMask(code,i){
@@ -9360,7 +9409,7 @@ function start(gl) {
     }
     // Dense clusters along the stone street, not just a tent every fifty paces.
     for(const [idx,[x,off,caption]] of [[1608,8.52,'石薑客棧'],[1649,8.83,'青湖米行'],[1669,9.1,'雨簷瓦作'],
-      [1680,-8.6,'湖岸茶座'],[1694,9.25,'古紙鋪'],[1723,9.1,'木版小館'],[1731,-8.67,'聽浪亭'],
+      [1680,-8.6,'湖岸茶座'],[1694,9.25,'古紙鋪'],[1723,9.1,'清弈茶舍'],[1731,-8.67,'聽浪亭'],
       [1754,9.2,'洗盞舖'],[1787,9.38,'松梓紙局'],[1830,8.84,'墨池私塾']].entries()){
       const z=jadeLakeRoad(x)+off,y=h(x,z),W=2.65+1.10*Math.sin(idx*.57)**2,D=2.13+.41*Math.sin(idx*.92)**2;
       if(!inJadeLake(x,z)||jadeLakeWet(x,z)||jadeLakeDepth(x,z)>.42)continue;
@@ -9437,6 +9486,20 @@ function start(gl) {
       bevelBox(banks,x,y+1.53,z,1.25,.16,.68,asphalt);
       signboard(word,x,y+1.11,z+front*.41,.54,.45,front);
     }
+    const gx=1723.81,gz=jadeLakeRoad(gx)+6.49,gy=h(gx,gz);
+    bevelBox(wood,gx,gy+.67,gz,1.77,.151,1.15,woodTone);
+    bevelBox(wood,gx,gy+.766,gz,.79,.076,.79,oldGold);
+    for(const a of [-1,1])for(const b of [-1,1])
+      tube(wood,[gx+a*.73,gy-.04,gz+b*.43],[gx+a*.73,gy+.63,gz+b*.43],.073,.057,woodTone,8);
+    for(let j=0;j<5;j++){
+      const d=(j-2)*.137;
+      tube(wood,[gx-.289,gy+.811,gz+d],[gx+.289,gy+.811,gz+d],.006,.005,woodTone,7);
+      tube(wood,[gx+d,gy+.811,gz-.289],[gx+d,gy+.811,gz+.289],.006,.005,woodTone,7);
+    }
+    for(const [i,p,q] of [[0,-.137,0],[1,.137,0],[2,0,-.137],[3,0,.137]]){
+      ovoid(banks,gx+p,gy+.833,gz+q,.046,.018,.044,i===2?limestone:asphalt,10,6,.01);
+    }
+    for(const a of [-1,1])ovoid(wood,gx+a*.52,gy+.877,gz-.39,.155,.123,.154,scale(oldGold,.89+a*.09),10,6,.11);
     const tx=1849.4,z0=jadeLakeRoad(tx)+7.65,y=h(tx,z0),a0=z0-2.07;
     for(let j=0;j<5;j++){
       const z=a0+j*.84,u=h(tx,z);
@@ -10803,6 +10866,7 @@ function start(gl) {
   addTownNpc(977.7,-691.47,.14,'doctor','暖玉亭 · 護泉阿葵','日頭見到白霧，夜晚睇燈標；冇落泉底就唔滑。');
   addTownNpc(1329.4,saltBasinAxis(1329.4)+11.55,-.32,'basinKeeper','鹽工 · 姚掌盤','退潮露出沙底先渡。唔要鬥快，睇到對岸先郁。');
   addTownNpc(1706.7,jadeLakeRoad(1706.7)+5.32,.2,'lakeHost','石刻茶棚 · 梁姨','葉、水、書各有來處。沿青湖石街就睇得見。');
+  addTownNpc(1724.79,jadeLakeRoad(1724.79)+6.92,.36,'teaSteward','清弈茶舍 · 祁棋師','一手取晒金圈白子。輸咗都唔扣茶錢。');
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -15651,7 +15715,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, lakeStarted:false,lakeBits:0,lakeDone:false,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -15683,6 +15747,7 @@ function start(gl) {
     state.lakeStarted=raw.lakeStarted===true;
     state.lakeBits=state.lakeStarted?cliffBitmask(raw.lakeBits):0;
     state.lakeDone=state.lakeBits===7&&raw.lakeDone===true;
+    state.lakeGoDone=Number.isSafeInteger(raw.lakeGoDone)&&raw.lakeGoDone>=0&&raw.lakeGoDone<=3?raw.lakeGoDone:0;
     state.cloudSpringStarted=raw.cloudSpringStarted===true;
     state.cloudSpringBits=state.cloudSpringStarted?cliffBitmask(raw.cloudSpringBits):0;
     state.cloudSpringChoice=restoreCloudSpringChoice(raw);
@@ -15702,7 +15767,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','jadeLake','jadeLakeExit','jadeLakeView','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -16682,6 +16747,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='lakeGo')return lakeGoObjective();
     if(key.startsWith('jadeLake'))return jadeLakeObjective(key);
     if(key.startsWith('saltBasin'))return basinGoal(key);
     if(key==='springLetter')return springLetterObjective();
@@ -17320,6 +17386,78 @@ function start(gl) {
     return null;
   }
 
+  const lakeGoTable=placeAt('清弈茶舍 · 一手提子',1723.81,jadeLakeRoad(1723.81)+5.25);
+  let lakeGoPaint=null;
+  function canPlayLakeGo(){return lakeUse()&&reachable(lakeGoTable,2.63);}
+  function lakeGoMove(idx){
+    const d=district(),p=lakeGoPuzzles[d.lakeGoDone];
+    if(!p||lakeGoPaint?.win||!canPlayLakeGo()||!jobDialog.open)return false;
+    const move=tryLakeGo(p.board,idx,p.targets);
+    if(!move||!move.solved){
+      lakeGoPaint={at:idx,message:!move?'嗰格唔可以落子。':'未提走晒金圈白子。數下佢哋旁邊仲剩邊格空。',win:false};
+      drawLakeGoBoard(d.lakeGoDone,idx);sfx.hit(false);
+      return false;
+    }
+    const i=d.lakeGoDone;
+    d.lakeGoDone++;
+    lakeGoPaint={...move,at:idx,message:i<2?'啱位 · '+(i+1)+'／3 局過咗。':'三局都拆到，茶舍以後可以睇棋譜。',win:true};
+    if(d.lakeGoDone===3){townState.silver+=20;earnXp(20);showQuestReceipt('清弈三局',20,20,'茶舍掛起三局棋譜，仍可隨時回睇。');}
+    sfx.stoneNote(i);updateHud();saveAdventure();drawLakeGoBoard(i,idx);
+    return true;
+  }
+  function drawLakeGoBoard(index,focus=-1){
+    const p=lakeGoPuzzles[index],ui=byId('jobScaleVisual'),d=district();
+    const grid=rpgElement('div','','lake-go-grid'),status=rpgElement('p',lakeGoPaint?.message??'金圈標記要提走嘅白棋。每局只落一粒黑棋。','lake-go-status');
+    ui.hidden=false;ui.setAttribute('aria-hidden','false');ui.setAttribute('data-scale-state','lake-go');
+    grid.setAttribute('role','group');grid.setAttribute('aria-label','五路弈盤 · '+p.name);
+    status.setAttribute('role','status');
+    const cells=lakeGoPaint?.win?lakeGoPaint.board:p.board;
+    const review=d.lakeGoDone===3&&!lakeGoPaint?.win;
+    const buttons=[];
+    for(let i=0;i<25;i++){
+      const cell=cells[i],b=rpgElement('button','','lake-go-cell');b.type='button';
+      b.setAttribute('data-go-cell',i);b.setAttribute('data-piece',cell);
+      if(p.targets.includes(i)&&cell==='W')b.setAttribute('data-target','true');
+      if(lakeGoPaint?.at===i)b.setAttribute('data-click',lakeGoPaint.win?'win':'miss');
+      b.setAttribute('aria-label',[1+(i/5|0),'行',i%5+1,'列',cell==='W'?(p.targets.includes(i)?'目標白子':'白子'):cell==='B'?'黑子':'空位'].join(' '));
+      b.setAttribute('aria-disabled',String(Boolean(lakeGoPaint?.win||review||cell!=='.')));
+      b.addEventListener('click',()=>{if(!lakeGoPaint?.win&&!review&&cell==='.')lakeGoMove(i);});
+      b.addEventListener('keydown',e=>{
+        const j={ArrowLeft:i%5?i-1:i,ArrowRight:i%5<4?i+1:i,ArrowUp:i>=5?i-5:i,ArrowDown:i<20?i+5:i}[e.key];
+        if(j===undefined)return;e.preventDefault();buttons[j]?.focus();
+      });
+      grid.appendChild(b);buttons.push(b);
+    }
+    const heading=rpgElement('strong','第 '+(index+1)+' 局 · '+p.name,'lake-go-title');
+    ui.replaceChildren(heading,grid,status);
+    const next=byId('jobChoices');
+    if(lakeGoPaint?.win&&d.lakeGoDone<3)next.replaceChildren(makeChoice('下一局 · '+lakeGoPuzzles[d.lakeGoDone].name,()=>openLakeGo()));
+    else if(lakeGoPaint?.win||review)next.replaceChildren(makeChoice('翻睇三局棋譜',()=>openLakeGo((index+1)%3)));
+    else next.replaceChildren();
+    if(focus>=0)buttons[focus]?.focus?.({preventScroll:true});
+  }
+  function openLakeGo(index=district().lakeGoDone){
+    if(!canPlayLakeGo())return false;
+    const d=district(),review=d.lakeGoDone===3;
+    const i=review?clamp(index,0,2):d.lakeGoDone;
+    lakeGoPaint=null;
+    openJob(review?'清弈茶舍 · 棋譜':'清弈茶舍 · 一手提子',
+      review?'想記得三局嘅形狀，可以翻看原局。舊記錄仍然留喺茶舍。':'挨住同色棋就算一串；上、下、左、右嘅空格都係氣。只落一粒黑子，提走金圈標記嘅白棋。',[],
+      '清弈茶舍 · 祁棋師','lake-go');
+    drawLakeGoBoard(i);
+    return true;
+  }
+  function lakeGoPrompt(){
+    if(!canPlayLakeGo())return null;
+    return ['清弈茶舍 · '+(district().lakeGoDone===3?'翻睇棋譜':'擺一局棋'),()=>openLakeGo()];
+  }
+  function lakeGoObjective(){
+    if(outlandRegion(player.x,player.z)!=='jadeLake')return jadeLakeObjective('jadeLakeView');
+    if(Math.abs(lakeGoTable.x-player.x)<14)return lakeTag(lakeGoTable,'到清弈茶舍 · 下一粒黑棋');
+    const east=player.x<lakeGoTable.x,route=lakeRoad.filter(p=>east?p.x>player.x+2&&p.x<lakeGoTable.x:p.x<player.x-2&&p.x>lakeGoTable.x);
+    return lakeTag((east?route[0]:route.at(-1))??lakeGoTable,'沿石水街 · 向清弈茶舍');
+  }
+
   const springSpanPosts=[placeAt('疊泉橋 · 南端',cloudSpringSpan.x+2.4,cloudSpringSpan.south+.40),
     placeAt('疊泉橋 · 北端',cloudSpringSpan.x+2.4,cloudSpringSpan.north-.40)];
   function cloudSpringSpanPrompt(){
@@ -17920,6 +18058,7 @@ function start(gl) {
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
+    if(key==='lakeGo')return lakeGoObjective();
     if(key.startsWith('jadeLake'))return jadeLakeObjective(key);
     if(key.startsWith('saltBasin'))return basinGoal(key);
     if(key==='springLetter')return springLetterObjective();
@@ -20176,7 +20315,7 @@ function start(gl) {
     const row=(key,seal,title,copy,badge='可追蹤')=>({key,seal,title,copy,badge});
     const main=(key,seal,title,copy)=>row(key,seal,title,copy,jobStage(key)==='done'?'已完成 · 可重訪':'可行首案');
     const selection={
-      jadeLake:()=>[row('jadeLake','影','青湖印影','到石刻茶棚接摹紙，睇三種石紋。',world.lakeDone?'可以睇展卷':'可接新案')],
+      jadeLake:()=>[row('jadeLake','影','青湖印影','到石刻茶棚接摹紙，睇三種石紋。',world.lakeDone?'可以睇展卷':'可接新案'),row('lakeGo','弈','清弈茶舍','用一粒黑棋提走金圈白棋。',world.lakeGoDone===3?'可翻棋譜':world.lakeGoDone+'／3 局')],
       saltBasin:()=>[row('saltBasin','潮','盤潮三口','西堤聽守堤人講潮，兩段節奏各有紀錄。',world.saltBasinBests.fast||world.saltBasinBests.calm?'可重試':'可下潮'),row('jadeLake','湖','去青湖水城','沿乾堤東端過鹽門，到石水街。','可步行')],
       estuaryMarket:()=>[
         ...(world.estuaryNetDone?[row('estuaryCast','魚','落沙尾埠投網','望魚影揀方位，用五網內收齊三群。',world.estuaryCastBest?'最佳 '+world.estuaryCastBest+' 網':'可試投網')]:[]),
@@ -20446,7 +20585,7 @@ function start(gl) {
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
-    choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城']);
+    choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城'],['lakeGo','清弈茶舍']);
     if(world.tracking.startsWith('saltBasin')&&world.tracking!=='saltBasin')choices.push([world.tracking,'盤潮鹽田 · 沿途目標']);
     if(world.cloudSpringChoice&&world.springLetterLeg!==6)choices.push(['springLetter','暖谷走信']);
     if(world.tracking==='cloudSpringExit')choices.push(['cloudSpringExit','沿暖谷石路返白雪古關']);
@@ -21642,6 +21781,7 @@ function start(gl) {
   }
 
   const illustratedSpeakers={
+    '清弈茶舍 · 祁棋師':{role:'青湖水城 · 茶舍棋師',style:'teakeeper',colors:['403e34','a49462','485f58','#d0b48b','#c79c73','#60564a']},
     '石刻茶棚 · 梁姨':{role:'青湖水城 · 補碑茶人',style:'lakehost',colors:['3b5b53','b2a57f','496d66','#d9b88d','#d3a184','#60534d']},
     '鹽工 · 姚掌盤':{role:'盤潮鹽田 · 守堤人',style:'riverhand',colors:['50736a','ccb383','93644a','#a2825e','#ca9e79','#514237']},
     '收網棚 · 織網阿澄':{role:'竹雨漁墟 · 織網人',style:'estuaryweaver',colors:['355959','ac9871','456f68','#ae795f','#c59878','#3f3833']},
@@ -21743,7 +21883,7 @@ function start(gl) {
       <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
   }
   function bindIllustratedSpeaker(speaker,kind,title){
-    const painted=kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
+    const painted=speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
     const info=painted&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
     const card=byId('jobCharacterCard');
     card.hidden=!info;
@@ -21771,13 +21911,13 @@ function start(gl) {
   }
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     const identity=started&&speaker?conversationName(speaker):'';
-    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net')&&!trial&&!inBattle()
+    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -21931,7 +22071,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
