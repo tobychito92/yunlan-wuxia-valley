@@ -2725,58 +2725,66 @@ function start(gl) {
       return { vao, count, buffer };
     }
     uploadTiles(cellSize,deferGpu=false,compactGpu=false) {
-      const cells = new Map(), source = this.vertices, step = this.stride;
+      const cells=new Map(),source=this.vertices,step=this.stride,total=source.length;
       const compact=compactGpu&&!deferGpu&&canPackStaticVertices(source,step);
       const wireStride=compact?(this.textured?28:20):step*4;
-      for (let i = 0; i < source.length; i += step * 3) {
-        const x = (source[i] + source[i + step] + source[i + step * 2]) / 3;
-        const z = (source[i + 2] + source[i + step + 2] + source[i + step * 2 + 2]) / 3;
-        const key = Math.floor(x / cellSize) + ',' + Math.floor(z / cellSize);
-        let cell = cells.get(key);
-        if (!cell) {
-          cell = { mesh: new MeshData(this.textured), min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-          cells.set(key, cell);
-        }
-        for (let v = i; v < i + step * 3; v += step) {
-          for (let j = 0; j < 3; j++) {
-            cell.min[j] = Math.min(cell.min[j], source[v + j]);
-            cell.max[j] = Math.max(cell.max[j], source[v + j]);
-          }
-          for (let m = 0; m < step; m++) cell.mesh.vertices.push(source[v + m]);
+      // Store one source offset per triangle instead of cloning every vertex
+      // field into a second JavaScript array while the world is loading.
+      for(let i=0;i<total;i+=step*3){
+        const x=(source[i]+source[i+step]+source[i+step*2])/3;
+        const z=(source[i+2]+source[i+step+2]+source[i+step*2+2])/3;
+        const key=Math.floor(x/cellSize)+','+Math.floor(z/cellSize);
+        let cell=cells.get(key);
+        if(!cell){cell={offsets:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};cells.set(key,cell);}
+        cell.offsets.push(i);
+        for(let v=i;v<i+step*3;v+=step)for(let j=0;j<3;j++){
+          const q=source[v+j];cell.min[j]=Math.min(cell.min[j],q);cell.max[j]=Math.max(cell.max[j],q);
         }
       }
-      const total=this.vertices.length;
-      this.vertices.length=0;
+      this.vertices=[];
+      const copyFloat=(offsets,data,at=0)=>{
+        for(const start of offsets)for(let j=0;j<step*3;j++)data[at++]=source[start+j];
+        return data;
+      };
+      const copyPacked=offsets=>{
+        const buffer=new ArrayBuffer(offsets.length*3*wireStride);
+        const f=new Float32Array(buffer),normal=new Int8Array(buffer),color=new Uint8Array(buffer);
+        let j=0;
+        for(const offset of offsets)for(let v=0;v<3;v++,j+=wireStride){
+          const i=offset+v*step,k=j>>>2;f[k]=source[i];f[k+1]=source[i+1];f[k+2]=source[i+2];
+          for(let m=0;m<3;m++){
+            normal[j+12+m]=Math.max(-127,Math.min(127,Math.round(source[i+3+m]*127)));
+            color[j+16+m]=Math.max(0,Math.min(255,Math.round(source[i+6+m]*255)));
+          }
+          if(this.textured){f[k+5]=source[i+9];f[k+6]=source[i+10];}
+        }
+        return color;
+      };
+      const tiles=[];
       if(deferGpu){
-        const data=new Float32Array(total),tiles=[];
+        const data=new Float32Array(total);
         let at=0;
-        for(const {mesh,min,max} of cells.values()){
-          const count=mesh.vertices.length/step;
-          data.set(mesh.vertices,at*step);
-          tiles.push({first:at,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});
-          at+=count;
+        for(const {offsets,min,max} of cells.values()){
+          const count=offsets.length*3;
+          copyFloat(offsets,data,at*step);
+          tiles.push({first:at,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});at+=count;
         }
         return {tiles,vao:null,buffer:null,pending:data,stride:step,textured:this.textured,
           starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
       }
-      const vao=gl.createVertexArray(), buffer=gl.createBuffer();
-      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      const vao=gl.createVertexArray(),buffer=gl.createBuffer();
+      gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.bufferData(gl.ARRAY_BUFFER,total/step*wireStride,gl.STATIC_DRAW);
       for(let i=0;i<3;i++){
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i,3,compact&&i===1?gl.BYTE:compact&&i===2?gl.UNSIGNED_BYTE:gl.FLOAT,compact&&i>0,wireStride,compact?[0,12,16][i]:i*12);
       }
-      if(this.textured){
-        gl.enableVertexAttribArray(3);
-        gl.vertexAttribPointer(3,2,gl.FLOAT,false,wireStride,compact?20:36);
-      }
-      let offset=0;
-      const tiles=[];
-      for (const {mesh,min,max} of cells.values()) {
-        const count=mesh.vertices.length/step;
-        gl.bufferSubData(gl.ARRAY_BUFFER,offset*wireStride,compact?packStaticVertices(mesh.vertices,step,this.textured):new Float32Array(mesh.vertices));
-        tiles.push({first:offset,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});
-        offset+=count;
+      if(this.textured){gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.FLOAT,false,wireStride,compact?20:36);}
+      let at=0;
+      for(const {offsets,min,max} of cells.values()){
+        const count=offsets.length*3;
+        gl.bufferSubData(gl.ARRAY_BUFFER,at*wireStride,compact?copyPacked(offsets):copyFloat(offsets,new Float32Array(count*step)));
+        tiles.push({first:at,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});at+=count;
       }
       return {tiles,vao,buffer,wireStride,compact,starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
     }
