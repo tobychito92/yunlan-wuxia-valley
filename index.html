@@ -548,6 +548,8 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .landing-bookmark b,.landing-bookmark small{display:block;line-height:1.35}
 .landing-bookmark b{color:#fff3cf;font-size:13px;letter-spacing:.05em}
 .landing-bookmark small{color:#d9cdaa;font-size:11px;font-variant-numeric:tabular-nums}
+#landingResumeNext{color:#e7d19b;margin-top:3px;max-width:31ch;overflow-wrap:anywhere}
+#landingResumeNext[hidden]{display:none}
 .landing-content:has(.landing-bookmark:not([hidden])) .landing-subtitle{margin-bottom:8px}
 @media(max-height:400px) and (orientation:landscape){
   .landing-bookmark{margin-bottom:6px}
@@ -804,7 +806,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <p class="landing-subtitle">由望川渡啟程，循八頁劍譜問道江湖。</p>
     <p class="landing-bookmark" id="landingResume" hidden>
       <span class="landing-bookmark-mark" aria-hidden="true">續</span>
-      <span><b id="landingResumePlace"></b><small id="landingResumeProgress"></small></span>
+      <span><b id="landingResumePlace"></b><small id="landingResumeProgress"></small><small id="landingResumeNext" hidden></small></span>
     </p><br id="landingResumeBreak" hidden>
     <div id="landingBoot" class="landing-boot" role="status">
       <span class="landing-boot-mark" aria-hidden="true">啟</span>
@@ -22749,6 +22751,10 @@ function start(gl) {
     const place=adventure.vault.inside?'廢藥庫':outlandTitles[region]??local?.name??'雲嵐大江湖';
     byId('landingResumePlace').textContent='存檔 '+(saveJournal.active+1)+' · '+place.split(' · ',1)[0];
     byId('landingResumeProgress').textContent='修為 Lv.'+adventure.level+'　劍譜 '+scrolls.filter(p=>p.collected).length+'／'+scrolls.length;
+    const next=byId('landingResumeNext');
+    const savedDirection=district().tracking==='off'?null:visibleRouteObjective();
+    next.hidden=!savedDirection?.task;
+    if(savedDirection?.task)next.textContent='下一步 · '+savedDirection.task;
     byId('landingResume').hidden=false;
     byId('landingResumeBreak').hidden=false;
     startButton.setAttribute('aria-describedby','landingResume');

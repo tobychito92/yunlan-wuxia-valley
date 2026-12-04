@@ -101,6 +101,8 @@ function boot(store = new Map(), touch = false) {
   const beforeOpen={hidden:document.getElementById('landingResume').hidden,
     resumePlace:document.getElementById('landingResumePlace').textContent,
     progress:document.getElementById('landingResumeProgress').textContent,
+    next:document.getElementById('landingResumeNext').textContent,
+    nextHidden:document.getElementById('landingResumeNext').hidden,
     revision:store.get('yunlan_wuxia_save_v1')};
   document.getElementById('startBtn').click();
   advanceFrame();
@@ -130,19 +132,22 @@ const initial=boot();
 assert.equal(initial.beforeOpen.hidden,true,'new run needs no summary');
 assert.equal(initial.beforeOpen.revision,undefined);
 const s=initial.snapshot();s.adventure.level=6;s.grainPosition=[936,65,0];s.pages[0].collected=true;s.pages[1].collected=true;
+s.adventure.world.tracking='riceCanal';
 const key='yunlan_wuxia_save_v1';
 const raw=JSON.stringify({version:3,active:1,slots:[null,s,null],backups:[null,null,null]});
 const g=boot(new Map([[key,raw]]));
 assert.equal(g.beforeOpen.hidden,false);
 assert.equal(g.beforeOpen.resumePlace,'存檔 2 · 穗茶驛道');
 assert.equal(g.beforeOpen.progress,'修為 Lv.6　劍譜 2／8');
+assert.equal(g.beforeOpen.nextHidden,false);assert.match(g.beforeOpen.next,/下一步.*梯田/);
 assert.equal(g.beforeOpen.revision,raw,'title metadata is read-only');
 assert.equal(g.state.level,6);
 assert.ok(Math.hypot(g.player.x-936,g.player.z-65)<1,'loaded actual district bookmark');
-delete s.grainPosition;s.version=1;
+delete s.grainPosition;s.version=1;s.adventure.world.tracking='off';
 const oldKey='yunlan-wuxia-adventure-v1',old=JSON.stringify(s),legacy=boot(new Map([[oldKey,old]]));
 assert.equal(legacy.beforeOpen.hidden,false);
 assert.match(legacy.beforeOpen.resumePlace,/^存檔 1 · /);
 assert.equal(legacy.beforeOpen.progress,'修為 Lv.6　劍譜 2／8');
 assert.equal(legacy.store.get(oldKey),old);
+assert.equal(legacy.beforeOpen.nextHidden,true);
 console.log('PASS read-only landing resume card reflects verified slots and resolved district coordinates, including legacy');
