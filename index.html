@@ -2542,6 +2542,12 @@ const sfx = (() => {
       }else if(surface==='wood'){
         noise(.058,.023*gain,910);
         tone(184,.093,'triangle',.018*gain,94);
+      }else if(surface==='stone'){
+        noise(.036,.020*gain,1790);
+        tone(247,.062,'triangle',.012*gain,191);
+      }else if(surface==='leaf'){
+        noise(.082,.019*gain,1480);
+        noise(.113,.011*gain,877);
       }else if(surface==='wet'){
         noise(.070,.031*gain,610);
         tone(216,.045,'sine',.012*gain,160);
@@ -19328,6 +19334,7 @@ function start(gl) {
     run.lastGround=true;
     if(!landing||!p||Math.hypot(p.x-player.x,p.z-player.z)>p.r||Math.abs(p.y-player.y)>.18)return;
     run.stage++;
+    sfx.footstep('stone',false);
     if(run.stage<3){announce('雲瀑三臺 · '+run.stage+'／3，繼續到'+pads[run.stage].name);return;}
     const elapsed=Math.max(1,Math.round(run.elapsed*1000)),first=!d.cloudfallLeapBest;
     d.cloudfallLeapBest=d.cloudfallLeapBest?Math.min(d.cloudfallLeapBest,elapsed):elapsed;
@@ -26904,6 +26911,16 @@ function start(gl) {
     gl.depthMask(true);gl.disable(gl.BLEND);
   }
 
+  function gaitSurfaceAt(x,y,z,solid,snow,wet){
+    const onSpan=cloudfallDeck(x,z)&&Math.abs(y-cloudfallHeight(x,z))<.23;
+    const onArchive=onLakeArchiveStair(x,z)&&Math.abs(y-archiveStairY(z))<.24;
+    const stonePad=cloudfallPadAt(x,z);
+    if(onSpan||onArchive)return 'wood';
+    if(stonePad&&Math.abs(y-stonePad.y)<.19)return 'stone';
+    if(cloudfallWet(x,z)&&!onSpan)return solid?'wood':'wet';
+    if(inMistTea(x,z)&&!solid&&!wet)return 'leaf';
+    return solid?'wood':snow?'snow':wet?'wet':'earth';
+  }
   function stepGaitSound(){
     const actor=activeHeroRig();
     if(!actor?.fullBody)return;
@@ -26929,7 +26946,7 @@ function start(gl) {
       }
       return;
     }
-    sfx.footstep(solid?'wood':snow?'snow':wet?'wet':'earth',speed>10);
+    sfx.footstep(gaitSurfaceAt(x,y,z,solid,snow,wet),speed>10);
   }
 
   function findCharacterNode(asset, name) {
