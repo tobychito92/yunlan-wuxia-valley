@@ -870,6 +870,18 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #mistTeaHud[data-cool="true"]{color:#ffc38e}
 #mistTeaHud[data-cool="true"] i{background:#c47857}
 #mistTeaHud output{min-width:2ch;text-align:right}
+details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5c;background:#233a31;color:#f3dcad}
+.patrol-ledger summary{min-height:36px;display:flex;align-items:center;cursor:pointer;letter-spacing:.10em;font-weight:700}
+.patrol-ledger small{line-height:1.42;color:#e3d4ad}
+.patrol-ledger ul{list-style:none;padding:0;margin:6px 0 2px}
+.patrol-ledger li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;font-size:12px;padding:4px 0;border-top:1px solid #a38e624e}
+.patrol-ledger li strong{overflow-wrap:anywhere}
+.patrol-ledger li b{font-weight:500;color:#a9d4b2;text-align:right}
+.patrol-ledger li[data-patrol-phase='waiting'] b{color:#e9c793}
+@media(max-width:700px) and (orientation:portrait){
+ body.touchmode.compact-hud:not(.large-controls) #routeStack{top:max(117px,calc(env(safe-area-inset-top) + 112px))}
+ body.touchmode.compact-hud #routeStack #journeyCue:not(:has(#frontierHud:not([hidden]))) #journeyChapter{letter-spacing:.07em}
+}
 #routeStack{display:contents}
 @media(max-width:700px) and (orientation:portrait){
   #routeStack{position:absolute;top:max(154px,calc(env(safe-area-inset-top) + 147px));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
@@ -945,6 +957,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #jobDialog[data-kind='danGarden'] .dialog-crest b{background:#515f45;color:#f4dfaa;border-color:#ae935d}
 #jobDialog[data-kind='danGarden'] .wuxia-corner{border-color:#abb383}
 #jobDialog[data-kind='danGarden'] #jobChoices button{border-color:#899970;color:#f0e4b4}
+#jobDialog[data-kind='mineFoundry'] #jobRouteIllo{background:linear-gradient(118deg,#3e2c24,#624438);border-color:#bb9067}
+#jobDialog[data-kind='mineFoundry'] .dialog-crest b{background:#834e32;color:#f3d6a2;border-color:#b48658}
+#jobDialog[data-kind='mineFoundry'] .wuxia-corner{border-color:#c39465}
+#jobDialog[data-kind='mineFoundry'] #jobChoices button{border-color:#a46e48;color:#f0d8a4}
 #jobDialog[data-kind='clayBook'] #jobRouteIllo{background:linear-gradient(118deg,#402d29,#6c4838);border-color:#d3a676}
 #jobDialog[data-kind='clayBook'] .dialog-crest b{background:#753e36;color:#ffdeb2;border-color:#c08863}
 #jobDialog[data-kind='clayBook'] .wuxia-corner{border-color:#d49c70}
@@ -1130,6 +1146,14 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   #stancePractice strong{color:#f6dfb5;font-size:13px;letter-spacing:.07em}
   #stancePractice small{color:#ddcfae;font-size:12px;line-height:1.48}
   #stancePractice[data-complete=true] strong{color:#a8dcc4}
+  .build-compare{border:1px solid #b69a656b;border-radius:6px;padding:4px 8px;color:#f6dfb5}
+  .build-compare summary{min-height:44px;line-height:1.35;padding:12px 0;font-weight:bold;cursor:pointer}
+  .build-compare summary:focus-visible{outline:2px solid #eac77c;outline-offset:2px}
+  .build-compare table{table-layout:fixed;border-collapse:collapse;width:100%;font-size:12px;line-height:1.36}
+  .build-compare th,.build-compare td{overflow-wrap:anywhere;text-align:left;vertical-align:top;padding:4px;border-bottom:1px solid #b69a6533}
+  .build-compare th:first-child{width:20%}
+  .build-compare small{display:block;padding:2px 0;color:#ddcfae}
+  .build-compare [data-tone=up]{color:#a7dfc0}.build-compare [data-tone=down]{color:#ffb49e}
 </style>
 </head>
 <body>
@@ -9632,6 +9656,113 @@ function start(gl) {
   const saltRoadArt=buildSaltCaravanRoad();
   const saltTradeFlags=makeSaltFlags();
   const saltScaleArt=buildSaltScaleArt();
+
+  const mineFoundryX=-1001.7,mineFoundryZ=mineRoadZ(mineFoundryX)-8.5;
+  const mineFoundryArt=(()=>{
+    const x=mineFoundryX,z=mineFoundryZ,y=mineLandHeight(x,z),m=new MeshData(),fire=new MeshData(),
+      shale=rgb('756557'),graphite=rgb('4b4844'),brand=rgb('955f43'),clay=rgb('765140'),
+      coal=rgb('332d27'),wood=rgb('715035'),gold=rgb('a87b50'),rush=rgb('b3a17a');
+    const h=(a,b)=>mineLandHeight(x+a,z+b);
+    const box=(a,g,b,w,H,D,c,r=0)=>bevelBox(m,x+a,y+g,z+b,w,H,D,c,r);
+    const pole=(a,b,r,q,c,n=8)=>tube(m,[x+a[0],y+a[1],z+a[2]],[x+b[0],y+b[1],z+b[2]],r,q,c,n);
+    const wall=(a,b,w,d,H)=>colliderBox(x+a,h(a,b)-.15,z+b,w,H+.15,d);
+    for(let i=-9;i<=9;i++)for(let j=-3;j<=5;j++){
+      const a=i*.53+(j%2)*.09,b=j*.54,ground=h(a,b);
+      bevelBox(m,x+a,ground-.096,z+b,.52,.132,.516,scale(shale,.87+.17*Math.sin(i*1.24+j*.66)**2));
+    }
+    // Road-facing timber roof over the sorting tables; tall masonry stack
+    // and its copper collar make the works visible above the existing trail.
+    for(const a of [-4.54,.74,4.57])for(const b of [-1.48,1.99]){
+      if(a===.74&&b>0)continue;
+      const g=h(a,b)-y;
+      box(a,g-.11,b,.53,.32,.53,graphite);
+      pole([a,g+.12,b],[a,b<0?2.28:3.00,b],.152,.133,wood,11);
+      box(a,b<0?2.12:2.85,b,.42,.22,.42,coal);
+      wall(a,b,.32,.32,b<0?2.24:2.90);
+    }
+    for(const b of [-1.49,2.0])box(0,b<0?2.18:2.88,b,9.31,.22,.21,wood);
+    for(let i=0;i<22;i++){
+      const a=-4.97+i*.451,b=a+.439;
+      for(let j=0;j<5;j++){
+        const c=-1.84+j*.83,d=c+.83,A=2.32+j*.166+j*.006,B=A+.173,
+          color=scale(i%4===0?clay:coal,.85+.30*Math.cos(i*.83+j*2.19)**2);
+        m.quad([x+a,y+B,z+d],[x+b,y+B,z+d],[x+b,y+A,z+c],[x+a,y+A,z+c],color,[0,1,-.19]);
+      }
+    }
+    for(const a of [-4.90,4.90])pole([a,2.32,-1.87],[a,3.21,2.39],.061,.051,wood,9);
+    for(let j=0;j<18;j++){
+      const a=-4.82+j*.55,b=-1.57,g=h(a,b)-y;
+      box(a,g-.07,b,.54,.49,.41,scale(shale,.79+.21*Math.cos(j*1.38)**2));
+      box(a,g+.41,b,.50,.50,.38,scale(graphite,.84+.20*Math.cos(j*2.13)**2));
+    }
+    wall(0,-1.58,9.8,.42,.91);
+    // Bell-shaped stack with brick courses, a sooty arched mouth and metal ash hood.
+    const fx=-2.57,fz=-.65;
+    box(fx,-.12,fz,2.56,.54,1.61,graphite);
+    for(let j=0;j<8;j++){
+      const level=.52+j*.405,r=1.08-.052*j;
+      for(let i=0;i<13;i++){
+        const a=i*TAU/13+j*.144,u=fx+Math.sin(a)*r*.82,v=fz+Math.cos(a)*r*.61;
+        if(j<=1&&Math.cos(a)>.61&&Math.abs(Math.sin(a))<.72)continue;
+        box(u,level,v,.41,.389,.29,scale(j%3?clay:brand,.87+.25*Math.sin(i*1.46+j*2.7)**2),a);
+      }
+    }
+    wall(fx,fz,2.24,1.28,2.0);
+    for(let j=0;j<4;j++){
+      const g=3.66+j*.45,r=.64-.041*j;
+      for(let i=0;i<10;i++){
+        const a=i*TAU/10+j*.14;
+        box(fx+Math.sin(a)*r,g,fz+Math.cos(a)*r,.37,.433,.29,scale(graphite,.75+.22*Math.cos(i*1.53+j*.56)**2),a);
+      }
+    }
+    pole([fx,4.86,fz],[fx,5.00,fz],.61,.59,gold,16);
+    pole([fx,5.00,fz],[fx,5.09,fz],.58,.56,graphite,16);
+    const arch=(a,r=.55)=>[x+fx+Math.cos(a)*r,y+.51+Math.sin(a)*r,z+fz+.697];
+    for(let j=0;j<11;j++)tube(m,arch(j*Math.PI/11),arch((j+1)*Math.PI/11),.066,.063,gold,8);
+    for(const k of [-1,1])pole([fx+k*.536,.48,fz+.697],[fx+k*.536,.20,fz+.697],.062,.061,gold,8);
+    for(let i=0;i<14;i++){
+      const u=fx+(i%7-3)*.117,b=fz+.60+(i>=7?.070:0),g=.34+.072*Math.sin(i*1.68)**2;
+      ovoid(fire,x+u,y+g,z+b,.086,.064,.058,scale(rgb('e49047'),.79+.27*Math.cos(i*1.21)**2),7,5,i*.34);
+    }
+    // Bellows, bar-stock, balance beam and a stone quench trough.
+    box(-.99,.018,-.42,.78,.26,.68,graphite);
+    box(-.99,.26,-.42,.84,.09,.71,gold,-.20);
+    box(-.99,.34,-.42,.78,.29,.66,coal,-.20);
+    for(let j=0;j<3;j++)box(-.99,.38+j*.071,-.42,.80,.029,.68,scale(brand,.84+.08*j),-.20);
+    pole([-.98,.65,-.41],[-.49,.96,-.36],.048,.039,wood,9);
+    box(.42,.04,-.56,1.11,.44,.70,graphite);
+    box(.42,.46,-.56,1.10,.076,.68,shale);
+    box(.42,.52,-.56,.77,.015,.40,rgb('6e8a81'));
+    wall(.42,-.56,1.1,.68,.48);
+    box(2.65,.017,.04,2.00,.68,.78,wood);
+    box(2.65,.66,.04,2.16,.13,.91,graphite);
+    wall(2.65,.04,2.09,.79,.72);
+    pole([2.65,.77,.04],[2.65,1.45,.04],.068,.047,gold,11);
+    pole([2.01,1.40,.04],[3.30,1.40,.04],.035,.033,gold,11);
+    for(const a of [2.04,3.27]){
+      for(const k of [-1,1])pole([a,1.38,.04],[a+.16*k,1.02,.04+.14*k],.012,.010,rush,6);
+      pole([a,1.00,.04],[a,1.045,.04],.145,.159,gold,15);
+    }
+    for(let i=0;i<9;i++){
+      const a=2.08+(i%3)*.31,b=-1.14+(i%2)*.15;
+      box(a,.11+Math.floor(i/3)*.088,b,.24,.084,.47,scale(i%2===0?brand:graphite,.91+.14*Math.cos(i*1.61)**2),.12*Math.sin(i));
+    }
+    for(let side of [-1,1]){
+      const a=side*3.48,b=side===-1?.6:1.98;
+      pole([a,2.98,b],[a,2.24,b],.021,.019,wood,6);
+      box(a,2.21,b,.60,.27,.071,brand);
+      for(let k=-1;k<=1;k++)pole([a+k*.127,2.26,b+.038],[a+k*.127+.061,2.42,b+.038],.010,.010,rush,6);
+    }
+    placeWeatherRoof(weatherRoofMap,x,y+2.74,z+.28,4.9,2.04,.80);
+    return {base:m.upload(),ember:fire.upload()};
+  })();
+  let mineFoundryHotUntil=0;
+  function drawMineFoundry(){
+    if(Math.hypot(player.x-mineFoundryX,player.z-mineFoundryZ)>105)return;
+    draw(mineFoundryArt.base);
+    draw(mineFoundryArt.ember,5,identity,worldTime<mineFoundryHotUntil?1:.65);
+  }
+
   const mineArt=buildMineBasin();
   const harborVowArt=(()=>{
     const stand=new MeshData(),body=new MeshData(),ember=new MeshData(),supply=new MeshData();
@@ -14777,7 +14908,7 @@ function start(gl) {
       ctx.stroke();
     }
     ctx.font='700 14px serif';
-    for(const [i,p] of [mineArrival,mineForeman,mineSwitch,mineKiln].entries()){
+    for(const [i,p] of [mineArrival,mineForeman,mineFoundryScale,mineSwitch,mineKiln].entries()){
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8d899';ctx.fill();
       ctx.strokeStyle='#342b1f';ctx.stroke();ctx.fillStyle='#3b2c26';
       ctx.fillText(p.name.split(' · ')[0],x(p.x)-12,z(p.z)+(i%2?-16:24));
@@ -16037,8 +16168,9 @@ function start(gl) {
 
   function armorLining(key){return armorLinings[armorLiningKey(key)];}
 
-  function gearItemStats(key){
-    const stats=itemCatalog[key].stats, lining=armorLining(key);
+  function gearItemStats(key,mode){
+    const stats=itemCatalog[key].stats;
+    const lining=canTailor(key)&&Object.hasOwn(armorLinings,mode)?armorLinings[mode]:armorLining(key);
     if(lining===armorLinings.original)return stats;
     return {...stats,atk:(stats.atk??0)+lining.atk,def:(stats.def??0)+lining.def};
   }
@@ -16053,10 +16185,10 @@ function start(gl) {
     return itemCatalog[key].name+' · '+armorLinings[mode].name;
   }
 
-  function gearStatTotals() {
+  function gearStatTotals(equipped=adventure.rpg.equipped,lining){
     const totals = { atk:0, hp:0, qi:0, def:0, stamina:0, break:0, flow:0, skill:0 };
-    for (const key of Object.values(adventure.rpg.equipped)) {
-      for (const [stat, amount] of Object.entries(gearItemStats(key))) totals[stat] += amount;
+    for (const [slot,key] of Object.entries(equipped)) {
+      for (const [stat, amount] of Object.entries(gearItemStats(key,slot==='armor'?lining:undefined))) totals[stat] += amount;
     }
     return totals;
   }
@@ -18952,7 +19084,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], springPostBests:{}, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      danGardenPlot:null,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       mineFoundryPlan:'',       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -18970,6 +19102,7 @@ function start(gl) {
     const plot=raw.danGardenPlot;
     if(plot&&Object.hasOwn(danGardenCrops,plot.key)&&Number.isSafeInteger(plot.start)&&plot.start>=0&&plot.start<=state.day)
       state.danGardenPlot={key:plot.key,start:plot.start};
+    state.mineFoundryPlan=Object.hasOwn(mineFoundryRecipes,raw.mineFoundryPlan)?raw.mineFoundryPlan:'';
     for(const key of Object.keys(duelReplays)){
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
@@ -19081,7 +19214,7 @@ function start(gl) {
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
     state.southPatrol=restoreSouthPatrol(raw.southPatrol);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
-    state.tracking = ['reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -19459,6 +19592,92 @@ function start(gl) {
       '封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
         ['交貨入庫',()=>rewardJob('canalCargo',38)]
       ],'福順行棧 · 洪師傅')];
+    return null;
+  }
+
+
+  const mineFoundryScale=placeAt('青砂回爐場 · 配料秤',mineFoundryX+2.65,mineFoundryZ+1.07);
+  const mineFoundryFire=placeAt('回爐火口 · 燒成',mineFoundryX-2.57,mineFoundryZ+1.01);
+  const mineFoundryRecipes=Object.freeze({
+    salvage:{title:'拆收赤銅',cost:'ore',count:1,fee:8,out:'copper',yield:2},
+    refine:{title:'重聚玄鐵',cost:'copper',count:3,fee:12,out:'ore',yield:1},
+    shape:{title:'壓磨刀石',cost:'copper',count:1,fee:5,out:'stone',yield:2},
+    reclamation:{title:'回收石芯',cost:'stone',count:3,fee:4,out:'copper',yield:1}
+  });
+  const mineFoundryNames={ore:'玄鐵碎片',copper:'赤銅',stone:'磨刀石'};
+  const mineFoundryBin=key=>key==='ore'?adventure.bag:adventure.economy.materials;
+  const mineFoundryLine=(q)=>mineFoundryNames[q.cost]+' ×'+q.count+' ＋ '+q.fee+' 銀 → '+mineFoundryNames[q.out]+' ×'+q.yield;
+  function mineFoundryCanPay(q){
+    return mineFoundryBin(q.cost)[q.cost]>=q.count&&townState.silver>=q.fee&&mineFoundryBin(q.out)[q.out]+q.yield<=99999;
+  }
+  function mineFoundryHere(point){
+    return Math.abs(player.x-mineFoundryX)<9&&Math.abs(player.z-mineFoundryZ)<6&&
+      plateauUse()&&inMineRegion(player.x,player.z)&&reachable(point,2.12);
+  }
+  function mineFoundryObjective(){
+    if(!inMineRegion(player.x,player.z))return {...mineGateway,task:'劍塚南坡 · 從青砂路牌入礦谷'};
+    const pending=district().mineFoundryPlan,point=pending?mineFoundryFire:mineFoundryScale;
+    return {...point,task:pending?'去回爐場西邊火口覆核或取消':'沿礦道去青砂回爐場 · 睇配料秤'};
+  }
+  function mineFoundryChoose(key){
+    const q=mineFoundryRecipes[key];
+    if(!mineFoundryHere(mineFoundryScale)||!Object.hasOwn(mineFoundryRecipes,key)||!mineFoundryCanPay(q))return;
+    district().mineFoundryPlan=key;saveAdventure();updateHud();openMineFoundryScale();
+  }
+  function mineFoundryCancel(){
+    if(!mineFoundryHere(mineFoundryScale)&&!mineFoundryHere(mineFoundryFire))return;
+    district().mineFoundryPlan='';saveAdventure();updateHud();
+    (mineFoundryHere(mineFoundryScale)?openMineFoundryScale:openMineFoundryFire)();
+  }
+  function mineFoundryTrack(){
+    district().tracking='mineFoundry';saveAdventure();updateHud();
+    announce(district().mineFoundryPlan?'羅盤指向回爐火口':'羅盤指向配料秤');
+  }
+  function openMineFoundryScale(){
+    if(!mineFoundryHere(mineFoundryScale))return;
+    const d=district(),q=mineFoundryRecipes[d.mineFoundryPlan],
+      contents='行囊：玄鐵 '+adventure.bag.ore+'／赤銅 '+adventure.economy.materials.copper+'／磨刀石 '+adventure.economy.materials.stone+'／銀 '+townState.silver+'。';
+    openJob('青砂回爐場 · 配料秤',contents+(q
+      ?' 排好「'+q.title+'」。行去同一個棚西邊火口先確認；而家未扣料，仲可以改單或取消。'
+      :' 揀回爐單唔扣料。等你去西邊火口覆核再燒，先一次過收料同收費。'),[
+      ...Object.keys(mineFoundryRecipes).map(key=>{
+        const r=mineFoundryRecipes[key],queued=key===d.mineFoundryPlan;
+        return [(queued?'已排 · ':'排單 · ')+r.title,()=>mineFoundryChoose(key),queued||!mineFoundryCanPay(r),mineFoundryLine(r)];
+      }),
+      ...(q?[['羅盤指向火口',mineFoundryTrack],['取消排單',mineFoundryCancel,false,'未燒，唔會少料。']]:[])
+    ],'','mineFoundry');
+  }
+  function fireMineFoundry(){
+    if(!mineFoundryHere(mineFoundryFire))return;
+    const d=district(),q=mineFoundryRecipes[d.mineFoundryPlan];
+    if(!q||!mineFoundryCanPay(q)){openMineFoundryFire();return;}
+    mineFoundryBin(q.cost)[q.cost]-=q.count;townState.silver-=q.fee;
+    mineFoundryBin(q.out)[q.out]+=q.yield;d.mineFoundryPlan='';
+    mineFoundryHotUntil=worldTime+2.6;
+    spawnParticles(mineFoundryX-2.57,mineFoundryFire.y+.64,mineFoundryZ+.04,rgb('eca356'),18,2.1,.57,'spark');
+    sfx.stoneNote(1);
+    saveAdventure();updateHud();
+    openJob('青砂回爐場 · 完工',q.title+'完成。已扣 '+mineFoundryNames[q.cost]+' ×'+q.count+' 同 '+q.fee+' 銀，'+mineFoundryNames[q.out]+' ×'+q.yield+' 已入行囊。',[
+      ['羅盤指向配料秤',mineFoundryTrack]
+    ],'','mineFoundry');
+  }
+  function openMineFoundryFire(){
+    if(!mineFoundryHere(mineFoundryFire))return;
+    const q=mineFoundryRecipes[district().mineFoundryPlan];
+    if(!q){
+      openJob('青砂回爐場 · 火口','未有回爐單。先去棚東邊嘅配料秤，睇清楚用料先排單。',[
+        ['羅盤指向配料秤',mineFoundryTrack]
+      ],'','mineFoundry');return;
+    }
+    const ready=mineFoundryCanPay(q);
+    openJob('青砂回爐場 · 覆核回爐單',mineFoundryLine(q)+'。'+(ready?'開爐之後會即時交收，冇得取消。':'行囊材料或銀兩唔夠，或者成品格滿。未扣任何材料。'),[
+      ['確認開爐 · '+q.title,fireMineFoundry,!ready,mineFoundryLine(q)],
+      ['取消排單',mineFoundryCancel,false,'未開爐，取消唔會扣料。']
+    ],'','mineFoundry');
+  }
+  function mineFoundryPrompt(){
+    if(mineFoundryHere(mineFoundryScale))return ['青砂回爐場 · 配料秤',openMineFoundryScale];
+    if(mineFoundryHere(mineFoundryFire))return ['青砂回爐場 · 回爐火口',openMineFoundryFire];
     return null;
   }
 
@@ -20061,6 +20280,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='mineFoundry')return mineFoundryObjective();
     if(key==='danshaGarden')return danGardenObjective();
     if(key==='saltBasinCargo')return saltCargoObjective();
     if(key==='lakeMoon')return moonObjective();
@@ -26296,7 +26516,7 @@ function start(gl) {
       mistTea:()=>[row('mistTea','茶','聞葉茶囑','揀走曬台或林棚，沿實路把暖茶送到西寨。',world.mistTeaDone?'可再試':world.mistTeaLeg?'正在送茶':'可接暖茶')],
       redPlateau:()=>[row('redPlateau','風','赤雲風徑','赤土歇棚可揀石脊或背坡。',world.plateauLeg===4?'已交雲向簿':'可步行'),
         row('danshaToNorth','峽','由北坡去紅沙','丹沙石門在赤雲北邊，直去紅沙。','雙向步行')],
-      mine:()=>[main('mineCart','礦','找伍掌窯','扳道送青旗礦車去舊窯。'),row('redPlateau','風','沿西界路去赤雲台地','由礦谷舊窯向西找丹霞路牌。','新地方'),
+      mine:()=>[row('mineFoundry','爐','青砂回爐場','配料秤揀單，再去隔籬火口覆核。未燒可改單。',world.mineFoundryPlan?'有單待燒':'可換材料'),main('mineCart','礦','找伍掌窯','扳道送青旗礦車去舊窯。'),row('redPlateau','風','沿西界路去赤雲台地','由礦谷舊窯向西找丹霞路牌。','新地方'),
         row('bambooWestRide','竹','走墨竹去雲瀑','從青砂南坡上山，唔使先入赤雲。','回山路')],
       frontier:()=>[main('frontierTorch','火','替紅沙驛送燈','沿遮風處歇低添火，再去赤燈關。'),
         row('danshaToSouth','峽','沿丹沙去赤雲','沿紅沙南坡走峽路，唔使先返礦谷。','雙向步行')],
@@ -26663,6 +26883,36 @@ function start(gl) {
     return section;
   }
 
+  function patrolLedgerRows(now=Date.now()){
+    const localArea=outlandRegion(player.x,player.z);
+    return enemies.filter(e=>isReturningPatrol(e)&&outlandRegion(e.homeX,e.homeZ)===localArea)
+      .map(e=>({e,d:Math.hypot(e.homeX-player.x,e.homeZ-player.z)})).filter(r=>r.d<154)
+      .sort((a,b)=>a.d-b.d).slice(0,4).map(({e,d})=>{
+        const entry=adventure.rpg.patrolLog[e.id],remain=Math.max(0,Math.ceil(((entry?.readyAt??0)-now)/1000)),
+          far=d>Math.max(46,e.aggro*2+12);
+        const phase=e.alive?'present':remain?'waiting':'return';
+        const label=e.alive?(entry?.cleared?'已返崗 · 可重打':'當值'):
+          remain?'約 '+Math.ceil(remain/5)*5+' 秒'+(far?'':' · 要行遠'):far?'即將返崗':'夠鐘 · 要先行遠';
+        return {key:e.id,title:e.name,phase,label};
+      });
+  }
+  let patrolLedgerOpen=false;
+  function renderPatrolLedger(){
+    const entries=patrolLedgerRows();
+    if(!entries.length)return null;
+    const panel=rpgElement('details','','patrol-ledger');
+    panel.open=patrolLedgerOpen;
+    panel.addEventListener('toggle',()=>{patrolLedgerOpen=panel.open;});
+    panel.appendChild(rpgElement('summary','巡隊消息 · 附近 '+entries.length+' 處'));
+    panel.appendChild(rpgElement('small','睇表時嘅估算。普通巡兵夠鐘同離開安全距離先返崗，劇情敵不列入。'));
+    const list=rpgElement('ul');
+    for(const {key,title,phase,label} of entries){
+      const row=rpgElement('li');
+      row.setAttribute('data-patrol-id',key);row.setAttribute('data-patrol-phase',phase);
+      row.appendChild(rpgElement('strong',title));row.appendChild(rpgElement('b',label));list.appendChild(row);
+    }
+    panel.appendChild(list);return panel;
+  }
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
@@ -26748,7 +26998,8 @@ function start(gl) {
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
     const nearby=renderNearbyTrailLeads(world);
-    section.replaceChildren(renderJourneyQuickStart(world),...(nearby?[nearby]:[]),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
+    const patrolNews=renderPatrolLedger();
+    section.replaceChildren(renderJourneyQuickStart(world),...(nearby?[nearby]:[]),...(patrolNews?[patrolNews]:[]),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
@@ -26764,6 +27015,83 @@ function start(gl) {
       rpgElement('h3','江湖聲望'),
       rpgElement('p','醫館 '+trustFor('clinic')+'｜望川鏢局 '+trustFor('escort')+(reputation.length?' · '+reputation.join('、'):''))
     );
+  }
+
+  function describeLoadout(preset=adventure.rpg){
+    if(!preset)return null;
+    const {equipped,skills,inner}=preset;
+    const totals=readBuild(adventure.rpg.attributes,equipped,preset.lining);
+    const style=itemCatalog[equipped.weapon].style??'sword';
+    const missing=Object.values(equipped).filter(key=>!adventure.rpg.owned.includes(key)).map(key=>itemCatalog[key].name);
+    const arts=skills.map(key=>{
+      const skill=skillCatalog[key];
+      const stored=preset.forms?.[key];
+      const form=skillRank(key)>=2&&Object.hasOwn(techniqueForms,stored)?stored:techniqueForm(key);
+      const stats=techniqueMetrics(key,form);
+      const issue=!skillUnlocked(key)?'未研習':skill.weapon&&skill.weapon!==style?'兵器唔相容':'';
+      return {name:skill.name,form:techniqueForms[form].label,qi:stats.qi,cooldown:stats.cooldown,issue};
+    });
+    return {...totals,recovery:4.8+totals.flow,arts,inner:innerStyles[inner][0],
+      lining:(canTailor(equipped.armor)&&Object.hasOwn(armorLinings,preset.lining)?armorLinings[preset.lining]:armorLining(equipped.armor)).name,missing};
+  }
+
+  let loadoutComparisonOpen=false;
+  function renderLoadoutComparison(){
+    const panel=rpgElement('details','','build-compare');
+    panel.open=loadoutComparisonOpen;
+    panel.addEventListener('toggle',()=>{loadoutComparisonOpen=panel.open;});
+    panel.appendChild(rpgElement('summary','比較現裝與配裝'));
+    const builds=[describeLoadout(),...adventure.rpg.loadouts.map(preset=>describeLoadout(preset))];
+    const table=rpgElement('table');
+    table.setAttribute('aria-label','現裝同兩個配裝位數值對照');
+    const head=rpgElement('thead'),header=rpgElement('tr');
+    for(const label of ['項目','現裝','配裝 1','配裝 2']){
+      const th=rpgElement('th',label);th.setAttribute('scope','col');header.appendChild(th);
+    }
+    head.appendChild(header);table.appendChild(head);
+    const body=rpgElement('tbody');
+    const row=(label,fill)=>{
+      const tr=rpgElement('tr'),th=rpgElement('th',label);th.setAttribute('scope','row');
+      tr.appendChild(th);
+      builds.forEach((build,index)=>{
+        const td=rpgElement('td');
+        if(build)fill(td,build,index);else td.textContent='—';
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    };
+    const format=n=>String(Number(n.toFixed(2)));
+    row('備註',(td,b)=>{
+      const notes=[...b.missing.map(name=>'缺 '+name),...b.arts.filter(art=>art.issue==='未研習').map(art=>'未研習 '+art.name)];
+      td.textContent=notes.length?notes.join('、'):'裝備齊';
+      if(notes.length)td.setAttribute('data-tone','down');
+    });
+    for(const [key,label] of [['atk','攻擊'],['defense','防禦'],['hp','氣血'],['stamina','體力'],['break','破勢'],['qi','內力'],['recovery','回氣／秒'],['skill','武技增傷%']]){
+      row(label,(td,b,index)=>{
+        const delta=Number((b[key]-builds[0][key]).toFixed(2));
+        td.textContent=format(b[key]);
+        if(index&&delta){
+          const change=rpgElement('small',(delta>0?'+':'')+format(delta));
+          change.setAttribute('aria-label','較現裝'+(delta>0?'增加 ':'減少 ')+format(Math.abs(delta)));
+          change.setAttribute('data-tone',delta>0?'up':'down');td.appendChild(change);
+        }
+      });
+    }
+    row('衣甲',(td,b)=>{td.textContent=b.lining;});
+    row('內功',(td,b)=>{td.textContent=b.inner;});
+    for(const slot of [0,1]){
+      row('武技 '+(slot+1),(td,b)=>{
+        const art=b.arts[slot];td.textContent=art.name;
+        td.appendChild(rpgElement('small',art.form+' · '+art.qi+' 氣／'+art.cooldown.toFixed(1)+' 秒'));
+        if(art.issue){
+          const note=rpgElement('small',art.issue);
+          note.setAttribute('data-tone','down');td.appendChild(note);
+        }
+      });
+    }
+    table.appendChild(body);panel.appendChild(table);
+    panel.appendChild(rpgElement('small','用現時屬性點計算試配。唔計限時效果、連招或反擊減耗。'));
+    return panel;
   }
 
   function renderLoadoutOptions() {
@@ -26786,6 +27114,7 @@ function start(gl) {
         renderGuide('已換上'+label+'。');
       },adventure.rpg.outfit===key&&!adventure.tide.outfit));
     }
+    if(adventure.rpg.loadouts.some(Boolean))rows.push(renderLoadoutComparison());
     rows.push(styles);
     section.replaceChildren(...rows);
   }
@@ -26819,10 +27148,10 @@ function start(gl) {
     return true;
   }
 
-  function readBuild({power,vitality,spirit,agility}) {
+  function readBuild({power,vitality,spirit,agility}, equipped=adventure.rpg.equipped,lining){
     const pages = trial ? 6 : scrolls.filter(page=>page.collected).length;
-    const gear = gearStatTotals();
-    const smith = district().smith[adventure.rpg.equipped.weapon];
+    const gear = gearStatTotals(equipped,lining);
+    const smith = district().smith[equipped.weapon];
     const realm=adventure.martial.realm;
     const exploration=explorationBonus();
     const temper=adventure.economy.forge;
@@ -28112,6 +28441,15 @@ function start(gl) {
       <path d="M191 72q0-22 8-32m-7 26-9-4m11-5 9-11m-8 7-7-6m39 23q0-17 7-25m-6 17-8-4m10-4 9-6" fill="none" stroke="#bad085" stroke-width="2"/>
       <circle cx="199" cy="39" r="2" fill="#d8b276"/><circle cx="234" cy="45" r="2" fill="#ccddbb"/>
     `},
+    mineFoundry:{stamp:'回爐',art:`
+      <path d="M0 58q31-9 57-26l30-16 42 23 51-24 23 8 50-10 47 22v53H0Z" fill="#94694f"/>
+      <path d="M0 68q29-5 53-17 44 3 77 17 45-9 76-8 24-2 56-11l38-1v41H0Z" fill="#634937"/>
+      <path d="M43 71V51l7-19h8l9-23h15l8 23h11l7 19v20Z" fill="#a47756" stroke="#d6a278" stroke-width="2"/>
+      <path d="M57 69V53q0-11 14-11h9q15 2 15 11v16Z" fill="#5c3428" stroke="#d4a473"/>
+      <path d="M67 68q-5-8 5-14 0 6 5 4l4-7q8 11 5 17z" fill="#efac59"/>
+      <path d="M136 50q31-11 41-21 25 12 77 20l-6 7H141Zm12 8v15m94-15v15m-73-14v14m53-14v14" fill="#86694f" stroke="#d2a276" stroke-width="2"/>
+      <path d="M170 63h49m-25-1v-8m-18-1h35m-33 2-5 11h11zm29 0-5 11h11z" fill="none" stroke="#e8be83"/>
+    `},
     clayBook:{stamp:'兩印',art:`
       <path d="M0 53q37-34 86-25l51 16 44-23 57 11 62-9v57H0Z" fill="#a36952" opacity=".75"/>
       <path d="M0 59q52-12 101-7t102-1q48-14 97-7v36H0Z" fill="#6e5142"/>
@@ -28186,7 +28524,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -28338,6 +28676,7 @@ function start(gl) {
     const frontierPrompt=frontierTorchPrompt();
     if(frontierPrompt)return frontierPrompt;
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
+    const foundry=mineFoundryPrompt();if(foundry)return foundry;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
     const trailPrompt=outerPatrolPrompt()??southPatrolPrompt()??pineCourierPrompt()??riceFlowPrompt()??clayTerracePrompt()??reedRoofPrompt()??reedCargoLinkPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
@@ -32776,6 +33115,7 @@ function start(gl) {
       draw(mineArt.timber,0,identity,1,low?129:0);
       draw(mineArt.metal,20,identity,1,low?129:0);
       draw(mineArt.rail,0,identity,1,low?135:0);
+      if(!mirrored)drawMineFoundry();
       const state=mineCartState(),cart=mineRailPose(state.p,state.route),at=mineArt.leverAt;
       const root=model(cart.x,cart.y,cart.z,cart.yaw,cart.pitch);
       draw(mineArt.cart,0,root);
