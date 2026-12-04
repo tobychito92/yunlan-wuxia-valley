@@ -2845,10 +2845,8 @@ function start(gl) {
         for(const start of offsets)for(let j=0;j<step*3;j++)data[at++]=source[start+j];
         return data;
       };
-      const copyPacked=offsets=>{
-        const buffer=new ArrayBuffer(offsets.length*3*wireStride);
-        const f=new Float32Array(buffer),normal=new Int8Array(buffer),color=new Uint8Array(buffer);
-        let j=0;
+      const copyPacked=(offsets,f,normal,color,offsetBytes=0)=>{
+        let j=offsetBytes;
         for(const offset of offsets)for(let v=0;v<3;v++,j+=wireStride){
           const i=offset+v*step,k=j>>>2;f[k]=source[i];f[k+1]=source[i+1];f[k+2]=source[i+2];
           for(let m=0;m<3;m++){
@@ -2879,12 +2877,33 @@ function start(gl) {
         gl.vertexAttribPointer(i,3,compact&&i===1?gl.BYTE:compact&&i===2?gl.UNSIGNED_BYTE:gl.FLOAT,compact&&i>0,wireStride,compact?[0,12,16][i]:i*12);
       }
       if(this.textured){gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.FLOAT,false,wireStride,compact?20:36);}
-      let at=0;
+      // Bound the staging memory but hand the driver contiguous strips of tiles, not
+      // a synchronous upload per culling tile. Each tile keeps its original offset.
+      const bytesTotal=total/step*wireStride,chunkSize=Math.min(bytesTotal,1024*1024);
+      const chunk=new Uint8Array(chunkSize),floats=new Float32Array(chunk.buffer),normals=new Int8Array(chunk.buffer);
+      let at=0,used=0,uploaded=0;
+      const flush=()=>{
+        if(!used)return;
+        gl.bufferSubData(gl.ARRAY_BUFFER,uploaded,chunk.subarray(0,used));
+        uploaded+=used;used=0;
+      };
       for(const {offsets,min,max} of cells.values()){
-        const count=offsets.length*3;
-        gl.bufferSubData(gl.ARRAY_BUFFER,at*wireStride,compact?copyPacked(offsets):copyFloat(offsets,new Float32Array(count*step)));
+        const count=offsets.length*3,bytes=count*wireStride;
+        if(used+bytes>chunkSize)flush();
+        if(bytes>chunkSize){
+          const big=new Uint8Array(bytes),bigFloat=new Float32Array(big.buffer);
+          if(compact)copyPacked(offsets,bigFloat,new Int8Array(big.buffer),big,0);
+          else copyFloat(offsets,bigFloat,0);
+          gl.bufferSubData(gl.ARRAY_BUFFER,uploaded,big);
+          uploaded+=bytes;
+        }else{
+          if(compact)copyPacked(offsets,floats,normals,chunk,used);
+          else copyFloat(offsets,floats,used>>>2);
+          used+=bytes;
+        }
         tiles.push({first:at,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});at+=count;
       }
+      flush();
       return {tiles,vao,buffer,wireStride,compact,starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
     }
   }
