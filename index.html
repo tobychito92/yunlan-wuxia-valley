@@ -16156,7 +16156,7 @@ function start(gl) {
     Object.assign(enemy,safeSpawn(enemy.homeX,enemy.homeZ,regularBody),{
       alive:true,hp:enemy.maxHp,state:'idle',stateTimer:0,attackCd:.85,hitFlash:0,stunTimer:0,
       poise:enemy.maxPoise,poisedAfter:0,frost:0,bleed:0,vx:0,vy:0,vz:0,
-      patrolLightAt:-Infinity,patrolHintAt:-Infinity,patrolTurn:0,bowRepositionAt:-Infinity,bowStep:null,telegraphType:'slash'
+      patrolLightAt:-Infinity,patrolHintAt:-Infinity,patrolTurn:0,bowRepositionAt:-Infinity,bowStep:null,shoulderAfter:-Infinity,shoulderMotion:null,telegraphType:'slash'
     });
   }
   let patrolCheckAt=-Infinity;
@@ -16196,6 +16196,29 @@ function start(gl) {
     if(enemy.style==='guard')return source*(turn%3===0?1.19:1.09);
     return source*1.08;
   }
+  function startPatrolShoulder(e,dx,dz,dist,homeDist){
+    if(typeof e.id!=='string'||!e.id.startsWith('outpost-')||!isReturningPatrol(e)||e.style==='archer'||!e.grounded||
+       dist<2.2||dist>e.range+.37||homeDist>11||Math.abs(e.y-player.y)>1.3||e.attackCd>.05||e.frost>0||
+       worldTime<(e.shoulderAfter??-Infinity))return false;
+    const group=e.id.slice(0,e.id.lastIndexOf('-'));
+    const ally=enemies.find(a=>a!==e&&typeof a.id==='string'&&a.id.startsWith(group+'-')&&enemyPresent(a)&&
+      a.state==='windup'&&a.stateTimer>.23&&Math.hypot(a.x-player.x,a.z-player.z)<9.0&&Math.abs(a.y-player.y)<2.0);
+    if(!ally)return false;
+    const nx=dx/dist,nz=dz/dist,prefer=Math.sign((ally.x-e.x)*nz-(ally.z-e.z)*nx)||1;
+    for(const sign of [prefer,-prefer]){
+      const x=e.x-nz*sign*1.18,z=e.z+nx*sign*1.18,y=walkY(x,z);
+      if(!canCrossWorld(x,z)||Math.abs(y-e.y)>.31||blockedAt(x,y,z,regularBody))continue;
+      const d2=Math.hypot(x-player.x,z-player.z);
+      if(d2<2.18||d2>e.range+1.1)continue;
+      e.shoulderMotion={x:-nz*sign,z:nx*sign};e.shoulderAfter=worldTime+4.4;
+      e.state='shoulder';e.stateTimer=.48;e.attackCd=.70;
+      if(near(e,5)&&worldTime>(e.patrolHintAt??-Infinity)){
+        combatNote('巡隊錯開一步 · 睇實起手嗰個');e.patrolHintAt=worldTime+4.2;
+      }
+      return true;
+    }
+    e.shoulderAfter=worldTime+1.8;return false;
+  }
   function startBowReposition(e,dx,dz,dist,homeDist){
     if(!isReturningPatrol(e)||e.style!=='archer'||!e.grounded||e.frost>0||
       dist<.25||dist>4.3||homeDist>12||Math.abs(player.y-e.y)>1.47||
@@ -16207,6 +16230,7 @@ function start(gl) {
       if(!canCrossWorld(tx,tz)||Math.abs(ty-e.y)>.29||blockedAt(tx,ty,tz,regularBody))continue;
       e.bowRepositionAt=worldTime+5.20;e.bowStep={x,z,fromX:e.x,fromZ:e.z};
       e.state='bowstep';e.stateTimer=.43;e.attackCd=.67;
+      e.facing+=Math.atan2(Math.sin(Math.atan2(-dx,-dz)-e.facing),Math.cos(Math.atan2(-dx,-dz)-e.facing))*.55;
       e.vx=x*e.speed*1.04;e.vz=z*e.speed*1.04;
       return true;
     }
@@ -30622,7 +30646,9 @@ function start(gl) {
           const desiredFacing = Math.atan2(-dx, -dz);
           const diff = Math.atan2(Math.sin(desiredFacing - e.facing), Math.cos(desiredFacing - e.facing));
           e.facing += diff * (1 - Math.exp(-dt * 9));
-          if (startBowReposition(e,dx,dz,dist,homeDist)){
+          if(startPatrolShoulder(e,dx,dz,dist,homeDist)){
+            // Outpost partners yield once rather than piling attacks onto the same beat.
+          } else if (startBowReposition(e,dx,dz,dist,homeDist)){
             // A close bow closes its aiming window before the retreat.
           } else if (dist<=e.range && e.attackCd<=0 && attackSlots<difficulty.attacks && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
             e.state = 'windup';
@@ -30650,12 +30676,28 @@ function start(gl) {
             e.vz=mix(e.vz,(dx*speed*side+dz*approach)/(dist||1),1-Math.exp(-dt*6));
           }
         }
+      } else if(e.state==='shoulder'){
+        const path=e.shoulderMotion;
+        e.stateTimer-=dt;
+        if(e.stateTimer<=0||!path||!e.grounded||dist>10){
+          e.shoulderMotion=null;e.state='chase';
+        }else{
+          const blend=.24+.56*Math.sin(Math.PI*clamp(e.stateTimer/.48,0,1));
+          e.vx=mix(e.vx,path.x*e.speed*blend,1-Math.exp(-dt*16));
+          e.vz=mix(e.vz,path.z*e.speed*blend,1-Math.exp(-dt*16));
+          const wanted=Math.atan2(-dx,-dz),turn=Math.atan2(Math.sin(wanted-e.facing),Math.cos(wanted-e.facing));
+          e.facing+=turn*(1-Math.exp(-dt*8.3));
+        }
       } else if(e.state==='bowstep'){
         const b=e.bowStep;e.stateTimer-=dt;
         if(e.stateTimer<=0||!b||!e.grounded||Math.hypot(e.x-b.fromX,e.z-b.fromZ)>2.05){
           e.bowStep=null;e.state='chase';
         }else{
-          e.vx=b.x*e.speed*1.04;e.vz=b.z*e.speed*1.04;
+          const desired=Math.atan2(-dx,-dz),turn=Math.atan2(Math.sin(desired-e.facing),Math.cos(desired-e.facing));
+          e.facing+=turn*(1-Math.exp(-dt*8.2));
+          const progress=1-clamp(e.stateTimer/.43,0,1);
+          const blend=.72+.47*Math.sin(progress*Math.PI);
+          e.vx=b.x*e.speed*blend;e.vz=b.z*e.speed*blend;
         }
       } else if (e.state === 'return') {
         const hx = e.homeX - e.x, hz = e.homeZ - e.z, hd = Math.hypot(hx, hz);
@@ -34200,6 +34242,16 @@ function start(gl) {
   const heroSpear=heroSpearData.upload();
 
 
+  function bowStepPose(e,side){
+    const back=e.state==='bowstep'&&e.bowStep;
+    if(!back)return {drop:0,slide:0,lift:0,roll:0,pitch:0};
+    const t=clamp(1-e.stateTimer/.43,0,1);
+    const span=Math.sin(Math.PI*t)**.84,foot=Math.sin(Math.PI*2*t)*side;
+    const toward=clamp(back.x*Math.cos(e.facing)-back.z*Math.sin(e.facing),-.42,.42);
+    return {drop:.095*span,slide:span*(toward*.105-side*.015),
+      lift:.054*span*Math.max(0,foot),roll:-side*.022*span-toward*.10*span,
+      pitch:.42*span*foot};
+  }
   function enemyBodyGesture(enemy,dt,stride) {
     const threat=enemy.state,ar=enemy.style==='archer',pole=enemy.style==='spearman';
     let shoulder=-.42-stride*.38, support=stride*.47, bend=0;
@@ -34211,6 +34263,11 @@ function start(gl) {
       shoulder=ar?-.83:pole?-1.22:.57;
       support=ar?-.72:pole?-.73:.34;
       bend=-.11;
+    }else if(threat==='shoulder'){
+      shoulder=-.89;support=-.32;bend=.034;
+    }else if(threat==='bowstep'){
+      const t=clamp(1-enemy.stateTimer/.43,0,1),lower=Math.sin(Math.PI*t);
+      shoulder=-.75+.83*lower;support=.31-.58*lower;bend=-.13*lower;
     }else if(threat==='recover'){
       shoulder=-.40;support=-.12;bend=-.02;
     }
@@ -34340,7 +34397,9 @@ function start(gl) {
       const bob = Math.abs(Math.sin(e.stride)) * .05 * e.pace + Math.sin(worldTime * 2.8 + e.homeX*.16 + e.homeZ*.12) * .012;
       const stunTilt = e.stunTimer > 0 ? Math.sin(worldTime * 18) * 0.14 : 0;
       const pose=enemyBodyGesture(e,dt,stride);
-      const body = model(e.x, e.y + bob, e.z, e.facing, stunTilt+pose.bend, -.025*stride, sc);
+      const bowRetreat=e.state==='bowstep',back=bowRetreat?bowStepPose(e,1):null;
+      const body = model(e.x, e.y + bob*(bowRetreat?.32:1)-(back?.drop??0), e.z, e.facing,
+        stunTilt+pose.bend, -.025*stride+(back?.roll??0)*.7, sc);
       const bodyMode = e.hitFlash > 0 ? 4 : 10;
       drawCharacterPart(dojo?dojo.costume:e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
       if(dojo){
@@ -34360,9 +34419,10 @@ function start(gl) {
       const detail=e.boss?'boss':Object.hasOwn(enemyRoleGear,e.style)?e.style:'raider';
       if(!dojo&&near(e,touchMode?36:54))drawCharacterPart(enemyRoleGear[detail],bodyMode,body);
       for (const a of [-1, 1]) {
-        const legPitch = stride * .62 * a;
+        const step=bowRetreat?bowStepPose(e,a):null;
+        const legPitch = (bowRetreat?-stride*.32:stride*.62)*a+(step?.pitch??0);
         const armPitch=a===1?pose.attack:bridgeGuard?mix(pose.support,.81,brace):pose.support;
-        drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .11, .75, 0, 0, legPitch, -a * .05)));
+        drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .11+(step?.slide??0), .75+(step?.lift??0), 0, 0, legPitch, -a * .05+(step?.roll??0))));
         const arm = multiply(body, model(a * .23 * (dojo?.build??1), 1.60, .01, 0, armPitch, -a * .15));
         drawCharacterPart(dojo?dojo.arm:buffers.foeArm, bodyMode, arm);
         if(a===-1&&e.style==='guard'){
@@ -34372,7 +34432,7 @@ function start(gl) {
         if (a === 1) {
           const ranged=e.style==='archer', polearm=e.style==='spearman';
           const weapon=ranged?bowMesh:polearm?spearMesh:buffers.foeBlade;
-          const grip=model(0,-.56,-.04,0,ranged?-.14:polearm?-1.02:-1.35,0);
+          const grip=model(0,-.56,-.04,0,ranged?(bowRetreat?.49:-.14):polearm?-1.02:-1.35,bowRetreat?.18:0);
           drawCharacterPart(weapon,e.state==='windup'?4:14,multiply(arm,grip));
         }
       }
