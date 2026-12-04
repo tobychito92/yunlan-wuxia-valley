@@ -194,3 +194,31 @@ for(let x=916;x<=948;x+=8)for(let z=-154;z<=-114;z+=8){
   dry++;
 }
 console.log('PASS new local atlas, legacy and present save positions, contact from existing journal missions, boundary retained and area proxy',{cells:dry,area:dry*64});
+// The decorated doorway is playable in both directions, not scenery that blocks the route.
+const gz=-165.8,gx=q.axis(gz);
+const gy=g.terrainHeight(gx,gz);
+assert.ok(!g.blockedAt(gx,gy+.10,gz,g.playerBody,false),'center open on foot');
+assert.ok(g.blockedAt(gx+3.58,g.terrainHeight(gx+3.58,gz)+.1,gz,g.playerBody,false),'stone pier has real collision');
+const a={x:gx,y:g.walkY(gx,gz+4),z:gz+4};
+const b={x:gx,y:g.walkY(gx,gz-4),z:gz-4};
+moveTo(g,a);walk(b);walk(a);
+for(const direction of [-1,1]){
+  moveTo(g,direction<0?a:b);g.player.grounded=false;g.player.vy=8.1;
+  let peak=g.player.y;
+  for(let i=0;i<65;i++){
+    g.player.vx=0;g.player.vz=direction*6.7;g.moveActor(g.player,.028,g.playerBody);
+    peak=Math.max(g.player.y,peak);
+  }
+  assert.ok(direction*(g.player.z-gz)>3&&peak>gy+.8&&g.player.grounded,'jump crosses and lands without hitting the lintel');
+}
+moveTo(g,q.stone);
+const unchanged=[g.player.x,g.player.z,g.district().tracking,g.jobStage('stoneEcho')];
+interact(g,'峽徑');g.choose('讀石門碑刻');
+assert.match(g.document.getElementById('jobCopy').textContent,/清聲探路.*厚聲定步.*遠聲尋門/);
+g.choose('唔改而家追蹤');
+assert.deepEqual([g.player.x,g.player.z,g.district().tracking,g.jobStage('stoneEcho')],unchanged);
+interact(g,'峽徑');g.choose('讀石門碑刻');g.choose('追蹤石林回音碑');
+assert.equal(g.district().tracking,'stoneEcho');
+assert.equal(g.jobStage('stoneEcho'),'open');
+assert.ok(g.saveAdventure());assert.ok(g.loadAdventure());assert.equal(g.district().tracking,'stoneEcho');
+console.log('PASS Stone Forest gate blocks piers, not walkers or jumps; stele only changes tracking when asked, without starting the quest');

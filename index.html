@@ -7744,7 +7744,7 @@ function start(gl) {
         for(let j=0;j<4;j++)grass(x+Math.cos(j*2.9)*1.21,z+Math.sin(j*2.9)*1.12,.66,true);
       }
     }
-    for(const [z,label] of [[-100,'茶石峽徑'],[-133,'半嶺石牒'],[-166,'石林南徑']]){
+    for(const [z,label] of [[-100,'茶石峽徑'],[-133,'半嶺石牒']]){
       const cx=teaStoneAxis(z),x=cx+2.46,y=terrainHeight(x,z);
       for(const dx of [-.54,.54]){
         tube(dressing,[x+dx,y,z],[x+dx,y+1.81,z],.073,.058,wood,8);
@@ -7753,6 +7753,75 @@ function start(gl) {
       bevelBox(dressing,x,y+1.64,z,1.56,.43,.14,wood,.054);
       signboard(label,x,y+1.68,z+.09,1.38,.40);
       signboard(label,x,y+1.68,z-.09,1.38,.40,-1);
+    }
+    // The cut-stone span sits over the existing road. Only the piers and high lintel collide.
+    const gz=-165.8,gx=teaStoneAxis(gz),gy=terrainHeight(gx,gz);
+    const basalt=rgb('455552'),face=rgb('748781'),quoin=rgb('9ca598'),bronze=rgb('a18151'),clay=rgb('574637');
+    const radii=[3.08,3.97],spring=3.05,archDepth=1.15;
+    const rim=(radius,theta,side)=>[gx+Math.cos(theta)*radius,gy+spring+Math.sin(theta)*radius*.925,gz+side];
+    for(let j=0;j<13;j++){
+      const a=(j+.027)*Math.PI/13,b=(j+.974)*Math.PI/13;
+      const I=radii[0],O=radii[1],base=scale(j===6?quoin:face,.85+.17*Math.cos(j*2.13)**2);
+      const [Ai,Bi,Ao,Bo]=[rim(I,a,archDepth),rim(I,b,archDepth),rim(O,a,archDepth),rim(O,b,archDepth)];
+      const [ai,bi,ao,bo]=[rim(I,a,-archDepth),rim(I,b,-archDepth),rim(O,a,-archDepth),rim(O,b,-archDepth)];
+      dressing.quad(Ai,Ao,Bo,Bi,base,[0,0,1]);
+      dressing.quad(ai,bi,bo,ao,scale(base,.87),[0,0,-1]);
+      dressing.quad(Ai,Bi,bi,ai,scale(basalt,1.13),[0,-1,0]);
+      dressing.quad(Ao,ao,bo,Bo,scale(base,.75),[0,1,0]);
+      for(const side of [-1,1]){
+        const u=rim(O-.12,a,side*(archDepth+.026)),v=rim(O-.12,b,side*(archDepth+.026));
+        tube(dressing,u,v,.044,.042,bronze,6);
+      }
+    }
+    colliderBox(gx,gy+6.01,gz,5.20,1.2,2.14);
+    for(const side of [-1,1]){
+      const x=gx+side*3.58,y=terrainHeight(x,gz);
+      footing(dressing,x,y-.28,gz,1.95,.52,2.95,basalt);
+      colliderBox(x,y-.13,gz,1.55,3.22,2.32);
+      for(let j=0;j<5;j++){
+        const dy=j*.61,h=j===0?.58:.56;
+        bevelBox(dressing,x,y+.12+dy,gz,1.42-.045*j,h,2.41-.07*j,
+          scale(face,.84+.17*Math.sin(j*1.63+side)**2),j%2?.018:-.016);
+      }
+      bevelBox(dressing,x,gy+2.86,gz,1.61,.28,2.59,quoin);
+      bevelBox(dressing,x,gy+3.12,gz,1.27,.13,2.23,bronze);
+      for(const front of [-1,1]){
+        const zz=gz+front*1.265;
+        bevelBox(dressing,x,y+1.24,zz,1.035,1.12,.105,basalt);
+        bevelBox(dressing,x,y+1.34,zz+front*.07,.56,.81,.065,clay);
+        for(let j=0;j<3;j++){
+          const k=j*.21,zp=zz+front*.125;
+          tube(dressing,[x-.18,y+1.45+k,zp],[x+.184,y+1.51+k,zp],.024,.020,quoin,6);
+        }
+      }
+      const lx=gx+side*3.18,lz=gz+1.78;
+      tube(dressing,[x,gy+3.06,gz+1.06],[lx,gy+3.01,lz],.061,.048,bronze,7);
+      tube(dressing,[lx,gy+3.03,lz],[lx,gy+2.76,lz],.032,.028,bronze,6);
+      lantern(lx,gy+2.32,lz,.63);
+      // Short retaining courses are outside the arch aperture.
+      const out=gx+side*5.28;
+      for(let j=0;j<3;j++){
+        const xx=out+side*j*1.44,yy=terrainHeight(xx,gz+.32);
+        footing(dressing,xx,yy-.16,gz+.31,1.36,.86-.12*j,1.48,scale(basalt,1.02+.06*j));
+        bevelBox(dressing,xx,yy+.68-.12*j,gz+.31,1.39,.13,1.54,quoin);
+        for(let k=0;k<3;k++)grass(xx+Math.cos(k*2.2)*.67,gz+.33+Math.sin(k*2.2)*.94,.44,true);
+      }
+    }
+    // Upper keystone plaque and frieze have separate bevels rather than a billboard-only silhouette.
+    bevelBox(dressing,gx,gy+6.26,gz,4.62,.23,2.75,basalt);
+    bevelBox(dressing,gx,gy+6.45,gz,3.80,.25,2.36,face);
+    bevelBox(dressing,gx,gy+6.66,gz,2.48,.18,2.26,quoin);
+    for(const front of [-1,1]){
+      bevelBox(dressing,gx,gy+5.74,gz+front*1.235,2.46,.53,.17,clay);
+      signboard('霧嶺石門',gx,gy+6.01,gz+front*1.329,2.08,.45,front);
+    }
+    const tx=gx+4.96,tz=gz+3.82,ty=terrainHeight(tx,tz);
+    footing(dressing,tx,ty-.02,tz,1.38,.31,.85,basalt);
+    bevelBox(dressing,tx,ty+.25,tz,.86,1.63,.35,face);
+    bevelBox(dressing,tx,ty+1.79,tz,1.06,.22,.47,quoin);
+    signboard('入谷讀牒',tx,ty+1.40,tz+.192,.66,.34);
+    for(let i=0;i<3;i++){
+      bevelBox(dressing,tx,ty+.58+i*.16,tz+.185,.40,.053,.020,bronze);
     }
     for(const [i,p] of mistCloudPads.entries()){
       const [x,z,rise]=p,y=terrainHeight(x,z),top=y+rise,body=rgb('596b66'),rim=rgb('a3b4a1');
@@ -12390,7 +12459,7 @@ function start(gl) {
   const teaGardens=placeAt('茶圃 · 路印',933,-21);
   const teaInn=placeAt('聽松驛 · 驛丞',974,-73);
   const teaStoneTea=placeAt('茶馬北徑 · 茶石峽口',teaStoneAxis(-100),-100);
-  const teaStoneStone=placeAt('石林南徑 · 茶石峽口',teaStoneAxis(-166),-166);
+  const teaStoneStone=placeAt('石林南徑 · 霧嶺石門',teaStoneAxis(-166),-166);
   const teaStoneStops=[teaStoneTea,...[-108,-119,-133,-146,-156].map((z,i)=>placeAt(
     ['南隘石階','狹峽青石','半嶺石牒','雲脊石路','北隘石階'][i],teaStoneAxis(z),z)),teaStoneStone];
   const teaStoneBoard=placeAt('茶石峽徑 · 半嶺石牒',teaStoneAxis(-133)+1.85,-133);
@@ -14015,12 +14084,22 @@ function start(gl) {
     const p=trace.find(point=>towardStone?point.z<player.z-2.2:point.z>player.z+2.2)??trace.at(-1);
     return {...p,teaStoneLeg:true,task:towardStone?'沿茶石峽徑步行去石林':'沿茶石峽徑步行返茶馬'};
   }
+  function openMistGateTablet(){
+    if(!reachable(teaStoneStone,2.9)||inBattle()||trial)return;
+    const complete=jobStage('stoneEcho')==='done';
+    openJob('霧嶺石門 · 入谷碑刻',
+      '石林南門。碑背刻住「清聲探路，厚聲定步，遠聲尋門」。入去先睇音牒；唔開聲都可以依石上嘅字辨清、厚、遠。',[
+        [complete?'追蹤石林出口':'追蹤石林回音碑',()=>followPineRoad('stoneEcho')],
+        ['唔改而家追蹤',()=>{}]
+      ],'', 'info');
+  }
   function teaStonePrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside||teaSprint)return null;
     const mid=reachable(teaStoneBoard,3),north=reachable(teaStoneStone,2.9),south=reachable(teaStoneTea,2.9);
     if(!mid&&!north&&!south)return null;
     return ['茶石峽徑 · 睇路牌',()=>openJob('茶石峽徑 · 霧嶺石路',
       '石林在北，茶馬在南。山徑兩端接得通，唔使傳送；半嶺有一塊壓住霧嘅石牒。',[
+        ...(north?[['讀石門碑刻',openMistGateTablet,false,'入谷前可睇回音碑同三聲石嘅線索。']]:[]),
         ...(!north?[['向北 · 步行去石林裂谷',()=>followPineRoad('teaStoneNorth')]]:[]),
         ...(!south?[['向南 · 步行返茶馬古道',()=>followPineRoad('teaStoneSouth')]]:[])
       ],'', 'routes')];
