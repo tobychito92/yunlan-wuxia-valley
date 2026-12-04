@@ -1,0 +1,23 @@
+const a=require('node:assert/strict'),fs=require('node:fs');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const m=s.match(/function menuBackgroundDraw[\s\S]*?\n  }(?=\n  const menuBackgroundClock)/);
+a.ok(m,'render gate is wired in the actual source');
+const draw=Function(m[0]+';return menuBackgroundDraw')();
+const state=()=>({layer:'',width:0,height:0,last:-Infinity});
+const frames=(layer)=>{
+  const q=state();let n=0;
+  for(let f=0;f<60;f++)n+=+draw(q,layer,1000*f/60,390,666);
+  return n;
+};
+a.equal(frames(''),60);
+a.equal(frames('panel'),1);
+a.equal(frames('dialogue'),15);
+const q=state();
+a.equal(draw(q,'panel',10,395,660),true);
+a.equal(draw(q,'panel',11,395,660),false);
+a.equal(draw(q,'panel',12,660,395),true,'resize must repaint immediately');
+a.equal(draw(q,'panel',13,660,395,true),true,'photo/inspection can force immediate repaint');
+a.equal(draw(q,'',14,660,395),true,'returns from menu on first frame');
+a.equal(draw(q,'dialogue',15,660,395),true,'first dialogue frame is immediate');
+a.ok(s.indexOf('stepProjectilesAndVfx(environmentDt)')<s.lastIndexOf('if(!menuBackgroundDraw('),'main loop must continue to tick');
+console.log('PASS deterministic background presentation only, 60 callbacks yield 1 full panel / 15 dialogue paints, forced photo and resize/close repaint immediately');

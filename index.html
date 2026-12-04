@@ -27919,6 +27919,15 @@ function start(gl) {
     return mobileQuestPinFits(px,py,w,h,label,questPinPlacement.blocks);
   }
 
+  // DOM menus respond at normal browser cadence. Only the obscured 3D
+  // background freezes behind full panels and slows behind dialogue.
+  function menuBackgroundDraw(state,layer,now,w,h,force=false){
+    const changed=state.layer!==layer||state.width!==w||state.height!==h;
+    const interval=layer==='dialogue'?1000/17:Infinity;
+    if(layer&&!force&&!changed&&now-state.last<interval-.1)return false;
+    state.layer=layer;state.last=now;state.width=w;state.height=h;return true;
+  }
+  const menuBackgroundClock={layer:'',width:0,height:0,last:-Infinity};
   let lastQuality = '', lastGraphicsPreset='', nextHudFrame = 0, ambientAt=0, lampRefreshAt=0;
   function frame(now) {
     if (!started) return;
@@ -27995,7 +28004,12 @@ function start(gl) {
       lastGraphicsPreset=requested;
       Object.assign(renderBudget,{level:0,bad:0,good:0,cool:requested==='auto'?1.2:0,hitches:0,safe:false});
     }
-    tuneRenderBudget(renderBudget,frameSeconds,requested==='auto'&&landing.hidden&&!photoRequested&&!jobDialog.open&&!guideDialog.open&&!atlas.open);
+    const pausedScene=jobDialog.open?'dialogue':atlas.open||tpDialog.open||townDialog.open||guideDialog.open||trialDialog.open?'panel':'';
+    const forcePresent=Boolean(photoRequested||inspectView.active||inspectView.blend>.005);
+    tuneRenderBudget(renderBudget,frameSeconds,requested==='auto'&&landing.hidden&&!photoRequested&&!pausedScene);
+    if(!menuBackgroundDraw(menuBackgroundClock,pausedScene,now,canvas.clientWidth,canvas.clientHeight,forcePresent)){
+      requestAnimationFrame(frame);return;
+    }
     // Photographing a scene keeps the chosen automatic profile, not a transient survival frame.
     const quality = requested==='auto'&&renderBudget.safe&&!photoRequested?'low':requested;
     const profile=qualityProfiles[quality];
