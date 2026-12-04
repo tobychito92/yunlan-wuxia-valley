@@ -918,6 +918,27 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 @media(max-height:510px) and (orientation:landscape){.moon-bell-row{margin:5px 0}.moon-bell-controls button{min-height:43px}}
 #jobRouteIllo{position:relative;clear:both;display:grid;grid-template-columns:minmax(0,1fr) 57px;align-items:center;min-height:65px;overflow:hidden;margin:7px 11px 13px;padding:1px 5px;border:1px solid #cda66b95;border-radius:2px;color:#edcf99;background:linear-gradient(110deg,#364e46,#3f4938);box-shadow:inset 0 0 0 3px #30271f4d}
 #jobRouteIllo[hidden]{display:none}
+#jobDialog[data-kind="soundstone"] #jobRouteIllo{background:linear-gradient(125deg,#293a40,#365658);border-color:#9bb6a99e}
+#jobDialog[data-kind="kilnroad"] #jobRouteIllo{background:linear-gradient(118deg,#524331,#283e35);border-color:#bba5789d}
+#jobDialog[data-kind="cloudroute"] #jobRouteIllo{background:linear-gradient(120deg,#2d454a,#326364);border-color:#98b19c9f}
+#jobDialog:is([data-kind="soundstone"],[data-kind="kilnroad"],[data-kind="cloudroute"]) #jobRouteIllo::before{
+  content:"";pointer-events:none;position:absolute;inset:4px;border:1px solid #ead5a055;
+  background:linear-gradient(#d2b77c,#d2b77c) left top / 12px 2px no-repeat,
+             linear-gradient(#d2b77c,#d2b77c) right bottom / 12px 2px no-repeat
+}
+#jobDialog[data-kind="soundstone"] .dialog-crest b{background:#3e6260;color:#e9d8a9;border-color:#a1b8a0}
+#jobDialog[data-kind="kilnroad"] .dialog-crest b{background:#6b4b39;color:#f2d59e;border-color:#c9a773}
+#jobDialog[data-kind="cloudroute"] .dialog-crest b{background:#3f646b;color:#f3deae;border-color:#b0beaa}
+#jobDialog:is([data-kind="soundstone"],[data-kind="kilnroad"],[data-kind="cloudroute"]) #jobChoices button{
+  border-color:#bca981a1;background:linear-gradient(148deg,#374c45,#222b28);
+  text-align:left;min-height:48px;box-shadow:inset 0 0 0 2px #121b1a61
+}
+#jobDialog[data-kind="soundstone"] #jobChoices:has(button:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#jobDialog[data-kind="soundstone"] #jobChoices button:focus-visible,
+#jobDialog[data-kind="kilnroad"] #jobChoices button:focus-visible,
+#jobDialog[data-kind="cloudroute"] #jobChoices button:focus-visible{outline:2px solid #f4db9c;outline-offset:2px}
+@media(max-width:350px){#jobDialog[data-kind="soundstone"] #jobChoices:has(button:nth-child(4)){gap:5px}}
+
 #jobRoutePanorama{width:100%;height:64px;display:block}
 #jobRouteIllo>span{display:grid;place-items:center;justify-self:center;min-height:38px;width:31px;border:1px solid currentColor;box-shadow:inset 0 0 0 2px #222a25c4;color:#eac48c;font:700 12px/1 'Songti TC',serif;writing-mode:vertical-rl;letter-spacing:.20em}
 #jobDialog[data-kind="windbook"] #jobRouteIllo{background:linear-gradient(120deg,#603f32,#393b2d)}
@@ -19816,10 +19837,10 @@ function start(gl) {
       d.bambooRunDone?('舊窯手札已交。'+(d.bambooNightSignal?'路燈入夜會照住竹脊；想靜啲可熄燈睇山。':'可替行夜路嘅人點燈，唔改天色。')):'呢條路唔經赤雲，穿墨竹就到另一邊；途中低窯同高窯各有一枚舊印，行完可喺任何一邊交札。',
       [...(d.bambooRunMask===3&&!d.bambooRunDone?[['交舊窯手札',()=>finishBambooReturn(p)]]:[]),
        ...(d.bambooRunDone?[[d.bambooNightSignal?'收起夜路燈':'點墨竹夜路燈',()=>chooseBambooSignals(p,!d.bambooNightSignal)]]:[['追蹤舊窯手札',()=>followPineRoad('bambooReturn')]]),
-       [i===0?'指路往青砂':'指路往雲瀑',()=>followPineRoad(i===0?'bambooEastRide':'bambooWestRide')]],'','routes')];
+       [i===0?'指路往青砂':'指路往雲瀑',()=>followPineRoad(i===0?'bambooEastRide':'bambooWestRide')]],'','kilnroad')];
     for(const [i,p] of bambooKilns.entries())if(reachable(p,2.5))return [p.name,()=>openJob(p.name,
       i===0?'低窯貼住坡腳，窯口舊磚留有半枚竹紋。風吹過都先俾山壁擋住。':'高窯望到成段竹海。石檐上另一半竹紋同低窯嘅印可以合返埋。',
-      d.bambooRunMask&(1<<i)?[]:[['拓印入手札',()=>markBambooKiln(i)]],'','routes')];
+      d.bambooRunMask&(1<<i)?[]:[['拓印入手札',()=>markBambooKiln(i)]],'','kilnroad')];
     return null;
   }
 
@@ -19844,7 +19865,7 @@ function start(gl) {
     const d=district();
     if(!caveUse()||!reachable(cloudfallCaveSeal,2.48)||d.soundCaveDone||d.soundCaveSeen!==3)return false;
     if(d.soundCaveTurns[0]!==0||d.soundCaveTurns[1]!==1){
-      return openJob('石音窟 · 回聲唔對','石匣冇開。左碑嘅石箭應該面向洞口；右碑講天光初升。可返兩邊再轉。',[],'','routes');
+      return openJob('石音窟 · 回聲唔對','石匣冇開。左碑嘅石箭應該面向洞口；右碑講天光初升。可返兩邊再轉。',[],'','soundstone');
     }
     d.soundCaveDone=true;townState.silver+=18;earnXp(24);
     if(d.tracking==='soundCave')d.tracking='off';
@@ -19857,15 +19878,15 @@ function start(gl) {
     if(reachable(cloudfallCaveMouth,2.35))return ['石音窟 · 睇洞口刻記',()=>openJob('瀑側石音窟 · 水聲入石',
       '唔使跳過瀑水。沿石門步入，左右各有舊碑，石匣喺最入。洞口向北，出入都係原路。',[
         ['追蹤石音窟',()=>followPineRoad('soundCave')]
-      ],'','routes')];
+      ],'','soundstone')];
     for(const [i,p] of cloudfallCaveSteles.entries())if(reachable(p,2.38)){
       const clue=i===0?'碑上刻「面向洞口，先聽得返水聲」。洞口喺北。':'碑上刻「迎日初昇，照亮石面」。日頭由東邊出。';
       return [p.name,()=>openJob(p.name,clue+' 目前向'+soundCaveCompass[d.soundCaveTurns[i]]+'。',d.soundCaveDone?[]:
-        soundCaveCompass.map((v,k)=>['轉向'+v,()=>turnSoundCave(i,k)]),'','routes')];
+        soundCaveCompass.map((v,k)=>['轉向'+v,()=>turnSoundCave(i,k)]),'','soundstone')];
     }
     if(reachable(cloudfallCaveSeal,2.48))return ['石音窟 · 睇回音石匣',()=>openJob(cloudfallCaveSeal.name,
       d.soundCaveDone?'兩道回聲已對上，石匣留開；舊題可以再睇碑。':d.soundCaveSeen===3?'雙碑有記。試按石匣聽回音。':'左右兩碑仲未齊。先查兩塊碑嘅刻句同方向。',
-      d.soundCaveSeen===3&&!d.soundCaveDone?[['試聽石匣',finishSoundCave]]:[],'','routes')];
+      d.soundCaveSeen===3&&!d.soundCaveDone?[['試聽石匣',finishSoundCave]]:[],'','soundstone')];
     return null;
   }
   function soundCaveObjective(){
@@ -19887,16 +19908,16 @@ function start(gl) {
     if(!plateauUse())return null;
     if(reachable(cloudfallOldGate,2.5)||reachable(cloudfallNewGate,2.5))return ['雲瀑南口 · 睇路牌',()=>openJob('茶坡南口 · 雲瀑棧道','霧茶南面接白水崖。前面有木棧同乾石路兩條，可步行去望瀑口。',[
       ['落石徑去望瀑口',()=>followPineRoad('cloudfall')],['返霧茶主徑',()=>followPineRoad('cloudfallExit')]
-    ],'','routes')];
+    ],'','cloudroute')];
     const d=district();
     if(reachable(cloudfallStart,2.5))return ['望瀑口 · 揀過瀑法',()=>openJob('白瀑兩途 · 望瀑口','木棧行得近，東岸石路闊啲。兩條都唔使跳，水面唔通。',[
       ['踩木棧過白浪',()=>beginCloudfall('span'),false,'短、窄，近睇瀑布。'],
       ['沿東岸乾石繞水',()=>beginCloudfall('shore'),false,'遠啲，行闊石徑避水。']
-    ],'','routes')];
+    ],'','cloudroute')];
     if(reachable(cloudfallArrival,2.55))return ['上瀑台 · 睇路記',()=>openJob('上瀑台 · 白瀑路記',
       d.cloudfallLeg===2?'啱啱用你揀嘅路過咗瀑，掛好路記啦。':
       d.cloudfallDone?'上次走'+(d.cloudfallLast==='span'?'木棧。':'東岸乾石。')+' 想換路可以返望瀑口。':'去望瀑口揀路，再實腳行過路標。',
-      d.cloudfallLeg===2?[['掛路記',finishCloudfall]]:d.cloudfallDone?[['睇附近三臺',()=>followPineRoad('cloudfallPads')]]:[],'','routes')];
+      d.cloudfallLeg===2?[['掛路記',finishCloudfall]]:d.cloudfallDone?[['睇附近三臺',()=>followPineRoad('cloudfallPads')]]:[],'','cloudroute')];
     return null;
   }
 
@@ -24453,6 +24474,32 @@ function start(gl) {
     npc.facing=conversationTurn(npc.facing,Math.atan2(-dx,-dz),dt);
   }
   const routeDialogPanels={
+    kilnroad:{stamp:'竹窯',art:`
+      <path d="M0 71Q24 42 52 37q28 10 57 21 34-37 61-41 38 17 59 40 31-15 71-23v46H0Z" fill="#739182" opacity=".45"/>
+      <path d="M0 77q42-5 81-15 54 6 104 4t115 1v13H0Z" fill="#465d4d"/>
+      <circle cx="242" cy="19" r="12" fill="#eecf95" opacity=".76"/>
+      <path d="M38 73q-6-29 2-61m13 59q-1-28 12-57m-43 57q3-25-2-49m240 48q1-34-10-61m28 66q1-28 11-57" fill="none" stroke="#c0be81" stroke-width="1.7"/>
+      <path d="M32 35 16 30m19 12 18-7m-13-7 14-7m6 15 15-7M252 31l-16-5m21 18 16-6m9 7 13-6m-25 14-16 2" stroke="#b2c992" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M103 72q-3-19 10-29 12-5 16-12l1-13h16l2 21q18 12 20 33Z" fill="#a3654c" stroke="#d3ac76" stroke-width="1.3"/>
+      <path d="M112 53q32 4 46-3m-52 12q16 4 54-3m-48 11 47-3" fill="none" stroke="#734835" stroke-width="1.1"/>
+      <path d="M121 72v-8c0-12 15-15 18 0v8" fill="#272f2a" stroke="#ccaa79" stroke-width="1.75"/>
+      <path d="M185 68V41h24m-10 8V41m-7 9q-2 11 7 12 8-1 6-12Z" fill="#c69f64" stroke="#564333" stroke-width="2"/>
+      <path d="M137 18q-6-9 4-13 13-4 20 4" fill="none" stroke="#d7c4a0" stroke-width="1.75" opacity=".72"/>`},
+    soundstone:{stamp:'迴石',art:`
+      <path d="M0 71 32 40l27 7 22-23 25 18 34-27 26 23 29-25 42 26 25-11 38 29v23H0Z" fill="#6f8e89" opacity=".52"/>
+      <path d="M90 72V53q2-26 28-37 23-8 50 5 16 10 18 33v18Z" fill="#405856" stroke="#abbaa1" stroke-width="2"/>
+      <path d="M104 72V53c1-16 13-29 31-32 22 1 35 14 37 31v20Z" fill="#203635" stroke="#73938a" stroke-width="2"/>
+      <path d="M93 52h13m68 0h11m-78-25 9 9m52-10-10 10m-23-18v7" stroke="#879b88" stroke-width="4"/>
+      <path d="M138 45v17m-8-8h16m-22-8q-7 8 0 16m28-16q7 8 0 16" fill="none" stroke="#dabf83" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M9 67q38-8 69 0m-59 6q27-4 67 2m102-7q49-2 103 2m-104 7 84-2" fill="none" stroke="#a8c2ad" stroke-width="1" opacity=".7"/>
+      <path d="M61 57v13m169-14v14m-4-15h9m-178 0h9" stroke="#ab8e61" stroke-width="2"/>`},
+    cloudroute:{stamp:'兩途',art:`
+      <path d="M0 63 34 28l23 25 29-40 34 33 42-32 30 29 31-25 53 33 24-19v48H0Z" fill="#6b938f" opacity=".51"/>
+      <path d="M0 67q35-3 80 5t71-6q46-4 149 3v11H0Z" fill="#648f93"/>
+      <path d="M173 14q-10 18-8 33-4 13-18 18l40 3q4-16 2-29 2-12 4-19Z" fill="#d0dbbe" opacity=".86"/>
+      <path d="M176 22q-9 14-5 28-7 11-11 12m24-35q-8 16-3 27m-16 15q8 3 27 0" fill="none" stroke="#e7ead2" opacity=".78" stroke-width="1.3"/>
+      <path d="M34 68q42-31 96 0M37 70q41-22 90 0m-85-4V54m13 8V48m14 10V47m17 12V47m17 13V51m16 12V54" fill="none" stroke="#d8b27a" stroke-width="2"/>
+      <path d="m209 66 10-9 17 6 13-11 18 9 20-5" fill="none" stroke="#d2c399" stroke-width="3" stroke-dasharray="2 4"/>`},
     ferrypass:{stamp:'一槳',art:`<path d="M0 50q36-16 71-9 39 8 71 0 41-10 80-6t69-5v49H0Z" fill="#8d9f7b" opacity=".47"/>
       <path d="M0 65q51-10 98-4t94-5 108-6v30H0Z" fill="#43675c"/>
       <path d="M3 70q38-5 49-3m-11 7q50-10 90-6m56-17 47-1m-140 22q51-11 106-7t98-5" stroke="#d2c591" opacity=".59" fill="none"/>
@@ -24481,7 +24528,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
