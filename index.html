@@ -941,6 +941,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #jobDialog[data-kind='saltCargo'] .dialog-crest b{background:#535f44;color:#f8e3a8;border-color:#b09b67}
 #jobDialog[data-kind='saltCargo'] .wuxia-corner{border-color:#bc9b60}
 #jobDialog[data-kind='saltCargo'] #jobChoices button{border-color:#a28156;color:#f5e1b0}
+#jobDialog[data-kind='danGarden'] #jobRouteIllo{background:linear-gradient(118deg,#323f32,#697659);border-color:#a99d75}
+#jobDialog[data-kind='danGarden'] .dialog-crest b{background:#515f45;color:#f4dfaa;border-color:#ae935d}
+#jobDialog[data-kind='danGarden'] .wuxia-corner{border-color:#abb383}
+#jobDialog[data-kind='danGarden'] #jobChoices button{border-color:#899970;color:#f0e4b4}
 #jobDialog[data-kind='clayBook'] #jobRouteIllo{background:linear-gradient(118deg,#402d29,#6c4838);border-color:#d3a676}
 #jobDialog[data-kind='clayBook'] .dialog-crest b{background:#753e36;color:#ffdeb2;border-color:#c08863}
 #jobDialog[data-kind='clayBook'] .wuxia-corner{border-color:#d49c70}
@@ -1122,6 +1126,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   .armor-tailoring-choices{display:flex;flex-wrap:wrap;gap:5px}
   .armor-tailoring-choices button{min-height:44px;white-space:normal}
   .armor-tailoring-choices button[aria-pressed="true"]{outline:2px solid #b7884e;outline-offset:-2px;font-weight:bold}
+  #stancePractice{margin-top:9px;border-top:1px solid #b69a6582;padding:8px 4px 1px;display:grid;gap:3px}
+  #stancePractice strong{color:#f6dfb5;font-size:13px;letter-spacing:.07em}
+  #stancePractice small{color:#ddcfae;font-size:12px;line-height:1.48}
+  #stancePractice[data-complete=true] strong{color:#a8dcc4}
 </style>
 </head>
 <body>
@@ -1348,6 +1356,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <section id="skillBook" aria-labelledby="skillBookLabel">
       <div class="skill-book-heading"><h3 id="skillBookLabel">隨身武技</h3><p id="skillBookPoints">武學點 0</p></div>
       <div id="guideLoadout"></div>
+      <section id="stancePractice" aria-label="實戰研習"></section>
     </section>
     <p id="guideHint">輕斬連段後可接重斬或武技。按住「擋」／B 格擋，出招前一刻起手可以完美格擋。紅色震擊可以閃避。架勢耗盡時，敵人會露出破綻。</p><div id="martialSchool"></div><div id="innerStyles" class="guide-choices"></div>
     <div id="guideSkills"></div><h3>劍譜心得</h3><ul id="guideTechniques"></ul>
@@ -10681,7 +10690,101 @@ function start(gl) {
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
     draw(a.liquid,38,identity,.95,r);
-    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();drawReedFoxtails();drawReedNightRoute();
+    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();drawReedFoxtails();drawReedNightRoute();drawReedCargoLink();
+  }
+
+
+  const danGardenZ=-176,danGardenX=danshaSpine(danGardenZ)+9.55;
+  const danGardenArt=(()=>{
+    const x=danGardenX,z=danGardenZ,y=terrainHeight(x,z),base=new MeshData(),
+      rock=rgb('8a7c67'),dark=rgb('685449'),lichen=rgb('79866a'),soil=rgb('5e4e3c'),
+      pine=rgb('7d5b40'),salt=rgb('c9c3a2'),iron=rgb('53908a');
+    const h=(a,b)=>terrainHeight(x+a,z+b), box=(a,d,b,w,H,D,c,r=0)=>bevelBox(base,x+a,y+d,z+b,w,H,D,c,r);
+    // Wind-cut western arch projects from the hillside, open to the path.
+    for(let i=-7;i<=5;i++)for(let j=-4;j<=4;j++){
+      const a=i*.57,b=j*.51,t=h(a,b);
+      bevelBox(base,x+a,t-.091,z+b,.55,.127,.48,scale(rock,.78+.18*Math.cos(i*1.83+j*.66)**2));
+    }
+    const arch=(a,f,thick=0)=>[x+a,y+1.58+(1.48+thick)*Math.sin(f),z+(2.35+thick)*Math.cos(f)];
+    // Seven courses of interlocking, visibly separate slate voussoirs.
+    for(let course=0;course<8;course++)for(let j=0;j<18;j++){
+      const a=-2.80+course*.73,b=a+.71,f=(j+.013)*Math.PI/18,g=(j+.986)*Math.PI/18,
+        thickness=.24+.037*Math.sin(course*.96+j*1.85)**2,c=scale(course===0?lichen:rock,.85+.23*Math.cos(course*1.63+j*.62)**2);
+      const A=arch(a,f,thickness),B=arch(b,f,thickness),C=arch(b,g,thickness),D=arch(a,g,thickness),
+        a0=arch(a,f),b0=arch(b,f),c0=arch(b,g),d0=arch(a,g),n=[0,Math.sin((f+g)/2),Math.cos((f+g)/2)];
+      base.quad(A,B,C,D,c,n);base.quad(d0,c0,b0,a0,scale(c,.62),n.map(v=>-v));
+      if(course===0)base.quad(a0,A,D,d0,scale(c,1.21),[-1,0,0]);
+      if(course===7)base.quad(b0,c0,C,B,scale(c,.86),[1,0,0]);
+    }
+    for(const k of [-1,1]){
+      for(let i=0;i<10;i++)for(let j=0;j<4;j++){
+        const a=-2.73+i*.58+.10*(j%2),b=k*(2.32+.024*Math.cos(i*1.4)),d=h(a,b)-y;
+        box(a,d-.093+j*.444,b,.565,.435,.40,scale(j===3?lichen:dark,.83+.26*Math.cos(i*1.28+j*3.12)**2),.02*Math.sin(i+j));
+      }
+      colliderBox(x,h(0,k*2.32)-.15,z+k*2.32,5.65,1.82,.42);
+    }
+    for(let j=-4;j<=4;j++)for(let row=0;row<6;row++){
+      const b=j*.47,a=2.81,d=h(a,b)-y;
+      if(row!==0&&row===4&&Math.abs(j)<2)continue;
+      box(a,d-.15+row*.452,b,.44,.443,.46,scale(dark,.81+.26*Math.sin(j*1.28+row*2.71)**2));
+    }
+    colliderBox(x+2.81,h(2.81,0)-.16,z,.45,2.62,4.61);
+    // Clerestory garnishes: bronze wind slats, mortar bench and medicine baskets.
+    for(let j=-2;j<=2;j++){
+      box(2.60,1.78,j*.20,.12,.048,.173,iron,.05*j);
+      box(2.59,2.12,j*.20,.12,.048,.173,iron,-.05*j);
+      tube(base,[x+2.60,y+1.79,z+j*.20],[x+2.60,y+2.14,z+j*.20],.021,.018,iron,7);
+    }
+    box(.95,.03,1.48,1.85,.61,.74,dark);
+    box(.95,.60,1.48,2.02,.16,.78,rock);
+    colliderBox(x+.95,h(.95,1.48),z+1.48,1.92,.75,.68);
+    tube(base,[x+.67,y+.75,z+1.47],[x+.67,y+.99,z+1.47],.22,.33,iron,18);
+    tube(base,[x+.56,y+.89,z+1.43],[x+.97,y+1.17,z+1.48],.061,.048,pine,9);
+    for(let i=0;i<2;i++){
+      const a=.32+.78*i,b=-1.52,f=h(a,b)-y;
+      tube(base,[x+a,y+f,z+b],[x+a,y+f+.54,z+b],.24,.31,pine,12);
+      for(let j=0;j<5;j++)tube(base,[x+a,y+f+.12+j*.085,z+b],[x+a,y+f+.136+j*.085,z+b],.26+j*.010,.260+j*.010,scale(salt,.66+j*.046),12);
+    }
+    box(-2.90,2.41,.0,.14,.36,1.75,pine);
+    box(-2.98,2.45,.0,.039,.26,1.59,soil);
+    for(const a of [-.47,0,.47]){
+      tube(base,[x-3.012,y+2.65,z+a-.103],[x-3.012,y+2.65,z+a+.103],.012,.012,salt,6);
+      tube(base,[x-3.012,y+2.68,z+a],[x-3.012,y+2.49,z+a],.011,.01,salt,6);
+      tube(base,[x-3.012,y+2.51,z+a-.094],[x-3.012,y+2.55,z+a+.098],.009,.009,salt,6);
+    }
+    // Low herb terrace on the open south side, visibly planted only when active.
+    placeWeatherRoof(weatherRoofMap,x,y+2.78,z,2.80,2.27,.67);
+    const bedH=h(-1.28,3.76);
+    bevelBox(base,x-1.28,bedH-.17,z+3.76,3.42,.28,1.45,rock,.04);
+    for(let i=0;i<5;i++)bevelBox(base,x-2.52+i*.61,bedH+.052,z+3.76,.59,.12,1.20,scale(soil,.91+.13*Math.sin(i*2.3)**2));
+    for(const edge of [-1,1]){
+      bevelBox(base,x-1.28,bedH+.03,z+3.76+edge*.69,3.39,.18,.17,lichen);
+      bevelBox(base,x-1.28+edge*1.65,bedH+.03,z+3.76,.19,.19,1.45,dark);
+    }
+    const stage=(kind,ripe)=>{
+      const m=new MeshData(),leaf=kind==='herb'?rgb('7b955b'):rgb('638d83'),petal=kind==='herb'?rgb('b68350'):rgb('a6c5c9');
+      for(let i=0;i<12;i++){
+        const px=x-2.61+(i%6)*.53,pz=z+3.55+(i>=6?.43:0),d=bedH+.17,reach=ripe?.37+.07*Math.sin(i*1.93)**2:.13;
+        for(let j=0;j<(ripe?5:3);j++){
+          const f=j*2.40+i*.83,dx=Math.cos(f),dz=Math.sin(f),u=[px,d,pz],v=[px+dx*reach,d+reach*.62,pz+dz*reach],
+            w=[px+dx*reach*.62+dz*.063,d+reach*.36,pz+dz*reach*.60-dx*.063],
+            b=[px+dx*reach*.62-dz*.063,d+reach*.41,pz+dz*reach*.60+dx*.063];
+          m.quad(u,w,v,b,scale(leaf,.86+.15*Math.cos(i+j)**2),[0,1,0]);
+        }
+        if(ripe){
+          tube(m,[px,d,pz],[px+.041,d+reach*1.37,pz],.015,.011,leaf,6);
+          ovoid(m,px+.038,d+reach*1.38,pz,.053,.053,.054,petal,7,4,.3);
+        }
+      }
+      return m.upload();
+    };
+    return {base:base.upload(),herbGrow:stage('herb',false),herbRipe:stage('herb',true),frostGrow:stage('frost',false),frostRipe:stage('frost',true)};
+  })();
+  function drawDanGarden(){
+    if(Math.hypot(player.x-danGardenX,player.z-danGardenZ)>96)return;
+    draw(danGardenArt.base);
+    const growth=danGardenGrowth();
+    if(growth)draw(danGardenArt[growth.crop.kind+(growth.remaining?'Grow':'Ripe')]);
   }
 
   let danshaArt=null,danshaWarm=null,danshaArtSeed=377109;
@@ -10794,6 +10897,7 @@ function start(gl) {
     gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
     drawMesh(art.land,null,viewEye,range+38);
     draw(art.walls,24,identity,1,range);draw(art.plant,0,identity,1,range*.72);
+    drawDanGarden();
     draw(art.posts,20,identity,1,range);draw(danshaFlagBase,20,identity,1,range);drawDanshaFlags();drawDanshaTrial();drawDanshaTower();drawWindDummy();
   }
 
@@ -15008,7 +15112,7 @@ function start(gl) {
     ctx.strokeStyle='#715039';ctx.lineWidth=8;ctx.stroke();
     ctx.strokeStyle='#edd29e';ctx.lineWidth=4;ctx.stroke();ctx.font='700 15px serif';
     for(const [p,label,dx,dz] of [[danshaNorth,'紅沙南坡',13,4],[danshaKnots[0],'西脊 · 鳴布',-99,4],
-      [danshaKnots[1],'峽心 · 藏風',14,5],[danshaTowerSign,'望風樓',-82,5],[danshaKnots[2],'東脊 · 望旗',-102,3],[danshaSouth,'赤雲北坡',13,7]]){
+      [danGardenDesk,'石暖藥圃',18,-6],[danshaKnots[1],'峽心 · 藏風',14,5],[danshaTowerSign,'望風樓',-82,5],[danshaKnots[2],'東脊 · 望旗',-102,3],[danshaSouth,'赤雲北坡',13,7]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#e5c184';ctx.fillRect(x-3.5,z-3.5,7,7);
       ctx.strokeStyle='#dec6a8';ctx.lineWidth=4;ctx.strokeText(label,x+dx,z+dz);ctx.fillStyle='#513c32';ctx.fillText(label,x+dx,z+dz);
     }
@@ -15690,7 +15794,7 @@ function start(gl) {
     Object.assign(enemy,safeSpawn(enemy.homeX,enemy.homeZ,regularBody),{
       alive:true,hp:enemy.maxHp,state:'idle',stateTimer:0,attackCd:.85,hitFlash:0,stunTimer:0,
       poise:enemy.maxPoise,poisedAfter:0,frost:0,bleed:0,vx:0,vy:0,vz:0,
-      patrolLightAt:-Infinity,patrolHintAt:-Infinity,telegraphType:'slash'
+      patrolLightAt:-Infinity,patrolHintAt:-Infinity,patrolTurn:0,bowRepositionAt:-Infinity,bowStep:null,telegraphType:'slash'
     });
   }
   let patrolCheckAt=-Infinity;
@@ -15710,7 +15814,7 @@ function start(gl) {
   function patrolStrikeDamage(enemy,damage,{heavy=false,linked=false,pierce=false,critical=false,stagger=false}={},now=worldTime){
     if(!isReturningPatrol(enemy)||damage<=0||stagger||linked||pierce||critical)return damage;
     // Read the recovery window instead of mindlessly hitting a larger HP bar.
-    const opening=enemy.state==='strike'||enemy.stunTimer>0;
+    const opening=enemy.state==='strike'||enemy.state==='bowstep'||enemy.stunTimer>0;
     if(opening)return Math.max(1,Math.round(damage*1.14));
     const quick=!heavy,previous=enemy.patrolLightAt??-Infinity;
     if(quick)enemy.patrolLightAt=now;else enemy.patrolLightAt=-Infinity;
@@ -15721,6 +15825,30 @@ function start(gl) {
     }
     const soft=enemy.style==='archer'?(heavy?.46:.39):heavy?.37:.29;
     return Math.max(1,Math.min(Math.round(damage*(crowded?.79:1)),Math.ceil(enemy.maxHp*soft)));
+  }
+  function normalPatrolWindup(enemy,source){
+    if(!isReturningPatrol(enemy)||enemy.telegraphType==='nova')return source;
+    const turn=enemy.patrolTurn=(enemy.patrolTurn??0)+1;
+    if(enemy.style==='spearman')return source*(turn%2===0?1.34:1.04);
+    if(enemy.style==='raider')return source*(turn%3===0?1.29:1.10);
+    if(enemy.style==='guard')return source*(turn%3===0?1.19:1.09);
+    return source*1.08;
+  }
+  function startBowReposition(e,dx,dz,dist,homeDist){
+    if(!isReturningPatrol(e)||e.style!=='archer'||!e.grounded||e.frost>0||
+      dist<.25||dist>4.3||homeDist>12||Math.abs(player.y-e.y)>1.47||
+      worldTime<(e.bowRepositionAt??-Infinity)||e.attackCd>.45)return false;
+    const nx=-dx/dist,nz=-dz/dist,side=(e.strafeSign??1),offset=2.04;
+    for(const a of [.20*side,-.33*side,0]){
+      const x=nx*Math.cos(a)-nz*Math.sin(a),z=nx*Math.sin(a)+nz*Math.cos(a);
+      const tx=e.x+x*offset,tz=e.z+z*offset,ty=walkY(tx,tz);
+      if(!canCrossWorld(tx,tz)||Math.abs(ty-e.y)>.29||blockedAt(tx,ty,tz,regularBody))continue;
+      e.bowRepositionAt=worldTime+5.20;e.bowStep={x,z,fromX:e.x,fromZ:e.z};
+      e.state='bowstep';e.stateTimer=.43;e.attackCd=.67;
+      e.vx=x*e.speed*1.04;e.vz=z*e.speed*1.04;
+      return true;
+    }
+    e.bowRepositionAt=worldTime+1.6;return false;
   }
   const originalLoot = { 3:'padded', duelist:'mapleBlade', palaceBoss:'palaceSeal' };
 
@@ -15839,7 +15967,7 @@ function start(gl) {
   const defaultRpg = () => ({
     attributes:{ power:0, vitality:0, spirit:0, agility:0 },
     tailoring:{}, owned:[...starterGear], equipped:{ weapon:'riverBlade', armor:'linen', charm:'reedKnot' },
-    skills:['pine','mist'], mastery:{}, forms:{}, wildKills:0, patrolLog:{}, inner:'none', outfit:'gear', loadouts:[null,null]
+    skills:['pine','mist'], mastery:{}, practice:[], forms:{}, wildKills:0, patrolLog:{}, inner:'none', outfit:'gear', loadouts:[null,null]
   });
   function restoreRpg(data) {
     const result = defaultRpg();
@@ -15872,6 +16000,7 @@ function start(gl) {
       if (Number.isInteger(rank) && rank > 0) result.mastery[key] = clamp(rank,1,3);
     }
     result.forms = readTechniqueForms(prior?.forms,result.mastery);
+    result.practice=restoreStancePractice(prior?.practice);
     result.wildKills = Number.isInteger(prior?.wildKills) ? Math.max(0,prior.wildKills) : 0;
     result.patrolLog=restorePatrolLog(prior?.patrolLog,data.defeated);
     result.tailoring=restoreTailoring(prior?.tailoring,result.owned);
@@ -15990,7 +16119,38 @@ function start(gl) {
     updateCombatHud();saveAdventure();
     return skillCatalog[key].name+' · 已改為'+techniqueForms[form].label+'。';
   }
+  // Combat practice marks are temporary; only distinct successful follow-ups are persisted.
+  const practiceWindows=new WeakMap(), practiceGoal=2;
+  function restoreStancePractice(raw){
+    return Array.isArray(raw)?[...new Set(raw.filter(key=>typeof key==='string'&&Object.hasOwn(skillCatalog,key)))].slice(0,practiceGoal):[];
+  }
+
+  function practiceEligible(enemy){
+    return enemy.wild&&enemyPresent(enemy)&&!trial&&!skiffDrill&&adventure.rpg.practice.length<practiceGoal;
+  }
+
+  function practiceWeaponHit(enemy,...attack){
+    const track=practiceEligible(enemy)&&enemy.poise>0;
+    damageEnemy(enemy,...attack);
+    if(track&&enemy.alive&&enemy.poise===0&&enemy.stunTimer>0)practiceWindows.set(enemy,worldTime+Math.min(2.5,enemy.stunTimer));
+  }
+
+  function practiceSkillHit(key,enemy,...attack){
+    const before=enemy.hp;
+    const track=key&&practiceEligible(enemy)&&enemy.poise===0&&enemy.stunTimer>0&&practiceWindows.get(enemy)>worldTime;
+    damageEnemy(enemy,...attack);
+    if(!track||enemy.hp>=before)return;
+    const logged=adventure.rpg.practice;
+    if(logged.includes(key))return;
+    logged.push(key);
+    practiceWindows.delete(enemy);
+    saveAdventure();
+    if(logged.length===practiceGoal)toast('破綻追招完成 · 獲得 1 點武學點');
+    else combatNote('破綻追招 1／2 · 下次用另一招武技');
+  }
+
   const masteryPoints = () => Math.max(0,Math.floor(adventure.level / 2)
+    + (adventure.rpg.practice.length>=practiceGoal?1:0)
     - Object.values(adventure.rpg.mastery).reduce((spent,rank) => spent + rank - 1,0));
 
   function changeGear(key) {
@@ -16175,7 +16335,7 @@ function start(gl) {
     const fx=-Math.sin(facing), fz=-Math.cos(facing);
     if (key==='mist') {
       projectiles.push({ x:player.x,y:player.y+1.17,z:player.z,vx:fx*26,vz:fz*26,
-        facing,life:.93,hitIds:new Set(),dmg:atk,move:'mist',posture,guardPierce:true });
+        facing,life:.93,hitIds:new Set(),dmg:atk,move:'mist',practiceSkill:key,posture,guardPierce:true });
       return;
     }
     const offset = key==='snow' ? 3.15 : 0;
@@ -16188,7 +16348,7 @@ function start(gl) {
           || (dx*fx+dz*fz)/(d||1)<angle
           || !clearAttackLine(x,y+1.2,z,enemy.x,enemy.y+1.14,enemy.z)) continue;
       const weaponSkill=skillCatalog[key].weapon;
-      damageEnemy(enemy,atk,key==='dragon'||key==='tideTurn' ? 7 : 2.2,basePosture>=28,
+      practiceSkillHit(key,enemy,atk,key==='dragon'||key==='tideTurn' ? 7 : 2.2,basePosture>=28,
         posture+(cast.counter?23:0),key==='dragon'||key==='falls'||Boolean(weaponSkill));
       if(key==='tideLock'&&enemy.alive) {
         enemy.stunTimer=Math.max(enemy.stunTimer,.75);
@@ -16645,6 +16805,16 @@ function start(gl) {
         adventure.phase!=='done'||adventure.bag[recipe.material]<recipe.amount)));
   }
 
+  function renderStancePractice(){
+    const box=byId('stancePractice'), keys=adventure.rpg.practice;
+    const done=keys.length>=practiceGoal;
+    const status=rpgElement('strong','破綻追招　'+keys.length+'／'+practiceGoal);
+    const tip=rpgElement('small',done?'研習完成 · 已入帳 1 點武學點。':'用兵器攻擊打到野外敵人露出「破」，趁佢未回架用武技打中。用兩款唔同武技完成，獲 1 點武學點（一次）。');
+    const examples=rpgElement('small',keys.length?'已記錄：'+keys.map(key=>skillCatalog[key].name).join('、'):'可用隨身兩招。出手太遲或未打中唔計。');
+    box.setAttribute('data-complete',String(done));
+    box.replaceChildren(status,tip,examples);
+  }
+
   function renderSkills() {
     const martial=byId('martialSchool');
     const schoolOptions=rpgElement('div','','guide-choices');
@@ -16664,6 +16834,7 @@ function start(gl) {
 
     const slotLabel=index=>touchMode?(index===0?'觸控一':'觸控二'):(index===0?'Z':'X');
     byId('skillBookPoints').textContent='可用武學點 '+masteryPoints();
+    renderStancePractice();
     byId('guideLoadout').replaceChildren(...adventure.rpg.skills.map((key,index)=>{
       const skill=skillCatalog[key],rank=skillRank(key),slot=slotLabel(index);
       const art=rpgElement('article','','skill-scroll');
@@ -18781,7 +18952,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], springPostBests:{}, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -18796,6 +18967,9 @@ function start(gl) {
     state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
+    const plot=raw.danGardenPlot;
+    if(plot&&Object.hasOwn(danGardenCrops,plot.key)&&Number.isSafeInteger(plot.start)&&plot.start>=0&&plot.start<=state.day)
+      state.danGardenPlot={key:plot.key,start:plot.start};
     for(const key of Object.keys(duelReplays)){
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
@@ -18844,6 +19018,7 @@ function start(gl) {
     state.reedCaseFound=reedClueCount(state.reedCaseMask)>=2&&raw.reedCaseFound===true;
     state.reedCaseEnd=state.reedCaseFound&&['notice','return'].includes(raw.reedCaseEnd)?raw.reedCaseEnd:'';
     state.routeFollow=['reedLoop','cloudWalk'].includes(raw.routeFollow)?raw.routeFollow:'';
+    state.reedCargo=restoreReedCargo(raw.reedCargo,state.reedCaseEnd);
     state.reedWatchRoute=state.reedCaseEnd&&['lamps','ropes'].includes(raw.reedWatchRoute)?raw.reedWatchRoute:'';
     state.reedWatchMarks=state.reedWatchRoute&&Number.isInteger(raw.reedWatchMarks)&&[0,1,3].includes(raw.reedWatchMarks)?raw.reedWatchMarks:0;
     state.reedWatchSettled=state.reedWatchMarks===3&&raw.reedWatchSettled===true;
@@ -18906,7 +19081,7 @@ function start(gl) {
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
     state.southPatrol=restoreSouthPatrol(raw.southPatrol);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
-    state.tracking = ['outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -19886,6 +20061,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='danshaGarden')return danGardenObjective();
     if(key==='saltBasinCargo')return saltCargoObjective();
     if(key==='lakeMoon')return moonObjective();
     if(key==='moonBells')return moonBellObjective();
@@ -19893,6 +20069,7 @@ function start(gl) {
     if(key==='lakeGo')return lakeGoObjective();
     if(key==='reedRoofs')return reedRoofObjective();
     if(key==='reedCase')return reedCaseObjective();
+    if(key==='reedCargoLink')return reedCargoLinkObjective();
     if(key==='reedNight')return reedNightObjective();
     if(key==='clayTerrace'||key==='clayTerraceExit')return clayTerraceObjective(key);
     if(key==='reedWatch')return reedWatchObjective();
@@ -21543,6 +21720,78 @@ function start(gl) {
   }
 
 
+
+  const danGardenDesk=placeAt('石暖藥圃',danGardenX-.50,danGardenZ);
+  const danGardenCrops=Object.freeze({
+    quick:{name:'止血草',kind:'herb',days:1,yield:3,mulch:0},
+    cold:{name:'寒泉草',kind:'frost',days:2,yield:3,mulch:0},
+    ash:{name:'寒泉草 · 灰土暖種',kind:'frost',days:1,yield:2,mulch:1}
+  });
+  function danGardenGrowth(d=district()){
+    const plot=d.danGardenPlot,crop=plot&&danGardenCrops[plot.key];
+    return crop?{crop,remaining:Math.max(0,plot.start+crop.days-d.day)}:null;
+  }
+  function danGardenHere(){
+    return Math.abs(player.z-danGardenZ)<5&&Math.abs(player.x-danGardenX)<6&&plateauUse()&&
+      !danshaTrial&&!windDummyRun&&reachable(danGardenDesk,2.42);
+  }
+  function danGardenObjective(){
+    if(outlandRegion(player.x,player.z)!=='dansha')return danshaObjective('dansha');
+    const dz=danGardenDesk.z-player.z;
+    const go=dz>0?1:-1,steps=danshaStops.filter(p=>(p.z-player.z)*go>5&&(danGardenDesk.z-p.z)*go>0);
+    const growth=danGardenGrowth(),closer=Math.abs(dz)<22;
+    return {...(closer?danGardenDesk:(go>0?steps[0]:steps.at(-1))??danGardenDesk),danshaLeg:true,
+      task:closer?(growth?(growth.remaining?'到石暖藥圃 · 睇藥苗':'到石暖藥圃 · 收藥'):'到石暖藥圃 · 揀種'): '沿丹沙主徑去石暖藥圃'};
+  }
+  function plantDanGarden(key){
+    if(!danGardenHere()||!Object.hasOwn(danGardenCrops,key))return;
+    const d=district(),crop=danGardenCrops[key];
+    if(d.danGardenPlot||adventure.bag.herb<crop.mulch)return;
+    adventure.bag.herb-=crop.mulch;
+    d.danGardenPlot={key,start:d.day};saveAdventure();updateHud();openDanGarden();
+  }
+  function waitDanGarden(){
+    const growth=danGardenGrowth();
+    if(!danGardenHere()||!growth?.remaining)return;
+    if(!targetNight)changePeriod(true);
+    changePeriod(false,true);
+    updateHud();openDanGarden();
+  }
+  function pickDanGarden(){
+    const growth=danGardenGrowth();
+    if(!danGardenHere()||!growth||growth.remaining)return;
+    const {crop}=growth;
+    district().danGardenPlot=null;
+    adventure.bag[crop.kind]+=crop.yield;
+    spawnParticles(danGardenX-1.28,terrainHeight(danGardenX-1.28,danGardenZ+3.76)+.55,danGardenZ+3.76,
+      rgb(crop.kind==='herb'?'a2bf67':'9fd0c6'),12,2.5,.58);
+    sfx.scroll();saveAdventure();updateHud();
+    openJob('石暖藥圃 · 收成','收咗 '+supplies[crop.kind]+' ×'+crop.yield+'，入咗行囊。藥床而家可以再播種。',[
+      ['睇返藥床',openDanGarden]
+    ],'','danGarden');
+  }
+  function openDanGarden(){
+    if(!danGardenHere())return;
+    const growth=danGardenGrowth();
+    if(growth){
+      const {crop,remaining}=growth;
+      openJob('石暖藥圃 · 睇藥床',remaining
+        ?crop.name+'仲要 '+remaining+' 個遊戲日先收得。你可以離開，或者喺石室等到下一個清晨。'
+        :crop.name+'已熟，可以收 '+crop.yield+' 株入行囊。',remaining?[
+          ['歇到下一個清晨',waitDanGarden,false,'推進一個遊戲日，城鎮照常換日補貨。唔會回復氣血或內力。']
+        ]:[['收成入行囊',pickDanGarden]],'','danGarden');
+      return;
+    }
+    openJob('石暖藥圃 · 揀種','山風刮過石室，藥床受暖唔吹風。得一張藥床，今輪揀一款。離開之後根苗都會留喺度。',[
+      ['種止血草',()=>plantDanGarden('quick'),false,'免費播種 · 1 個遊戲日收 3 株。'],
+      ['種寒泉草',()=>plantDanGarden('cold'),false,'免費播種 · 2 個遊戲日收 3 株，可製回氣丸。'],
+      ['用灰土暖種寒泉草',()=>plantDanGarden('ash'),adventure.bag.herb<1,'用 1 株止血草漚肥 · 1 個遊戲日收 2 株寒泉草。']
+    ],'','danGarden');
+  }
+  function danGardenPrompt(){
+    return danGardenHere()?['石暖藥圃 · 睇藥床',openDanGarden]:null;
+  }
+
   const danshaNorth=placeAt('紅沙南坡 · 丹沙口',danshaSpine(-283),-283);
   const danshaSouth=placeAt('赤雲北坡 · 丹沙口',danshaSpine(228),228);
   const danshaKnots=[
@@ -22231,6 +22480,146 @@ function start(gl) {
     const east=end.x>player.x,arr=(left?reedWayWest:reedWayEast).filter(q=>east?q.x>player.x+8&&q.x<=end.x:q.x<player.x-8&&q.x>=end.x);
     return tag((east?arr[0]:arr.at(-1))??end);
   }
+  const reedCargoDepot=placeAt('白鷺東埠 · 貨戶行棧',2204.2,reedDeltaAxis(2204.2)+14.4);
+  const reedCargoKiln=placeAt('雙窯院 · 草繩包器桌',2400.3,clayTerraceAxis(2400.3)+.88);
+  const reedCargoRoute={
+    lamp:{label:'高橋夜燈',cross:'high',arrival:placeAt('高橋西岸 · 燈冊臺',reedRunX(reedDeltaCross[0].z)-14.02,reedDeltaCross[0].z+2.4)},
+    tea:{label:'低棧茶器',cross:'low',arrival:placeAt('低棧西岸 · 茶戶棚',reedRunX(reedDeltaCross[1].z)-14.03,reedDeltaCross[1].z-3.6)}
+  };
+  function restoreReedCargo(raw,caseEnd){
+    const route=caseEnd&&Object.hasOwn(reedCargoRoute,raw?.route)?raw.route:'';
+    const finished=route&&raw?.finished===true;
+    const packed=route&&['light','padded'].includes(raw?.pack)?raw.pack:'';
+    return {route,pack:packed,quality:packed&&Number.isFinite(raw?.quality)?clamp(raw.quality,10,100):100,
+      crossed:Boolean(packed&&raw?.crossed),finished:Boolean(finished&&packed&&raw.crossed),careful:raw?.careful===true};
+  }
+  const reedCargoState=()=>district().reedCargo??=restoreReedCargo(null,false);
+  function startReedCargo(key){
+    const d=district(),r=reedCargoState();
+    if(!d.reedCaseEnd||r.route||!Object.hasOwn(reedCargoRoute,key)||!plateauUse()||!reachable(reedCargoDepot,2.49))return false;
+    r.route=key;d.tracking='reedCargoLink';d.routeFollow='';
+    saveAdventure();updateHud();return true;
+  }
+  function packReedCargo(mode){
+    const r=reedCargoState();
+    if(!r.route||r.pack||!['light','padded'].includes(mode)||!plateauUse()||!reachable(reedCargoKiln,2.48))return false;
+    r.pack=mode;r.quality=100;district().tracking='reedCargoLink';
+    saveAdventure();updateHud();announce('已包妥 · 返白鷺，由'+reedCargoRoute[r.route].label+'過河');return true;
+  }
+  function reedCargoWear(mode,speed,grounded,dt){
+    if(!Number.isFinite(speed+dt)||dt<=0||!['light','padded'].includes(mode))return 0;
+    const rate=(Math.max(0,speed-9.6)*.092+(!grounded&&speed>1.2?2.62:0))*(mode==='padded'?.26:1);
+    return Math.min(dt,.1)*rate;
+  }
+  function stepReedCargo(dt){
+    const r=reedCargoState();
+    if(!r.pack||r.finished||trial||player.dead)return;
+    const where=outlandRegion(player.x,player.z);
+    if(where!=='clayTerrace'&&where!=='reedDelta')return;
+    const old=r.quality;
+    r.quality=Math.max(10,old-reedCargoWear(r.pack,Math.hypot(player.vx,player.vz),player.grounded,dt));
+    if(old>=81&&r.quality<81)announce('箱繩鬆咗少少 · 慢行一段，仍然送得到。');
+    if(where==='reedDelta'&&!r.crossed&&player.grounded&&reedBridgeAt(player.x,player.z)?.id===reedCargoRoute[r.route].cross&&
+      reedDeltaCut(player.x,player.z)<3.2){
+      r.crossed=true;announce('過咗啱嘅橋 · 去西岸交貨');saveAdventure();
+    }
+  }
+  function finishReedCargo(){
+    const r=reedCargoState(),route=reedCargoRoute[r.route];
+    if(!route||!r.pack||!r.crossed||r.finished||!plateauUse()||!reachable(route.arrival,2.44))return false;
+    r.finished=true;r.careful=r.quality>=81;
+    const silver=(r.careful?25:20)+(r.careful&&r.pack==='light'?6:0);
+    townState.silver+=silver;earnXp(24);
+    if(district().tracking==='reedCargoLink')district().tracking='off';
+    showQuestReceipt('白鷺行棧 · '+route.label,silver,24,
+      r.route==='lamp'?'今次陶燈已經留喺高橋西岸。':'今次茶器已經留喺低棧西岸。');
+    saveAdventure();updateHud();return true;
+  }
+  function reedCargoLinkPrompt(){
+    if(!plateauUse())return null;
+    const d=district(),r=reedCargoState(),route=reedCargoRoute[r.route];
+    if(d.reedCaseEnd&&reachable(reedCargoDepot,2.46))return ['白鷺行棧 · 睇貨札',()=>openJob('白鷺行棧 · 窯器走埠',
+      r.finished?'你揀嘅'+route.label+'已送到，西岸見到實物。':
+      r.route?'沿下埠東徑去雙窯院包器，再循揀好嘅橋步行返西岸。硬闖唔會失敗，但易鬆繩。':
+      '行棧想幫雙窯院送一箱器。揀高橋燈臺，定低棧茶戶，兩邊都只要一箱。行邊條會改變西岸擺放嘅器物。',r.finished?[]:
+      r.route?[['繼續指路',()=>followPineRoad('reedCargoLink')]]:[['接高橋夜燈',()=>startReedCargo('lamp')],['接低棧茶器',()=>startReedCargo('tea')]],'','reedWild')];
+    if(r.route&&!r.pack&&reachable(reedCargoKiln,2.50))return ['草繩包器桌 · 揀箱',()=>openJob('雙窯院 · 揀運器箱',
+      '跑得太急或成路跳會鬆繩。厚草箱保護較好；輕箱送到仍綁得實，額外收腳錢。正常步行唔會鬆繩。',[
+      ['包厚草箱',()=>packReedCargo('padded')],['扎輕木箱',()=>packReedCargo('light')]],'','clayBook')];
+    if(route&&r.pack&&reachable(route.arrival,2.45))return [route.arrival.name+' · 睇收貨',()=>openJob(route.arrival.name,
+      r.finished?'貨已擺好，可以隨時返嚟睇。':!r.crossed?'本路要經指定橋中嗰一段先蓋印，沿橋返去可以補。':
+      '箱繩保持 '+Math.ceil(r.quality)+'／100。可以交器，無論鬆緊貨戶都會收。',r.finished||!r.crossed?[]:[['放低器箱',finishReedCargo]],'','reedWild')];
+    return null;
+  }
+  function reedCargoLinkObjective(){
+    const r=reedCargoState(),where=outlandRegion(player.x,player.z),route=reedCargoRoute[r.route];
+    if(!route||r.finished){
+      const p=where==='reedDelta'?reedCargoDepot:reedDeltaObjective('reedDelta');
+      return {...p,task:r.finished?'兩岸窯器已到 · 可返貨戶睇窯器':'到白鷺東埠行棧睇貨札',reedLeg:true};
+    }
+    if(!r.pack){
+      if(where==='clayTerrace'){
+        const target=clayTrail.find(q=>q.x>player.x+5&&q.x<reedCargoKiln.x);
+        return {...(target??reedCargoKiln),task:'沿陶嶺土徑到雙窯院包器',clayLeg:true};
+      }
+      return {...clayTerraceObjective('clayTerrace'),task:'先到陶嶺雙窯院包器'};
+    }
+    const status=' · 箱繩 '+Math.ceil(r.quality)+'／100';
+    if(where==='clayTerrace')return {...clayTerraceObjective('clayTerraceExit'),task:'包器已成 · 走淺色土路返白鷺'+status};
+    if(where!=='reedDelta')return {...reedDeltaObjective('reedDelta'),task:'返白鷺 · '+route.label+status};
+    const proof=reedDeltaProofs[route.cross],points=reedDeltaPaths[route.cross].slice(0,5);
+    if(r.crossed)return {...route.arrival,task:'沿指定橋到西岸交器'+status,reedLeg:true};
+    const west=player.x<reedRunX(player.z);
+    const ordered=west?points:[...points].reverse(),target=ordered.find(p=>west?p.x>player.x+3:p.x<player.x-3);
+    return {...(target??proof),task:'到'+(route.cross==='high'?'高廊橋':'低木棧')+'中心留印'+status,reedLeg:true};
+  }
+  const reedCargoArt=(()=>{
+    const m=new MeshData(),lamp=new MeshData(),teaware=new MeshData(),wood=rgb('806451'),stone=rgb('8d938a'),green=rgb('49645d'),
+      teal=rgb('739389'),amber=rgb('c88856'),gold=rgb('b49b71');
+    const p=reedCargoDepot,x=p.x+1.84,z=p.z+.59,y=p.y;
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const G=x+a*2.47,Z=z+b*1.89,H=terrainHeight(G,Z);
+      bevelBox(m,G,H+.05,Z,.58,.32,.57,stone);
+      tube(m,[G,H-.08,Z],[G,y+2.80,Z],.125,.110,wood,10);
+      colliderBox(G,H-.17,Z,.34,2.72,.34);
+      tube(m,[G,y+2.14,Z],[G-a*.51,y+2.69,Z],.058,.067,gold,7);
+    }
+    const roof=(u,v)=>[x+u,y+2.71+.83*(1-Math.abs(v)/2.31)+.25*(Math.abs(u)/2.97)**5,z+v];
+    for(const b of [-1,1])for(let i=0;i<26;i++)for(let j=0;j<7;j++){
+      const u=-2.97+i*5.94/26,v=u+5.94/26,a=b*j*.33,c=b*(j+1)*.33;
+      const A=roof(u,a),B=roof(v,a),C=roof(v,c),D=roof(u,c),under=p=>[p[0],p[1]-.081,p[2]];
+      m.quad(A,D,C,B,scale(green,.78+.22*Math.sin(i*1.73+j*.62)**2),[0,1,0]);
+      m.quad(under(B),under(C),under(D),under(A),wood,[0,-1,0]);
+      tube(m,A,D,.045,.046,(i+j)%7?green:teal,5);
+    }
+    tube(m,roof(-3,0),roof(3,0),.081,.075,gold,8);
+    const yy=reedDeltaHeight(x,z+1.25);
+    bevelBox(m,x,yy+.64,z+1.25,2.47,.17,.60,wood);
+    for(const s of [-1,1])tube(m,[x+s*.92,yy-.10,z+1.25],[x+s*.92,yy+.63,z+1.25],.066,.059,wood,8);
+    for(let j=0;j<4;j++){
+      const q=x-1.47+j*.84,r=z+2.08,H=terrainHeight(q,r);
+      bevelBox(m,q,H+.23,r,.62,.46,.55,scale(wood,.83+.08*j),.06*j);
+      for(const s of [-1,1])tube(m,[q+s*.19,H+.20,r-.286],[q+s*.19,H+.43,r-.286],.014,.013,gold,6);
+    }
+    for(const [key,v] of Object.entries(reedCargoRoute)){
+      const q=v.arrival,X=q.x-.96,Z=q.z+.78,Y=terrainHeight(X,Z);
+      bevelBox(m,X,Y+.39,Z,.97,.15,.73,wood,.08);
+      for(const s of [-1,1])tube(m,[X+s*.34,Y-.07,Z],[X+s*.34,Y+.38,Z],.055,.057,wood,7);
+      for(let j=0;j<3;j++)addBlenderMesh(key==='lamp'?lamp:teaware,'jar',X-.30+j*.30,Y+.50,Z+.045*(j%2),.14,.20,.17,j*.18,key==='lamp'?[1,.70,.46]:[.56,.98,.85]);
+      if(key==='lamp'){
+        tube(lamp,[X+.51,Y-.09,Z],[X+.51,Y+1.67,Z],.046,.043,wood,7);
+        ovoid(lamp,X+.47,Y+1.22,Z,.115,.178,.139,amber,9,6,.10);
+      }
+    }
+    return {site:m.uploadTiles(21,true,true),lamp:lamp.upload(),tea:teaware.upload()};
+  })();
+  function drawReedCargoLink(){
+    if(outlandRegion(player.x,player.z)!=='reedDelta')return;
+    draw(reedCargoArt.site,0,identity,1,72);
+    const r=reedCargoState(),route=reedCargoRoute[r.route];
+    if(r.finished&&route&&near(route.arrival,69))draw(reedCargoArt[r.route],0);
+  }
+
   const reedNightDesk=placeAt('下埠巡更 · 睇夜簿',2196.9,reedDeltaAxis(2196.9)+9.05);
   const reedNightBoard=(title,idx,dx)=>{
     const q=reedDeltaCross[idx],x=reedRunX(q.z)+dx;
@@ -23373,6 +23762,7 @@ function start(gl) {
     if(key==='lakeGo')return lakeGoObjective();
     if(key==='reedRoofs')return reedRoofObjective();
     if(key==='reedCase')return reedCaseObjective();
+    if(key==='reedCargoLink')return reedCargoLinkObjective();
     if(key==='reedNight')return reedNightObjective();
     if(key==='clayTerrace'||key==='clayTerraceExit')return clayTerraceObjective(key);
     if(key==='reedWatch')return reedWatchObjective();
@@ -25916,7 +26306,7 @@ function start(gl) {
         row('reedRoofs','簷','白鷺飛簷','沿木梯或輕功，去四座高臺留印。',world.reedRoofDone?'四印已齊':'可登高臺'),
         ...(world.reedDeltaDone?[row('reedCase','簿','白鷺失簿','走兩處查證，再揀點交還失簿。',world.reedCaseEnd?'已交代':'可接支線')]:[]),
         ...(world.reedCaseEnd?[row('reedNight','更','白鷺夜還','揀高橋點燈或低棧紮繩，兩邊留低不同實景。',world.reedWatchSettled?'已交夜簿':'可接後續')]:[])],
-      dansha:()=>[row('dansha','風','三風記','望三處風布，再喺任何一邊路口交簿。',world.danshaDone?'已交風記':'可查風'),
+      dansha:()=>[row('danshaGarden','藥','石暖藥圃','沿主徑東肩有石室，可以免費播種或用灰肥催熟。',world.danGardenPlot?(danGardenGrowth(world)?.remaining?'生長中':'可收成'):'可種藥'),row('dansha','風','三風記','望三處風布，再喺任何一邊路口交簿。',world.danshaDone?'已交風記':'可查風'),
         row('danshaTrial','步','丹沙試風亭','迎風線等短風隙；背石線沿偏側走。','分線計時'),
         row('danshaTower','樓','上丹沙望風樓','沿真木梯步上去；可以上樓存檔。',world.danshaTowerSeen?'可返樓留影':'實地登樓')],
 
@@ -26286,7 +26676,7 @@ function start(gl) {
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座'],['southPatrol','南道巡防臺 · 雙哨路簿']);
-    if(world.reedCaseEnd)choices.push(['reedNight','白鷺夜還']);
+    if(world.reedCaseEnd)choices.push(['reedNight','白鷺夜還'],['reedCargoLink','白鷺行棧 · 窯器走埠']);
     choices.push(['clayTerrace','陶嶺驛 · 兩印窯札']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
@@ -27712,6 +28102,16 @@ function start(gl) {
       <path d="M152 73v-42m-13 41h26m-13-42 38 9m-38-9-38 9m2 1-8 16h16l-8-16zm73 0-8 16h16l-8-16z" fill="none" stroke="#e0bf85" stroke-width="2"/>
       <path d="M232 63q-11-3-14 8-2 10 17 9 12 0 11-8l-8-10zm24 1q-10 5-8 13l18 1q6-2 4-10l-8-6zm-8-9 12-2 3 8-15 2z" fill="#e1d3ac" stroke="#977456"/>
     `},
+    danGarden:{stamp:'藏暖',art:`
+      <path d="M0 53q35-16 58-31 15-12 38-12l33 16 34-12 32 15 50-20 55 33v50H0Z" fill="#798369" opacity=".78"/>
+      <path d="M0 66q68-18 102-6 20 6 73-4t125 3v36H0Z" fill="#526850"/>
+      <path d="M32 72h244m-225-7q37-10 79 0t110-2" fill="none" stroke="#c5b78f" opacity=".64"/>
+      <path d="M101 68V47q2-22 32-29 31 6 34 29v20Z" fill="#87795f" stroke="#d0bc90" stroke-width="2"/>
+      <path d="M110 67V48q3-18 23-23 20 5 24 23v19Z" fill="#514e3b" stroke="#b8a37e"/>
+      <path d="M112 69h42m-39-41 4 5m12-14 1 6m14-4-3 6m12 4-3 4m8 8-5 2m-50-1 5 2" fill="none" stroke="#c6b184"/>
+      <path d="M191 72q0-22 8-32m-7 26-9-4m11-5 9-11m-8 7-7-6m39 23q0-17 7-25m-6 17-8-4m10-4 9-6" fill="none" stroke="#bad085" stroke-width="2"/>
+      <circle cx="199" cy="39" r="2" fill="#d8b276"/><circle cx="234" cy="45" r="2" fill="#ccddbb"/>
+    `},
     clayBook:{stamp:'兩印',art:`
       <path d="M0 53q37-34 86-25l51 16 44-23 57 11 62-9v57H0Z" fill="#a36952" opacity=".75"/>
       <path d="M0 59q52-12 101-7t102-1q48-14 97-7v36H0Z" fill="#6e5142"/>
@@ -27786,7 +28186,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -27940,11 +28340,12 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=outerPatrolPrompt()??southPatrolPrompt()??pineCourierPrompt()??riceFlowPrompt()??clayTerracePrompt()??reedRoofPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=outerPatrolPrompt()??southPatrolPrompt()??pineCourierPrompt()??riceFlowPrompt()??clayTerracePrompt()??reedRoofPrompt()??reedCargoLinkPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
     if (intro) return intro;
+    const garden=danGardenPrompt();if(garden)return garden;
     const cargo=saltCargoPrompt();if(cargo)return cargo;
     const springPost=springPavilionPrompt();if(springPost)return springPost;
     const secret=vaultPrompt();
@@ -29015,7 +29416,7 @@ function start(gl) {
             const crit=Math.random()<(derived.crit+(hasManual('lonely')&&player.hp<player.maxHp*.35?.35:0));
             const before=e.hp;
             const posture=(linked?92:player.heavyCut?54:player.counterCut?40:heavy?22:14)*school.posture*(player.sabre&&player.heavyCut?1.3:1);
-            damageEnemy(e,crit?Math.round(dmg*1.55):dmg,heavy?5.4:2.6,heavy,posture,player.lunge||player.counterCut,linked,crit);
+            practiceWeaponHit(e,crit?Math.round(dmg*1.55):dmg,heavy?5.4:2.6,heavy,posture,player.lunge||player.counterCut,linked,crit);
             if (e.hp<before) {
               if (hasManual('lotus')) player.qi=Math.min(player.maxQi,player.qi+4);
               if (!player.polearm && school===schools.gale && !player.heavyCut && e.alive) {
@@ -29288,13 +29689,15 @@ function start(gl) {
           const desiredFacing = Math.atan2(-dx, -dz);
           const diff = Math.atan2(Math.sin(desiredFacing - e.facing), Math.cos(desiredFacing - e.facing));
           e.facing += diff * (1 - Math.exp(-dt * 9));
-          if (dist<=e.range && e.attackCd<=0 && attackSlots<difficulty.attacks && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
+          if (startBowReposition(e,dx,dz,dist,homeDist)){
+            // A close bow closes its aiming window before the retreat.
+          } else if (dist<=e.range && e.attackCd<=0 && attackSlots<difficulty.attacks && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
             e.state = 'windup';
             attackSlots++;
             e.telegraphType=e.tideDrill??bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
             e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind*(duelRematch&&e.id===duelId?duelReplays[duelRematch.key].speed:1)*(e.bossStage===2?.84:1)*(adventure.cycle?.88:1);
             if(e.id===duelId&&readingRun())e.stateTimer=(e.telegraphType==='nova'?1.09:.93)*difficulty.wind;
-            if(isReturningPatrol(e))e.stateTimer*=e.style==='raider'?1.15:1.08;
+            e.stateTimer=normalPatrolWindup(e,e.stateTimer);
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
@@ -29313,6 +29716,13 @@ function start(gl) {
             e.vx=mix(e.vx,(-dz*speed*side+dx*approach)/(dist||1),1-Math.exp(-dt*6));
             e.vz=mix(e.vz,(dx*speed*side+dz*approach)/(dist||1),1-Math.exp(-dt*6));
           }
+        }
+      } else if(e.state==='bowstep'){
+        const b=e.bowStep;e.stateTimer-=dt;
+        if(e.stateTimer<=0||!b||!e.grounded||Math.hypot(e.x-b.fromX,e.z-b.fromZ)>2.05){
+          e.bowStep=null;e.state='chase';
+        }else{
+          e.vx=b.x*e.speed*1.04;e.vz=b.z*e.speed*1.04;
         }
       } else if (e.state === 'return') {
         const hx = e.homeX - e.x, hz = e.homeZ - e.z, hd = Math.hypot(hx, hz);
@@ -29404,7 +29814,7 @@ function start(gl) {
             clearAttackLine(p.x,p.y,p.z,e.x,e.y+1.18,e.z)) {
           p.hitIds.add(e.id);
           const rangedGuard=bossKey(e)&&e.poise>0&&Math.hypot(player.x-e.x,player.z-e.z)>7;
-          damageEnemy(e,rangedGuard?Math.max(1,Math.floor(p.dmg*.24)):p.dmg,rangedGuard?.5:6.2,true,
+          practiceSkillHit(p.practiceSkill,e,rangedGuard?Math.max(1,Math.floor(p.dmg*.24)):p.dmg,rangedGuard?.5:6.2,true,
             rangedGuard?5:p.posture??22,p.guardPierce??false);
           if (learnt(6)) e.frost = 3.6;
         }
@@ -33266,7 +33676,7 @@ function start(gl) {
       stepTideVoyage(dt);
       stepPlayer(dt);
       stepMistTeaCarry(dt);
-      stepCloudfallRoute();stepDanshaTrial(dt);stepReedDelta();stepReedWatch(dt);stepReedNight(dt);stepWindDummy(dt);
+      stepCloudfallRoute();stepDanshaTrial(dt);stepReedDelta();stepReedWatch(dt);stepReedNight(dt);stepReedCargo(dt);stepWindDummy(dt);
       stepCloudfallLeap(dt);
       stepHarborWatch(dt);
       stepFrontierTorch(dt);
