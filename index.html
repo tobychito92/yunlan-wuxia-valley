@@ -10298,7 +10298,7 @@ function start(gl) {
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
     draw(a.liquid,21,identity,.91,r);
-    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();
+    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();
   }
 
   let danshaArt=null,danshaWarm=null,danshaArtSeed=377109;
@@ -10664,6 +10664,82 @@ function start(gl) {
         if(task.done){cloudfallArt=task.value;cloudfallWarmup=null;break;}
       }while(force);
     }finally{cloudfallArtSeed=seed;seed=currentSeed;}
+  }
+
+  const reedRoofTrail=(()=>{
+    const center=reedDeltaAxis(2125)-32.7,x0=2111,
+      base=reedDeltaLand(2122,center)+3.55,foot=reedDeltaLand(x0,center)+.032;
+    const decks=[2125.2,2133.8,2142.35,2150.87].map((x,i)=>({x,y:base+[0,.19,.33,.13][i],
+      z:center+[0,.21,-.37,.26][i],half:[2.85,2.84,2.76,2.80][i],depth:2.35,
+      name:['西檐 · 留第一印','瓦角 · 留第二印','蘆影檐 · 留第三印','觀水檐 · 留末印'][i]}));
+    const frame=new MeshData(),tile=new MeshData(),stairs=new MeshData(),wood=rgb('765944'),roof=rgb('546b63'),
+      lime=rgb('9c9e81'),edge=rgb('513e36'),brass=rgb('c1a473'),cloth=rgb('a97552');
+    const support=[];
+    function ramp(cx,a,b,axis,y0,y1){
+      const mid=(a+b)*.5,y=point=>mix(y0,y1,clamp((point-a)/(b-a),0,1));
+      const c=axis==='x'?colliderBox(mid,0,cx,b-a,0,1.55,0,true):colliderBox(cx,0,mid,1.46,0,b-a,0,true);
+      c.section=(dx,dz)=>{const t=y(mid+(axis==='x'?dx:dz));return [t-.15,t];};
+      const at=(v,t,height=y(v))=>axis==='x'?[v,height,cx+t]:[cx+t,height,v];
+      for(let i=0;i<20;i++){
+        const s=mix(a,b,i/20),t=mix(a,b,(i+1)/20),col=scale(wood,.86+.19*Math.sin(i*.85)**2);
+        stairs.quad(...(axis==='x'?[at(s,-.72),at(s,.72),at(t,.72),at(t,-.72)]:
+          [at(s,-.72),at(t,-.72),at(t,.72),at(s,.72)]),col,[0,1,0]);
+        tube(stairs,at(t-.025,-.72,y(t)+.022),at(t-.025,.72,y(t)+.022),.027,.021,edge,6);
+        for(const side of [-1,1]){
+          const z=side*.795;
+          tube(frame,at(s,z,y(s)+.69),at(t,z,y(t)+.69),.044,.040,wood,7);
+          if(i%4===0)tube(frame,at(s,z,y(s)-.14),at(s,z,y(s)+.72),.041,.039,edge,7);
+        }
+      }
+      const yAt=(x,z)=>axis==='x'&&Math.abs(z-cx)<.73&&x>=a&&x<=b?y(x):
+         axis==='z'&&Math.abs(x-cx)<.69&&z>=a&&z<=b?y(z):null;
+      support.push(yAt);
+    }
+    ramp(center,x0,decks[0].x-decks[0].half+.035,'x',foot,base);
+    for(const [i,p] of decks.entries()){
+      const {x,y,z,half,depth}=p,near=z-depth,far=z+depth;
+      // Deck surfaces are wider than the ornamented roof edges, not flattened terrain.
+      colliderBox(x,y-.164,z,half*2,.164,depth*2,0,true);
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        const px=x+sx*(half-.27),pz=z+sz*(depth-.25),ground=terrainHeight(px,pz);
+        bevelBox(frame,px,ground-.11,pz,.65,.53,.63,lime,.11);
+        bevelBox(frame,px,ground+.39,pz,.37,y-ground-.56,.34,wood,.025*sz);
+        colliderBox(px,ground-.14,pz,.59,y-ground+.13,.59);
+        addBlenderMesh(frame,'dougong',px,y-.49,pz,.70,.73,.74,sx*.86);
+      }
+      for(let j=0;j<15;j++){
+        const xx=x-half+(j+.5)*2*half/15;
+        bevelBox(tile,xx,y-.14,z,2*half/15-.019,.14,depth*2,scale(j%2?roof:wood,.83+.18*Math.sin(j*.65+i*.31)**2));
+        for(const s of [-1,1]){
+          const zz=z+s*(depth+.16);
+          tube(tile,[xx-.19,y-.17,zz],[xx+.19,y-.17,zz],.065,.064,roof,8);
+        }
+      }
+      for(const s of [-1,1]){
+        const zSide=z+s*depth;
+        tube(frame,[x-half-.31,y-.23,zSide],[x+half+.31,y-.23,zSide],.073,.075,edge,8);
+        addBlenderMesh(frame,'dougong',x+half*.84,y-.40,zSide,.56,.62,.61,s*1.15);
+      }
+      // Narrow side stairs allow alternate access; the roof-to-roof space remains open.
+      const low=near-6.9,ground=terrainHeight(x,low)+.03;
+      ramp(x,low,near+.02,'z',ground,y);
+      const poleZ=far-.38,px=x+.68;
+      tube(frame,[px,y+.01,poleZ],[px,y+1.27,poleZ],.053,.041,edge,7);
+      frame.quad([px,y+1.22,poleZ],[px+.61,y+1.16,poleZ+.04],[px+.57,y+.68,poleZ+.12],[px,y+.62,poleZ],cloth,[0,0,-1]);
+      tube(frame,[px+.11,y+.69,poleZ-.02],[px+.13,y+1.14,poleZ],.011,.013,brass,5);
+    }
+    return {center,x0,base,foot,entry:{x:x0-.42,y:foot,z:center},decks,support,frame:frame.uploadTiles(19,true,true),
+      tile:tile.uploadTiles(18,true,true),stairs:stairs.uploadTiles(17,true,true)};
+  })();
+  function reedRoofY(x,z){
+    for(const p of reedRoofTrail.decks)if(Math.abs(x-p.x)<p.half-.05&&Math.abs(z-p.z)<p.depth-.03)return p.y;
+    for(const q of reedRoofTrail.support){const y=q(x,z);if(y!==null)return y;}
+    return null;
+  }
+  function drawReedRoofTrail(){
+    const p=reedRoofTrail;
+    if(Math.hypot(player.x-2134,player.z-p.center)>132)return;
+    draw(p.frame,0);draw(p.tile,20);draw(p.stairs,0);
   }
 
   const danshaTower=(()=>{
@@ -14269,7 +14345,7 @@ function start(gl) {
     ctx.setLineDash([4,3]);path([reedDeltaDispatch,...reedDeltaPaths.low],'#f3eaca',3.2);ctx.setLineDash([]);ctx.restore();
     ctx.font='700 15px serif';
     for(const [p,name,px,pz] of [[reedDeltaWest,'青湖東街',6,20],[reedDeltaDispatch,'西碼頭',-56,-12],
-      [reedDeltaProofs.high,'高廊橋',-27,-14],[reedDeltaProofs.low,'低木棧',-21,18],[reedDeltaEast,'下埠',-19,-14]]){
+      [reedDeltaProofs.high,'高廊橋',-27,-14],[reedDeltaProofs.low,'低木棧',-21,18],[reedDeltaEast,'下埠',-19,-14],[reedRoofBoard,'飛簷梯牌',-11,14]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#e3c590';ctx.fillRect(x-3.3,z-3.3,6.6,6.6);
       ctx.lineWidth=4;ctx.strokeStyle='#d4cbaa';ctx.strokeText(name,x+px,z+pz);ctx.fillStyle='#425a52';ctx.fillText(name,x+px,z+pz);
     }
@@ -17858,7 +17934,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -17908,6 +17984,9 @@ function start(gl) {
     state.reedCaseMask=state.reedCaseOpened&&Number.isInteger(raw.reedCaseMask)?clamp(raw.reedCaseMask,0,7):0;
     state.reedCaseFound=reedClueCount(state.reedCaseMask)>=2&&raw.reedCaseFound===true;
     state.reedCaseEnd=state.reedCaseFound&&['notice','return'].includes(raw.reedCaseEnd)?raw.reedCaseEnd:'';
+    state.reedRoofStarted=raw.reedRoofStarted===true;
+    state.reedRoofMarks=state.reedRoofStarted&&Number.isInteger(raw.reedRoofMarks)?clamp(raw.reedRoofMarks,0,4):0;
+    state.reedRoofDone=state.reedRoofMarks===4&&raw.reedRoofDone===true;
 
     for(const key of ['ridge','shade']){
       const v=raw.danshaTrials?.[key];if(Number.isInteger(v)&&v>=3600&&v<=4500000)state.danshaTrials[key]=v;
@@ -17962,7 +18041,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -18946,6 +19025,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='reedRoofs')return reedRoofObjective();
     if(key==='reedCase')return reedCaseObjective();
     if(key==='reedWatch')return reedWatchObjective();
     if(key==='reedDelta'||key==='reedDeltaExit')return reedDeltaObjective(key);
@@ -21078,6 +21158,57 @@ function start(gl) {
     draw(o.right,0,multiply(root,model(-.19,0,0,-.12-1.10*a.opening,0,0,1)));
   }
 
+  const reedRoofBoard=placeAt('白鷺飛簷 · 梯邊讀牌',reedRoofTrail.x0-.92,reedRoofTrail.center-1.04);
+  const reedRoofProof=reedRoofTrail.decks.map((p,i)=>({name:p.name,x:p.x-.23,y:p.y,z:p.z,stage:i}));
+  function reedRoofObjective(){
+    if(outlandRegion(player.x,player.z)!=='reedDelta')return {...reedDeltaObjective('reedDelta'),task:'入白鷺汊，先去飛簷梯牌'};
+    const q=district(),next=Math.min(3,q.reedRoofMarks),target=reedRoofProof[next],on=reedRoofY(player.x,player.z);
+    if(!q.reedRoofStarted||q.reedRoofDone)return {...reedRoofBoard,reedLeg:true,task:'去飛簷梯牌睇上落路'};
+    if(on!==null&&Math.abs(player.y-on)<.22&&player.y>reedRoofTrail.base-.61)
+      return {...target,reedLeg:true,task:'沿屋面踏印 · '+(next+1)+'／4'};
+    const d=reedRoofTrail.decks[next],foot=d.z-d.depth-6.9;
+    return {...placeAt('飛簷 · 側梯腳',d.x,foot-.26),reedLeg:true,task:'沿側梯上第 '+(next+1)+' 個屋面'};
+  }
+  function beginReedRoofs(){
+    const d=district();
+    if(!plateauUse()||!reachable(reedRoofBoard,2.52)||d.reedRoofDone)return false;
+    d.reedRoofStarted=true;d.tracking='reedRoofs';saveAdventure();updateHud();
+    announce('白鷺飛簷 · 上屋面踏第一印');return true;
+  }
+  function onReedRoofMark(i){
+    const q=reedRoofTrail.decks[i];
+    return Boolean(q&&player.grounded&&Math.abs(player.y-q.y)<.16&&Math.abs(player.x-q.x)<q.half-.27&&Math.abs(player.z-q.z)<q.depth-.26);
+  }
+  function markReedRoof(i){
+    const d=district(),p=reedRoofProof[i];
+    if(!plateauUse()||!d.reedRoofStarted||d.reedRoofDone||d.reedRoofMarks!==i||
+       !p||!onReedRoofMark(i))return false;
+    d.reedRoofMarks=i+1;
+    if(d.reedRoofMarks===4){
+      d.reedRoofDone=true;
+      if(d.tracking==='reedRoofs')d.tracking='off';
+      townState.silver+=21;earnXp(24);
+      showQuestReceipt('白鷺飛簷 · 四檐俱見',21,24,'留齊四印。想慢慢落地可以行北邊側梯，唔使跳。');
+    }else{sfx.stoneNote(i%3);announce('白鷺飛簷 · '+d.reedRoofMarks+'／4 已踏印');}
+    saveAdventure();updateHud();return true;
+  }
+  function reedRoofPrompt(){
+    if(!plateauUse()||outlandRegion(player.x,player.z)!=='reedDelta')return null;
+    const d=district();
+    for(const [i,p] of reedRoofProof.entries())if(onReedRoofMark(i)){
+      return [p.name,()=>openJob(p.name,d.reedRoofDone?'四檐已齊。由側梯可返地面。':
+        d.reedRoofStarted&&d.reedRoofMarks===i?'企定喺瓦邊刻印。隔簷可以跳，唔想跳就行落側梯再由下一邊上。':
+        d.reedRoofMarks>i?'呢一簷已留印。':'先跟羅盤搵下一印；地面無法隔樓留印。',
+        d.reedRoofStarted&&!d.reedRoofDone&&d.reedRoofMarks===i?[['留屋簷印',()=>markReedRoof(i)]]:[],'','ferrypass')];
+    }
+    if(reachable(reedRoofBoard,2.52))return ['白鷺飛簷 · 睇梯牌',()=>openJob(reedRoofBoard.name,
+      d.reedRoofDone?'四檐已見，木梯同隔簷都仍然可以自由行。':
+      '由木梯上第一屋檐。三道簷間可以輕功過；唔想跳，每幅屋面都有北邊側梯。四印要企到屋面先留，唔計時間。',[
+        ...(!d.reedRoofDone?[[d.reedRoofStarted?'續走四檐':'開始白鷺飛簷',beginReedRoofs]]:[])
+      ],'','ferrypass')];
+    return null;
+  }
+
   const bambooWest=placeAt('雲瀑東肩 · 墨竹口',-1740,bambooReturnAxis(-1740));
   const bambooEast=placeAt('青砂南坡 · 墨竹口',-1057,bambooReturnAxis(-1057));
   const bambooKilns=[
@@ -21860,6 +21991,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='reedRoofs')return reedRoofObjective();
     if(key==='reedCase')return reedCaseObjective();
     if(key==='reedWatch')return reedWatchObjective();
     if(key==='reedDelta'||key==='reedDeltaExit')return reedDeltaObjective(key);
@@ -24517,7 +24649,7 @@ function start(gl) {
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
     for(const {key,name} of excursionRoutes)if(!hasJob(key))choices.push([key,worldJobs[key]?.title??name]);
-    const newTrackLabel={windDummy:'丹沙風偶 · 練招',reedCase:'白鷺失簿 · 查證',reedWatch:'白鷺影譜 · 觀鷺台',reedDelta:'白鷺汊 · 下埠木簿',reedDeltaExit:'白鷺汊返青湖',danshaTower:'丹沙望風樓 · 觀景臺',danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
+    const newTrackLabel={reedRoofs:'白鷺飛簷 · 四印',windDummy:'丹沙風偶 · 練招',reedCase:'白鷺失簿 · 查證',reedWatch:'白鷺影譜 · 觀鷺台',reedDelta:'白鷺汊 · 下埠木簿',reedDeltaExit:'白鷺汊返青湖',danshaTower:'丹沙望風樓 · 觀景臺',danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
       soundCave:'瀑側石音窟',bambooReturn:'墨竹古棧 · 舊窯手札',bambooEastRide:'由墨竹往青砂',bambooWestRide:'由墨竹往雲瀑',
       cloudfallPads:'雲瀑三臺',cloudfallBounty:'繞鷹臺盾衛',mistTeaTasting:'雲茶三席'};
     if (!choices.some(([id])=>id===world.tracking)){
@@ -24697,6 +24829,8 @@ function start(gl) {
     const cloudPad=cloudfallPadAt(safe.x,safe.z);
     const cloudfallPadHeight=cloudPad&&Math.abs(player.y-cloudPad.y)<.2&&player.grounded?cloudPad.y:null;
     const reedDeltaPosition=outlandRegion(safe.x,safe.z)==='reedDelta'?[safe.x,safe.z,player.facing]:null;
+    const nowReedRoof=reedDeltaPosition?reedRoofY(safe.x,safe.z):null,
+      reedRoofSaved=nowReedRoof!==null&&Math.abs(player.y-nowReedRoof)<.17&&player.grounded?nowReedRoof:null;
     const danshaPosition=outlandRegion(safe.x,safe.z)==='dansha'?[safe.x,safe.z,player.facing]:null;
     const nowTower=danshaPosition?danshaTowerSurface(safe.x,safe.z):null,
       danshaTowerY=nowTower!==null&&Math.abs(player.y-nowTower)<.19&&player.grounded?nowTower:null;
@@ -24733,7 +24867,7 @@ function start(gl) {
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
       position: reedDeltaPosition?[canalGateway.x,canalGateway.z,player.facing]:danshaPosition?[mineGateway.x,mineGateway.z,player.facing]:bambooReturnPosition?[mineGateway.x,mineGateway.z,player.facing]:cloudfallPosition?[mineGateway.x,mineGateway.z,player.facing]:mistTeaPosition?[mineGateway.x,mineGateway.z,player.facing]:redPlateauPosition?[mineGateway.x,mineGateway.z,player.facing]:jadeLakePosition?[canalGateway.x,canalGateway.z,player.facing]:saltBasinPosition?[canalGateway.x,canalGateway.z,player.facing]:cloudSpringPosition?[frostGateway.x,frostGateway.z,player.facing]:estuaryMarketPosition?[canalGateway.x,canalGateway.z,player.facing]:stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(reedDeltaPosition?{reedDeltaPosition}:{}),...(danshaPosition?{danshaPosition}:{}),...(danshaTowerY!==null?{danshaTowerY}:{}),...(bambooReturnPosition?{bambooReturnPosition}:{}),...(cloudfallPosition?{cloudfallPosition}:{}),...(cloudfallPadHeight!==null?{cloudfallPadHeight}:{}),...(mistTeaPosition?{mistTeaPosition}:{}),...(redPlateauPosition?{redPlateauPosition}:{}),...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(savedMoonPierY!==null?{savedMoonPierY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
+      ...(reedDeltaPosition?{reedDeltaPosition}:{}),...(reedRoofSaved!==null?{reedRoofSaved}:{}),...(danshaPosition?{danshaPosition}:{}),...(danshaTowerY!==null?{danshaTowerY}:{}),...(bambooReturnPosition?{bambooReturnPosition}:{}),...(cloudfallPosition?{cloudfallPosition}:{}),...(cloudfallPadHeight!==null?{cloudfallPadHeight}:{}),...(mistTeaPosition?{mistTeaPosition}:{}),...(redPlateauPosition?{redPlateauPosition}:{}),...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(savedMoonPierY!==null?{savedMoonPierY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -24849,6 +24983,8 @@ function start(gl) {
       if(jlOkay&&(moonIslandRho(x,z)<1.12||z<890&&moonPierFoot(x,z)))district().moonVisited=true;
       const archiveSave=archiveY!==null&&archiveY>archiveBase+.09&&Number.isFinite(data.savedLakeArchiveY)&&
         Math.abs(data.savedLakeArchiveY-archiveY)<.24&&!blockedAt(x,archiveY,z,playerBody)?{x,y:archiveY,z}:null;
+      const roofY=rdOkay?reedRoofY(x,z):null;
+      const reedRoofSave=roofY!==null&&Number.isFinite(data.reedRoofSaved)&&Math.abs(data.reedRoofSaved-roofY)<.23&&!blockedAt(x,roofY,z,playerBody)?{x,y:roofY,z}:null;
       const towerY=dsOkay?danshaTowerSurface(x,z):null;
       const towerSave=towerY!==null&&Number.isFinite(data.danshaTowerY)&&Math.abs(data.danshaTowerY-towerY)<.24&&!blockedAt(x,towerY,z,playerBody)?
         {x,y:towerY,z}:null;
@@ -24858,7 +24994,7 @@ function start(gl) {
       const pierY=jlOkay&&moonPierFoot(x,z)?moonPierY(z):null;
       const pierSave=pierY!==null&&Number.isFinite(data.savedMoonPierY)&&Math.abs(data.savedMoonPierY-pierY)<.22&&
         !blockedAt(x,pierY,z,playerBody)?{x,y:pierY,z}:null;
-      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??cloudPadSave??towerSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??cloudPadSave??towerSave??reedRoofSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       if(adventure.tide.stage==='boat') setTideStorm();
@@ -26108,7 +26244,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??reedRoofPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
