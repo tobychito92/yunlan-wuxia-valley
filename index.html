@@ -616,6 +616,31 @@ body:has(#enemyBar.show) #journeyCue{display:none}
  .place{padding:4px 9px}
 }
 @media(max-height:490px) and (orientation:landscape){#journeyCue{top:max(173px,calc(env(safe-area-inset-top) + 161px));width:185px}}
+.yun-itinerary{margin:9px 0 11px;border:1px solid #957a56;color:#f7e0b0;background:linear-gradient(165deg,#213c31,#282a21);box-shadow:inset 0 0 0 2px #243029}
+.yun-itinerary-cover{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;cursor:pointer;padding:7px 10px;min-height:42px;list-style:none;background:linear-gradient(110deg,#3d5845,#3d3e2e)}
+.yun-itinerary-cover::-webkit-details-marker,.yun-itinerary-cover::marker{display:none}
+.yun-itinerary-cover small,.yun-itinerary-copy,.yun-itinerary-title small,.yun-itinerary-location small{color:#decba4}
+.yun-itinerary-copy{font-size:12px;padding:0 9px;margin:8px 0;line-height:1.5}
+.yun-itinerary-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 8px}
+.yun-itinerary-picks button{padding:5px 2px;min-height:36px;font-size:12px}
+.yun-itinerary-picks button[aria-pressed="true"]{background:#826744;color:#fff2cc;border-color:#d8b478}
+.yun-itinerary-panel{margin:8px;padding:6px 7px 8px;border:1px solid #bc9f6669;background:#34463933}
+.yun-itinerary-panel[data-route="snow"]{background:#50606155}
+.yun-itinerary-panel[data-route="blade"]{background:#5b352850}
+.yun-itinerary-title{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px}
+.yun-itinerary-title h4{margin:0}
+.yun-itinerary-stops{margin:8px 0;padding:0!important;list-style:none}
+.yun-itinerary-stop{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0}
+.yun-itinerary-stop+.yun-itinerary-stop{border-top:1px dashed #bb9f714a}
+.yun-itinerary-number{display:inline-grid;place-items:center;min-width:22px;min-height:22px;border:1px solid #987e56;border-radius:50%;font-size:12px;color:#fff3cd;background:#665339}
+.yun-itinerary-location{display:grid;gap:3px}
+.yun-itinerary-location strong{font-size:13px}
+.yun-itinerary-location small,.yun-itinerary-state{font-size:11px}
+.yun-itinerary-state{color:#d7c4a2}
+.yun-itinerary-stop[data-itinerary-step="next"] .yun-itinerary-state{color:#ffdc87}
+.yun-itinerary-stop[data-itinerary-step="done"] .yun-itinerary-number{background:#46786a;color:#e3fff1}
+.yun-itinerary-panel>button{width:100%;min-height:36px;margin-top:6px}
+
 #worldJournal .travel-folio{margin:9px 0 13px;background:#242f26;border:1px solid #9f80526e;box-shadow:inset 0 0 0 2px #1e2921}
 .travel-folio-tab{display:grid;grid-template-columns:23px minmax(0,1fr) auto;gap:7px;align-items:center;list-style:none;cursor:pointer;min-height:40px;padding:5px 8px;color:#ffe5b8;background:linear-gradient(125deg,#584734,#313a2d)}
 .travel-folio-tab::marker,.travel-folio-tab::-webkit-details-marker{display:none}
@@ -15393,7 +15418,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -16511,6 +16536,7 @@ function start(gl) {
       const route=available.reduce((best,p)=>!best||Math.hypot(p.x-player.x,p.z-player.z)<Math.hypot(best.x-player.x,best.z-player.z)?p:best,null);
       return route?{...route,task:'到'+route.name+'起點 · 限時穿過三重靈環'}:null;
     }
+    if(key==='duelFirst')return adventure.phase==='done'?{...contacts.dojo,task:'找紅楓劍師 · 陸衡切磋'}:currentObjective();
     if(key==='training')return {...trainingPost,task:adventure.phase==='done'?'到紅楓試招木靶練連斬同格擋':'先到紅楓試招木靶練招；正式切磋要完成首案'};
     if(key==='qingfeng'&&jobStage(key)==='open')return {...qingfengBoard,task:'到清風告示接借燈案'};
     if(key==='qingfeng'&&hasJob(key)){
@@ -17537,6 +17563,7 @@ function start(gl) {
     const snowStepPath=snowStepObjective(teaStoneWhere,key);if(snowStepPath)return snowStepPath;
     const teaStonePath=teaStoneObjective(teaStoneWhere,key);if(teaStonePath)return teaStonePath;
     if(key==='grainTrade'||key==='trySkiff')return primary;
+    if(key==='duelFirst'){const p=teaStoneWhere?storyReturnPoint(teaStoneWhere):null;return p?{...p,task:'要去紅楓切磋 · 先沿路返舊谷'}:primary;}
     if(key==='pineCourier')return pineCourierObjective();
     if(key==='pineWalk'||key==='pineReturn')return (key==='pineWalk'&&player.x>=896||key==='pineReturn'&&player.x<768)?primary:pineRoadObjective(key);
     if(key==='main'&&primary?.escortCue)return primary;
@@ -19815,7 +19842,7 @@ function start(gl) {
     return [];
   }
   function chooseLocalLead(world,key,title){
-    if(!started||trial||duelRematch||harborWatchRun||skiffDrill||teaSprint||cloudRun||practiceRun||adventure.vault.inside||isEscorting()||inBattle())return false;
+    if(!started||basinRun||trial||duelRematch||harborWatchRun||skiffDrill||teaSprint||cloudRun||practiceRun||adventure.vault.inside||isEscorting()||inBattle())return false;
     world.tracking=key;saveAdventure();
     if(guideDialog.open)guideDialog.close();
     updateHud();announce('追蹤 · '+title);return true;
@@ -19930,6 +19957,75 @@ function start(gl) {
     return section;
   }
 
+  let itineraryPick='',itineraryOpen=false;
+  function itineraryRows(world){
+    const d=world,river=Boolean(d.saltBasinBests.calm||d.saltBasinBests.fast);
+    return [
+      {route:'water',name:'水路生計',stamp:'潮',pitch:'由貨棧分清封記，行進漁墟補網，最後去鹽田睇水勢。',places:['canal','estuaryMarket','saltBasin','wettrail'],steps:[
+        ['滄瀾外埠','依貨簿驗封交貨','canalCargo',jobStage('canalCargo')==='done'],
+        ['竹雨漁墟','跟阿澄補好九個網扣','estuaryMarket',d.estuaryNetDone],
+        ['盤潮鹽田','三個潮口任一節奏全過','saltBasin',river]
+      ]},
+      {route:'snow',name:'北地風雪',stamp:'雪',pitch:'過石林，行上白雪古關，再探暖谷三眼泉。',places:['stone','frost','cloudSpring','snowStep','teaStone'],steps:[
+        ['石林裂谷','讀音牒、敲齊石林三聲','stoneEcho',jobStage('stoneEcho')==='done'],
+        ['白雪古關','揀一路點燈，再向阿衡交簿','frostPass',jobStage('frostPass')==='done'],
+        ['玄雪暖谷','量三泉，揀暖水去向','cloudSpring',Boolean(d.cloudSpringChoice)],
+        ['望旗臺','替阿葵走信，睇望旗臺變化',d.cloudSpringChoice?'springLetter':'cloudSpring',d.springLetterLeg===6]
+      ]},
+      {route:'blade',name:'紅楓磨劍',stamp:'楓',pitch:'先拆招，再切磋，最後用三式讀陸衡出手。',places:[],steps:[
+        ['紅楓木靶','控招六擊同一槍雙靶','training',mapleDrillCount()===2],
+        ['紅楓演武',adventure.phase==='done'?'完成初次同陸衡切磋':'先完成回龍橋首案，再向陸衡請教',adventure.phase==='done'?'duelFirst':'storyHome',adventure.duel==='done'],
+        ['見招三式','格白斬、閃紅圈、趁收招還擊',adventure.duel==='done'?'duelReplay':'training',Boolean(d.duelReplayBests.readings)]
+      ]}
+    ];
+  }
+  function renderItinerary(world){
+    const list=itineraryRows(world),area=outlandRegion(player.x,player.z);
+    const deck=rpgElement('details','','yun-itinerary');
+    deck.open=itineraryOpen;
+    deck.addEventListener('toggle',()=>{itineraryOpen=deck.open;});
+    const cover=rpgElement('summary','','yun-itinerary-cover');
+    const print=rpgElement('span','路','folio-cover');print.setAttribute('aria-hidden','true');
+    for(const node of [print,rpgElement('strong','想玩一段 · 江湖行腳札'),rpgElement('small','三條路')])cover.appendChild(node);
+    deck.appendChild(cover);
+    const intro=rpgElement('p','唔知玩咩？揀一條一路行一路玩。舊成績照計，唔使重做。','yun-itinerary-copy');
+    deck.appendChild(intro);
+    const row=rpgElement('div','','yun-itinerary-picks');
+    row.setAttribute('role','group');row.setAttribute('aria-label','揀行腳札路線');
+    const panel=rpgElement('section','','yun-itinerary-panel');
+    const buttons=list.map(q=>{
+      const ctl=makeChoice(q.name,()=>{itineraryPick=q.route;drawRoute(q);});
+      ctl.setAttribute('data-itinerary',q.route);row.appendChild(ctl);
+      return [q,ctl];
+    });
+    function drawRoute(q){
+      panel.setAttribute('data-route',q.route);panel.setAttribute('aria-label',q.name);
+      for(const [r,b] of buttons)b.setAttribute('aria-pressed',String(r===q));
+      const seen=q.steps.filter(s=>s[3]).length,next=q.steps.find(s=>!s[3]);
+      const heading=rpgElement('div','','yun-itinerary-title');
+      for(const node of [rpgElement('span',q.stamp,'folio-seal'),rpgElement('h4',q.name),rpgElement('small',seen+'／'+q.steps.length+' 完成')])heading.appendChild(node);
+      const items=rpgElement('ol','','yun-itinerary-stops');
+      for(const [i,[place,desc,key,done]] of q.steps.entries()){
+        const li=rpgElement('li','','yun-itinerary-stop');
+        const step=q.steps[i],state=done?'done':step===next?'next':'later',isFollow=world.tracking===key&&step===next;
+        const badge=rpgElement('span',done?'✓':String(i+1),'yun-itinerary-number');badge.setAttribute('aria-hidden','true');
+        const copy=rpgElement('div','','yun-itinerary-location');copy.appendChild(rpgElement('strong',place));copy.appendChild(rpgElement('small',desc));
+        li.setAttribute('data-itinerary-step',state);
+        for(const node of [badge,copy,rpgElement('span',done?'已完成':isFollow?'追蹤中':step===next?'下一站':'之後','yun-itinerary-state')])li.appendChild(node);
+        items.appendChild(li);
+      }
+      const button=makeChoice(next?'指路 · '+next[0]:'呢條路已走完',()=>{
+        if(next&&chooseLocalLead(world,next[2],next[1]))itineraryOpen=true;
+      },!next);
+      button.setAttribute('data-itinerary-go',next?.[2]??'complete');
+      panel.replaceChildren(heading,button,rpgElement('p',q.pitch,'yun-itinerary-copy'),items);
+    }
+    deck.appendChild(row);deck.appendChild(panel);
+    const initial=list.find(q=>q.route===itineraryPick)??list.find(q=>q.places.includes(area))??(near(contacts.dojo,37)?list[2]:list[0]);
+    drawRoute(initial);
+    return deck;
+  }
+
   function renderShortActivityBoard(world){
     const section=rpgElement('section','','short-activity-board');
     const group=rpgElement('div','','adventure-paths');
@@ -19942,7 +20038,7 @@ function start(gl) {
       {key:'estuaryMarket',tag:'網',title:'竹雨補網',copy:'沿南埠東岸去竹雨漁墟，試連起九個漁網扣。',badge:world.estuaryNetDone?'已補網 · 可重訪':'竹雨市徑 · 到收網棚'},
       {key:'cliffRubbings',tag:'拓',title:'風磐古卷',copy:'沿斷徑拓三塊石碑，再到風磐亭合成山水卷。',badge:world.cliffRubbingDone?'已合卷 · 可重訪':'已採拓 '+cliffCount(world.cliffRubbingBits)+'／3'},
       ...(jobStage('canalCargo')==='done'?[{key:'canalWatch',tag:'更',title:'北堤巡更',copy:'行近岸或背棚。要睇兩盞照燈，唔使打鬥。',badge:'已記 '+Object.keys(world.harborWatchBests).length+'／2 路'}]:[]),
-      ...(adventure.duel==='done'?[{key:'duelReplay',tag:'式',title:'紅楓重試',copy:'同陸衡切磋，揀溫故或快式。',badge:'已記 '+Object.keys(world.duelReplayBests).length+'／2 種節奏'}]:[])
+      ...(adventure.duel==='done'?[{key:'duelReplay',tag:'式',title:'紅楓重試',copy:'同陸衡切磋，揀溫故、快式或者見招三式。',badge:'已記 '+Object.keys(world.duelReplayBests).length+'／3 種練習'}]:[])
     ];
     for(const v of rows){
       const card=rpgElement('article','','adventure-path short-activity-card');
@@ -19986,6 +20082,7 @@ function start(gl) {
     if(world.tracking==='estuaryView')choices.push(['estuaryView','蘆灣望亭']);
     if(world.tracking==='estuaryExit')choices.push(['estuaryExit','沿南岸返滄瀾外埠']);
     if(adventure.duel==='done')choices.push(['duelReplay','紅楓重試']);
+    if(world.tracking==='duelFirst')choices.push(['duelFirst','初試陸衡']);
     if(jobStage('canalCargo')==='done')choices.push(['canalWatch','北堤巡更']);
     if(jobStage('pineCourier')==='open')choices.push(['pineCourier','松亭驛貨']);
     if(!hasJob('grainTrade')&&(world.tracking==='grainTrade'||world.grainRelayBits&&world.grainRelayBits<3))choices.push(['grainTrade','穗茶互市']);
@@ -20039,7 +20136,7 @@ function start(gl) {
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
     const nearby=renderNearbyTrailLeads(world);
-    section.replaceChildren(...(nearby?[nearby]:[]),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
+    section.replaceChildren(...(nearby?[nearby]:[]),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
