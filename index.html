@@ -28995,10 +28995,47 @@ function start(gl) {
     }
   }
 
+  const haloGrid={cells:new Map(),count:-1,indices:[]};
+  const haloCellSize=48;
+  function ensureHaloGrid(){
+    if(haloGrid.count===lanterns.length)return;
+    haloGrid.cells.clear();haloGrid.count=lanterns.length;
+    for(const [i,p] of lanterns.entries()){
+      const key=Math.floor(p[0]/haloCellSize)+'|'+Math.floor(p[2]/haloCellSize);
+      if(!haloGrid.cells.has(key))haloGrid.cells.set(key,[]);
+      haloGrid.cells.get(key).push(i);
+    }
+  }
+  function lanternHaloCandidates(x,z,r=46){
+    ensureHaloGrid();
+    const out=haloGrid.indices;out.length=0;
+    for(let ix=Math.floor((x-r)/haloCellSize);ix<=Math.floor((x+r)/haloCellSize);ix++)
+      for(let iz=Math.floor((z-r)/haloCellSize);iz<=Math.floor((z+r)/haloCellSize);iz++){
+        const local=haloGrid.cells.get(ix+'|'+iz);if(!local)continue;
+        for(const i of local)out.push(i);
+      }
+    // Retain original blend order when cards overlap.
+    return out.sort((a,b)=>a-b);
+  }
+  function nearestActiveLanterns(points,x,z,count=12){
+    const result=[],dist=[];
+    for(const p of points){
+      if(!(p[3]>0))continue;
+      const d=(p[0]-x)**2+(p[2]-z)**2;
+      if(result.length>=count&&d>=dist[count-1])continue;
+      let i=dist.length;
+      while(i>0&&d<dist[i-1])i--;
+      result.splice(i,0,p);dist.splice(i,0,d);
+      if(result.length>count){result.pop();dist.pop();}
+    }
+    return result;
+  }
+
   function drawLanternHalos(eye, right, up) {
     if (night < .02) return;
     const data = new MeshData(), normal = [0, 1, 0];
-    for (const [x, y, z, size] of lanterns) {
+    for (const index of lanternHaloCandidates(eye[0],eye[2])) {
+      const [x,y,z,size]=lanterns[index];
       if(size<=0)continue;
       const distance = Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z);
       if (distance > 46) continue;
@@ -29214,12 +29251,9 @@ function start(gl) {
     if (night > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
       lampRefreshAt=worldTime+.22;
       syncHarborVowLights();
-      const nearest = lanterns
-        .filter(l=>l[3]>0)
-        .map(l => ({ l, d: (l[0] - player.x) ** 2 + (l[2] - player.z) ** 2 }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 12);
-      for (let i = 0; i < nearest.length; i++) lanternLocations.set(nearest[i].l, i * 4);
+      const nearest=nearestActiveLanterns(lanterns,player.x,player.z,12);
+      if(nearest.length<12)lanternLocations.fill(0);
+      for(let i=0;i<nearest.length;i++)lanternLocations.set(nearest[i],i*4);
     }
     const gatePosition=stoneGalleryGate.isOpen?.()?1:0;
     stoneGalleryGate.openAmount=mix(stoneGalleryGate.openAmount,gatePosition,1-Math.exp(-environmentDt*6.1));
