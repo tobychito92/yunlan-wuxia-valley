@@ -1130,6 +1130,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
         <path fill="none" stroke="#60573f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M310 258Q363 252 414 270"/>
         <path fill="none" stroke="#69482f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M62 81Q105 133 82 203"/>
         <path fill="none" stroke="#606044" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M352 151Q397 159 408 204"/>
+        <path fill="none" stroke="#67573c" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M178 151Q251 171 352 151M283 102Q300 125 352 151"/>
         <g transform="translate(42 251)" stroke="#615638" fill="#86663a" opacity=".79"><path d="M0-17 5 0 0 19-5 0Z"/><path fill="none" d="M-13 0h26M0-22v44"/><text x="0" y="-25" stroke="none" text-anchor="middle" font-size="12">北</text></g>
       </svg>
       <div id="overviewSketchPins" class="overview-pins"></div>
@@ -1166,6 +1167,9 @@ const terrainLimit = 780;
 const pineRoadBounds=Object.freeze({minX:776,maxX:866,minZ:-66,maxZ:-42});
 function inPineRoad(x,z){return x>=776&&x<866&&z>=-66&&z<=-42;}
 function pineTrack(x){return -53.7+1.42*Math.sin((x-776)*.092);}
+const teaStoneBounds=Object.freeze({minX:912,maxX:952,minZ:-158,maxZ:-106});
+function inTeaStone(x,z){return x>=912&&x<=952&&z> -158&&z< -106;}
+function teaStoneAxis(z){return 930+3.9*Math.sin((z+106)*Math.PI/52)-1.7*Math.sin((z+106)*Math.PI/26);}
 const teaRegion=Object.freeze({minX:866,maxX:994,minZ:-106,maxZ:6});
 function inTeaRegion(x,z){
   return x>=teaRegion.minX&&x<=teaRegion.maxX&&z>=teaRegion.minZ&&z<=teaRegion.maxZ;
@@ -1503,6 +1507,7 @@ function herbalEscortLook(phase,treated,t,stride,pace){
 
 function outlandRegion(x,z){
   if(inPineRoad(x,z))return 'pineRoad';
+  if(inTeaStone(x,z))return 'teaStone';
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
   if(inSaltRoad(x,z))return 'saltroad';
@@ -1526,6 +1531,7 @@ function rainLandHeight(x,z){
 const outlandAir={
   '':[0,0,0,0],
   pineRoad:[.028,.033,-.017,.0008],
+  teaStone:[-.013,.028,.071,.00138],
   tea:[.083,.034,-.022,.0005],
   rice:[.014,.076,.044,.0022],
   stone:[-.044,.001,.081,.00125],
@@ -1534,7 +1540,7 @@ const outlandAir={
   canal:[.041,.034,.013,.00128],
   grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],grainroad:[.052,.058,.024,.00126],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183],saltroad:[.068,.046,.006,.00182]
 };
-const outlandTitles={pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
+const outlandTitles={teaStone:'茶石峽徑 · 霧嶺',pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -3098,7 +3104,15 @@ function start(gl) {
     return a*(1+2*f)*(1-f)**2+b*(3-2*f)*f*f+d1*f*(1-f)**2-d2*(1-f)*f*f;
   }
 
+  function teaStoneHeight(x,z){
+    const u=clamp((-z-106)/52,0,1),tea=teaLandHeight(x,-106),stone=stoneLandHeight(x,-158);
+    const d0=(tea-teaLandHeight(x,-105))*52,d1=(stoneLandHeight(x,-159)-stone)*52;
+    const envelope=Math.sin(u*Math.PI)**2, edge=smooth(4,19,Math.abs(x-teaStoneAxis(z)));
+    return tea*(1+2*u)*(1-u)**2+stone*(3-2*u)*u*u+d0*u*(1-u)**2-d1*(1-u)*u*u+
+      envelope*(.62+.26*Math.sin(z*.22)+2.62*edge);
+  }
   function terrainHeight(x, z) {
+    if(inTeaStone(x,z))return teaStoneHeight(x,z);
     if(x>840&&inPineRoad(x,z))return pineExtension(x,z);
     if(inTeaRegion(x,z))return teaLandHeight(x,z);
     if(inRiceRegion(x,z))return riceLandHeight(x,z);
@@ -5476,7 +5490,7 @@ function start(gl) {
   function buildTeaRidge(){
     const saved=seed, surface=new MeshData(), stepsX=32,stepsZ=28;
     const clay=rgb('778152'), forest=rgb('365d44'), road=rgb('b49c69'), stone=rgb('727970');
-    const paths=[[[881,-56],[901,-69],[931,-79],[973,-73]],[[881,-56],[905,-39],[933,-21],[973,-73]]];
+    const paths=[[[881,-56],[901,-69],[931,-79],[973,-73]],[[881,-56],[905,-39],[933,-21],[973,-73]],[[931,-79],[930,-100],[930,-106]]];
     const distance=(p,a,b)=>{
       const dx=b[0]-a[0],dz=b[1]-a[1];
       const t=clamp(((p[0]-a[0])*dx+(p[2]-a[1])*dz)/(dx*dx+dz*dz),0,1);
@@ -5502,7 +5516,7 @@ function start(gl) {
       surface.quad(a,b,lower(b),lower(a),scale(stone,.88+.08*Math.sin(a[0]*.82+a[2]*.49)),n);
     };
     for(let i=0;i<stepsX;i++){
-      edgeSkirt(point(i,0),point(i+1,0),0,-1);
+      if(point(i+1,0)[0]<=teaStoneBounds.minX||point(i,0)[0]>=teaStoneBounds.maxX)edgeSkirt(point(i,0),point(i+1,0),0,-1);
       edgeSkirt(point(i+1,stepsZ),point(i,stepsZ),0,1);
     }
     for(let j=0;j<stepsZ;j++){
@@ -5549,14 +5563,14 @@ function start(gl) {
     }
     const distantRidge=rgb('607565');
     for(const [x,z,peak,sx,sz] of [[964,-132,23,17,24],[983,-140,28,23,21],[1002,-127,19,19,16],
-      [944,-120,14,16,24],[922,-132,17,21,22],[990,-110,11,13,12]]){
+      [975,-119,14,16,22],[887,-130,17,18,21],[990,-110,11,13,12]]){
       ovoid(worldData,x,4+peak*.30,z,sx,peak,sz,scale(distantRidge,.87+.18*Math.sin(x*.042)**2),11,8,.34);
     }
 
     signboard('聽松驛',innX,innY+2.87,innZ+3.22,2.4,.44);
     // Rock cuts border the northern route; tea rows mark the lower fork.
     for(let i=0;i<14;i++){
-      const x=902+i*4.78,z=-88-1.4*Math.sin(i*1.37),y=teaLandHeight(x,z);
+      const x=902+i*4.78+(i===6?-3.7:0),z=-88-1.4*Math.sin(i*1.37)+(i===6?-3:0),y=teaLandHeight(x,z);
       const h=1.7+1.05*Math.sin(i*1.4)**2;
       ovoid(worldData,x,y+h*.34,z,2.06,h,2.45,scale(stone,.87+.05*(i%4)),9,6,.2);
       colliderRock([x,y+h*.27,z],[1.7,h*.78,2.0]);
@@ -7698,6 +7712,49 @@ function start(gl) {
     seed=seedBefore;
     return {ground:ground.uploadTiles(20,true),stones:stones.uploadTiles(24,true),timber:timber.uploadTiles(24,true),bridge:rail.uploadTiles(16,true)};
   })();
+  const teaStoneArt=(()=>{
+    const oldSeed=seed,ground=new MeshData(),dressing=new MeshData();
+    const soil=rgb('79806e'),slate=rgb('8d9c93'),dark=rgb('5d6a64'),wood=rgb('644b36');
+    const V=(x,z)=>[x,teaStoneHeight(x,z),z];
+    for(let z=-158;z<-106;z+=2)for(let x=912;x<952;x+=2){
+      const side=smooth(3,17,Math.abs(x-teaStoneAxis(z)));
+      ground.quad(V(x,z),V(x,z+2),V(x+2,z+2),V(x+2,z),scale(colorMix(soil,dark,side*.73),.88+.16*Math.sin(x*.44+z*.37)**2));
+    }
+    for(let z=-165;z<=-82;z+=2.06){
+      const x=z> -100?mix(teaStoneAxis(-100),931,smooth(-100,-81,z)):teaStoneAxis(z);
+      for(const offset of [-1.07,0,1.07]){
+        const xx=x+offset+.16*Math.sin(z*1.32+offset),zz=z+.23*Math.sin(z*.81+offset);
+        const hh=terrainHeight(xx,zz);
+        bevelBox(dressing,xx,hh-.043,zz,.96,.113,1.23,scale(slate,.82+.24*Math.sin(xx*.92+zz*.56)**2),.067,.123*Math.sin(zz));
+      }
+      if(z>-155&&z<-109)for(const side of [-1,1]){
+        const a=x+side*(4.0+.55*Math.cos(z*2.04)), yy=teaStoneHeight(a,z);
+        ovoid(dressing,a,yy-.06,z,.57,.33,.54,scale(dark,.86+.13*Math.sin(z)),7,4);
+      }
+    }
+    for(const [z,left,right] of [[-113,3.3,4.1],[-123,5.6,5.9],[-141,5.5,5.8],[-151,4.4,4.3]]){
+      const at=teaStoneAxis(z);
+      for(const dx of [-left,right]){
+        const x=at+dx,y=terrainHeight(x,z);
+        const stone=rgb('6e827d');
+        ovoid(dressing,x,y+.75,z,1.17,1.65,1.32,stone,9,6);
+        ovoid(dressing,x+.26,y+.20,z+.72,.99,.72,.87,scale(stone,.78),8,5);
+        for(let j=0;j<4;j++)grass(x+Math.cos(j*2.9)*1.21,z+Math.sin(j*2.9)*1.12,.66,true);
+      }
+    }
+    for(const [z,label] of [[-100,'茶石峽徑'],[-133,'半嶺石牒'],[-166,'石林南徑']]){
+      const cx=teaStoneAxis(z),x=cx+2.46,y=terrainHeight(x,z);
+      for(const dx of [-.54,.54]){
+        tube(dressing,[x+dx,y,z],[x+dx,y+1.81,z],.073,.058,wood,8);
+        bevelBox(dressing,x+dx,y-.03,z,.39,.20,.41,dark,.064);
+      }
+      bevelBox(dressing,x,y+1.64,z,1.56,.43,.14,wood,.054);
+      signboard(label,x,y+1.68,z+.09,1.38,.40);
+      signboard(label,x,y+1.68,z-.09,1.38,.40,-1);
+    }
+    seed=oldSeed;
+    return {ground:ground.uploadTiles(14,true),dressing:dressing.uploadTiles(16,true)};
+  })();
   const grainRoadArt=(()=>{
     const saved=seed,ground=new MeshData(),stone=new MeshData(),props=new MeshData(),plants=new MeshData();
     const soil=rgb('818264'),paver=rgb('b6ad93'),rock=rgb('69746b'),timber=rgb('73523a');
@@ -9638,6 +9695,30 @@ function start(gl) {
     if(target)drawAtlasSeal(ctx,x(target.x),z(target.z));
   }
 
+  function drawTeaStoneAtlas(ctx,w,h,target){
+    const x=v=>90+(v-908)/48*(w-180),z=v=>64+(v+169)/74*(h-128);
+    byId('mapNote').textContent=(target?.teaStoneLeg?'下一站：'+target.name+'。':'')+'北往石林，南返茶馬。此圖不傳送。';
+    ctx.fillStyle='#96a39a';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#506459';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#293c33';ctx.font='700 24px serif';ctx.fillText('茶石峽徑 · 霧嶺',31,40);
+    for(const side of [-1,1])for(let j=0;j<5;j++){
+      ctx.strokeStyle=j%2?'#647c6fd9':'#8b9387';ctx.lineWidth=j%2?1:2;ctx.beginPath();
+      for(let i=0;i<=40;i++){const p=-166+i*1.65;ctx[i?'lineTo':'moveTo'](x(teaStoneAxis(p)+side*(7+2.1*j+Math.sin(i*.57+j)*1.1)),z(p));}
+      ctx.stroke();
+    }
+    ctx.strokeStyle='#ead5a1';ctx.lineWidth=6;ctx.beginPath();
+    for(let i=0;i<=40;i++){const p=-166+i*1.65;ctx[i?'lineTo':'moveTo'](x(teaStoneAxis(p)),z(p));}
+    ctx.stroke();
+    ctx.font='700 20px serif';
+    for(const p of [teaStoneStone,teaStoneBoard,teaStoneTea]){
+      const a=x(p.x),b=z(p.z);ctx.beginPath();ctx.arc(a,b,6,0,TAU);ctx.fillStyle='#f5d795';ctx.fill();
+      ctx.strokeStyle='#374239';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#26392d';ctx.fillText(p.name.split(' · ')[0],a+12,b-8);
+    }
+    if(target?.teaStoneLeg)drawLocalAtlasSeal(ctx,target,x,z);
+    const a=x(player.x),b=z(player.z);
+    ctx.beginPath();ctx.moveTo(a,b-9);ctx.lineTo(a+7,b);ctx.lineTo(a,b+9);ctx.lineTo(a-7,b);ctx.closePath();
+    ctx.fillStyle='#1f564e';ctx.fill();ctx.strokeStyle='#f5e0a9';ctx.stroke();
+  }
   function drawTeaAtlas(ctx,w,h,target){
     const x=v=>45+(v-teaRegion.minX)/(teaRegion.maxX-teaRegion.minX)*(w-90);
     const z=v=>55+(v-teaRegion.minZ)/(teaRegion.maxZ-teaRegion.minZ)*(h-110);
@@ -9649,7 +9730,7 @@ function start(gl) {
       rows.forEach(([a,b],i)=>ctx[i?'lineTo':'moveTo'](x(a),z(b)));ctx.stroke();
     }
     ctx.setLineDash([]);ctx.font='700 14px serif';
-    for(const place of [teaArrival,teaSign,teaRidge,teaGardens,teaInn]){
+    for(const place of [teaArrival,teaSign,teaRidge,teaGardens,teaInn,teaStoneTea]){
       ctx.beginPath();ctx.arc(x(place.x),z(place.z),5,0,TAU);ctx.fillStyle='#f9df99';ctx.fill();
       ctx.lineWidth=2.3;ctx.strokeStyle='#3c2a1d';ctx.stroke();
       ctx.lineWidth=3;ctx.strokeStyle='#302219';ctx.strokeText(place.name,x(place.x)+8,z(place.z)-11);
@@ -9688,6 +9769,7 @@ function start(gl) {
     ctx.strokeStyle='#463e31';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
     ctx.font='700 20px serif';ctx.fillStyle='#252620';ctx.fillText('石林裂谷 · 回音路',31,37);
     const sites=[stoneArrival,stoneClue,...stoneGongs,stoneDoor];
+    ctx.fillStyle='#efdb9c';ctx.fillText('往茶石峽徑',x(teaStoneStone.x)+8,z(teaStoneStone.z)+13);
     ctx.strokeStyle='#3b3a2d';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();
     sites.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));ctx.stroke();ctx.setLineDash([]);
     ctx.font='700 14px serif';
@@ -10030,6 +10112,7 @@ function start(gl) {
     byId('mapNote').textContent=region
       ? (localTarget?'目標：'+localTarget.name+'。':'')+'此圖不設傳送。離開此地請走'+(excursionsByRegion[region]?.exitLabel??'回谷門')+'。'
       : '點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。';
+    if(region==='teaStone'){drawTeaStoneAtlas(ctx,w,h,task);return;}
     if(region==='pineRoad'){
       byId('mapNote').textContent='清風東棧兩頭可步行。西返舊谷、東入茶馬。此圖不傳送。';
       drawPineAtlas(ctx,w,h,task);return;
@@ -12284,6 +12367,11 @@ function start(gl) {
   const teaRidge=placeAt('石棧 · 路印',931,-79);
   const teaGardens=placeAt('茶圃 · 路印',933,-21);
   const teaInn=placeAt('聽松驛 · 驛丞',974,-73);
+  const teaStoneTea=placeAt('茶馬北徑 · 茶石峽口',teaStoneAxis(-100),-100);
+  const teaStoneStone=placeAt('石林南徑 · 茶石峽口',teaStoneAxis(-166),-166);
+  const teaStoneStops=[teaStoneTea,...[-108,-119,-133,-146,-156].map((z,i)=>placeAt(
+    ['南隘石階','狹峽青石','半嶺石牒','雲脊石路','北隘石階'][i],teaStoneAxis(z),z)),teaStoneStone];
+  const teaStoneBoard=placeAt('茶石峽徑 · 半嶺石牒',teaStoneAxis(-133)+1.85,-133);
   const teaSprintRules={
     ridge:{name:'北棧急腳',limit:32,stamp:teaRidge},
     gardens:{name:'南圃急腳',limit:38,stamp:teaGardens}
@@ -12788,7 +12876,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -13894,10 +13982,31 @@ function start(gl) {
     return {...(currentStop??destination),trailLeg:true,task:towardCanal?'循石徑落滄瀾外埠':'循石徑往雨林苔谷'};
   }
 
+  function teaStoneObjective(where,key){
+    const north=key==='teaStoneNorth'||key==='stoneEcho';
+    const south=key==='teaStoneSouth'||key==='teaRoad';
+    if(!north&&!south&&where!=='teaStone')return null;
+    if(where==='tea'&&!north||where==='stone'&&!south)return null;
+    if(where!=='tea'&&where!=='stone'&&where!=='teaStone')return null;
+    const towardStone=north||!south&&player.z< -133;
+    const trace=towardStone?teaStoneStops:teaStoneStops.slice().reverse();
+    const p=trace.find(point=>towardStone?point.z<player.z-2.2:point.z>player.z+2.2)??trace.at(-1);
+    return {...p,teaStoneLeg:true,task:towardStone?'沿茶石峽徑步行去石林':'沿茶石峽徑步行返茶馬'};
+  }
+  function teaStonePrompt(){
+    if(trial||inBattle()||isEscorting()||adventure.vault.inside||teaSprint)return null;
+    const mid=reachable(teaStoneBoard,3),north=reachable(teaStoneStone,2.9),south=reachable(teaStoneTea,2.9);
+    if(!mid&&!north&&!south)return null;
+    return ['茶石峽徑 · 睇路牌',()=>openJob('茶石峽徑 · 霧嶺石路',
+      '石林在北，茶馬在南。山徑兩端接得通，唔使傳送；半嶺有一塊壓住霧嘅石牒。',[
+        ...(!north?[['向北 · 步行去石林裂谷',()=>followPineRoad('teaStoneNorth')]]:[]),
+        ...(!south?[['向南 · 步行返茶馬古道',()=>followPineRoad('teaStoneSouth')]]:[])
+      ],'', 'routes')];
+  }
   function storyReturnPoint(where){
     const region=excursionsByRegion[where];
     if(region)return {...region.exit,returnStory:true,task:'行去'+(region.exitLabel??'回谷門')+'，返舊谷續主線'};
-    const walk=where==='pineRoad'?pineRoadObjective('pineReturn'):where==='grainroad'?grainRouteObjective(where,player.z<68?'teaRoad':'riceCanal'):
+    const walk=where==='teaStone'?teaStoneObjective(where,player.z< -133?'teaStoneNorth':'teaStoneSouth'):where==='pineRoad'?pineRoadObjective('pineReturn'):where==='grainroad'?grainRouteObjective(where,player.z<68?'teaRoad':'riceCanal'):
       where==='wettrail'?trailRouteObjective(where,player.z<585?'rainWalk':'canalCargo'):
       where==='saltroad'?saltRouteObjective(where,player.z<-55?'frontierTorch':'mineCart'):null;
     return walk?{...walk,returnStory:true}:null;
@@ -13917,6 +14026,9 @@ function start(gl) {
     if(courier)return courier;
     const key=district().tracking;
     if(key==='off')return cloudObjective();
+    const teaStoneWhere=outlandRegion(player.x,player.z);
+    if(teaStoneWhere==='teaStone'&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
+    const teaStonePath=teaStoneObjective(teaStoneWhere,key);if(teaStonePath)return teaStonePath;
     if(key==='grainTrade'||key==='trySkiff')return primary;
     if(key==='pineCourier')return pineCourierObjective();
     if(key==='pineWalk'||key==='pineReturn')return (key==='pineWalk'&&player.x>=896||key==='pineReturn'&&player.x<768)?primary:pineRoadObjective(key);
@@ -16097,6 +16209,7 @@ function start(gl) {
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
+    if(world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth')choices.push([world.tracking,'茶石峽徑 · 步行']);
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
@@ -16121,7 +16234,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -16270,6 +16383,7 @@ function start(gl) {
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
     const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
+    const teaStonePosition=inTeaStone(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const teaPosition=inTeaRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const ricePosition=inRiceRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const stonePosition=inStoneRegion(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
@@ -16290,8 +16404,8 @@ function start(gl) {
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
+      position: teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -16381,7 +16495,8 @@ function start(gl) {
       const saltBook=data.saltPosition;
       const resumeSalt=Array.isArray(saltBook)&&saltBook.length===3&&saltBook.every(Number.isFinite)&&outlandRegion(saltBook[0],saltBook[1])==='saltroad';
       const pine=data.pinePosition,pineOkay=Array.isArray(pine)&&pine.length===3&&pine.every(Number.isFinite)&&inPineRoad(pine[0],pine[1]);
-      const [x,z,facing] = pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const ts=data.teaStonePosition,tsOkay=Array.isArray(ts)&&ts.length===3&&ts.every(Number.isFinite)&&inTeaStone(ts[0],ts[1]);
+      const [x,z,facing] = tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -16423,6 +16538,7 @@ function start(gl) {
     if(objective?.pineCourierLeg)return {chapter:'松亭驛貨 · 茶樣',action:objective.task,reason:'冇限時。途中可以存檔，重開唔使重新接貨。'};
     if(objective?.pineLeg)return {chapter:'清風東棧 · 聽松道',action:objective.task,reason:'沿住青石往下一個路點；舊捷徑照樣可用。'};
     if(objective?.grainLeg)return {chapter:'穗茶驛道 · 茶與稻',action:objective.task,reason:'兩頭都行得通；歇腳亭可查路牌同改方向。'};
+    if(objective?.teaStoneLeg)return {chapter:'茶石峽徑 · 霧嶺',action:objective.task,reason:'跟沿路青石；半嶺路牌可揀去向。'};
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
     if(options.grotto)return objective?.task?{chapter:'梵影石窟 · 三鏡照壁',action:objective.task,reason:'按碑文調鏡；想離開可由回寺門返舊谷。'}:null;
     if(options.canal)return objective?.task?{chapter:'滄瀾外埠 · 貨簿辨封',action:objective.task,reason:'荷花封、福順行棧、封紙完整乾爽。'}:null;
@@ -17493,7 +17609,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -17915,14 +18031,14 @@ function start(gl) {
     const stage=jobStage(key);
     return stage==='done'?['done','已交卷']:stage==='open'?['open','未接案']:['active','查辦中'];
   }
-  // Deliberately diagrammatic. Keep the only continuous inter-district foot path marked.
+  // Deliberately diagrammatic. Dashed lines mark actual walkable connections.
   const overviewPlatePins=[
     ['frontierTorch','紅沙',13,24],['frostPass','雪關',69,13],['stoneEcho','石林',59,32],
     ['grottoLight','石窟',89,30],['main','舊谷',37,47],['teaRoad','茶馬',73,47],
     ['riceCanal','梯田',85,64],['mineCart','青砂',17,65],['rainWalk','雨林',64,81],['canalCargo','外埠',87,86]
   ];
   function drawOverviewPins(current,active){
-    const location=excursionsByRegion[current]?.key??(current==='wettrail'||current==='saltroad'||current==='grainroad'?current:'main');
+    const location=excursionsByRegion[current]?.key??(current||'main');
     const pins=[];
     for(const [key,word,x,y] of overviewPlatePins){
       const route=excursionByJob[key];
@@ -17953,7 +18069,7 @@ function start(gl) {
     if(road){drawPineRouteAtlas();return;}
     if(!worldwide){drawAtlas();return;}
     const current=outlandRegion(player.x,player.z);
-    byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
+    byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='teaStone'?'茶石峽徑':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
     const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
     const pins=drawOverviewPins(current,follow);
@@ -18074,6 +18190,7 @@ function start(gl) {
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
     const localRegion=outlandRegion(player.x,player.z);
+    if(localRegion==='teaStone'){toast('此圖只作指引 · 沿峽徑往茶馬或石林。');return;}
     if(localRegion==='saltroad'){toast('此圖只作指引 · 沿古鹽路往紅沙或西南礦谷。');return;}
     if(localRegion==='grainroad'){toast('此圖只作指引 · 循穗茶驛道往茶馬或梯田。');return;}
     if(localRegion==='wettrail'){toast('此圖只作指引 · 沿石徑去雨林或外埠。');return;}
@@ -21369,7 +21486,8 @@ function start(gl) {
     if(player.x>690&&player.x<940&&player.z>-120&&player.z<10){
       draw(pineRoadArt.ground,6);draw(pineRoadArt.stones,20);draw(pineRoadArt.timber,0);
     }
-    if(inPineRoad(player.x,player.z)||inTeaRegion(player.x,player.z)){
+    if(Math.abs(player.x-932)<104&&player.z>-236&&player.z<-48){draw(teaStoneArt.ground,6);draw(teaStoneArt.dressing,0);}
+    if(inPineRoad(player.x,player.z)||inTeaRegion(player.x,player.z)||inTeaStone(player.x,player.z)){
       draw(teaGround.terrain,6,identity,1,low?230:0);
       draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
       draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
@@ -21521,7 +21639,7 @@ function start(gl) {
       draw(rainArt.water,21,identity,1,low?180:0);
       draw(rainArt.falls,3);
     }
-    if(inStoneRegion(player.x,player.z)){
+    if(inStoneRegion(player.x,player.z)||inTeaStone(player.x,player.z)){
       draw(stoneGround.ground,6,identity,1,low?220:0);
       const answered=['return','done'].includes(jobStage('stoneEcho'));
       draw(stoneGround.leaf,20,model(stoneGround.gateX+(answered?1.53:0),stoneGround.gateY+.22,stoneGround.gateZ));
