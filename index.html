@@ -817,6 +817,8 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #jobDialog[data-kind="dojo"] #jobChoices button{border-left:3px solid #ae7955}
 #jobDialog[data-kind="harborvow"] .dialog-crest b{background:#425b5b;color:#f7d8a6}
 #jobDialog[data-kind="harborvow"] .guide-choices button{border-left:3px solid #a99868}
+#jobDialog[data-paint-style="mapledojo"] #jobCharacterCard{border-color:#c9a072;background:#54362e}
+#jobDialog:is([data-paint-style="tideboss"],[data-paint-style="tidemedic"]) #jobCharacterCard{border-color:#afa983;background:#304a43}
 </style>
 </head>
 <body>
@@ -8789,7 +8791,7 @@ function start(gl) {
     host:['66455b','b997a0','loops'], smith:['5d4434','68554a','band'],
     banker:['42594a','d0ad69','cap'], qingHost:['81484d','bb9a79','qingLoops'], innkeeper:['914f53','c4a382','loops'],
     teaSteward:['375c52','baa379','scholar'],riceKeeper:['5f703d','b9ac75','windwrap'],
-    tea:['6d7049','887966','band'], doctor:['526a63','baae8a','scholar'],
+    tea:['6d7049','887966','band'], doctor:['526a63','baae8a','scholar'], harborMedic:['526f66','a6b492','loops'],
     grain:['855d43','b39b79','wrap'], tailor:['704c79','be8e9f','loops'],
     stable:['576e50','9e8569','band'], courier:['3e6078','ba9c66','cap'],
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
@@ -9051,7 +9053,7 @@ function start(gl) {
     return {facing,pace,glance,stride,breath,bob:.024*Math.abs(stride)+.008*(1-pace)*breath};
   }
   addTownNpc(948.08,canalChannel(945)+52.48,-.51,'portLedger','驗貨棧 · 章實','封紙冇乾透就唔可以入庫。攞唔準，返嚟睇貨簿。');
-  addTownNpc(1008.9,canalChannel(1035)-48.7,.36,'doctor','望潮藥師 · 阿蓮');
+  addTownNpc(1008.9,canalChannel(1035)-48.7,.36,'harborMedic','望潮藥師 · 阿蓮');
   addTownNpc(1033.42,canalChannel(1035)-50.31,2.79,'portStamp','福順行棧 · 洪師傅','橋腳部級已經修好。落雨時行石路穩陣過行草坡。');
   addTownNpc(958.08,canalChannel(958)+40.8,-1.21,'portHand','滄瀾外埠 · 搬運腳夫', '',1);
   addTownNpc(-972.5,283.7,-.42,'smith','煤火棚 · 伍掌窯');
@@ -12277,7 +12279,7 @@ function start(gl) {
     openJob('紅楓演武 · 陸衡', '白光斬擊可以擋，紅圈震步要閃。輕斬兩下接重斬可以破架。捉到格擋時機就反斬接武技，向側面閃過長刺就接突刺。', [
       ['開始切磋', beginDuel],
       ['練習招式 · 唔開始對決', () => { openOptions(); }]
-    ]);
+    ],'紅楓劍師 · 陸衡','dojo');
   }
 
   function resetDuelEnemy(enemy) {
@@ -12304,7 +12306,7 @@ function start(gl) {
           return [rule.name+(record?' · 最快 '+(record/1000).toFixed(2)+' 秒':''),()=>beginDuel(key),false,
             key==='classic'?'照原本節奏，重練格擋同閃避。':'縮短起手；格擋時機同出招選擇更重要。'];
         })
-      ],'','dojo');
+      ],'紅楓劍師 · 陸衡','dojo');
   }
   function finishDuelReplay(outcome){
     const match=duelRematch;if(!match)return false;
@@ -12329,7 +12331,7 @@ function start(gl) {
     announce(show?'紅楓重試 · '+format+' 秒'+(record?' · 個人紀錄':''):'切磋收手 · 原有進度不變');
     openJob('紅楓重試 · '+(show?'勝出':'收手'),
       show?'用時 '+format+' 秒。'+(record?'呢次係你嘅最快紀錄。':'未改最快紀錄。'):'陸衡收劍停手。氣血同內力已還原，原有戰績不變。',
-      reachable(contacts.dojo,3.6)?[['揀節奏再試',openDuelReplay]]:[],'','dojo');
+      reachable(contacts.dojo,3.6)?[['揀節奏再試',openDuelReplay]]:[],'紅楓劍師 · 陸衡','dojo');
     return true;
   }
   function beginDuel(key=null) {
@@ -18693,6 +18695,9 @@ function start(gl) {
   }
 
   const illustratedSpeakers={
+    '紅楓劍師 · 陸衡':{role:'紅楓演武 · 劍師',style:'mapledojo',colors:['3f362f','a57558','82483e','#c8a373','#d2a27f','#5a5750']},
+    '福順行棧 · 洪師傅':{role:'福順行棧 · 北岸收貨',style:'tideboss',colors:['2f3e3b','879279','805044','#d0ab6e','#bd9873','#5c5650']},
+    '望潮藥師 · 阿蓮':{role:'望潮藥桌 · 北堤',style:'tidemedic',colors:['273f41','7f8f78','526f66','#a6b492','#d2a080','#4b4140']},
     '聽松驛 · 驛丞':{role:'聽松驛 · 煎茶與驛信',style:'teakeeper',colors:['223b36','6a8364','46655c','#b8a879','#ceaa7e','#483d37']},
     '梯田河寨 · 水手阿月':{role:'梯田河寨 · 引水守堰',style:'riverhand',colors:['30463d','a9a46e','556a39','#cbb082','#d3a37b','#44372f']},
     '渡頭 · 何伯':{role:'望川渡 · 渡口',style:'keeper',colors:['263b35','9a7752','43666b','#9f8f68','#d3ac76','#6e7771']},
@@ -18705,6 +18710,9 @@ function start(gl) {
   function engravedDialoguePortrait({style,colors}){
     const [dark,shade,cloth,lapel,skin,hair]=colors;
     const scenes={
+      mapledojo:'<path d="M2 71q19-18 23-36m77 36q-16-9-26-30M8 70q20-4 27-16M81 53q11-6 20-5" fill="none" stroke="#d29b69" stroke-width="1.6"/><g fill="#b7674c" stroke="#d59c65" stroke-width=".45"><path d="M11 40l4 1 2-5 1 6 5 1-6 3-2 4-1-5-4-1z"/><path d="M19 51l4 2 2-5 2 5 5 1-6 4-2 4-1-5-4-2z"/><path d="M86 33l4 2 4-4-1 6 6 1-6 3-2 5-1-5-6-1z"/><path d="M88 51l6-1 1-4 2 5 5 1-5 3-1 5-3-4-6-1z"/></g><path d="M0 86h104m-89 0v-9m71 9v-9M3 93l21-2m57 2h21" fill="none" stroke="#b89365" opacity=".76"/>',
+      tideboss:'<path d="M0 78q19-7 37-3m30 2q18-6 36 0M0 87q23-6 37-3m33 2q17-5 33-3m-76 12h56" fill="none" stroke="#c3b585" stroke-width="1.1"/><path d="M4 49h21v19H4zm3-5 8-7 14 7-3 4H6zM82 48h14v25H82z" fill="#5c6150" stroke="#ad946c"/><path d="M78 55h7v13h-7z" fill="#ae724f"/><path d="M77 53h9m-8 16h6" stroke="#dab080"/>',
+      tidemedic:'<path d="M0 82q18-9 41-4t63-3m-99 14q34-8 62 0m-2 8 33-5" fill="none" stroke="#a5bb9d" opacity=".75"/><path d="M3 77v-8q9-11 17 0v8m-17 1h17" fill="#778d78" stroke="#c1b184"/><path d="M85 78v-6q8-4 11 2v5zm0-13h11m-9-2h7v3h-7z" fill="#a4ac8e" stroke="#d2b985"/><path d="M6 54l13-10 12 6M86 53q5-4 9-1" stroke="#cab484" fill="none"/>',
       teakeeper:`<path d="M2 66Q24 45 39 58q18 15 31-9 13-18 34-7v34H2Z" fill="#203f36" opacity=".76"/>
         <path d="M0 66q14-13 29-11m-26 18q16-13 31-12m-5 17q-10 2-23 9M76 70q13-16 27-16m-26 24q14-15 26-17m-23 21 24-11" fill="none" stroke="#c6bb8e" opacity=".64"/>
         <path d="M76 87h24v13H76z" fill="#745337" stroke="#cba670"/><path d="M80 82h17l-3 9H84z" fill="#c8d1a7" stroke="#664827"/>
@@ -18725,6 +18733,9 @@ function start(gl) {
         <path d="M8 81h21v-9q-10-11-21 0z" fill="#664d3c" stroke="#b6936f"/><path d="M17 78q-5-5 3-9-2 4 3 6" fill="none" stroke="#d7a462"/>`
     };
     const hats={
+      mapledojo:'<path d="M30 38q-2-17 11-23 12-7 27-2 13 4 13 19l-6 8-6-6q-12-8-26 1l-6 11z" fill="#55524b" stroke="#b39573"/><path d="M42 17q0-10 8-13 9 0 13 9-4 3-12 4z" fill="#514d49" stroke="#a88c6f"/><path d="M43 12q9-5 18 0M33 34q13-13 26-10 9 0 17 5m-45 7q12-8 19-10m-9 5-5 9m37-10 5 8" stroke="#b8a27d" fill="none" stroke-width="1.1"/><path d="M46 16l13-5 3 2-14 4z" fill="#c3a573"/>',
+      tideboss:'<path d="M28 39q-3-19 13-27 12-5 27 0 11 3 13 21l-7 9-7-6q-19-6-26 5l-7 7z" fill="#6e624e" stroke="#bca078"/><path d="M30 32q20-10 48-4v5q-25-5-45 4z" fill="#a7855e" stroke="#e5be84"/><path d="M38 22q17-14 33-2m-40 8q22-13 43-5" fill="none" stroke="#ceb180"/>',
+      tidemedic:'<path d="M29 39q-6-13 4-25 12-12 28-10 17 2 20 19l-4 17-7-5-8-8-9 4-10 9-3 10z" fill="#4a4140" stroke="#a98e70"/><path d="M70 21q2-15 10-13 7 4 3 12l-9 7m-11-12q5-10 10-9M35 34q16-19 30-15m-28 5 12-9" fill="none" stroke="#b1a185"/><path d="M64 20l17-8 2 2-15 11z" fill="#c0bb90"/><circle cx="31" cy="46" r="2.6" fill="#b2b78e"/>',
       teakeeper:`<path d="M28 38q0-14 10-25 12-8 29-5 12 3 14 16l-1 12-9 7-4-10q-11-6-28 2l-1 11z" fill="#455d54" stroke="#b99c73"/>
         <path d="M29 33q21-8 49-4l1 6q-28-4-48 5z" fill="#a58c63" stroke="#e0c491" stroke-width=".85"/>
         <path d="M41 21q8-5 17-5m7 2 5 2" stroke="#c7d5a5" fill="none"/>
@@ -18751,7 +18762,7 @@ function start(gl) {
       kiln:`<path d="M30 34q5-14 10-18 14-8 26 1 8 7 12 19l-6 7-5-9q-10-5-19-4-7 3-11 12z" fill="#5c4944" stroke="#947456"/>
         <path d="M31 31q26-14 45 1l-1 6q-23-10-43 1z" fill="#85704c"/><path d="M36 34q17-8 32-2" fill="none" stroke="#c6a47c"/>`
     };
-    const beard=['inn','windwatch','apprentice','riverhand'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
+    const beard=['inn','windwatch','apprentice','riverhand','mapledojo','tidemedic'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
       <path d="M46 66l2 6m5-5v6m3-7-1 5" stroke="#d1b18b" stroke-width=".65"/>`;
     return `<defs><linearGradient id="dialogPaintSky" x2="0" y2="1"><stop stop-color="#${dark}"/><stop offset="1" stop-color="#${shade}"/></linearGradient></defs>
       <rect x="0" y="0" width="104" height="112" fill="url(#dialogPaintSky)"/><rect x="4" y="4" width="96" height="104" fill="none" stroke="#be9b67"/>
@@ -18770,7 +18781,7 @@ function start(gl) {
       <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
   }
   function bindIllustratedSpeaker(speaker,kind,title){
-    const painted=kind==='talk'||kind==='tea'&&title==='聽松驛 · 茶席';
+    const painted=kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='tea'&&title==='聽松驛 · 茶席';
     const info=painted&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
     const card=byId('jobCharacterCard');
     card.hidden=!info;
@@ -18798,7 +18809,7 @@ function start(gl) {
   }
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     const identity=started&&speaker?conversationName(speaker):'';
-    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea')&&!trial&&!inBattle()
+    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
