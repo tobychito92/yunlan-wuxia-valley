@@ -1,0 +1,14 @@
+const fs=require('node:fs'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+a.match(s,/<button id="landingLight"[^>]*hidden disabled[^>]*>/);
+const i=s.indexOf("  byId('landingLight').addEventListener('click',"),j=s.indexOf("  startButton.addEventListener('click',",i);
+a.ok(i>=0&&j>i);
+const handler=s.slice(i,j);
+a.match(handler,/if\(started\|\|!landingReady\|\|failure.textContent\|\|startButton.disabled\)return/);
+a.match(handler,/playOptions.graphics='low';applyOptions\(\)/);
+a.match(handler,/localStorage.setItem\(optionsKey,JSON.stringify\(playOptions\)\)/);
+a.match(handler,/startButton.click\(\)/);
+a.doesNotMatch(handler,/resetGame|loadAdventure|saveAdventure|writeJournal|switchingSlot/);
+a.match(s,/light.textContent=resumed\?'低畫質繼續':'低畫質開場'/);
+a.match(s,/low: \{ scale:\.70, far:790, reflection:false/);
+console.log('PASS low entry is guarded before boot and reuses normal story start without writing the save journal');

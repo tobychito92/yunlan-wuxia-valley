@@ -174,7 +174,10 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #failure[hidden]{display:none}
 #failure{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(36rem,92vw);padding:2rem;white-space:pre-line;background:#213a34;border:1px solid #a78c57;box-shadow:0 0 0 100vmax #0612119c;z-index:60}
 #stampNotice{position:absolute;right:16px;top:64px;padding:5px 9px;color:#f0b8a0;border:1px solid #b16452;background:#351e1bdc;pointer-events:none;letter-spacing:.13em}
-#newStory,#landingOptions{margin:8px 3px 0}
+#newStory,#landingOptions,#landingLight{margin:8px 3px 0}
+#landingLight{border-color:#a9a486;color:#f5e7be}
+#landingLightNote{display:block;margin:8px auto 0;color:#e7d7ab;font-size:.76rem;line-height:1.36;max-width:26em}
+#landingLightNote[hidden],#landingLight[hidden]{display:none}
 #lockMark{position:absolute;z-index:3;width:34px;height:34px;border:2px solid #b8e8cf;outline:1px solid #ba925c;outline-offset:3px;border-radius:50%;transform:translate(-50%,-50%) rotate(-14deg);pointer-events:none;box-shadow:0 0 12px #99eed497}
 #lockMark[data-break="true"]{border-color:#e89175;outline-color:#c26957}
 #combatFloat{position:absolute;inset:0;pointer-events:none;z-index:3}
@@ -801,6 +804,15 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 .rice-flow-meter{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.82rem;line-height:1.3;min-height:20px}
 .rice-flow-notch{display:flex;gap:3px}.rice-flow-notch i{display:block;width:12px;height:8px;border-radius:1px;border:1px solid #778b72;background:#262e25}
 .rice-flow-notch i.lit{background:#83b5a2;border-color:#b7d4a5}
+@media(max-height:430px) and (orientation:landscape){
+  .landing-content{max-width:min(650px,91vw);padding:8px 12px 9px 18px;margin-top:0}
+  .landing-content h1{font-size:clamp(31px,6.7vw,48px);margin-bottom:.15em}
+  .landing-content .landing-kicker{margin-bottom:6px}
+  .landing-content .landing-subtitle{margin-bottom:6px}
+  .landing-content button:not(#startBtn){min-height:37px;padding:4px 9px;margin:4px 2px 0}
+  .landing-content #startBtn{min-height:43px;padding-inline:12px;gap:11px}
+  #landingLightNote{margin:5px 0 0;max-width:fit-content;font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -821,8 +833,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     </div>
     <button id="startBtn" type="button" disabled aria-describedby="landingBootText">新開江湖</button>
     <button id="newStory" type="button" hidden>新開江湖</button>
+    <button id="landingLight" type="button" hidden disabled aria-describedby="landingLightNote">低畫質開場</button>
     <button id="landingOptions" type="button" disabled>系統設定</button>
     <button type="button" id="landingTrials" disabled>輸入挑戰碼</button>
+    <small id="landingLightNote" hidden>卡喺入場？低畫質會關閉倒影同動態陰影。可隨時喺設定改返。</small>
   </div>
 </main>
 <canvas id="world" aria-label="雲嵐江湖三維武俠動作場景"></canvas>
@@ -11936,6 +11950,7 @@ function start(gl) {
     hintUntil = worldTime + duration;
   }
 
+  let landingReady=false;
   function showOptionValue(id){
     const value=Number(byId(id).value);
     byId(id+'Value').textContent=id==='cameraSpeed'?value.toFixed(1)+'×':Math.round(value*100)+'%';
@@ -11947,6 +11962,8 @@ function start(gl) {
     byId('compactHud').checked=playOptions.compactHud;
     byId('strollMode').checked=playOptions.strollMode;
     byId('graphicsMode').value = playOptions.graphics;
+    const light=byId('landingLight'),note=byId('landingLightNote');
+    light.hidden=note.hidden=!landingReady||playOptions.graphics==='low';
     byId('bigButtons').checked = playOptions.largeButtons;
     byId('cameraShake').checked = playOptions.shake;
     byId('showHints').checked = playOptions.hints;
@@ -18966,6 +18983,12 @@ function start(gl) {
         location.reload();
       }]));
   });
+  byId('landingLight').addEventListener('click', () => {
+    if(started||!landingReady||failure.textContent||startButton.disabled)return;
+    playOptions.graphics='low';applyOptions();
+    try{localStorage.setItem(optionsKey,JSON.stringify(playOptions));}catch{}
+    startButton.click();
+  });
   startButton.addEventListener('click', () => {
     if (started || failure.textContent) return;
     if (!trial) storyStarted=true;
@@ -23383,6 +23406,10 @@ function start(gl) {
     startButton.setAttribute('aria-describedby','landingResume');
     startButton.textContent='繼續江湖';
   }
+  landingReady=true;
+  const light=byId('landingLight');light.disabled=false;
+  light.textContent=resumed?'低畫質繼續':'低畫質開場';
+  light.hidden=byId('landingLightNote').hidden=playOptions.graphics==='low';
   byId('landingBoot').hidden=true;
   if(!resumed)startButton.removeAttribute?.('aria-describedby');
   startButton.disabled = false;
