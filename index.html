@@ -622,11 +622,18 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .yun-itinerary-cover small,.yun-itinerary-copy,.yun-itinerary-title small,.yun-itinerary-location small{color:#decba4}
 .yun-itinerary-copy{font-size:12px;padding:0 9px;margin:8px 0;line-height:1.5}
 .yun-itinerary-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 8px}
-.yun-itinerary-picks button{padding:5px 2px;min-height:36px;font-size:12px}
+.yun-itinerary-picks button{display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 2px;min-height:39px;font-size:12px;white-space:nowrap}
+.yun-route-emblem{display:inline-grid;place-items:center;flex:none;width:15px;height:18px;border:1px solid #b49462;background:#4e473b;color:#eed19c;font:700 11px/1 'Songti TC',serif}
+.yun-itinerary-picks [data-itinerary="qinghu"] .yun-route-emblem{background:#385e58}
+.yun-itinerary-picks [data-itinerary="west"] .yun-route-emblem{background:#7d4639}
+.yun-itinerary-picks button[aria-pressed="true"] .yun-route-emblem{border-color:#f2d18c}
+@media(max-width:365px){.yun-itinerary-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .yun-itinerary-picks button[aria-pressed="true"]{background:#826744;color:#fff2cc;border-color:#d8b478}
 .yun-itinerary-panel{margin:8px;padding:6px 7px 8px;border:1px solid #bc9f6669;background:#34463933}
 .yun-itinerary-panel[data-route="snow"]{background:#50606155}
 .yun-itinerary-panel[data-route="blade"]{background:#5b352850}
+.yun-itinerary-panel[data-route="qinghu"]{background:#315c5759;border-color:#80aea16b}
+.yun-itinerary-panel[data-route="west"]{background:#75493a62;border-color:#c68d69a6}
 .yun-itinerary-title{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px}
 .yun-itinerary-title h4{margin:0}
 .yun-itinerary-stops{margin:8px 0;padding:0!important;list-style:none}
@@ -12859,7 +12866,7 @@ function start(gl) {
     ctx.fillStyle='#32645a';ctx.fillText('水月亭',X(moonIsland.x)+7,Z(moonIsland.z)-4);
     if(t?.jadeLakeLeg)drawLocalAtlasSeal(ctx,t,X,Z);
     drawAtlasSeal(ctx,X(player.x),Z(player.z));
-    byId('mapNote').textContent=(t?.jadeLakeLeg?t.task+'。':'')+'主街西返盤潮鹽田，東去碑雨庭；湖心唔開放步行。';
+    byId('mapNote').textContent=(t?.jadeLakeLeg?t.task+'。':'')+'主街西返盤潮鹽田，東去碑雨庭；湖心水月亭請用柳岸渡。';
   }
 
   function drawBasinAtlas(ctx,w,h,target){
@@ -16178,7 +16185,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -16214,6 +16221,7 @@ function start(gl) {
     state.lakeStarted=raw.lakeStarted===true;
     state.lakeBits=state.lakeStarted?cliffBitmask(raw.lakeBits):0;
     state.lakeDone=state.lakeBits===7&&raw.lakeDone===true;
+    state.moonVisited=raw.moonVisited===true;
     state.lakeArchiveBits=state.lakeDone?cliffBitmask(raw.lakeArchiveBits):0;
     state.lakeGoDone=Number.isSafeInteger(raw.lakeGoDone)&&raw.lakeGoDone>=0&&raw.lakeGoDone<=3?raw.lakeGoDone:0;
     state.cloudSpringStarted=raw.cloudSpringStarted===true;
@@ -18028,6 +18036,7 @@ function start(gl) {
       Object.assign(player,{x,y:p.y,z,vx:0,vy:0,vz:0,grounded:true,jumpsLeft:maxJumps(),facing:end?0:Math.PI});
       // Retain a walkable dry shore, even if a save was previously denied.
       byId('interactPrompt').classList.remove('show');activePromptAction=null;
+      if(arrived&&end===1)district().moonVisited=true;
       announce(arrived?'到埗 · '+p.name:'已返到原來嘅渡頭');updateHud();saveAdventure();
     }else{announce('木船靠埋岸喇');updateHud();}
     return true;
@@ -21212,6 +21221,16 @@ function start(gl) {
         ['紅楓木靶','控招六擊同一槍雙靶','training',mapleDrillCount()===2],
         ['紅楓演武',adventure.phase==='done'?'完成初次同陸衡切磋':'先完成回龍橋首案，再向陸衡請教',adventure.phase==='done'?'duelFirst':'storyHome',adventure.duel==='done'],
         ['見招三式','格白斬、閃紅圈、趁收招還擊',adventure.duel==='done'?'duelReplay':'training',Boolean(d.duelReplayBests.readings)]
+      ]},
+      {route:'qinghu',name:'青湖半日',stamp:'湖',pitch:'先睇石街嘅三種刻紋；之後慢慢上樓、擺棋、過湖，唔需要打鬥。',places:['jadeLake'],steps:[
+        ['碑雨庭','摹下葉、水、書三種刻紋，按先後合成印影','jadeLake',d.lakeDone],
+        ['青湖藏書樓','行樓梯上二樓，前後節錄三卷','lakeArchive',d.lakeArchiveBits===7],
+        ['清弈茶舍','三局各用一粒黑子提走金圈白棋','lakeGo',d.lakeGoDone===3],
+        ['青湖柳岸渡','喺柳岸上船，平安到水月亭島頭','lakeMoon',d.moonVisited]
+      ]},
+      {route:'west',name:'西隅風土',stamp:'風',pitch:'過青砂舊窯，再行西口去紅土驛徑；察風可以行石脊，亦可以走背坡。',places:['mine','redPlateau','saltroad'],steps:[
+        ['青砂舊窯','揀對岔道，將青旗礦車送到舊窯','mineCart',jobStage('mineCart')==='done'],
+        ['丹霞望台','選石脊或背坡實地查風，交雲向簿','redPlateau',d.plateauLeg===4]
       ]}
     ];
   }
@@ -21222,7 +21241,7 @@ function start(gl) {
     deck.addEventListener('toggle',()=>{itineraryOpen=deck.open;});
     const cover=rpgElement('summary','','yun-itinerary-cover');
     const print=rpgElement('span','路','folio-cover');print.setAttribute('aria-hidden','true');
-    for(const node of [print,rpgElement('strong','想玩一段 · 江湖行腳札'),rpgElement('small','三條路')])cover.appendChild(node);
+    for(const node of [print,rpgElement('strong','想玩一段 · 江湖行腳札'),rpgElement('small',list.length+' 條路')])cover.appendChild(node);
     deck.appendChild(cover);
     const intro=rpgElement('p','唔知玩咩？揀一條一路行一路玩。舊成績照計，唔使重做。','yun-itinerary-copy');
     deck.appendChild(intro);
@@ -21230,7 +21249,9 @@ function start(gl) {
     row.setAttribute('role','group');row.setAttribute('aria-label','揀行腳札路線');
     const panel=rpgElement('section','','yun-itinerary-panel');
     const buttons=list.map(q=>{
-      const ctl=makeChoice(q.name,()=>{itineraryPick=q.route;drawRoute(q);});
+      const ctl=makeChoice('',()=>{itineraryPick=q.route;drawRoute(q);});
+      const stamp=rpgElement('span',q.stamp,'yun-route-emblem');stamp.setAttribute('aria-hidden','true');
+      ctl.appendChild(stamp);ctl.appendChild(rpgElement('span',q.name));
       ctl.setAttribute('data-itinerary',q.route);row.appendChild(ctl);
       return [q,ctl];
     });
@@ -21257,7 +21278,7 @@ function start(gl) {
       panel.replaceChildren(heading,button,rpgElement('p',q.pitch,'yun-itinerary-copy'),items);
     }
     deck.appendChild(row);deck.appendChild(panel);
-    const initial=list.find(q=>q.route===itineraryPick)??list.find(q=>q.places.includes(area))??(near(contacts.dojo,37)?list[2]:list[0]);
+    const initial=list.find(q=>q.route===itineraryPick)??list.find(q=>q.places.includes(area))??(near(contacts.dojo,37)?list.find(q=>q.route==='blade'):list[0]);
     drawRoute(initial);
     return deck;
   }
@@ -21636,6 +21657,7 @@ function start(gl) {
         springSpanSave={x:blockedAt(x,y,z,playerBody)?cloudSpringSpan.x:x,y,z};
       }
       const archiveY=jlOkay?lakeArchiveUpperY(x,z):null;
+      if(jlOkay&&(moonIslandRho(x,z)<1.12||z<890&&moonPierFoot(x,z)))district().moonVisited=true;
       const archiveSave=archiveY!==null&&archiveY>archiveBase+.09&&Number.isFinite(data.savedLakeArchiveY)&&
         Math.abs(data.savedLakeArchiveY-archiveY)<.24&&!blockedAt(x,archiveY,z,playerBody)?{x,y:archiveY,z}:null;
       const pierY=jlOkay&&moonPierFoot(x,z)?moonPierY(z):null;
@@ -23485,7 +23507,7 @@ function start(gl) {
     if(byId('mapLocalLayer').hidden)return;
     const localRegion=outlandRegion(player.x,player.z);
     if(localRegion==='redPlateau'){toast('赤雲台地只作步行指引 · 向東返青砂礦谷。');return;}
-    if(localRegion==='jadeLake'){toast('青湖水城沿石水街步行，湖心不通。');return;}
+    if(localRegion==='jadeLake'){toast('青湖水城沿石水街步行；到柳岸渡可搭船去水月亭。');return;}
     if(localRegion==='saltBasin'){toast('盤潮鹽田只作步行指引，沿乾堤可返竹雨漁墟。');return;}
     if(localRegion==='cloudSpring'){toast('玄雪暖谷本地圖只作步行指引。');return;}
     if(localRegion==='estuaryMarket'){toast('竹雨漁墟本地圖只作步行指引。');return;}
