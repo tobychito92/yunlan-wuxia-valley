@@ -918,6 +918,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 @media(max-height:510px) and (orientation:landscape){.moon-bell-row{margin:5px 0}.moon-bell-controls button{min-height:43px}}
 #jobRouteIllo{position:relative;clear:both;display:grid;grid-template-columns:minmax(0,1fr) 57px;align-items:center;min-height:65px;overflow:hidden;margin:7px 11px 13px;padding:1px 5px;border:1px solid #cda66b95;border-radius:2px;color:#edcf99;background:linear-gradient(110deg,#364e46,#3f4938);box-shadow:inset 0 0 0 3px #30271f4d}
 #jobRouteIllo[hidden]{display:none}
+#stick[data-rush] #thumb{border-color:#ecc98b;box-shadow:0 0 0 3px #f6d09344,inset 0 0 0 2px #a7774170}
+#stick[data-rush]::after{content:"疾行";position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:11px;
+ color:#fff2c8;text-shadow:0 1px 3px #141c16;pointer-events:none}
+@media(forced-colors:active){#stick[data-rush] #thumb{border-color:Highlight}}
 #jobDialog[data-kind='reedWild'] #jobRouteIllo{background:linear-gradient(114deg,#2f5558,#394838);border-color:#9cb59d}
 #jobDialog[data-kind='reedWild'] .dialog-crest b{background:#566e5a;color:#e4d2a1;border-color:#b0b58a}
 #inspectScenicPicker{display:inline-flex;align-items:center;gap:5px;color:#ecd8aa;font-size:12px}
@@ -13017,7 +13021,7 @@ function start(gl) {
   // Game State
   const keys = new Set();
   const atlas = byId('atlas');
-  const controls = { dx: 0, dy: 0, jump: false };
+  const controls = { dx: 0, dy: 0, jump: false, rushHold:0 };
   const openingYaw = () => canvas.clientWidth < canvas.clientHeight ? -.12 : .13;
 
   const player = {
@@ -26714,11 +26718,19 @@ function start(gl) {
     thumb.style.transform='translate('+controls.dx*radius+'px,'+controls.dy*radius+'px)';
   }
 
+  function nextTouchRush(previous,input,dt,enabled=true){
+    if(!enabled||!Number.isFinite(previous)||!Number.isFinite(input)||!Number.isFinite(dt)||dt<0)return 0;
+    const held=previous>=.228;
+    if(held&&input>=.834)return .24;
+    return input>=.955?Math.min(.24,previous+dt):0;
+  }
+
   function releaseStick() {
     const pointer = stickPointer;
     stickPointer = null;
     controls.dx = 0;
-    controls.dy = 0;
+    controls.dy = 0;controls.rushHold=0;
+    stick.removeAttribute?.('data-rush');
     thumb.style.transform = '';
     if (pointer !== null && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer);
   }
@@ -26900,7 +26912,13 @@ function start(gl) {
     const sprintKey=keys.has('ShiftLeft')||keys.has('ShiftRight');
     const strolling=playOptions.strollMode&&!sprintKey&&!trial&&!teaSprint&&!cloudRun&&!practiceRun&&!harborWatchRun&&!inBattle();
     player.strollStep=strolling;
-    const running = sprintKey||touchMode&&!strolling&&input>.93;
+    const touching=touchMode&&!strolling&&!locked&&stickPointer!==null;
+    const stickForce=touching?Math.hypot(controls.dx,controls.dy):0;
+    const wasRush=controls.rushHold>=.228;
+    controls.rushHold=nextTouchRush(controls.rushHold,stickForce,dt,touching);
+    const touchRush=controls.rushHold>=.228;
+    if(wasRush!==touchRush)stick.toggleAttribute?.('data-rush',touchRush);
+    const running=sprintKey||touchRush;
     const wading = height(player.x, player.z) < waterLevel - .1 && walkY(player.x, player.z) < waterLevel;
     townState.roadTime=Math.max(0,townState.roadTime-dt);
     const speed = (running ? 23.5*(townState.roadTime>0?1.15:1) : strolling ? strollWorldPace : 7.0) * (wading ? .68 : 1) * derived.move * (combat.guard?.42:combat.broken>0?.6:1);
