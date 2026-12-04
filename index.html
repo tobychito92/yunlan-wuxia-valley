@@ -13550,7 +13550,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -14876,6 +14876,33 @@ function start(gl) {
     updateHud();
   }
 
+  function villageActivityObjective(key,where){
+    if(!['riceFlow','duelReplay'].includes(key))return null;
+    const towardDuel=key==='duelReplay';
+    if(towardDuel&&adventure.duel!=='done')return null;
+    if(key==='riceFlow'){
+      const at=r=>({...r,riceFlowLeg:true,task:district().riceFlowDone?'重訪三眼渠 · 睇分水水尺':district().riceFlowStarted?'三眼渠 · 返水尺驗水':'到三眼渠讀分水簿'});
+      if(where==='riceRain'){
+        if(Math.abs(player.z-riceRainBoard.z)<8)return at(riceRainBoard);
+        const way=riceRainObjective(where,player.z<riceRainBoard.z?'riceRainSouth':'riceRainNorth');
+        return {...way,riceFlowLeg:true,task:'沿石渠南徑到三眼渠'};
+      }
+      if(where==='rice'||where==='rain'){
+        const way=riceRainObjective(where,where==='rice'?'riceRainSouth':'riceRainNorth');
+        return {...way,riceFlowLeg:true,task:'往三眼渠 · 先入石渠南徑'};
+      }
+      if(where==='tea'||where==='grainroad')return grainRouteObjective(where,'riceCanal');
+      if(where==='wettrail'||where==='canal')return trailRouteObjective(where,'riceCanal');
+      if(where==='pineRoad')return pineRoadObjective('pineWalk');
+    }
+    const regionExit=where?storyReturnPoint(where):null;
+    if(regionExit){
+      const {returnStory,...r}=regionExit;
+      return {...r,[towardDuel?'duelReplayLeg':'riceFlowLeg']:true,task:'往'+(towardDuel?'紅楓演武':'三眼渠')+' · 先出'+r.name};
+    }
+    if(towardDuel)return {...contacts.dojo,duelReplayLeg:true,task:'到紅楓演武場同陸衡揀節奏'};
+    return {...riceGateway,riceFlowLeg:true,task:'往三眼渠 · 由清風南郊入梯田河寨'};
+  }
   function visibleRouteObjective(){
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
@@ -14885,6 +14912,7 @@ function start(gl) {
     if(cloudRun?.route.id==='mist-cloud')return cloudObjective();
     if(key==='off')return cloudObjective();
     const teaStoneWhere=outlandRegion(player.x,player.z);
+    const sideActivity=villageActivityObjective(key,teaStoneWhere);if(sideActivity)return sideActivity;
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
     const snowStepPath=snowStepObjective(teaStoneWhere,key);if(snowStepPath)return snowStepPath;
@@ -16517,7 +16545,7 @@ function start(gl) {
   ];
 
   function tutorialObjective() {
-    if(excursionByJob[district().tracking])return null;
+    if(excursionByJob[district().tracking]||['riceFlow','duelReplay'].includes(district().tracking))return null;
     if(!storyStarted||trial||adventure.vault.inside||!playOptions.hints||district().tracking==='off'||!near(introCreek,46)) return null;
     const stage=adventure.tutorial.step;
     if (stage>4) return null;
@@ -17101,7 +17129,9 @@ function start(gl) {
     const rows=[
       {key:'shoreFishing',tag:'魚',title:'望川垂釣',copy:'等浮標沉落水先收線，三尾入簍。',badge:world.jobs.shoreFishing==='done'?'首通已領 · 可再試':'三尾試釣'},
       {key:'grainTrade',tag:'糧',title:'穗茶互市',copy:'來回北坡同南埂，交米袋與茶箱。',badge:barter?'兩份已交訖':(world.grainRelayBits?'一份已交':'可揀先後'),done:barter},
-      {key:'trySkiff',tag:'舟',title:'滄瀾試舟',copy:'喺東水道自己划艇，穿過四個浮標。',badge:'最佳 '+(world.skiffDrillBest??0)+'／4'}
+      {key:'trySkiff',tag:'舟',title:'滄瀾試舟',copy:'喺東水道自己划艇，穿過四個浮標。',badge:'最佳 '+(world.skiffDrillBest??0)+'／4'},
+      {key:'riceFlow',tag:'渠',title:'三眼渠分水',copy:'行到石渠南徑，按水尺分配六籌水。',badge:world.riceFlowDone?'已交水簿 · 可重訪':world.riceFlowStarted?'分水中 · 可續做':'可接分水簿'},
+      ...(adventure.duel==='done'?[{key:'duelReplay',tag:'式',title:'紅楓重試',copy:'同陸衡切磋，揀溫故或快式。',badge:'已記 '+Object.keys(world.duelReplayBests).length+'／2 種節奏'}]:[])
     ];
     for(const v of rows){
       const card=rpgElement('article','','adventure-path short-activity-card');
@@ -17135,7 +17165,8 @@ function start(gl) {
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
-    choices.push(['trySkiff','滄瀾試舟']);
+    choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水']);
+    if(adventure.duel==='done')choices.push(['duelReplay','紅楓重試']);
     if(jobStage('pineCourier')==='open')choices.push(['pineCourier','松亭驛貨']);
     if(!hasJob('grainTrade')&&(world.tracking==='grainTrade'||world.grainRelayBits&&world.grainRelayBits<3))choices.push(['grainTrade','穗茶互市']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
@@ -17156,7 +17187,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -17466,6 +17497,8 @@ function start(gl) {
     if(objective?.pineLeg)return {chapter:'清風東棧 · 聽松道',action:objective.task,reason:'沿住青石往下一個路點；舊捷徑照樣可用。'};
     if(objective?.grainLeg)return {chapter:'穗茶驛道 · 茶與稻',action:objective.task,reason:'兩頭都行得通；歇腳亭可查路牌同改方向。'};
     if(objective?.cloudLanding)return {chapter:'霧嶺踏石 · 輕功',action:objective.task,reason:'一定要企定喺石臺上。'};
+    if(objective?.riceFlowLeg)return {chapter:'三眼渠 · 分水簿',action:objective.task,reason:'到三眼渠路牌可以接續，羅盤唔會傳送。'};
+    if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
     if(objective?.riceRainLeg)return {chapter:'石渠南徑 · 三眼渠',action:objective.task,reason:'跟沿路石板同行水，喺三眼渠路牌可改方向。'};
     if(objective?.snowStepLeg)return {chapter:'霜脊古道 · 迎雪坡',action:objective.task,reason:'沿雪線行；在迎雪坡路牌可轉方向。'};
     if(objective?.teaStoneLeg)return {chapter:'茶石峽徑 · 霧嶺',action:objective.task,reason:'跟沿路青石；半嶺路牌可揀去向。'};
