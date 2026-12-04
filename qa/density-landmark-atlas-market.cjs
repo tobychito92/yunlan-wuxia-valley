@@ -179,3 +179,18 @@ desc(d,x=>x.attributes?.['aria-label']==='清除據點搜尋').click();
 assert.equal(search.value,'');assert.equal(btns(d).length,1);
 assert.deepEqual({x:g.player.x,z:g.player.z,tracking:w.tracking,save:JSON.stringify([...g.store])},ui);
 console.log('PASS atlas normalized multi-word search, region filter, focus-safe clearing, and no progression/location mutation');
+
+const allKinds=['walk','craft','fight','trade'];
+assert.deepEqual(allKinds.flatMap(kind=>g.landmarkMatches(e,'','',false,kind).map(r=>r.name)).sort(),e.map(r=>r.name).sort());
+assert.deepEqual(g.landmarkMatches(e,'riceRain','六拍',true,'craft').map(r=>r.name),['石渠舂米棚']);
+assert.deepEqual(g.landmarkMatches(e,'riceRain','六拍',true,'trade'),[]);
+assert.ok(g.landmarkMatches(e,'','交手練武',false).some(r=>r.name==='南道巡防臺'));
+let menu=desc(d,x=>x.children.some(c=>c.textContent==='全部玩法'));
+assert.ok(menu);
+menu.value='trade'; menu.fire('change');
+assert.match(text(d),/行商生計/);assert.match(text(d),/呢個玩法冇符合據點/);
+menu=desc(g.renderLandmarkAtlas(w),x=>x.children.some(c=>c.textContent==='全部玩法'));
+assert.equal(menu.value,'trade');menu.value='craft';menu.fire('change');
+assert.equal(btns(g.renderLandmarkAtlas(w))[0].attributes['aria-label'],'指路 石渠舂米棚');
+assert.deepEqual({x:g.player.x,z:g.player.z,tracking:w.tracking,save:JSON.stringify([...g.store])},ui);
+console.log('PASS all 23 landmarks categorized exactly once; region, search, kind and rerender compose without world mutations');
