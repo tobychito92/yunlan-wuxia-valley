@@ -5628,7 +5628,7 @@ function start(gl) {
   }
 
   function buildRiceTerraces(){
-    const saved=seed,surface=new MeshData(),water=new MeshData(),fence=rgb('7e6c45');
+    const saved=seed,surface=new MeshData(),water=new MeshData(),foothills=new MeshData(),fence=rgb('7e6c45');
     const fieldBeds=new MeshData(),crops=new MeshData();
     const rice=rgb('798d46'), soft=rgb('6b7a40'), bank=rgb('79785a'), clay=rgb('9d8758');
     const point=(i,j)=>{const x=riceRegion.minX+i*4,z=riceRegion.minZ+j*4;return [x,riceLandHeight(x,z),z];};
@@ -5641,6 +5641,37 @@ function start(gl) {
         surface.vertex(p,norm([riceLandHeight(x-.5,z)-riceLandHeight(x+.5,z),1,riceLandHeight(x,z-.5)-riceLandHeight(x,z+.5)]),colorMix(terrace,clay,path));
       }
     }
+    // Scenic slopes cover the cut terrain edge while leaving the real North Grain Road opening clear.
+    // These vertices are never considered by terrainHeight or by movement collision.
+    function riceBackdropSpan(lo,hi,edge,normal){
+      const bands=[0,4,10,18,30,46,66],segments=Math.ceil((hi-lo)/3.4);
+      const at=(i,j)=>{
+        const a=mix(lo,hi,i/segments),d=bands[j],[x,z]=edge(a),base=riceLandHeight(x,z);
+        const grainShoulder=normal[1]===-1?Math.min(1,Math.abs(a-(lo===866?hi:lo))/5):1;
+        const rises=[0,.025,.42,1.03,1.86,2.86,-3.90];
+        const undulate=(.96*Math.sin(a*.096)+.58*Math.cos(a*.151+j*.10))*j*.28*grainShoulder;
+        return [x+normal[0]*d,base+rises[j]+undulate,z+normal[1]*d];
+      };
+      for(let i=0;i<segments;i++)for(let j=0;j<bands.length-1;j++){
+        const q=[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)];
+        const n=norm(cross(sub(q[1],q[0]),sub(q[3],q[0])));
+        const y=n[1]>=0?n:scale(n,-1);
+        const a=lo+(hi-lo)*i/segments;
+        const color=j===0?colorMix(rice,soft,.34+.11*Math.cos(a*.16)):
+          colorMix(rgb('80926e'),rgb('536c5c'),.44+.25*Math.cos(a*.13+j*.71));
+        const tone=scale(color,.87+.105*Math.sin(a*.83+j*2.14)**2);
+        if(n[1]<0)foothills.quad(q[0],q[3],q[2],q[1],tone,y);
+        else foothills.quad(q[0],q[1],q[2],q[3],tone,y);
+        if(j===2||j===4){
+          const m=q[3],p=q[2],lower=v=>[v[0],v[1]-.18,v[2]];
+          foothills.quad(m,p,lower(p),lower(m),scale(bank,.86),[normal[0],.18,normal[1]]);
+        }
+      }
+    }
+    riceBackdropSpan(riceRegion.minX,grainRoadRegion.minX,x=>[x,riceRegion.minZ],[0,-1]);
+    riceBackdropSpan(grainRoadRegion.maxX,riceRegion.maxX,x=>[x,riceRegion.minZ],[0,-1]);
+    riceBackdropSpan(riceRegion.minZ,riceRegion.maxZ,z=>[riceRegion.minX,z],[-1,0]);
+    riceBackdropSpan(riceRegion.minZ,riceRegion.maxZ,z=>[riceRegion.maxX,z],[1,0]);
     // Long banks follow the terrace contour; crop geometry remains sparse at distance.
     for(let i=0;i<8;i++){
       const x=925+i*5.1;
@@ -5751,7 +5782,7 @@ function start(gl) {
       post(worldData,[px,y,axisZ],[px,axisY+.16,axisZ],.154,.116,scale(fence,.86));
     }
     tube(wheel,[-.64,0,0],[.64,0,0],.106,.10,scale(fence,.57),9);
-    return {surface:surface.uploadTiles(32),water:water.uploadTiles(22),wheel:wheel.upload(),
+    return {surface:surface.uploadTiles(32),foothills:foothills.uploadTiles(24,true),water:water.uploadTiles(22),wheel:wheel.upload(),
       fieldBeds:fieldBeds.uploadTiles(24),crops:crops.uploadTiles(18),axisX,axisY,axisZ};
   }
 
@@ -21896,8 +21927,11 @@ function start(gl) {
       const answered=['return','done'].includes(jobStage('stoneEcho'));
       draw(stoneGround.leaf,20,model(stoneGround.gateX+(answered?1.53:0),stoneGround.gateY+.22,stoneGround.gateZ));
     }
-    if(inRiceRegion(player.x,player.z)){
+    if(inRiceRegion(player.x,player.z)||inGrainRoad(player.x,player.z)&&player.z>90){
       draw(riceArt.surface,6,identity,1,low?230:0);
+      draw(riceArt.foothills,6,identity,1,low?180:0);
+    }
+    if(inRiceRegion(player.x,player.z)){
       const paddy=ricePaddySurface();
       draw(paddy.mesh,paddy.mode,identity,1,low?128:0);
       draw(riceArt.crops,0,identity,1,mirrored?52:low?72:104);

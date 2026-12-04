@@ -59,7 +59,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
-    chapterGuardsCleared, riceCanalPrompt, riceGateway, riceArrival, riceBoard, riceWeir, riceFork, riceHall, riceRegion, riceArt, ricePaddySurface: typeof ricePaddySurface==='function'?ricePaddySurface:null, inRiceRegion, outlandRegion, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
+    chapterGuardsCleared, riceCanalPrompt, riceGateway, riceArrival, riceBoard, riceWeir, riceFork, riceHall, riceRegion, riceArt, grainRoadAxis,canCrossWorld,ricePaddySurface: typeof ricePaddySurface==='function'?ricePaddySurface:null, inRiceRegion, outlandRegion, visibleRouteObjective, currentObjective, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
     collectScroll, saveAdventure, walkY, blockedAt, reachable, nearbyTownInteraction,
     stepPlayer, stepEnemies, stepEscort, earnXp, triggerDodge, triggerAttack, hurtPlayer,
     damageEnemy, triggerQiWave, resetGame, teleportToSpot, temperSteel, collectMaterial,
@@ -125,6 +125,13 @@ function walkTo(game,x,z){
 prompt(g,g.riceGateway)[1]();go(g,0);
 assert.ok(g.inRiceRegion(g.player.x,g.player.z));assert.equal(g.outlandRegion(g.player.x,g.player.z),'rice');
 const cropTiles=g.riceArt.crops?.tiles||[],bedTiles=g.riceArt.fieldBeds?.tiles||[];
+const scenicTiles=g.riceArt.foothills?.tiles??[];
+assert.ok(scenicTiles.length>0&&scenicTiles.length<140,'scenic slopes remain a lightweight visual layer');
+assert.equal(g.canCrossWorld(887,126),false,'scenic north slope is not an expanded walking zone');
+assert.equal(g.canCrossWorld(1008,151),false,'scenic east slope is not an expanded walking zone');
+assert.equal(g.canCrossWorld(g.grainRoadAxis(126),126),true,'existing Grain Road remains walkable');
+console.log('PASS rice foothills are visual only; normal Grain Road crossing is preserved');
+
 const count=tiles=>tiles.reduce((total,chunk)=>total+chunk.count,0);
 assert.ok(count(cropTiles)>6200&&count(cropTiles)<18500,'need visible but bounded rice crop mesh');
 assert.ok(count(bedTiles)>650&&count(bedTiles)<2400,'need geometric shallow paddy plots');
