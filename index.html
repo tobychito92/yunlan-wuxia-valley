@@ -10000,7 +10000,36 @@ function start(gl) {
     placeWeatherRoof(weatherRoofMap,x,y+2.83,z-.05,3.55,1.69,.64);
     return {base:p.deferStatic(),ordinary:pennant(rgb('90775e')),ready:pennant(rgb('d8b269')),mount};
   })();
+  let eastRopePostArt;
+  function eastAnchorPost(){
+    if(eastRopePostArt)return eastRopePostArt;
+    const x=1129.08,z=stoneGrottoAxis(1129)+2.63,y=stoneGrottoHeight(x,z),
+      m=new MeshData(),flag=new MeshData(),wood=rgb('72513a'),bronze=rgb('a8874e'),rock=rgb('777e72'),hemp=rgb('b7a178');
+    bevelBox(m,x,y+.10,z,.78,.26,.67,rock);
+    tube(m,[x,y-.10,z],[x,y+2.16,z],.141,.097,wood,10);
+    for(let i=0;i<4;i++)bevelBox(m,x-.12,y+1.39+i*.148,z,.021,.035,.17,bronze,.13*i);
+    const roll=.134;
+    for(let i=0;i<24;i++){
+      const p=j=>[x+.025+Math.sin(j*TAU/8)*roll,y+1.52+j*.009,z+Math.cos(j*TAU/8)*roll];
+      tube(m,p(i),p(i+1),.017,.017,hemp,6);
+    }
+    tube(m,[x,y+1.91,z],[x+.85,y+1.94,z],.036,.031,bronze,9);
+    for(let j=0;j<13;j++){
+      const t=j/13,u=(j+1)/13,p=(a,b)=>[a*.67,-b*.43+.026*Math.sin(a*6.8),.09*Math.sin(a*4.6+b)];
+      flag.quad(p(t,0),p(u,0),p(u,1),p(t,1),scale(rgb('c1a467'),.83+.10*Math.cos(j*.39)**2),[0,0,1]);
+      flag.quad(p(t,1),p(u,1),p(u,0),p(t,0),rgb('98865e'),[0,0,-1]);
+    }
+    eastRopePostArt={x,y,z,post:m.deferStatic(),flag:flag.deferStatic()};
+    return eastRopePostArt;
+  }
+  function drawEastAnchorPost(){
+    if(Math.hypot(player.x-1129.08,player.z-(stoneGrottoAxis(1129)+2.63))>63)return;
+    const a=eastAnchorPost(),d=district();draw(a.post,0);
+    if(d.windRopeReady&&d.windRopeRig==='east')
+      draw(a.flag,0,model(a.x+.14,a.y+1.92,a.z,.17*Math.sin(worldTime*3.14)));
+  }
   function drawWindRope(){
+    drawEastAnchorPost();
     if(Math.hypot(player.x-windRopeX,player.z-windRopeZ)>99)return;
     const q=windRopeArt;
     draw(q.base);
@@ -15747,8 +15776,8 @@ function start(gl) {
       byId('endSub').textContent = '江 湖 路 遠';
       byId('endDesc').textContent = `你在雲嵐谷中擊敗了 ${totalDefeated} 名玄煞門徒，尋得 ${scrolls.filter(s => s.collected).length} 頁劍譜殘篇。整頓氣息，再行問劍。`;
       if(windRopeRescueDestination()){
-        byId('restartBtn').textContent='用救命繩 · 返風磐繩坊';
-        byId('endDesc').textContent+=' 繩坊接應已備好，今次用一條救命繩。';
+        byId('restartBtn').textContent='用救命繩 · 返'+windRopeDestinationName();
+        byId('endDesc').textContent+=' '+windRopeDestinationName()+'接應已備好，今次用一條救命繩。';
       }
       byId('endOverlay').hidden = false;
     }
@@ -15882,7 +15911,7 @@ function start(gl) {
     const nearbyPlace=outlandTitles[outlandRegion(player.x,player.z)]??byId('place').textContent;
     const keep=running.length?'返回望川渡會停止今次「'+running.join('、')+'」；已存紀錄保留。':'兩種做法都會保留已接委託同人物進度。';
     openJob('歸途 · 兩條路',[nearbyPlace?'身在：'+nearbyPlace+'。':'',keep].filter(Boolean).join(' '),[
-      ...(canWindRopeRewind()?[['用救命繩折返風磐繩坊',windRopeRewind,false,'用一次接應，唔會回血或改任務進度。']]:[]),
+      ...(canWindRopeRewind()?[[(district().windRopeRig==='east'?'用救命繩去背山東樁':'用救命繩折返風磐繩坊'),windRopeRewind,false,'用一次接應，唔會回血或改任務進度。']]:[]),
       ['用羅盤返主線',()=>{
         if(!canTravel()||inBattle()||teaSprint||cloudRun)return;
         followStoryHome();announce('羅盤已指向主線 · 你仍喺原地');
@@ -15906,6 +15935,7 @@ function start(gl) {
     inspectView.blend = 0;
     let destination = safeSpawn(1, 26);
     const ropeCheckpoint=respawn?windRopeRescueDestination():null;
+    const ropeName=ropeCheckpoint?windRopeDestinationName():'';
     const chapterCheckpoint=tideCheckpoint();
     if (respawn) {
       if (jobDialog.open) jobDialog.close();
@@ -15928,7 +15958,7 @@ function start(gl) {
         destination = safeSpawn(npc.x + 1.6, npc.z + 1.2);
       } else {
         destination = ropeCheckpoint??safeSpawn(contacts.inn.x + 1.1, contacts.inn.z + 2.8);
-        if(ropeCheckpoint)district().windRopeReady=false;
+        if(ropeCheckpoint)consumeWindRope();
       }
       recalculateStats(true);
     }
@@ -15946,7 +15976,7 @@ function start(gl) {
     Object.assign(camera, { yaw: openingYaw(), pitch: .12, distance: 9.4, tx: player.x, tz: player.z, ty: player.y + 2.17 });
     clearControls();
     updateHud();
-    announce(respawn ? (ropeCheckpoint?'風磐繩坊接應 · 用咗救命繩 · 進度已保留':'歇腳回氣 · 進度已保留') : '回到望川渡');
+    announce(respawn ? (ropeCheckpoint?ropeName+'接應 · 用咗救命繩 · 進度已保留':'歇腳回氣 · 進度已保留') : '回到望川渡');
     syncTravelCompanion();
     saveAdventure();
   }
@@ -20452,7 +20482,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], roadLetters:{route:'',signed:false,bits:0}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false,       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -20511,6 +20541,8 @@ function start(gl) {
     state.cloudMillBits=Number.isInteger(raw.cloudMillBits)?clamp(raw.cloudMillBits,0,3):0;
     state.cloudMillMode=raw.cloudMillMode==='pump'&&(state.cloudMillBits&1)?'pump':
       raw.cloudMillMode==='grind'&&(state.cloudMillBits&2)?'grind':'';
+    state.windRopeProof=raw.windRopeProof===true;
+    state.windRopeRig=state.windRopeReady&&state.windRopeProof&&(state.cloudMillBits&2)&&raw.windRopeRig==='east'?'east':'west';
     state.cloudfallDone=raw.cloudfallDone===true;
     state.cloudfallWatchCleared=state.cloudfallDone&&raw.cloudfallWatchCleared===true;
     state.bambooRunMask=Number.isInteger(raw.bambooRunMask)?clamp(raw.bambooRunMask,0,3):0;
@@ -25561,31 +25593,55 @@ function start(gl) {
   }
   function setWindRope(next){
     if(!windRopeHere())return;
-    district().windRopeReady=Boolean(next);
+    const d=district();
+    if(d.windRopeReady===Boolean(next))return;
+    d.windRopeReady=Boolean(next);d.windRopeRig='west';
     saveAdventure();updateHud();openWindRope();
+  }
+  const windRopeEast=placeAt('風磐斷徑 · 背山東樁',1129,stoneGrottoAxis(1129));
+  function windRopeEastUnlocked(d=district()){
+    return d.windRopeProof&&Boolean(d.cloudMillBits&2);
+  }
+  function windRopeDestinationName(){return district().windRopeRig==='east'?'背山東樁':'風磐繩坊';}
+  function prepareWindRopeEast(){
+    const d=district(),materials=adventure.economy.materials;
+    if(!windRopeHere()||d.windRopeReady||!windRopeEastUnlocked(d)||materials.copper<1||!windRopeSafeLanding('east'))return false;
+    materials.copper--;d.windRopeReady=true;d.windRopeRig='east';
+    saveAdventure();updateHud();openWindRope();return true;
+  }
+  function consumeWindRope(){
+    const d=district();
+    if(d.windRopeRig!=='east')d.windRopeProof=true;
+    d.windRopeReady=false;d.windRopeRig='west';
   }
   function openWindRope(){
     if(!windRopeHere())return;
-    const ready=district().windRopeReady;
+    const d=district(),ready=d.windRopeReady,unlocked=windRopeEastUnlocked(d);
+    const craft=unlocked?'識得改走東樁。由西肩可折去背山；仍然只限本段古道。':
+      '想學東樁接應？'+(!(d.cloudMillBits&2)?'去飛瀑水輪坊接通磨盤。':'磨盤傳動已通。')+(d.windRopeProof?' 已用過一次救命繩。':' 先實際用一次普通救命繩。');
     openJob('風磐繩坊 · 古道接應','喺風磐斷徑力竭，救命繩可以送你返繩坊一次。行到古道東段，亦可以喺「歸途」用繩折返，唔會回血。出咗呢段路或者有指定復位就用唔到。'+
-      (ready?' 金旗已升，今趟有接應。':' 棕旗未轉金，未備繩。'),ready?[
-        ['收起救命繩',()=>setWindRope(false),false,'之後沿用原本復位點；你可以隨時再返嚟備繩。']
-      ]:[['備一條救命繩',()=>setWindRope(true),false,'免費，唔回血；只用一次。用完返繩坊可以再備。']],'','windRope');
+      (ready?' 金旗已升，今趟接應喺'+windRopeDestinationName()+'。':' 棕旗未轉金，未備繩。')+' '+craft,ready?[
+        ['收起救命繩',()=>setWindRope(false),false,d.windRopeRig==='east'?'拆下已用赤銅，不會退料。':'之後沿用原本復位點；你可以隨時再返嚟備繩。']
+      ]:[['備一條救命繩',()=>setWindRope(true),false,'免費，唔回血；只用一次。用完返繩坊可以再備。'],
+        ...(unlocked?[['備東樁接應 · 1 赤銅',prepareWindRopeEast,adventure.economy.materials.copper<1,'一條只能揀一邊；拆繩唔退料，用完要返繩坊再備。']]:[])],'','windRope');
   }
   function windRopePrompt(){return windRopeHere()?['風磐繩坊 · 古道接應',openWindRope]:null;}
-  function windRopeSafeLanding(){
-    const at=safeSpawn(windRopeLanding.x,windRopeLanding.z,playerBody);
+  function windRopeSafeLanding(mode=district().windRopeRig){
+    const anchor=mode==='east'?windRopeEast:windRopeLanding;
+    const at=safeSpawn(anchor.x,anchor.z,playerBody);
     return outlandRegion(at.x,at.z)==='stoneGrotto'&&!blockedAt(at.x,at.y,at.z,playerBody)?at:null;
   }
   function canWindRopeRewind(){
-    return district().windRopeReady&&player.x>windRopeX+24&&outlandRegion(player.x,player.z)==='stoneGrotto'&&plateauUse();
+    const d=district(), opposite=d.windRopeRig==='east'?player.x<1091:player.x>windRopeX+24;
+    return d.windRopeReady&&opposite&&outlandRegion(player.x,player.z)==='stoneGrotto'&&plateauUse();
   }
   function windRopeRewind(){
     if(!canWindRopeRewind())return;
     const at=windRopeSafeLanding();
     if(!at)return;
-    district().windRopeReady=false;
-    moveByRoute(at,'沿救命繩折返 · 風磐繩坊');
+    const destination=windRopeDestinationName();
+    consumeWindRope();
+    moveByRoute(at,'沿救命繩到 · '+destination);
     updateHud();
   }
   function windRopeRescueDestination(){
@@ -29356,7 +29412,7 @@ function start(gl) {
         locked:!world.reedCaseEnd,done:Boolean(cargo?.finished)},
       {area:'mine',place:'青砂礦谷',stamp:'爐',name:'青砂回爐場',key:'mineFoundry',detail:'秤料先排單，火口先確認同扣料。',done:false},
       {area:'cloudfall',place:'雲瀑東岸乾石路',stamp:'輪',name:'飛瀑水輪坊',key:'cloudWatermill',detail:'可接通抽水或磨盤，兩種唔同調法。',done:Boolean(world.cloudMillBits)},
-      {area:'stoneGrotto',place:'風磐斷徑西肩',stamp:'繩',name:'風磐繩坊',key:'windRope',detail:'備一次同區接應；折返唔補血。',done:Boolean(world.windRopeReady)},
+      {area:'stoneGrotto',place:'風磐斷徑西肩',stamp:'繩',name:'風磐繩坊',key:'windRope',detail:world.windRopeProof&&(world.cloudMillBits&2)?'可備西棚或背山東樁接應；手動渡繩唔補血。':'備一次同區接應；折返唔補血。',done:Boolean(world.windRopeReady)},
       {area:'clayTerrace',place:'陶嶺雙窯院以西',stamp:'釉',name:'釉影園',key:'glazeGarden',detail:'穿月洞門睇雙釉池，沿池邊歇息調氣。',done:Boolean(world.glazeGardenDay>=0)},
       {area:'estuaryMarket',place:'竹雨漁墟西口',stamp:'燈',name:'竹雨雙徑引燈',key:'estuaryPilot',detail:'跟引燈行蘆邊木徑或者土堤石徑，唔計時。',done:Boolean(world.estuaryPilotBits)},
       {area:'redPlateau',place:'赤雲台地土徑',stamp:'畫',name:'聽風畫屏',key:'plateauSketch',detail:'由近景望到遠坡，企定描兩層，可換掛收藏。',done:Boolean(world.plateauSketchBits)},
