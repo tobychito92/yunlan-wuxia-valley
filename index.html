@@ -5788,6 +5788,7 @@ function start(gl) {
       fieldBeds:fieldBeds.uploadTiles(24),crops:crops.uploadTiles(18),axisX,axisY,axisZ};
   }
 
+  const stoneGalleryGate={isOpen:null,openAmount:0};
   function bakeStoneBasin(){
     const saved=seed, mesh=new MeshData(), points=[];
     for(let j=0;j<=32;j++){
@@ -5847,7 +5848,7 @@ function start(gl) {
     stele('清',920,-220,rgb('82a49c'));
     stele('厚',944,-237,rgb('db9c65'));
     stele('遠',968,-237,rgb('9792aa'));
-    stele('回音石門',978,-253,rgb('be976d'));
+    stele('回音石門',975.65,-251.45,rgb('be976d'));
     for(const [x,z] of [[889,-179],[905,-183],[933,-179],[944,-208],[958,-216],[970,-260],[985,-219],[981,-244]]){
       pine(x,z,4+2.2*Math.sin(x*.72)**2);
     }
@@ -5867,6 +5868,48 @@ function start(gl) {
     }
     bevelBox(dressedStone,gateX,gateY+3.36,gateZ,4.32,.46,.82,rgb('929785'));
     signboard('回音石門',gateX,gateY+3.56,gateZ+.44,2.12,.35);
+    const closedLeaf=colliderBox(gateX,gateY+.03,gateZ,2.92,3.16,.43);
+    closedLeaf.section=()=>stoneGalleryGate.isOpen?.()?null:[closedLeaf.bottom,closedLeaf.top];
+    // Side jambs extend to the low-screened gallery. The old quest giver stays outside.
+    for(const side of [-1,1]){
+      const x=gateX+side*3.47;
+      for(let j=0;j<6;j++){
+        const z=gateZ-1.04-j*1.98,y=stoneLandHeight(x,z);
+        const gray=rgb(j%2?'5f7167':'677a6d');
+        footing(dressedStone,x,y-.17,z,1.08,.26,2.01,rgb('535e56'));
+        bevelBox(dressedStone,x,y+.055,z,.84,1.32,1.98,gray);
+        bevelBox(dressedStone,x,y+1.38,z,1.10,.155,2.04,rgb('9d9f7b'));
+        colliderBox(x,y-.08,z,.86,1.65,1.98);
+        if(j%2===0){
+          bevelBox(dressedStone,x+side*.09,y+.19,z-.39,.68,1.56,.54,scale(gray,.85));
+          lantern(x-side*.47,y+1.46,z,.41);
+        }
+      }
+    }
+    for(let i=-2;i<=2;i++){
+      const x=gateX+i*1.29,z=gateZ-11.17,y=stoneLandHeight(x,z);
+      bevelBox(dressedStone,x,y-.13,z,1.34,2.19,.81,rgb(i%2?'626b60':'758173'));
+      bevelBox(dressedStone,x,y+2.00,z,1.44,.18,.95,rgb('acaa83'));
+      colliderBox(x,y-.13,z,1.34,2.28,.81);
+    }
+    const gallery=new MeshData(),imprints=[new MeshData(),new MeshData()],gx=gateX,gz=gateZ-9.72,gy=stoneLandHeight(gx,gz);
+    footing(gallery,gx,gy-.10,gz,2.83,.27,1.12,rgb('7e897d'));
+    bevelBox(gallery,gx,gy+.14,gz,2.25,1.30,.72,rgb('576e66'));
+    bevelBox(gallery,gx,gy+1.39,gz,2.44,.18,.88,rgb('9ea88d'));
+    bevelBox(gallery,gx,gy+1.49,gz,1.58,.48,.31,rgb('524f3e'));
+    signboard('雙印碑廊',gx,gy+1.78,gz+.226,1.44,.35);
+    for(const side of [-1,1]){
+      const x=gx+.61*side,yy=gy+1.57,zz=gz+.188;
+      const mat=rgb(side<0?'a89d6b':'b48157');
+      bevelBox(gallery,x,yy-.03,zz,.34,.043,.284,rgb('4b574c'),.11*side);
+      const gift=imprints[side<0?0:1];
+      bevelBox(gift,x,yy+.013,zz,.298,.102,.251,mat,.11*side);
+      tube(gift,[x,yy+.097,zz],[x,yy+.225,zz],.096,.073,scale(mat,1.09),8);
+    }
+    for(let j=0;j<7;j++)for(const side of [-1,0,1]){
+      const x=gx+side*.93,z=gateZ-1.27-j*1.11,y=stoneLandHeight(x,z);
+      bevelBox(gallery,x,y-.06,z,.86,.115,.87,scale(rgb('97a198'),.82+(.08*Math.sin(j*2.13+side))**2),.07*Math.cos(j*1.13));
+    }
     const stoneLeaf=new MeshData(true);
     bevelBox(stoneLeaf,0,0,0,2.86,2.93,.22,rgb('647668'));
     for(const a of [-1,1]){
@@ -5877,7 +5920,7 @@ function start(gl) {
     post(worldData,[vx,vy,vz],[vx,vy+2.1,vz],.074,.06,palette.wood);
     signboard('石林裂谷',vx,vy+1.91,vz+.065,2.11,.40);
     seed=saved;
-    return {ground:mesh.uploadTiles(32),leaf:stoneLeaf.upload(),gateX,gateY,gateZ};
+    return {ground:mesh.uploadTiles(32),leaf:stoneLeaf.upload(),gallery:gallery.upload(),imprints:imprints.map(m=>m.upload()),gateX,gateY,gateZ};
   }
 
   function buildRainHollow(){
@@ -9967,7 +10010,7 @@ function start(gl) {
     ctx.fillStyle='#718478';ctx.fillRect(0,0,w,h);
     ctx.strokeStyle='#463e31';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
     ctx.font='700 20px serif';ctx.fillStyle='#252620';ctx.fillText('石林裂谷 · 回音路',31,37);
-    const sites=[stoneArrival,stoneClue,...stoneGongs,stoneDoor];
+    const sites=[stoneArrival,stoneClue,...stoneGongs,stoneDoor,...(jobStage('stoneEcho')==='done'?[stoneGalleryPanel]:[])];
     ctx.fillStyle='#efdb9c';ctx.fillText('往茶石峽徑',x(teaStoneStone.x)+8,z(teaStoneStone.z)+13);
     ctx.strokeStyle='#3b3a2d';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();
     sites.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));ctx.stroke();ctx.setLineDash([]);
@@ -10455,6 +10498,8 @@ function start(gl) {
     tideGuardSabre:{name:'護汛刀',slot:'weapon',style:'sabre',tideWeapon:true,rarity:2,stats:{atk:17,break:10},heavyTempo:.92,trait:'貼步重斬起手較快',origin:'護船'},
     tideNightSabre:{name:'斷纜刀',slot:'weapon',style:'sabre',tideWeapon:true,rarity:3,stats:{atk:19,break:12},heavyPower:1.12,trait:'貼步重斬威力加強',origin:'夜探染坊／外港水手箱'},
     tideCommand:{name:'潮閘銅令',slot:'charm',rarity:3,stats:{hp:24,qi:16,break:5},origin:'潮閘判決'},
+    stoneClearSeal:{name:'清音行旅印',slot:'charm',rarity:1,stats:{qi:14,flow:1.1},origin:'石林裂谷 · 雙印碑廊'},
+    stoneSolidSeal:{name:'厚音守谷印',slot:'charm',rarity:1,stats:{stamina:9,break:4},origin:'石林裂谷 · 雙印碑廊'},
     vaultPendant:{name:'荷紋繫佩',slot:'charm',rarity:2,stats:{hp:18,qi:12,def:2},origin:'滄瀾西市 · 廢藥庫首通'},
 
     trainingSpear: { name:'紅楓梣木槍', slot:'weapon', style:'spear', rarity:1, stats:{ atk:9, break:6 }, trait:'前兩槍穿線 · 重槍先回撤再刺', origin:'紅楓古道試招木靶' },
@@ -12546,6 +12591,7 @@ function start(gl) {
   const stoneEchoNames=['清','厚','遠'];
   const stoneGongs=[placeAt('石林 · 清',920,-217.5),placeAt('石林 · 厚',944,-234.5),placeAt('石林 · 遠',968,-234.5)];
   const stoneDoor=placeAt('石林裂谷 · 回音石門',978,-249.5);
+  const stoneGalleryPanel=placeAt('石林裂谷 · 雙印碑廊',978,-262.7);
   const riceGateway=placeAt('清風南郊 · 梯田入口',58.5,153.1);
   const riceArrival=placeAt('梯田河寨 · 回谷門',882,141.4);
   const riceBoard=placeAt('梯田河寨 · 蓄水碑',898,155.8);
@@ -13056,7 +13102,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -13085,6 +13131,7 @@ function start(gl) {
     for (const [key, job] of Object.entries(worldJobs)) {
       if (job.stages.includes(raw.jobs?.[key])) state.jobs[key] = raw.jobs[key];
     }
+    state.stoneGallerySeal=state.jobs.stoneEcho==='done'&&['stoneClearSeal','stoneSolidSeal'].includes(raw.stoneGallerySeal)?raw.stoneGallerySeal:'';
     if(state.jobs.grainTrade==='done'||state.grainRelayBits===3){
       state.jobs.grainTrade='done';state.grainRelayBits=3;
     }else if((state.jobs.grainTrade==='carryRice'&&state.grainRelayBits&1)
@@ -13138,6 +13185,9 @@ function start(gl) {
 
   const district = () => adventure.world;
   const jobStage = key => district().jobs[key] ?? 'open';
+  // Escape permission for older bookmarks already behind what used to be a visual leaf.
+  stoneGalleryGate.isOpen=()=>jobStage('stoneEcho')==='done'||(
+    Math.abs(player.x-stoneGround.gateX)<3.48&&player.z>stoneGround.gateZ-11.1&&player.z<stoneGround.gateZ-.48);
   const hasJob = key => !['open','done'].includes(jobStage(key));
 
   function recordNote(index) {
@@ -13679,6 +13729,24 @@ function start(gl) {
     return null;
   }
 
+  function stoneGalleryClaim(key){
+    if(!['stoneClearSeal','stoneSolidSeal'].includes(key)||jobStage('stoneEcho')!=='done'||
+      district().stoneGallerySeal||!reachable(stoneGalleryPanel,3.0)||inBattle()||trial||adventure.vault.inside||isEscorting())return false;
+    district().stoneGallerySeal=key;
+    grantGear(key);saveAdventure();updateHud();
+    return true;
+  }
+  function stoneGalleryPanelOpen(){
+    if(!reachable(stoneGalleryPanel,3.0)||jobStage('stoneEcho')!=='done')return;
+    const selection=district().stoneGallerySeal;
+    const options=selection?[]:[
+      ['取清音行旅印',()=>{if(stoneGalleryClaim('stoneClearSeal'))stoneGalleryPanelOpen();},false,'飾物 · 內力 +14、回氣每秒 +1.1'],
+      ['取厚音守谷印',()=>{if(stoneGalleryClaim('stoneSolidSeal'))stoneGalleryPanelOpen();},false,'飾物 · 體力 +9、破勢 +4']
+    ];
+    openJob('雙印碑廊 · 一人取一印',
+      selection?'你已帶走「'+itemCatalog[selection].name+'」。另一印要留低；可以喺江湖錄嘅裝備頁換裝。':
+        '碑上刻住：清者帶遠、厚者守山。選一枚帶走，另一枚留畀下一位過客；睇清楚數值先揀。',options,'','shipping');
+  }
   function stoneEchoPrompt(){
     if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
     const stage=jobStage('stoneEcho');
@@ -13687,6 +13755,7 @@ function start(gl) {
         ['進入石林',()=>moveByRoute(stoneArrival,'石林裂谷 · 回谷門')]
       ])];
     if(!inStoneRegion(player.x,player.z))return null;
+    if(stage==='done'&&reachable(stoneGalleryPanel,3.0))return ['雙印碑廊 · 睇兩枚石印',stoneGalleryPanelOpen];
     if(reachable(stoneArrival,3))return ['回谷門 · 返回劍塚山口',()=>moveByRoute(stoneGateway,'劍塚山口 · 已返舊谷')];
     if(reachable(stoneClue,3.1)&&stage==='open')return ['察看回音碑',()=>openJob('石林裂谷 · 音牒',
       '先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。可以先聽一次；唔開聲都可跟石上嘅字。',[
@@ -13708,7 +13777,7 @@ function start(gl) {
       }];
     }
     if(stage==='return'&&reachable(stoneDoor,3.4))return ['回音石門 · 收好守谷牌',()=>openJob('回音石門',
-      '三聲齊整，石門側邊滑出一枚守谷牌。你可以帶走銘牌，再由原路返劍塚。',[
+      '三聲齊整，收好守谷牌後石門會開。門後碑廊有兩枚印，亦可照舊由原路返劍塚。',[
         ['收下守谷牌',()=>rewardJob('stoneEcho',34)]
       ])];
     return null;
@@ -14104,7 +14173,7 @@ function start(gl) {
     }
     if(key==='stoneEcho'){
       const stage=jobStage(key);
-      if(stage==='done')return inStoneRegion(player.x,player.z)?{...stoneArrival,task:'返石林回谷門'}:{...stoneGateway,task:'劍塚山口 · 重遊石林裂谷'};
+      if(stage==='done')return inStoneRegion(player.x,player.z)?(!district().stoneGallerySeal?{...stoneGalleryPanel,task:'穿過已開石門，睇雙印碑廊'}:{...stoneArrival,task:'返石林回谷門'}):{...stoneGateway,task:'劍塚山口 · 重遊石林裂谷'};
       const dest=!inStoneRegion(player.x,player.z)?stoneGateway:stage==='open'?stoneClue:stage==='return'?stoneDoor:
         stoneGongs[['listening','first','second'].indexOf(stage)];
       return dest?{...dest,task:'石林回音 · '+dest.name}:null;
@@ -21926,8 +21995,14 @@ function start(gl) {
     }
     if(inStoneRegion(player.x,player.z)||inTeaStone(player.x,player.z)){
       draw(stoneGround.ground,6,identity,1,low?220:0);
-      const answered=['return','done'].includes(jobStage('stoneEcho'));
-      draw(stoneGround.leaf,20,model(stoneGround.gateX+(answered?1.53:0),stoneGround.gateY+.22,stoneGround.gateZ));
+      const shown=stoneGalleryGate.openAmount;
+      draw(stoneGround.leaf,20,model(stoneGround.gateX+shown*3.04,stoneGround.gateY+.12,stoneGround.gateZ));
+      if(Math.hypot(player.x-stoneGalleryPanel.x,player.z-stoneGalleryPanel.z)<42){
+        draw(stoneGround.gallery,20);
+        const picked=district().stoneGallerySeal;
+        if(picked!=='stoneClearSeal')draw(stoneGround.imprints[0],20);
+        if(picked!=='stoneSolidSeal')draw(stoneGround.imprints[1],20);
+      }
     }
     if(inRiceRegion(player.x,player.z)||inGrainRoad(player.x,player.z)&&player.z>90){
       draw(riceArt.surface,6,identity,1,low?230:0);
@@ -22520,6 +22595,8 @@ function start(gl) {
         .slice(0, 12);
       for (let i = 0; i < nearest.length; i++) lanternLocations.set(nearest[i].l, i * 4);
     }
+    const gatePosition=stoneGalleryGate.isOpen?.()?1:0;
+    stoneGalleryGate.openAmount=mix(stoneGalleryGate.openAmount,gatePosition,1-Math.exp(-environmentDt*6.1));
     worldTime += environmentDt;
     stepShoreFishing(environmentDt);
     stepWeather(environmentDt);
