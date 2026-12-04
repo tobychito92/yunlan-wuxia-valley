@@ -895,6 +895,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #jobRouteIllo>span{display:grid;place-items:center;justify-self:center;min-height:38px;width:31px;border:1px solid currentColor;box-shadow:inset 0 0 0 2px #222a25c4;color:#eac48c;font:700 12px/1 'Songti TC',serif;writing-mode:vertical-rl;letter-spacing:.20em}
 #jobDialog[data-kind="windbook"] #jobRouteIllo{background:linear-gradient(120deg,#603f32,#393b2d)}
 #jobDialog[data-kind="ferrypass"] #jobRouteIllo{background:linear-gradient(120deg,#395550,#2c3e3e)}
+#jobDialog[data-kind="mistTeaTalk"] .dialog-crest b{background:#4b6450;color:#ffe5b0;border-color:#b7a772}
+#jobDialog[data-kind="mistTeaTalk"] #jobCharacterCard{border-color:#c2ac74;background:#4b5040}
+#jobDialog[data-kind="mistTeaTalk"] .maphead h2{color:#e9dda8}
+#jobDialog[data-kind="mistTeaTalk"] #jobChoices{clear:both}
 #jobDialog[data-kind="windbook"] .dialog-crest b{background:#915443;color:#ffe4af;border-color:#d09b69}
 #jobDialog[data-kind="ferrypass"] .dialog-crest b{background:#456d64;color:#fff0c2;border-color:#adb87e}
 #jobDialog[data-kind="windbook"] .maphead h2{color:#f4d4a0}
@@ -10995,7 +10999,7 @@ function start(gl) {
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
     minister:['57686a','bfa981','scholar'],herbalYouth:['647856','bdb28b','band'],
     frontierKeeper:['3b5666','b39b74','windwrap'],frontierWatch:['775040','c3a06d','windhood'],
-    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band'],estuaryWeaver:['456f68','beaa77','band'],basinKeeper:['93644a','d4c093','wrap'],lakeHost:['496d66','e1c58e','band'],moonKeeper:['4f776f','c0b178','wrap'],plateauKeeper:['5d7161','b1aa71','windwrap']
+    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band'],estuaryWeaver:['456f68','beaa77','band'],basinKeeper:['93644a','d4c093','wrap'],lakeHost:['496d66','e1c58e','band'],moonKeeper:['4f776f','c0b178','wrap'],plateauKeeper:['5d7161','b1aa71','windwrap'],mistBrewer:['526c58','d4b575','band'],mistReceiver:['7e594b','b19566','wrap']
   };
 
   const bridgeStones = [
@@ -11194,6 +11198,22 @@ function start(gl) {
       const x=captain?-.145:.159;
       bevelBox(costume,x,1.215,-.152,.13,.19,.057,scale(wool,.69),captain?-.24:.17);
       cord(costume,[[x-.055,1.250,-.181],[x,1.269,-.185],[x+.049,1.254,-.177]],[.008,.009,.007],edge,6);
+    }else if(role==='mistBrewer'||role==='mistReceiver'){
+      const brewer=role==='mistBrewer',apron=rgb(brewer?'466155':'654f42'),seam=rgb(brewer?'c8ae78':'bf9d70');
+      const rows=[[.81,.177,.148,-.01],[1.05,.157,.162,-.02],[1.29,.115,.148,-.018],[1.46,.083,.135,-.01]];
+      tailored(costume,rows.map(([y,x,z,b])=>[y,x*build,z,b]),apron,.009,11,20);
+      for(const side of [-1,1]){
+        cord(costume,[[side*.077,1.68,-.098],[side*.104,1.49,-.126],[side*.140,1.23,-.167],[side*.148,.98,-.149]], [.014,.014,.012,.009],seam,7);
+        for(let i=0;i<7;i++){
+          const yy=.99+i*.044,px=side*(.149-i*.001);
+          tube(costume,[px-.008,yy,-.172],[px+.005,yy-.006,-.172],.003,.003,scale(seam,.83),4);
+        }
+      }
+      if(brewer){
+        const edge=rgb('a6ab77'),cloth=rgb('8c7653');
+        bevelBox(costume,.134,1.071,-.181,.102,.123,.033,cloth,.13);
+        cord(costume,[[.084,1.116,-.197],[.132,1.124,-.203],[.178,1.116,-.198]],[.006,.006,.006],edge,7);
+      }else ovoid(costume,-.174,1.129,-.142,.089,.092,.049,scale(apron,.72),9,7,.15);
     }else if(role==='lakeHost'){
       const brocade=rgb('d6b674'),nickel=rgb('c8c4a1');
       cord(costume,[[-.215,1.61,-.097],[.01,1.40,-.183],[.155,1.22,-.207],[.078,1.02,-.186]],[.022,.019,.016,.014],brocade,9);
@@ -11308,6 +11328,11 @@ function start(gl) {
   addTownNpc(896.85,155.27,2.78,'riceKeeper','梯田河寨 · 水手阿月','水先到上田，再落下田。聽住水聲就知邊一畦開始有水。');
 
   function portTradePose(role,time,phase,attentive){
+    if(role==='mistBrewer'){
+      const f=time*.84+phase,lift=.5+.5*Math.sin(f);
+      const pitch=.265+.084*lift+(attentive?.12:0),bend=.54+.17*lift+(attentive?.066:0);
+      return {pitch,bend,roll:-.258,turn:.120+.031*Math.sin(f*.5),bookTilt:-pitch-bend+.12-.14*Math.sin(f)};
+    }
     if(role==='estuaryWeaver'){
       const f=time*.76+phase,lift=.5+.5*Math.sin(f),pull=Math.sin(f*2+.26);
       return attentive?{pitch:.34+.027*pull,bend:.61+.062*lift,roll:.18,turn:-.09,bookTilt:-.42-.046*pull}:
@@ -11347,7 +11372,7 @@ function start(gl) {
   }
 
   function makePortTool(role){
-    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost','teaSteward','riceKeeper','estuaryWeaver'].includes(role))return null;
+    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost','teaSteward','riceKeeper','estuaryWeaver','mistBrewer'].includes(role))return null;
     if(role==='estuaryWeaver'){
       const m=new MeshData(),rod=rgb('af8558'),thread=rgb('cfbc92'),shadow=rgb('795b38');
       const Y=-.60,points=[[-.021,-.126],[-.037,-.08],[-.033,.12],[-.019,.146],
@@ -11378,8 +11403,8 @@ function start(gl) {
       tube(m,[x,-.86,z],[x,-.88,z],.030,.019,metal,10);
       return {type:'gauge',vertexCount:m.vertices.length/m.stride,mesh:m.upload(),side:-1};
     }
-    if(role==='qingHost'||role==='teaSteward'){
-      const m=new MeshData(),celadon=rgb(role==='teaSteward'?'55796d':'779b88'),glaze=rgb('a1b8a0'),brown=rgb('5b493b');
+    if(role==='qingHost'||role==='teaSteward'||role==='mistBrewer'){
+      const m=new MeshData(),celadon=rgb(role==='mistBrewer'?'bf996b':role==='teaSteward'?'55796d':'779b88'),glaze=rgb('a1b8a0'),brown=rgb('5b493b');
       const x=.019,z=-.143,y=-.525;
       const belly=[[-.10,.068,.074],[-.082,.094,.092],[-.051,.113,.102],[-.014,.116,.106],[.036,.099,.093],[.064,.071,.068]]
         .map(([h,w,d])=>[y+h,w,d]);
@@ -11482,6 +11507,8 @@ function start(gl) {
   addTownNpc(1724.79,jadeLakeRoad(1724.79)+6.92,.36,'teaSteward','清弈茶舍 · 祁棋師','一手取晒金圈白子。輸咗都唔扣茶錢。');
   addTownNpc(moonPierCenter+1.28,913.55,.84,'moonKeeper','柳岸渡 · 許伯','坐船唔使操舵，風平浪靜先靠埋岸。');
   addTownNpc(-1321.08,345.41,2.03,'plateauKeeper','赤土歇棚 · 阿慎','要睇當日風勢，石脊同背坡都可行。');
+  addTownNpc(-1635.85,mistTeaRoad(-1635.85)+7.14,2.02,'mistBrewer','聞葉歇亭 · 素蘭','茶盞散唔散熱，先睇你有冇行到風口。');
+  addTownNpc(-1822.75,mistTeaRoad(-1822.75)+5.59,.52,'mistReceiver','雲茶西寨 · 洛叔','寒霧一厚，暖茶先有人情味。');
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -18599,7 +18626,7 @@ function start(gl) {
     const d=district(),fmt=(k)=>Number.isInteger(d.mistTeaBest[k])?d.mistTeaBest[k]+' 度':'未記低';
     if(!plateauUse()||!reachable(mistTeaCamp,2.5))return false;
     openJob('聞葉歇亭 · 暖茶紀錄','開盞／曬台：'+fmt('ridge')+'\n裹盞／林棚：'+fmt('shade')+'\n再玩只記最佳暖度，唔會發多次首賞。',
-      [['返去揀送茶法',()=>{const q=mistTeaContinuePrompt();q?.[1]();}]],'','routes');
+      [['返去揀送茶法',()=>{const q=mistTeaContinuePrompt();q?.[1]();}]],'聞葉歇亭 · 素蘭','mistTeaTalk');
     return true;
   }
   function mistTeaContinuePrompt(){
@@ -18611,7 +18638,7 @@ function start(gl) {
         ['開盞 · 走曬台',()=>beginMistTeaCarry('ridge'),false,'茶盞散熱較快，去北面曬台驗香。'],
         ['裹盞 · 走林棚',()=>beginMistTeaCarry('shade'),false,'偏南小路受遮擋；林棚可補少量暖度。'],
         ['睇暖茶紀錄',showMistTeaRecords,false,'兩路最佳暖度分開記。']
-      ],'','routes')];
+      ],'聞葉歇亭 · 素蘭','mistTeaTalk')];
     }
     if(d.mistTeaLeg===1&&stop&&reachable(stop,2.55))return [stop.name,()=>openJob(stop.name,
       '而家仲有 '+warm+' 度暖。'+(d.mistTeaPath==='shade'?'喺棚下整一整棉套。':'聞到茶味就繼續向西。'),
@@ -18621,7 +18648,7 @@ function start(gl) {
         d.mistTeaLeg===2?(warm>=25?'仲暖，有 '+warm+' 度。':'只餘 '+warm+' 度，返聞葉歇亭可免費另接一盞。'):
           d.mistTeaLeg===1?'仲未喺中途驗茶。':'先去聞葉歇亭接一盞茶。'+(d.mistTeaDone?' 今日可以再行。':''),
         d.mistTeaLeg===2&&warm>=25?[['把暖茶交俾山家',finishMistTeaCarry]]:
-          [['上羅盤睇下一站',()=>followPineRoad('mistTea')]],'','routes')];
+          [['上羅盤睇下一站',()=>followPineRoad('mistTea')]],'雲茶西寨 · 洛叔','mistTeaTalk')];
     }
     return null;
   }
@@ -23037,6 +23064,8 @@ function start(gl) {
 
   const illustratedSpeakers={
     '柳岸渡 · 許伯':{role:'青湖水城 · 渡工',style:'keeper',colors:['304b49','a4a37b','4f776f','#c0b178','#d2aa7e','#5f5145']},
+    '聞葉歇亭 · 素蘭':{role:'聞葉歇亭 · 煮茶人',style:'lakehost',colors:['435748','a68b61','526c58','#d4b575','#dbb78b','#453f33']},
+    '雲茶西寨 · 洛叔':{role:'雲茶西寨 · 守寨人',style:'kiln',colors:['4e4436','ac895e','7e594b','#b19566','#c79f78','#4f4a39']},
     '赤土歇棚 · 阿慎':{role:'赤雲台地 · 守風人',style:'windkeeper',colors:['584034','b68c56','5d7161','#b1aa71','#c59975','#573e2e']},
     '清弈茶舍 · 祁棋師':{role:'青湖水城 · 茶舍棋師',style:'teakeeper',colors:['403e34','a49462','485f58','#d0b48b','#c79c73','#60564a']},
     '石刻茶棚 · 梁姨':{role:'青湖水城 · 補碑茶人',style:'lakehost',colors:['3b5b53','b2a57f','496d66','#d9b88d','#d3a184','#60534d']},
@@ -23140,7 +23169,7 @@ function start(gl) {
       <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
   }
   function bindIllustratedSpeaker(speaker,kind,title){
-    const painted=kind==='ferrypass'||kind==='windbook'||speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
+    const painted=kind==='mistTeaTalk'||kind==='ferrypass'||kind==='windbook'||speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
     const info=painted&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
     const card=byId('jobCharacterCard');
     card.hidden=!info;
@@ -23189,13 +23218,13 @@ function start(gl) {
 
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     const identity=started&&speaker?conversationName(speaker):'';
-    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook')&&!trial&&!inBattle()
+    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook'||kind==='mistTeaTalk')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
