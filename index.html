@@ -799,6 +799,14 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 }
 #jobDialog[data-kind="hearth"] .dialog-crest b{background:#aa6536;color:#fff0ca;border:1px solid #f4c58a}
 #jobDialog[data-kind="hearth"] #jobCopy::before{content:"";display:block;width:min(48%,152px);height:7px;margin:0 0 .72rem;background:linear-gradient(90deg,transparent,#ae7145 48%,transparent);clip-path:polygon(0 50%,47% 34%,50% 0,53% 34%,100% 50%,53% 66%,50% 100%,47% 66%)}
+#jobDialog[data-kind="rubbings"] .dialog-crest b{background:#4b6158;color:#ffe7b1}
+.cliff-ink-scroll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px;border-block:1px solid #98734980;background:linear-gradient(96deg,#5b4035,#9b7648 7%,#6c4937 8% 92%,#987349 93%,#4a3930)}
+.cliff-ink-scroll>span{min-width:0;display:grid;justify-items:center;gap:1px;padding:3px;color:#e6d7b9;background:#2f3936;border:1px solid #84705b;text-align:center;font-size:.72rem}
+.cliff-ink-scroll>span b{font-size:1rem;line-height:1.13}
+.cliff-ink-scroll>span.filled{background:linear-gradient(108deg,#a97c4e,#e1bc80 37% 68%,#b28357);color:#323c37;border-color:#fae1ae}
+#jobScaleVisual[data-scale-state="cliff-rubbings"]{display:block;box-sizing:border-box;width:calc(100% - 22px);padding:0}
+.cliff-ink-scroll{width:100%;box-sizing:border-box}
+
 #jobDialog[data-kind="waterworks"] .dialog-crest b{background:#396b69;color:#f5e5b8}
 #jobScaleVisual[data-scale-state="rice-flow"]{display:grid;gap:3px;padding:8px 9px;margin:.52rem 0;background:#191e18;border:1px solid #6a765e;color:#f7e5af}
 .rice-flow-meter{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.82rem;line-height:1.3;min-height:20px}
@@ -8286,6 +8294,44 @@ function start(gl) {
     }
     gl.depthMask(true);gl.disable(gl.BLEND);
   }
+  // The etched faces are built in the scene rather than billboard images.
+  const cliffRubbingDesign=[
+    {x:1018,z:3.85,name:'疊嶂紋',mark:'山',text:'西入石林，率先見到兩重石峰。',motif:[[-.39,.12,-.16,.44],[-.16,.44,.06,.15],[-.04,.27,.17,.49],[.17,.49,.39,.13],[-.36,.08,.35,.08]]},
+    {x:1084,z:4.15,name:'渡翎紋',mark:'雁',text:'大雁從木棧上飛過，亭邊係古道正中。',motif:[[-.39,.34,-.18,.37],[-.18,.37,0,.26],[0,.26,.19,.37],[.19,.37,.39,.34],[-.13,.16,0,.23],[0,.23,.14,.16]]},
+    {x:1151,z:3.20,name:'照蓮紋',mark:'蓮',text:'東邊石窟口，朝光照落蓮瓣。',motif:[[-.33,.22,0,.08],[0,.08,.33,.22],[-.33,.22,-.16,.23],[-.16,.23,0,.40],[0,.40,.16,.23],[.16,.23,.33,.22],[0,.08,0,.40]]}
+  ];
+  const cliffRubbingArt=(()=>{
+    const base=new MeshData(),stone=rgb('66736e'),black=rgb('333f3d'),gold=rgb('cfaa66'),wood=rgb('654534');
+    const brass=(m,x,y,z,motif,scaleK=1)=>{
+      for(const [ax,ay,bx,by] of motif) tube(m,[x+ax*scaleK,y+ay*scaleK,z],[x+bx*scaleK,y+by*scaleK,z],.020,.020,gold,6);
+    };
+    for(const t of cliffRubbingDesign){
+      const z=stoneGrottoAxis(t.x)+t.z,y=stoneGrottoHeight(t.x,z),x=t.x;
+      bevelBox(base,x,y-.035,z,1.58,.24,.88,stone);
+      bevelBox(base,x,y+.14,z,1.15,1.24,.37,stone);
+      bevelBox(base,x,y+.19,z-.207,.90,1.02,.075,black);
+      bevelBox(base,x,y+1.36,z,1.31,.19,.53,stone);
+      brass(base,x,y+.63,z-.255,t.motif);
+      for(const d of [-.43,.43])tube(base,[x+d,y+.33,z-.25],[x+d,y+1.20,z-.25],.015,.015,gold,5);
+      colliderBox(x,y,z,1.22,1.43,.56);
+    }
+    const x=1096.94,z=stoneGrottoAxis(x)-4.94,y=stoneGrottoHeight(x,z);
+    for(const side of [-1,1]){
+      const u=x+side*1.30;
+      tube(base,[u,stoneGrottoHeight(u,z),z],[u,y+2.17,z],.088,.068,wood,7);
+      colliderBox(u,stoneGrottoHeight(u,z),z,.188,2.10,.20);
+    }
+    bevelBox(base,x,y+1.25,z,3.22,.91,.19,wood);
+    bevelBox(base,x,y+1.28,z+.099,2.96,.75,.053,black);
+    const reliefs=cliffRubbingDesign.map((t,i)=>{
+      const m=new MeshData(),xx=x+(i-1)*.94;
+      bevelBox(base,xx,y+1.35,z+.143,.90,.54,.04,stone);
+      bevelBox(m,xx,y+1.37,z+.171,.88,.50,.053,rgb('cbab76'));
+      brass(m,xx,y+1.42,z+.21,t.motif,.80);
+      return m.uploadTiles(12,true);
+    });
+    return {base:base.uploadTiles(18,true),reliefs};
+  })();
   const stoneGrottoArt=(()=>{
     const saved=seed,ground=new MeshData(),stone=new MeshData(),timber=new MeshData();
     const slope=rgb('6d7b70'),road=rgb('9b9b83'),moss=rgb('607359'),rock=rgb('677872'),beam=rgb('664939'),brass=rgb('aa895c');
@@ -10727,7 +10773,16 @@ function start(gl) {
       ctx.strokeStyle='#3c5c4e';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#344737';ctx.font='700 19px serif';
       ctx.textAlign=p===stoneGrottoCave?'right':'left';ctx.fillText(name,a+(p===stoneGrottoCave?-11:11),b-12);ctx.textAlign='left';
     }
-    if(target?.stoneGrottoLeg)drawLocalAtlasSeal(ctx,target,x,z);
+    if(target?.cliffRubbingLeg){
+      const d=district();byId('mapNote').textContent=target.task+'。已拓 '+cliffCount(d.cliffRubbingBits)+'／3。';
+      for(const [i,p] of cliffRubbingSpots.entries()){
+        const a=x(p.x),b=z(p.z),done=Boolean(d.cliffRubbingBits&(1<<i));
+        ctx.fillStyle=done?'#d2a761':'#4d6862';ctx.beginPath();ctx.arc(a,b,8,0,TAU);ctx.fill();
+        ctx.fillStyle=done?'#342e27':'#f5dfa3';ctx.font='700 10px serif';ctx.textAlign='center';
+        ctx.fillText(cliffRubbingDesign[i].mark,a,b+3);ctx.textAlign='left';
+      }
+    }
+    if(target?.stoneGrottoLeg||target?.cliffRubbingLeg)drawLocalAtlasSeal(ctx,target,x,z);
     drawAtlasSeal(ctx,x(player.x),z(player.z));
   }
   function drawRiceRainAtlas(ctx,w,h,target){
@@ -13969,7 +14024,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -13989,6 +14044,9 @@ function start(gl) {
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
     }
+    state.cliffRubbingBits=cliffBitmask(raw.cliffRubbingBits);
+    state.cliffRubbingSet=state.cliffRubbingBits===7?cliffBitmask(raw.cliffRubbingSet):0;
+    state.cliffRubbingDone=raw.cliffRubbingDone===true&&state.cliffRubbingSet===7;
     state.riceFlowStarted=raw.riceFlowStarted===true;
     const flow=state.riceFlowStarted&&Number.isSafeInteger(raw.riceFlowMask)&&raw.riceFlowMask>=0&&raw.riceFlowMask<=63?raw.riceFlowMask:0;
     state.riceFlowMask=riceFlowUsed(flow)<=riceFlowBudget?flow:0;
@@ -13997,7 +14055,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -14977,6 +15035,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='qingTeaRun')return qingTeaObjective();
     if(key==='trySkiff'){
       const where=outlandRegion(player.x,player.z),link=trailRouteObjective(where,'canalCargo');
@@ -15194,6 +15253,105 @@ function start(gl) {
         ...(!south?[['向南 · 步行返茶馬古道',()=>followPineRoad('teaStoneSouth')]]:[])
       ],'', 'routes')];
   }
+  const cliffRubbingSpots=cliffRubbingDesign.map(t=>placeAt(t.name+' · 石碑',t.x,stoneGrottoAxis(t.x)+t.z-1.36));
+  const cliffScrollStand=placeAt('風磐亭 · 合卷架',1096.94,stoneGrottoAxis(1096.94)-2.30);
+  const cliffSlots=['西端','棧中','東端'];
+  function cliffBitmask(v){return Number.isSafeInteger(v)&&v>=0&&v<8?v:0;}
+  function cliffCount(v){return (v&1)+((v>>1)&1)+((v>>2)&1);}
+  function canReadCliff(){
+    return inStoneGrotto(player.x,player.z)&&player.grounded&&!player.dead&&!trial&&!inBattle()&&!isEscorting()&&!adventure.vault.inside&&!teaSprint;
+  }
+  function cliffRubbingObjective(){
+    const where=outlandRegion(player.x,player.z),d=district();
+    const tagged=(p,task)=>({...p,cliffRubbingLeg:true,task});
+    if(where==='stone'||where==='grotto'){
+      const r=stoneGrottoObjective(where,where==='stone'?'stoneGrottoEast':'stoneGrottoWest');
+      return tagged(r,'風磐古卷 · 先步入風磐斷徑');
+    }
+    if(where!=='stoneGrotto'){
+      const r=where?storyReturnPoint(where):null;
+      return tagged(r??stoneGateway,r?'風磐古卷 · 先返舊谷':'往石林山口 · 經石林東口入風磐斷徑');
+    }
+    const remaining=cliffRubbingSpots.filter((_,i)=>!(d.cliffRubbingBits&(1<<i)));
+    const target=remaining.reduce((a,b)=>!a||Math.abs(player.x-b.x)<Math.abs(player.x-a.x)?b:a,null)??cliffScrollStand;
+    const dx=target.x-player.x;
+    if(Math.abs(dx)>12){
+      const q=stoneGrottoStops.filter(v=>dx>0?v.x>player.x+2&&v.x<target.x:v.x<player.x-2&&v.x>target.x);
+      const n=dx>0?q[0]:q.at(-1);
+      if(n)return tagged(n,'沿崖路往'+target.name);
+    }
+    return tagged(target,target===cliffScrollStand?(d.cliffRubbingDone?'返風磐亭 · 重睇合卷':'返風磐亭 · 將拓印補回古卷'):'靠近'+target.name+'採拓');
+  }
+  function drawCliffScroll(){
+    const ui=byId('jobScaleVisual'),d=district(),strip=rpgElement('div','','cliff-ink-scroll');
+    for(let i=0;i<3;i++){
+      const filled=d.cliffRubbingSet&(1<<i);
+      const slot=rpgElement('span','',filled?'filled':'');
+      slot.append(rpgElement('b',filled?cliffRubbingDesign[i].mark:'□'),rpgElement('small',cliffSlots[i]));
+      strip.appendChild(slot);
+    }
+    ui.hidden=false;ui.setAttribute('aria-hidden','false');ui.setAttribute('data-scale-state','cliff-rubbings');ui.appendChild(strip);
+  }
+  function takeCliffRubbing(i){
+    const t=cliffRubbingSpots[i],d=district();
+    if(!t||!canReadCliff()||!reachable(t,1.55)||d.cliffRubbingBits&(1<<i))return false;
+    d.cliffRubbingBits|=1<<i;
+    sfx.stoneNote(i);
+    announce('已拓'+cliffRubbingDesign[i].name+' · '+cliffCount(d.cliffRubbingBits)+'／3');
+    updateHud();saveAdventure();return true;
+  }
+  function placeCliffRubbing(i,slot){
+    const d=district();
+    if(!canReadCliff()||!reachable(cliffScrollStand,2.68)||d.cliffRubbingBits!==7||
+        !cliffRubbingDesign[i]||!cliffSlots[slot]||d.cliffRubbingSet&(1<<i))return false;
+    if(i!==slot){openCliffRubbingMount(i,true);return false;}
+    d.cliffRubbingSet|=1<<i;
+    const x=1096.94,z=stoneGrottoAxis(x)-4.72;
+    spawnRing(x+(i-1)*.94,stoneGrottoHeight(x,z)+1.55,z,.25,1.08,rgb('f2ce8a'),.42,.53);
+    sfx.stoneNote(i);saveAdventure();openCliffRubbings();return true;
+  }
+  function finishCliffRubbings(){
+    const d=district();
+    if(!canReadCliff()||!reachable(cliffScrollStand,2.68)||d.cliffRubbingDone||d.cliffRubbingSet!==7)return false;
+    d.cliffRubbingDone=true;
+    townState.silver+=14;earnXp(18);
+    if(d.tracking==='cliffRubbings')d.tracking='storyHome';
+    showQuestReceipt('風磐古卷',14,18,'圖卷已掛於亭內，可以再次回來睇。');
+    updateHud();saveAdventure();return true;
+  }
+  function openCliffRubbingMount(i,wrong=false){
+    const t=cliffRubbingDesign[i],d=district();
+    if(!canReadCliff()||!t||!reachable(cliffScrollStand,2.68)||d.cliffRubbingBits!==7||d.cliffRubbingSet&(1<<i))return;
+    openJob(t.name+' · 找回原位',(wrong?'拓紋同欄框唔啱，冇損失。再睇石碑記低嘅方向。\n':'')+t.text,
+      [...cliffSlots.map((label,j)=>['放到'+label,()=>placeCliffRubbing(i,j),Boolean(d.cliffRubbingSet&(1<<j))]),['返圖卷',openCliffRubbings]],'','rubbings');
+    drawCliffScroll();
+  }
+  function openCliffRubbings(){
+    if(!canReadCliff()||!reachable(cliffScrollStand,2.68))return;
+    const d=district(),n=cliffCount(d.cliffRubbingBits);
+    const msg=d.cliffRubbingDone?'西山、中棧、東蓮。合卷已掛返風磐亭；可以沿路再睇三碑。':
+      n<3?'沿古道搵三塊刻碑，任意先後。記住每個紋樣望到嘅風景，再返亭砌返西、中、東三幅。已拓 '+n+'／3。':
+      d.cliffRubbingSet===7?'西南石峰、長風飛雁、蓮紋入窟。合卷已齊，可以掛回舊亭。':
+      '揀一幅拓片，按佢刻住嘅地景同方向放回原位。放錯可以再試，唔使重新採拓。';
+    const choices=d.cliffRubbingDone?[]:n<3?[
+      ['追蹤未拓石碑',()=>{d.tracking='cliffRubbings';saveAdventure();updateHud();announce('風磐古卷 · 追蹤未拓石碑');}]
+    ]:d.cliffRubbingSet===7?[['掛卷並領賞',finishCliffRubbings]]:
+      cliffRubbingDesign.map((v,i)=>['補回'+v.name,()=>openCliffRubbingMount(i),Boolean(d.cliffRubbingSet&(1<<i)),v.mark]);
+    openJob('風磐亭 · '+(d.cliffRubbingDone?'古卷已合':'山水舊卷'),msg,choices,'','rubbings');
+    drawCliffScroll();
+  }
+  function pinCliffRubbings(){
+    district().tracking='cliffRubbings';saveAdventure();updateHud();announce('風磐古卷 · 跟羅盤上亭或採拓');
+  }
+  function cliffRubbingPrompt(){
+    if(!canReadCliff())return null;
+    if(reachable(cliffScrollStand,2.34))return ['風磐亭 · 看山水卷',openCliffRubbings];
+    const i=cliffRubbingSpots.findIndex(v=>reachable(v,1.55));
+    if(i<0)return null;
+    const v=cliffRubbingDesign[i],already=Boolean(district().cliffRubbingBits&(1<<i));
+    return [(already?'重讀':'採拓')+v.name,()=>openJob(v.name+' · 古道石碑',v.text+(already?'（已拓。）':''),
+      already?[]:[['留下拓印',()=>takeCliffRubbing(i)]],'','rubbings')];
+  }
   function stoneGrottoObjective(where,key){
     const east=['stoneGrottoEast','grottoLight'].includes(key),west=['stoneGrottoWest','stoneEcho'].includes(key);
     if(!['stone','stoneGrotto','grotto'].includes(where)||where==='stone'&&!east||where==='grotto'&&!west)return null;
@@ -15208,6 +15366,7 @@ function start(gl) {
     if(!middle&&!atStone&&!atCave)return null;
     return ['風磐斷徑 · 睇路牌',()=>openJob('風磐斷徑 · 崖上古道',
       '東入梵影石窟，西返石林裂谷。沿木棧行過風磐亭，兩邊唔使傳送。石窟原本回寺門照用。',[
+        ...(middle?[['風磐亭 · 追蹤古道圖卷',pinCliffRubbings]]:[]),
         ...(!atCave?[['向東 · 步行入梵影石窟',()=>followPineRoad('stoneGrottoEast')]]:[]),
         ...(!atStone?[['向西 · 步行返石林裂谷',()=>followPineRoad('stoneGrottoWest')]]:[])
       ],'','routes')];
@@ -15424,6 +15583,7 @@ function start(gl) {
     }
     const sideActivity=villageActivityObjective(key,teaStoneWhere);if(sideActivity)return sideActivity;
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
+    if(key==='cliffRubbings')return cliffRubbingObjective();
     const caveRoad=stoneGrottoObjective(teaStoneWhere,key);if(caveRoad)return caveRoad;
     const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
     const snowStepPath=snowStepObjective(teaStoneWhere,key);if(snowStepPath)return snowStepPath;
@@ -17654,6 +17814,7 @@ function start(gl) {
       {key:'grainTrade',tag:'糧',title:'穗茶互市',copy:'來回北坡同南埂，交米袋與茶箱。',badge:barter?'兩份已交訖':(world.grainRelayBits?'一份已交':'可揀先後'),done:barter},
       {key:'trySkiff',tag:'舟',title:'滄瀾試舟',copy:'喺東水道自己划艇，穿過四個浮標。',badge:'最佳 '+(world.skiffDrillBest??0)+'／4'},
       {key:'riceFlow',tag:'渠',title:'三眼渠分水',copy:'行到石渠南徑，按水尺分配六籌水。',badge:world.riceFlowDone?'已交水簿 · 可重訪':world.riceFlowStarted?'分水中 · 可續做':'可接分水簿'},
+      {key:'cliffRubbings',tag:'拓',title:'風磐古卷',copy:'沿斷徑拓三塊石碑，再到風磐亭合成山水卷。',badge:world.cliffRubbingDone?'已合卷 · 可重訪':'已採拓 '+cliffCount(world.cliffRubbingBits)+'／3'},
       ...(jobStage('canalCargo')==='done'?[{key:'canalWatch',tag:'更',title:'北堤巡更',copy:'行近岸或背棚。要睇兩盞照燈，唔使打鬥。',badge:'已記 '+Object.keys(world.harborWatchBests).length+'／2 路'}]:[]),
       ...(adventure.duel==='done'?[{key:'duelReplay',tag:'式',title:'紅楓重試',copy:'同陸衡切磋，揀溫故或快式。',badge:'已記 '+Object.keys(world.duelReplayBests).length+'／2 種節奏'}]:[])
     ];
@@ -17690,7 +17851,7 @@ function start(gl) {
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
-    choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水']);
+    choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷']);
     if(adventure.duel==='done')choices.push(['duelReplay','紅楓重試']);
     if(jobStage('canalCargo')==='done')choices.push(['canalWatch','北堤巡更']);
     if(jobStage('pineCourier')==='open')choices.push(['pineCourier','松亭驛貨']);
@@ -17713,7 +17874,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -18030,6 +18191,7 @@ function start(gl) {
     if(objective?.watchLeg)return {chapter:'北堤巡更 · 行燈練習',action:objective.task,reason:'近岸燈照緊時可停；背棚線唔入照燈圈。'};
     if(objective?.harborVowLeg)return {chapter:'滄瀾外埠 · 雨夜雙囑',action:objective.task,reason:'兩件囑託只可完成一件；已揀嘅唔會因離場消失。'};
     if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
+    if(objective?.cliffRubbingLeg)return {chapter:'風磐古卷 · 沿崖採拓',action:objective.task,reason:'三碑任意先後；返風磐亭，把拓印放回正確方位。'};
     if(objective?.stoneGrottoLeg)return {chapter:'風磐斷徑 · 崖上古道',action:objective.task,reason:'兩邊可以步行。到風磐亭路牌可揀返另一邊。'};
     if(objective?.riceRainLeg)return {chapter:'石渠南徑 · 三眼渠',action:objective.task,reason:'跟沿路石板同行水，喺三眼渠路牌可改方向。'};
     if(objective?.snowStepLeg)return {chapter:'霜脊古道 · 迎雪坡',action:objective.task,reason:'沿雪線行；在迎雪坡路牌可轉方向。'};
@@ -18979,7 +19141,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -19133,7 +19295,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -23081,7 +23243,7 @@ function start(gl) {
     if(player.x>690&&player.x<940&&player.z>-120&&player.z<10){
       draw(pineRoadArt.ground,6);draw(pineRoadArt.stones,20);draw(pineRoadArt.timber,0);
     }
-    if(player.x>945&&player.x<1220&&player.z>-242&&player.z<-84){draw(stoneGrottoArt.ground,6);draw(stoneGrottoArt.stone,20);draw(stoneGrottoArt.timber,20);}
+    if(player.x>945&&player.x<1220&&player.z>-242&&player.z<-84){draw(stoneGrottoArt.ground,6);draw(stoneGrottoArt.stone,20);draw(stoneGrottoArt.timber,20);draw(cliffRubbingArt.base,20);for(let j=0;j<3;j++)if(district().cliffRubbingSet&(1<<j))draw(cliffRubbingArt.reliefs[j],6);}
     if(Math.abs(player.x-934)<117&&player.z>208&&player.z<435){draw(riceRainArt.ground,6);draw(riceRainArt.props,20);draw(riceRainArt.water,21);drawRiceFlowControls();}
     if(Math.abs(player.x-938)<110&&player.z>-432&&player.z<-220){
       draw(snowStepArt.ground,6);draw(snowStepArt.props,20);
