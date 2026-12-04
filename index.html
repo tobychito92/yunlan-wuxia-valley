@@ -15274,6 +15274,8 @@ function start(gl) {
   };
   const slots = { weapon: '兵器', armor: '衣甲', charm: '飾物' };
   const itemCatalog = {
+    clayTealPendant:{name:'青松陶佩',slot:'charm',rarity:1,stats:{qi:8,flow:1.35},trait:'淡青松葉紋，佩戴可見。偏回氣。',origin:'陶嶺驛 · 做成茶器後向程窯師領'},
+    clayOchrePendant:{name:'暖赭陶佩',slot:'charm',rarity:1,stats:{hp:12,stamina:6},trait:'暖赭燈紋，佩戴可見。偏體魄。',origin:'陶嶺驛 · 做成燈器後向程窯師領'},
     danshaCharm:{name:'丹沙風扣',slot:'charm',rarity:1,stats:{stamina:8,def:1},trait:'腰間銅扇；紅沙行燈時，迎猛風少耗 16% 火種',origin:'丹沙風峽 · 交三風記後向路口領'},
     mistTeaCharm:{name:'雲茶佩',slot:'charm',rarity:1,stats:{qi:9,flow:1.2,def:1},trait:'腰側佩茶葉紋墜 · 回氣同薄護',origin:'雲茶西寨 · 雲茶三席後向洛叔領'},
     travelFolioCharm:{name:'行旅印墜',slot:'charm',rarity:2,stats:{qi:9,flow:2},trait:'佩戴時腰側可見三方旅印',origin:'江湖錄 · 三方旅印全集'},
@@ -18336,6 +18338,7 @@ function start(gl) {
     state.clayStarted=raw.clayStarted===true;
     state.clayClues=state.clayStarted&&Number.isInteger(raw.clayClues)?clamp(raw.clayClues,0,3):0;
     state.clayFired=state.clayClues===3&&['teal','ochre'].includes(raw.clayFired)?raw.clayFired:'';
+    state.clayKeepsake=Boolean(state.clayFired)&&raw.clayKeepsake===true;
     state.reedCaseOpened=state.reedDeltaDone&&raw.reedCaseOpened===true;
     state.reedCaseMask=state.reedCaseOpened&&Number.isInteger(raw.reedCaseMask)?clamp(raw.reedCaseMask,0,7):0;
     state.reedCaseFound=reedClueCount(state.reedCaseMask)>=2&&raw.reedCaseFound===true;
@@ -21235,6 +21238,14 @@ function start(gl) {
       ['用暖朱印',()=>fireClayVerdict(goal,'ochre'),false,'朱土臺 · 暖色']
     ],'陶嶺驛 · 程窯師','clayBook');
   }
+  function claimClayKeepsake(){
+    const d=district();
+    if(!plateauUse()||!d.clayFired||d.clayKeepsake||!reachable(clayKilnCourt,2.53))return false;
+    const id=d.clayFired==='teal'?'clayTealPendant':'clayOchrePendant';
+    d.clayKeepsake=true;grantGear(id);saveAdventure();updateHud();
+    announce('入囊 · '+itemCatalog[id].name+'。喺裝備頁可以試配。');
+    return true;
+  }
   function clayTerracePrompt(){
     if(!plateauUse())return null;
     if(reachable(clayOldPath[0],2.45))return ['東邊窯路 · 睇驛牌',()=>openJob('陶嶺驛 · 土坡窯路',
@@ -21252,7 +21263,7 @@ function start(gl) {
     if(reachable(clayKilnCourt,2.53))return ['雙窯院 · 問程窯師',()=>openJob('雙窯院 · 兩種窯印',
       d.clayFired?(d.clayFired==='teal'?'青茶器已擺喺左邊木架。':'暖燈器已擺喺右邊木架。'):d.clayClues!==3?
       '唔好估窯色。先睇朱土臺同松煙坡兩塊牌，睇齊再返嚟。':'睇齊兩印就可以揀做茶器或者燈器，各自配返窯札嘅色。',
-       d.clayFired||d.clayClues!==3?[]:[
+       d.clayFired?(d.clayKeepsake?[]:[[d.clayFired==='teal'?'領青松陶佩':'領暖赭陶佩',claimClayKeepsake]]):d.clayClues!==3?[]:[
          ['為茶棚燒茶器',()=>clayFiringChoices('tea'),false,'偏涼，留器喺左架'],
          ['為夜路燒燈器',()=>clayFiringChoices('lamp'),false,'偏暖，留器喺右架']
        ],'陶嶺驛 · 程窯師','clayBook')];
@@ -31017,15 +31028,45 @@ function start(gl) {
     seed=backup;return m.upload();
   })();
 
+  const clayPendantMeshes=new Map();
+  function clayPendantFor(teal){
+    if(clayPendantMeshes.has(teal))return clayPendantMeshes.get(teal);
+    const m=new MeshData(),ivory=rgb('e2c592'),rope=rgb('5a4a42'),
+      glazed=teal?rgb('5f9490'):rgb('b86f54'),rim=teal?rgb('8cb2a4'):rgb('d18d6b'),
+      edge=teal?rgb('456a64'):rgb('8e5642');
+    const ring=(a,r,z)=>[Math.cos(a)*r,-.078+Math.sin(a)*r*.85,z];
+    for(const side of [-1,1]){
+      const z=side*.014;
+      for(let j=0;j<21;j++){
+        const a=j*Math.PI*2/21,b=(j+1)*Math.PI*2/21,c=[0,-.078,z+side*.006];
+        const A=ring(a,.075,z),B=ring(b,.075,z),C=ring(b,.063,z+side*.004),D=ring(a,.063,z+side*.004);
+        m.quad(A,B,C,D,scale(rim,.86+.14*Math.sin(j*.65)**2),[0,0,side]);
+        m.tri(c,D,C,scale(glazed,.88+.15*Math.cos(j*.48)**2),[0,0,side]);
+        m.quad(A,[A[0],A[1],-z],[B[0],B[1],-z],B,edge);
+      }
+      const ink=z+side*.008;
+      const strokes=teal?[[0,-.111,.026,-.050],[.026,-.050,.033,-.036],[-.001,-.094,-.028,-.078],
+          [.006,-.081,.04,-.076],[.012,-.064,-.013,-.048],[.019,-.051,.045,-.047]]:
+        [[-.028,-.113,-.033,-.084],[-.033,-.084,-.008,-.058],[-.008,-.058,-.007,-.039],
+          [-.007,-.039,.015,-.069],[.015,-.069,.030,-.064],[.030,-.064,.033,-.100],[.033,-.100,.016,-.115],[-.028,-.113,.016,-.115]];
+      for(const [x,y,u,w] of strokes)tube(m,[x,y,ink],[u,w,ink],.0023,.0020,ivory,6);
+    }
+    for(const s of [-1,1]){
+      tube(m,[s*.012,.007,-.004],[s*.014,-.024,.006],.0056,.0049,rope,8);
+      for(let j=0;j<3;j++)tube(m,[s*(.006+j*.006),-.139,.0],[s*(.008+j*.010),-.187+(j%2)*.007,.007],.0025,.0015,scale(rim,.86+.10*j),6);
+    }
+    const packed=m.upload();clayPendantMeshes.set(teal,packed);return packed;
+  }
   function carriesVisibleCharm(){
-    return ['travelFolioCharm','mistTeaCharm','danshaCharm'].includes(adventure.rpg.equipped.charm);
+    return ['travelFolioCharm','mistTeaCharm','danshaCharm','clayTealPendant','clayOchrePendant'].includes(adventure.rpg.equipped.charm);
   }
 
   function drawTravelFolioOnHip(body){
     if(!carriesVisibleCharm())return;
     const n=player.pace??0,glide=.10*Math.sin(worldTime*3.3+player.stride)*(n+.28);
     const world=multiply(body,model(.156,1.124,-.211,.083,glide,-.17+glide*.45));
-    drawCharacterPrimitive(adventure.rpg.equipped.charm==='danshaCharm'?danshaPendant:adventure.rpg.equipped.charm==='mistTeaCharm'?mistTeaPendant:travelFolioPendant,world,legacyCharacterMaterials[14],{legacy:true,surfaceId:7,tint:ivory});
+    const charm=adventure.rpg.equipped.charm;
+    drawCharacterPrimitive(charm==='clayTealPendant'||charm==='clayOchrePendant'?clayPendantFor(charm==='clayTealPendant'):charm==='danshaCharm'?danshaPendant:adventure.rpg.equipped.charm==='mistTeaCharm'?mistTeaPendant:travelFolioPendant,world,legacyCharacterMaterials[14],{legacy:true,surfaceId:7,tint:ivory});
   }
 
   function drawImportedHero(body,tint=ivory) {
