@@ -10931,6 +10931,8 @@ function start(gl) {
     player.attackTimer=0;
     player.attackHitDone=true;
     player.meditating = false;
+    const reading=readingRun();
+    if(reading?.beat===1)reading.dodgeStart={t:worldTime,x:player.x,z:player.z};
     player.dodgeTimer = 0.26;
     player.dodgeCd=derived.dodgeCd;
     player.invuln = 0.34;
@@ -10965,6 +10967,17 @@ function start(gl) {
   }
 
   function damageEnemy(enemy,dmg,knock=4.5,heavy=false,posture=(heavy?26:13),pierce=false,linked=false,critical=false) {
+    const reading=enemy.id===duelId?readingRun():null;
+    if(reading){
+      const clear=reading.beat===2&&reading.reply&&enemy.state==='strike'&&player.attackTimer>0&&
+        ['sword','heavy','spear','lunge'].includes(player.attackStyle)&&near(enemy,5.6);
+      if(clear&&readingStep(2))return;
+      if(worldTime>(reading.nextHint??0)){
+        reading.nextHint=worldTime+1.28;
+        combatNote(reading.beat===2?'等陸衡收刀再反擊':'呢式淨係練'+(reading.beat===0?'完美格擋':'閃避'));
+      }
+      return;
+    }
     if (!enemyPresent(enemy)) return;
     if (enemy.kind==='tutorial') { enemy.hitFlash=.17; return; }
     if ((enemy.style === 'guard' || enemy.id === duelId && enemy.duelStage === 1) && enemy.poise>0 && enemy.stunTimer <= 0 && ['idle', 'chase'].includes(enemy.state)
@@ -11059,11 +11072,13 @@ function start(gl) {
 
   function hurtPlayer(dmg,attacker,unblockable=false) {
     if (player.dead || gameOver) return;
+    const reading=attacker?.id===duelId?readingRun():null;
     const guardFaces = attacker && ((attacker.x-player.x)*-Math.sin(player.facing)+(attacker.z-player.z)*-Math.cos(player.facing))>=-.15;
     const guarding=combat.guard&&guardFaces&&!unblockable;
     if (attacker && !unblockable && (player.parryWindow>0 || guarding && combat.window>0)) {
       combat.window=0;
       combat.stamina=Math.min(combat.maxStamina,combat.stamina+12);
+      if(reading?.beat===0&&guarding&&attacker.telegraphType==='slash')readingStep(0);
       // Perfect Counter!
       armHeroReaction('parrycatch');
       player.parryWindow = 0;
@@ -11129,6 +11144,7 @@ function start(gl) {
       setGuard(false);
       toast('體力耗盡 · 架勢崩破');
     }
+    if(reading?.beat===2)reading.reply=false;
     const guarded = learnt(3) && player.qi >= player.maxQi * .5;
     const armor=(hasManual('armor')?.8:1)*(adventure.martial.school==='iron'&&!spearEquipped()&&player.attackTimer>.13?.70:1);
     const mitigated=Math.max(1,Math.ceil((dmg-derived.defense)*armor));
@@ -13458,7 +13474,31 @@ function start(gl) {
     });
   }
 
-  const duelReplays={classic:{name:'溫故',speed:1},swift:{name:'快式',speed:.84}};
+  const duelReplays={classic:{name:'溫故',speed:1},swift:{name:'快式',speed:.84},readings:{name:'見招三式',speed:1}};
+  const readingSteps=[
+    {move:'slash',title:'格 · 白光落刀',rest:'接白光斬 · 落刀前一下撳格擋',warn:'白弧捲起 · 等刀身落下先格'},
+    {move:'nova',title:'閃 · 紅圈震步',rest:'見紅圈就準備向側閃',warn:'紅圈擴闊 · 撳閃避，唔好格擋'},
+    {move:'slash',title:'還 · 空檔反擊',rest:'避開前方斬 · 趁佢收招反擊',warn:'白弧向前 · 繞側或退一步'}
+  ];
+  function readingRun(){return duelRematch?.key==='readings'?duelRematch:null;}
+  function readingStep(expected){
+    const r=readingRun();if(!r||r.beat!==expected)return false;
+    r.beat++;r.dodgeStart=null;r.reply=false;
+    if(r.beat===readingSteps.length){finishDuelReplay('win');return true;}
+    announce((r.beat===1?'完美格擋 · ':'已閃紅圈 · ')+readingSteps[r.beat].title);
+    return true;
+  }
+  function readDuelStrike(enemy,span,dist){
+    const r=readingRun();if(!r||enemy.id!==duelId)return;
+    if(r.beat===1&&enemy.telegraphType==='nova'){
+      const from=r.dodgeStart;
+      if(from&&worldTime-from.t<.33&&player.dodgeTimer>0&&player.invuln>0&&dist<=span+1.45&&
+        Math.hypot(from.x-player.x,from.z-player.z)>.21&&Math.abs(player.y-enemy.y)<1.85)readingStep(1);
+    }else if(r.beat===2&&enemy.telegraphType==='slash'){
+      r.reply=true;
+    }
+  }
+
   let duelRematch=null;
   const duelInProgress=()=>adventure.duel==='active'||Boolean(duelRematch);
   function canReplayDuel(){
@@ -13468,11 +13508,11 @@ function start(gl) {
   function openDuelReplay(){
     if(!canReplayDuel())return;
     openJob('紅楓重試 · 陸衡',
-      '切磋有兩個節奏。溫故照原本招式；快式起手短一截。入場用臨時氣血同內力。離場還原，唔會再派劍譜或腳錢。',[
+      '溫故照原本招式，快式起手短一截。見招三式唔鬥血量，只練格、閃、還。三種都用臨時氣血同內力，離場還原。',[
         ...Object.entries(duelReplays).map(([key,rule])=>{
           const record=district().duelReplayBests[key];
           return [rule.name+(record?' · 最快 '+(record/1000).toFixed(2)+' 秒':''),()=>beginDuel(key),false,
-            key==='classic'?'照原本節奏，重練格擋同閃避。':'縮短起手；格擋時機同出招選擇更重要。'];
+            key==='classic'?'照原本節奏，重練格擋同閃避。':key==='swift'?'縮短起手，考格擋時機。':'完美格擋白斬、閃開紅圈、趁收招命中。未做到可以再等一輪。'];
         })
       ],'紅楓劍師 · 陸衡','dojo');
   }
@@ -13482,6 +13522,7 @@ function start(gl) {
     const rival=enemies.find(e=>e.id===duelId);
     if(rival){resetDuelEnemy(rival);rival.alive=false;}
     const runtime=Math.max(1,Math.round((worldTime-match.started)*1000));
+    const drill=match.key==='readings';
     const old=district().duelReplayBests[match.key],record=outcome==='win'&&(!old||runtime<old);
     if(record)district().duelReplayBests[match.key]=runtime;
     resetCombat();
@@ -13497,8 +13538,8 @@ function start(gl) {
     if(outcome==='leave'){announce('已退出紅楓重試 · 原有進度同氣血已還原');return true;}
     const format=(runtime/1000).toFixed(2),show=outcome==='win';
     announce(show?'紅楓重試 · '+format+' 秒'+(record?' · 個人紀錄':''):'切磋收手 · 原有進度不變');
-    openJob('紅楓重試 · '+(show?'勝出':'收手'),
-      show?'用時 '+format+' 秒。'+(record?'呢次係你嘅最快紀錄。':'未改最快紀錄。'):'陸衡收劍停手。氣血同內力已還原，原有戰績不變。',
+    openJob('紅楓重試 · '+(show?(drill?'三式全過':'勝出'):'收手'),
+      show?(drill?'白斬完美格擋、紅圈閃避、收招命中都已完成。':'')+'用時 '+format+' 秒。'+(record?'呢次係你嘅最快紀錄。':'未改最快紀錄。'):'陸衡收劍停手。氣血同內力已還原，原有戰績不變。',
       reachable(contacts.dojo,3.6)?[['揀節奏再試',openDuelReplay]]:[],'紅楓劍師 · 陸衡','dojo');
     return true;
   }
@@ -13509,7 +13550,7 @@ function start(gl) {
     if(!enemy)return false;
     if(replay){
       duelRematch={key,started:worldTime,hp:player.hp,qi:player.qi,
-        stamina:combat.stamina,intent:swordIntent,difficulty:adventure.difficulty,cooldowns:{...combat.cooldowns}};
+        stamina:combat.stamina,intent:swordIntent,difficulty:adventure.difficulty,cooldowns:{...combat.cooldowns},beat:0,reply:false,dodgeStart:null};
       enemy.alive=true;
       practiceRun=null;practiceUntil=0;
       for(const k of Object.keys(combat.cooldowns))combat.cooldowns[k]=0;
@@ -13561,6 +13602,11 @@ function start(gl) {
   }
 
   function sparringMove(enemy) {
+    const reading=readingRun();
+    if(reading){
+      reading.reply=false;
+      return readingSteps[reading.beat].move;
+    }
     const phase = enemy.duelStage ?? 1;
     const moves = phase === 1 ? ['slash', 'thrust', 'slash'] : ['thrust', 'nova', 'slash'];
     const move = moves[(enemy.duelTurn ?? 0) % moves.length];
@@ -18298,6 +18344,17 @@ function start(gl) {
     }
     if(duelRematch){
       const rival=enemies.find(e=>e.id===duelId),stage=rival?.duelStage===2?2:1;
+      const reading=readingRun();
+      if(reading){
+        const step=readingSteps[reading.beat],t=byId('practiceProgress'),wind=rival?.state==='windup',open=reading.beat===2&&reading.reply&&rival?.state==='strike';
+        view.hidden=false;view.setAttribute('aria-label','見招三式');
+        if(wind||open)view.setAttribute('data-beat',open?'ready':'strike');
+        byId('practiceLabel').textContent=(reading.beat+1)+'／3 · '+step.title;
+        byId('practiceTime').textContent=Math.floor(Math.max(0,worldTime-reading.started))+' 秒';
+        t.setAttribute('aria-label','已通過幾式');t.max=3;t.value=reading.beat;
+        byId('practiceCount').textContent=open?'收招空檔 · 就而家還擊':wind?step.warn:step.rest;
+        return;
+      }
       const progress=byId('practiceProgress');
       view.hidden=false;view.setAttribute('aria-label','紅楓重試');
       byId('practiceLabel').textContent='紅楓重試 · '+duelReplays[duelRematch.key].name;
@@ -22211,6 +22268,7 @@ function start(gl) {
             attackSlots++;
             e.telegraphType=e.tideDrill??bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
             e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind*(duelRematch&&e.id===duelId?duelReplays[duelRematch.key].speed:1)*(e.bossStage===2?.84:1)*(adventure.cycle?.88:1);
+            if(e.id===duelId&&readingRun())e.stateTimer=(e.telegraphType==='nova'?1.09:.93)*difficulty.wind;
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
@@ -22251,8 +22309,10 @@ function start(gl) {
         if (e.stateTimer <= 0) {
           e.state = 'strike';
           e.stateTimer = (e.id === duelId ? .74 : e.style === 'fast' ? .53 : .3)*(difficulty.wind>1?1.18:1);
+          if(e.id===duelId&&readingRun()?.beat===2)e.stateTimer=1.42;
           e.attackCd = e.style==='archer'?1.9:e.boss?1.25:1.55;
           const strikeRange = e.telegraphType === 'nova' ? (e.bossStage===2?6.3:4.4) : e.range + 0.75;
+          readDuelStrike(e,strikeRange,dist);
           if (e.telegraphType==='arrow') shootArrow(e);
           else if (e.telegraphType === 'nova') {
             spawnParticles(e.x, e.y + 0.8, e.z, rgb('ff624d'), 32, 7.6, 0.65, 'spark');
