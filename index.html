@@ -830,6 +830,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #estuaryCastHud #estuaryCastFire{background:#665035;min-width:70px}
 #estuaryCastHud button[aria-pressed="true"]{border:1px solid #e6c78e;background:#4f6858}
 #estuaryCastHud button:disabled{opacity:.65}
+#jobDialog[data-kind="hotspring"] .dialog-crest b{background:#4d6e68;color:#ffe8b7}
 #jobDialog[data-kind="estuarycast"] .dialog-crest b{background:#3d6158;color:#ffe7b4}
 @media(max-width:740px){#estuaryCastHud{top:max(184px,calc(env(safe-area-inset-top) + 175px));width:min(231px,69vw);padding:6px 8px;right:8px}}
 @media(max-height:489px) and (orientation:landscape){#estuaryCastHud{top:max(55px,calc(env(safe-area-inset-top) + 48px));right:9px;width:min(218px,38vw)}}
@@ -1265,7 +1266,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
         <path fill="none" stroke="#60573f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M310 258Q363 252 414 270"/>
         <path fill="none" stroke="#69482f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M62 81Q105 133 82 203"/>
         <path fill="none" stroke="#606044" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M352 151Q397 159 408 204"/>
-        <path fill="none" stroke="#67573c" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M178 151Q251 171 352 151M283 102Q300 125 352 151M283 102Q307 68 331 42M407 205Q377 238 308 259M283 102Q367 74 427 96M416 276Q445 258 449 226"/>
+        <path fill="none" stroke="#67573c" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M178 151Q251 171 352 151M283 102Q300 125 352 151M283 102Q307 68 331 42M331 42Q381 26 437 38M407 205Q377 238 308 259M283 102Q367 74 427 96M416 276Q445 258 449 226"/>
         <g transform="translate(42 251)" stroke="#615638" fill="#86663a" opacity=".79"><path d="M0-17 5 0 0 19-5 0Z"/><path fill="none" d="M-13 0h26M0-22v44"/><text x="0" y="-25" stroke="none" text-anchor="middle" font-size="12">北</text></g>
       </svg>
       <div id="overviewSketchPins" class="overview-pins"></div>
@@ -1340,6 +1341,50 @@ function inSnowShelterBounds(x,z){
 }
 function inSnowStep(x,z){return x>=912&&x<=960&&z> -362&&z< -286;}
 function snowStepAxis(z){return 938+5.0*Math.sin((z+286)*Math.PI/76)+1.35*Math.sin((z+286)*Math.PI/38);}
+const cloudSpringBounds=Object.freeze({minX:829,maxX:1129,minZ:-749,maxZ:-490});
+const cloudSpringPools=Object.freeze([
+  {x:922.5,z:-618.2,rx:35.7,rz:21.3,y:13.94}, {x:1018.3,z:-658.1,rx:24.1,rz:16.9,y:14.32},
+  {x:907.4,z:-565.6,rx:12.1,rz:9.6,y:14.05}
+]);
+function cloudSpringAxis(z){
+  const t=Math.min(1,Math.max(0,(-490-z)/259));
+  return 982-15.2*Math.sin(t*2.6)-8.1*Math.sin(t*6.4);
+}
+function cloudSpringWidth(z){
+  const d=-490-z;
+  return 7.1+4.8*smooth(3,18,d)+118*smooth(9,121,d)*(1-.25*smooth(208,259,d));
+}
+function cloudSpringRim(x,z){
+  const d=-490-z,a=smooth(12,42,d);
+  return Math.abs(x-cloudSpringAxis(z))<
+    cloudSpringWidth(z)+a*(13*Math.sin(z*.041)**2+9.4*Math.cos(z*.068)**2);
+}
+function cloudSpringRho(p,x,z){
+  const dz=(z-p.z)/p.rz,dx=(x-p.x)/p.rx;
+  const a=Math.atan2(dz,dx);
+  return Math.hypot(dx,dz)/(1+.081*Math.sin(a*3.1)+.043*Math.sin(a*8.0+1));
+}
+function inCloudSpring(x,z){
+  return z<cloudSpringBounds.maxZ&&z>cloudSpringBounds.minZ&&x>cloudSpringBounds.minX&&x<cloudSpringBounds.maxX&&cloudSpringRim(x,z);
+}
+function cloudSpringWet(x,z){
+  return cloudSpringPools.some(p=>cloudSpringRho(p,x,z)<.81);
+}
+function cloudSpringHeight(x,z){
+  const d=-490-z,a=smooth(0,34,d),rim=smooth(25,94,Math.abs(x-cloudSpringAxis(z))),
+    noise=.40*Math.sin(x*.074+z*.089)+.37*Math.sin(x*.129-z*.026);
+  const plateau=15.14+.007*d+noise+2.84*rim+.43*Math.sin(z*.062);
+  const shore=frostLandHeight(x,-490),t=shore+(plateau-shore)*a;
+  let h=t;
+  for(const p of cloudSpringPools){
+    const k=cloudSpringRho(p,x,z);
+    if(k>=1.32)continue;
+    const base=p.y-1.82+1.70*smooth(.37,.80,k)+.61*smooth(.73,.97,k);
+    h+=(base-h)*(1-smooth(.88,1.32,k));
+  }
+  return h;
+}
+
 const frostRegion=Object.freeze({minX:866,maxX:994,minZ:-490,maxZ:-362});
 function inFrostRegion(x,z){return x>=frostRegion.minX&&x<=frostRegion.maxX&&z>=frostRegion.minZ&&z<=frostRegion.maxZ;}
 // Travelling to the harbor is gated through an old-city approach, not a boundary walk.
@@ -1754,6 +1799,7 @@ function outlandRegion(x,z){
   if(inPineRoad(x,z))return 'pineRoad';
   if(inTeaStone(x,z))return 'teaStone';
   if(inSnowStep(x,z))return 'snowStep';
+  if(inCloudSpring(x,z))return 'cloudSpring';
   if(inStoneGrotto(x,z))return 'stoneGrotto';
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
@@ -1789,11 +1835,12 @@ const outlandAir={
   stone:[-.044,.001,.081,.00125],
   rain:[-.044,.063,.046,.00245],
   frost:[-.023,.029,.098,.00193],
+  cloudSpring:[.023,.061,.069,.00180],
   canal:[.041,.034,.013,.00128],
   estuaryMarket:[.019,.056,.028,.00155],
   grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],grainroad:[.052,.058,.024,.00126],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183],saltroad:[.068,.046,.006,.00182]
 };
-const outlandTitles={estuaryMarket:'竹雨漁墟 · 沙尾埠',stoneGrotto:'風磐斷徑 · 崖上古道',riceRain:'石渠南徑 · 榕水口',snowStep:'霜脊古道 · 迎雪坡',teaStone:'茶石峽徑 · 霧嶺',pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
+const outlandTitles={cloudSpring:'玄雪暖谷 · 三眼泉',estuaryMarket:'竹雨漁墟 · 沙尾埠',stoneGrotto:'風磐斷徑 · 崖上古道',riceRain:'石渠南徑 · 榕水口',snowStep:'霜脊古道 · 迎雪坡',teaStone:'茶石峽徑 · 霧嶺',pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -1801,6 +1848,7 @@ function stoneLandHeight(x,z){
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
 }
 function canCrossWorld(x,z) {
+  if(inCloudSpring(x,z))return !cloudSpringWet(x,z);
   if(inGrottoRegion(x,z))return inStoneGrotto(x,z)||inGrottoLane(x,z);
   return Math.hypot(x,z+7)<=terrainLimit || Boolean(outlandRegion(x,z));
 }
@@ -2851,7 +2899,7 @@ function start(gl) {
   }
 
   function stepWeather(dt) {
-    const inSnow=inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)&&player.z< -332||Math.hypot(player.x+18,player.z+153)<62;
+    const inSnow=inCloudSpring(player.x,player.z)||inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)&&player.z< -332||Math.hypot(player.x+18,player.z+153)<62;
     const inMaple=Math.hypot(player.x-115,player.z-38)<59;
     const quayStorm=targetNight&&player.x<-82&&player.x>-174&&player.z>426&&player.z<519;
     const rain=(inRainRegion(player.x,player.z)||quayStorm||Math.sin(worldTime*.014+1.7)>.43) && player.z>75 && !trial && !adventure.vault.inside;
@@ -3303,6 +3351,7 @@ function start(gl) {
       rise*(.81+.23*Math.sin(x*.103)+1.70*smooth(4.5,18.0,sid));
   }
   function height(x, z) {
+    if(inCloudSpring(x,z))return cloudSpringHeight(x,z);
     if(estuaryMarketInside(x,z))return estuaryMarketHeight(x,z);
     if(inStoneGrotto(x,z))return stoneGrottoHeight(x,z);
     if(inRiceRain(x,z))return riceRainHeight(x,z);
@@ -3425,6 +3474,7 @@ function start(gl) {
       envelope*(.62+.26*Math.sin(z*.22)+2.62*edge);
   }
   function terrainHeight(x, z) {
+    if(inCloudSpring(x,z))return cloudSpringHeight(x,z);
     if(estuaryMarketInside(x,z))return estuaryMarketHeight(x,z);
     if(inStoneGrotto(x,z))return stoneGrottoHeight(x,z);
     if(inRiceRain(x,z))return riceRainHeight(x,z);
@@ -6504,8 +6554,8 @@ function start(gl) {
       for(let j=0;j<count;j++)ridge.tri(peak,last[(j+1)%count],last[j],iceTone,[0,1,0]);
     }
     let cliffKey=0;
-    for(const [x,z,h,sx,d] of [[913,-522,39,27,28],[948,-519,45,25,29],[975,-508,35,25,23],
-      [1000,-477,30,21,23],[1030,-448,36,29,25],[1010,-397,26,20,25],[995,-342,22,19,21]])cliff(x,z,h,sx,d,++cliffKey);
+    for(const [x,z,h,sx,d] of [[913,-522,39,27,28],[948,-519,45,25,29],[1029,-531,35,25,23],
+      [1028,-479,30,21,23],[1030,-448,36,29,25],[1010,-397,26,20,25],[995,-342,22,19,21]])cliff(x,z,h,sx,d,++cliffKey);
     const tx=974,tz=-438,ty=frostLandHeight(tx,tz);
     footing(heritage,tx,ty-.31,tz,7.6,.46,5.98,rock);
     structure(heritage,tx,ty+.12,tz-2.04,6.31,3.21,.36,rock);
@@ -9038,6 +9088,182 @@ function start(gl) {
   const stoneGround=bakeStoneBasin();
   const rainArt=buildRainHollow();
   const frostArt=buildFrostPass();
+  const cloudSpringArt=(()=>{
+    const saved=seed,g=new MeshData(),stone=new MeshData(),wood=new MeshData(),trees=new MeshData(),water=new MeshData();
+    const snow=rgb('c8d2d1'),ice=rgb('8fa9af'),basalt=rgb('687676'),clay=rgb('8d8b79'),
+      path=rgb('b19f7f'),pine=rgb('3b6c58'),beam=rgb('664f43'),brass=rgb('b8a471');
+    const pathX=z=>cloudSpringAxis(z)+2.5*Math.sin(z*.055);
+    const point=(x,z)=>[x,cloudSpringHeight(x,z),z];
+    const tone=(x,z)=>{
+      let bank=0;
+      for(const p of cloudSpringPools)bank=Math.max(bank,1-smooth(.75,1.61,cloudSpringRho(p,x,z)));
+      const spot=Math.sin(x*.109+z*.084)*.56+.39*Math.cos(z*.151-x*.019),n=(1-smooth(1.4,5.7,Math.abs(x-pathX(z))))*.84;
+      return scale(colorMix(colorMix(snow,ice,.30+.28*spot),colorMix(clay,path,n),Math.max(bank*.72,n)),
+        .84+.13*Math.sin(z*.16+x*.09)**2);
+    };
+    function uPoint(z,k){const u=(k/54*2-1),w=cloudSpringWidth(z)+smooth(12,42,-490-z)*(13*Math.sin(z*.041)**2+9.4*Math.cos(z*.068)**2);
+      const x=cloudSpringAxis(z)+u*w,y=cloudSpringHeight(x,z);
+      return [[x,y,z],norm([cloudSpringHeight(x-.45,z)-cloudSpringHeight(x+.45,z),.9,cloudSpringHeight(x,z-.45)-cloudSpringHeight(x,z+.45)]),tone(x,z)];
+    }
+    for(let j=0;j<65;j++){
+      const a=-749+j*4,b=Math.min(-490,a+4);
+      for(let k=0;k<54;k++){
+        const p=[uPoint(a,k),uPoint(a,k+1),uPoint(b,k+1),uPoint(b,k)];
+        for(const n of [0,3,1,1,3,2])g.vertex(...p[n]);
+      }
+    }
+    // Each spring occupies the same curve used by the dry-region classifier and floor bowl.
+    for(const [i,p] of cloudSpringPools.entries()){
+      const shape=(a,r,h)=>{
+        const f=1+.081*Math.sin(a*3.1)+.043*Math.sin(a*8+1);
+        return [p.x+Math.cos(a)*p.rx*r*f,h,p.z+Math.sin(a)*p.rz*r*f];
+      };
+      for(let j=0;j<48;j++){
+        const a=j*TAU/48,b=(j+1)*TAU/48;
+        for(let k=0;k<5;k++){
+          const u=k*.167,v=u+.167,Y=p.y+.013+Math.sin(k*.38)*.005;
+          const hue=scale(colorMix(rgb('4c8b86'),rgb('7eafaa'),smooth(1,4,k)),.87+.13*Math.sin(j*.70+i)**2);
+          water.quad(shape(a,u,Y),shape(b,u,Y),shape(b,v,Y),shape(a,v,Y),hue,[0,1,0]);
+        }
+        if(j%3===0){
+          const q=shape(a,.89+.08*Math.sin(j)*Math.sin(j),0),x=q[0],z=q[2],y=cloudSpringHeight(x,z);
+          const r=.55+1.12*Math.sin(j*.619+i)**2,h=.26+Math.cos(j*.77)**2*.61;
+          ovoid(stone,x,y+.23,z,r,h,r*.78,scale(basalt,.83+.18*Math.sin(j*.61)**2),9,6,.18);
+          ovoid(stone,x,y+.37+h*.61,z,r*.75,h*.205,r*.63,scale(snow,.92+.07*Math.cos(j)),8,5,.15);
+        }
+      }
+    }
+    // Dark firs with real lateral sprays and snow on the north-facing tops.
+    for(let i=0;i<39;i++){
+      const z=-523-((i*73)%210),side=i%2?1:-1,x=cloudSpringAxis(z)+side*(14+((i*31)%82))*.91;
+      if(!inCloudSpring(x,z)||cloudSpringWet(x,z)||cloudSpringPools.some(p=>cloudSpringRho(p,x,z)<1.23))continue;
+      if(Math.hypot(x-974,z+691)<16 || z>-548&&Math.abs(x-981)<9)continue;
+      const y=cloudSpringHeight(x,z),h=4.56+4.44*Math.sin(i*.82)**2,q=.31+.41*Math.sin(i*1.45);
+      tube(trees,[x,y,z],[x+q,y+h,z-.15],.121,.036,beam,7);
+      colliderBox(x,y,z,.31,h*.81,.31);
+      for(let n=0;n<6;n++){
+        const r=h*(.278-n*.034),yy=y+h*(.31+n*.097);
+        for(let v=0;v<6;v++){
+          const a=v*TAU/6+n*.77+i*.51,dx=Math.cos(a),dz=Math.sin(a);
+          const k=r*(.88+.23*Math.sin(i*.83+n+v)), p0=[x+q*.36,yy+.22,z],end=[x+dx*k,yy-.23,z+dz*k];
+          tube(trees,p0,end,.027,.011,beam,4);
+          const L=[x+dx*k*.62-dz*k*.26,yy-.15,z+dz*k*.62+dx*k*.26],R=[x+dx*k*.64+dz*k*.26,yy-.14,z+dz*k*.64-dx*k*.26];
+          const cap=[x+dx*k*.55,yy+.27+k*.12,z+dz*k*.55];
+          trees.tri(p0,L,cap,scale(pine,.77+(v%3)*.095),[0,1,0]);
+          trees.tri(cap,L,end,scale(pine,.85+(n%2)*.105),[0,1,0]);
+          trees.tri(p0,cap,R,scale(snow,.84+(n%2)*.072),[0,1,0]);
+          trees.tri(cap,end,R,scale(snow,.77+(v%3)*.067),[0,1,0]);
+        }
+      }
+    }
+    for(const side of [-1,1])for(let i=0;i<14;i++){
+      const z=-532-i*16.3,x=cloudSpringAxis(z)+side*(cloudSpringWidth(z)+7.6+5.4*Math.sin(z*.091)**2);
+      const q=5.5+11*Math.sin(i*1.23+side*.631)**2,base=cloudSpringHeight(x,z)-.28,h=10+Math.sin(i*.84+side)**2*18;
+      ovoid(stone,x,base+h*.28,z,q,h*.64,q*1.02,scale(basalt,.76+.21*Math.sin(i*.91)**2),12,9,.25);
+      ovoid(stone,x+q*.19,base+h*.78,z-q*.12,q*.59,h*.18,q*.57,scale(snow,.79+.15*Math.sin(i*.86)**2),11,7,.17);
+    }
+    for(const z of [-498,-516,-539,-560,-581,-606,-631,-654,-683,-718]){
+      const x=pathX(z)+2.4,y=cloudSpringHeight(x,z);
+      for(let j=0;j<5;j++){
+        const yy=y+j*.269,hue=scale(basalt,.78+.08*j);
+        ovoid(stone,x+.10*Math.sin(j),yy+.10,z,.34-j*.031,.18-j*.012,.34-j*.029,hue,8,5,.16);
+      }
+      tube(wood,[x,y+.04,z],[x,y+1.62,z],.052,.042,beam,7);
+      if(z===-498||z===-560||z===-683)lantern(x,y+1.54,z,.53);
+    }
+    // Low plank bank walk keeps the snow path dry. Its posts sit outside the approach lanes.
+    for(let j=0;j<16;j++){
+      const z=-606.0-j*1.31,zz=z-1.31,c=962.90+1.2*Math.sin(j*.22),cc=962.90+1.2*Math.sin((j+1)*.22);
+      const k=(x,z)=>[x,cloudSpringHeight(x,z)+.048,z];
+      wood.quad(k(c-1.61,z),k(c+1.61,z),k(cc+1.61,zz),k(cc-1.61,zz),scale(beam,.91+.14*Math.sin(j*1.2)**2),[0,1,0]);
+      const q=k(c-1.65,z),t=k(cc-1.65,zz);
+      if(j%3===1){
+        tube(wood,q,[q[0],q[1]+1.08,q[2]],.078,.061,beam,7);
+        colliderBox(q[0],q[1]-.034,q[2],.16,1.06,.16);
+        if(j===4||j===13)lantern(q[0]-.059,q[1]+1.03,q[2],.57);
+      }
+      tube(wood,[q[0],q[1]+.79,q[2]],[t[0],t[1]+.79,t[2]],.054,.051,scale(beam,.92),6);
+    }
+    // Timber awning and stone rim fit the same actual floor/collider grade.
+    const x=976.1,z=-691.6,y=cloudSpringHeight(x,z);
+    footing(stone,x,y-.21,z,8.1,.38,5.65,basalt);
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const u=x+a*3.47,v=z+b*2.19,V=cloudSpringHeight(u,v);
+      tube(wood,[u,V,v],[u,y+3.65,v],.143,.111,beam,10);
+      bevelBox(stone,u,V-.028,v,.42,.21,.40,basalt);colliderBox(u,V,v,.26,3.64,.26);
+      addBlenderMesh(wood,'dougong',u,y+3.26,v,.38,.39,.42,Math.PI);
+    }
+    for(const a of [-1,1]){
+      bevelBox(wood,x,y+3.29,z+a*2.13,7.34,.24,.27,beam);
+      lantern(x+a*2.62,y+2.67,z+2.14,.69);
+    }
+    roof(x,y+3.57,z,4.24,2.77,1.39,rgb('536769'));
+    signboard('暖玉亭',x,y+3.22,z+2.72,2.22,.53);
+    bevelBox(wood,x,y+.34,z-1.74,5.05,.36,.44,beam);
+    for(let i=0;i<5;i++){
+      const xx=x+(i-2)*.96;
+      bevelBox(wood,xx,y+1.73,z-2.02,.59,.20,.068,brass);
+      for(let j=0;j<3;j++)bevelBox(wood,xx,y+.35+j*.38,z-2.03,.62,.040,.041,scale(beam,.80+j*.08));
+    }
+    const route=[['玄雪暖谷',981.98,-496.7],['玉磺暖泉',967,-593.6],['雙泉 · 暖玉亭',975,-681.4]];
+    for(const [msg,xx,z] of route){
+      const x=xx+2.54,y=cloudSpringHeight(x,z);
+      for(const dx of [-.76,.76])tube(wood,[x+dx,y,z],[x+dx,y+2.02,z],.082,.062,beam,8);
+      signboard(msg,x,y+1.74,z,1.86,.43);
+    }
+    seed=saved;
+    return {ground:g.uploadTiles(25,true),stone:stone.uploadTiles(26,true),wood:wood.uploadTiles(23,true),trees:trees.uploadTiles(27,true),water:water.uploadTiles(31,true)};
+  })();
+  const cloudSpringSupplyArt=(()=>{
+    const bench=new MeshData(),cabinet=new MeshData(),wood=rgb('735344'),floor=rgb('858a7b'),paper=rgb('dbc597');
+    bevelBox(bench,0,-.12,0,2.44,.18,1.14,floor);
+    for(const a of [-1,1]){
+      const x=a*.83;
+      tube(bench,[x,0,-.27],[x,.44,-.27],.088,.075,wood,9);
+      tube(bench,[x,0,.20],[x,.44,.20],.085,.079,wood,9);
+    }
+    bevelBox(bench,0,.45,0,2.02,.15,.71,wood);
+    bevelBox(bench,0,.65,-.31,2.09,.27,.139,scale(wood,.91));
+    for(const side of [-1,1]){
+      const x=side*.67;
+      tube(cabinet,[x,.0,-.39],[x,1.76,-.39],.088,.062,wood,9);
+      tube(cabinet,[x,.0,.39],[x,1.76,.39],.088,.062,wood,9);
+    }
+    for(let i=0;i<3;i++){
+      const y=.49+.42*i;
+      bevelBox(cabinet,0,y,0,1.30,.103,.77,wood);
+      for(const a of [-1,1]){
+        const x=a*.32;
+        tube(cabinet,[x,y+.09,-.13],[x,y+.39,-.13],.110,.086,scale(paper,.76+i*.071),11);
+        tube(cabinet,[x,y+.37,-.13],[x+.02,y+.41,-.13],.088,.061,rgb('a87850'),10);
+      }
+    }
+    bevelBox(cabinet,0,1.76,0,1.64,.22,1.05,rgb('515f58'));
+    return {bench:bench.upload(),cabinet:cabinet.upload()};
+  })();
+  function drawCloudSpringSupply(){
+    const d=district(),pool=d.cloudSpringChoice==='pool';
+    if(!d.cloudSpringChoice)return;
+    const q=pool?cloudSpringBath:cloudSpringCabinet;
+    if(near(q,77))draw(pool?cloudSpringSupplyArt.bench:cloudSpringSupplyArt.cabinet,20,model(q.x+1.52,q.y,q.z-.95,.10));
+  }
+  function drawCloudSpringSteam(){
+    if(!inCloudSpring(player.x,player.z))return;
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const [i,p] of cloudSpringPools.entries()){
+      const d=Math.hypot(player.x-p.x,player.z-p.z);
+      if(d>102)continue;
+      const volume=(i===0?1.47:i===1?1.86:.69)*smooth(102,57,d);
+      for(let j=0;j<(playOptions.graphics==='low'?4:7);j++){
+        const a=j*2.399963+i*.91,r=.16+.49*Math.sin(j*.718+.60)**2,wiggle=.75*Math.sin(worldTime*.58+j*1.33);
+        const x=p.x+Math.cos(a)*p.rx*r+wiggle,z=p.z+Math.sin(a)*p.rz*r;
+        const ratio=volume*(.70+.39*Math.sin(j*.81+i*.47)**2);
+        draw(qingTeaSteam,27,model(x,p.y+.09,z,a,0,0,5.0*ratio,3.15*ratio,4.43*ratio),Math.min(.77,.36+ratio*.19));
+      }
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
+
   const canalArt=buildCanalHarbor();
   buildWaysidePavilion(14, 265);
   buildCanglanCity(0, 440);
@@ -9859,6 +10085,7 @@ function start(gl) {
     }
     return m.upload();
   })();
+  addTownNpc(977.7,-691.47,.14,'doctor','暖玉亭 · 護泉阿葵','日頭見到白霧，夜晚睇燈標；冇落泉底就唔滑。');
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -11333,6 +11560,29 @@ function start(gl) {
     if(target?.snowStepLeg)drawLocalAtlasSeal(ctx,target,x,z);
     drawAtlasSeal(ctx,x(player.x),z(player.z));
   }
+  function drawCloudSpringAtlas(ctx,w,h,target){
+    const X=x=>42+(x-829)/300*(w-84),Z=z=>50+(z+749)/259*(h-105);
+    ctx.fillStyle='#b7bdb6';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#66777a';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#254744';ctx.font='700 22px serif';ctx.fillText('玄雪暖谷 · 三眼泉',29,37);
+    for(const [i,p] of cloudSpringPools.entries()){
+      ctx.beginPath();ctx.ellipse(X(p.x),Z(p.z),Math.max(6,p.rx/300*(w-84)*.85),Math.max(4,p.rz/259*(h-105)*.85),0,0,TAU);
+      ctx.fillStyle=['#7faca3','#73a7a1','#8db2ad'][i];ctx.fill();ctx.strokeStyle='#647a72';ctx.stroke();
+    }
+    ctx.strokeStyle='#e5c383';ctx.lineWidth=5;ctx.beginPath();
+    cloudSpringRoad.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](X(p.x),Z(p.z)));ctx.stroke();
+    const d=district();
+    for(const [p,txt,marked] of [[cloudSpringSouth,'白雪古關',true],[cloudSpringCourt,'暖玉亭',true],
+      ...cloudSpringReadings.map((p,i)=>[p,p.verb+'泉',Boolean(d.cloudSpringBits&(1<<i))]),
+      ...(d.cloudSpringChoice?[d.cloudSpringChoice==='pool'?[cloudSpringBath,'調息池',true]:[cloudSpringCabinet,'松木湯櫃',true]]:[])]){
+      const a=X(p.x),b=Z(p.z);ctx.beginPath();ctx.arc(a,b,5.7,0,TAU);ctx.fillStyle=marked?'#eac789':'#536f6c';ctx.fill();
+      ctx.strokeStyle='#395855';ctx.stroke();ctx.fillStyle='#314a44';ctx.font='700 16px serif';
+      ctx.textAlign='right';ctx.fillText(txt,a-8,b+3);ctx.textAlign='left';
+    }
+    if(target?.cloudSpringLeg)drawLocalAtlasSeal(ctx,target,X,Z);
+    drawAtlasSeal(ctx,X(player.x),Z(player.z));
+    byId('mapNote').textContent=(target?.cloudSpringLeg?target.task+'。':'踏雪道南返白雪古關。')+'岸上步行，不用渡泉。';
+  }
+
   function drawFrostAtlas(ctx,w,h,target){
     const x=v=>36+(v-frostRegion.minX)/(frostRegion.maxX-frostRegion.minX)*(w-72);
     const z=v=>51+(v-frostRegion.minZ)/(frostRegion.maxZ-frostRegion.minZ)*(h-102);
@@ -11504,6 +11754,7 @@ function start(gl) {
     if(region==='stone'){drawStoneAtlas(ctx,w,h,localTarget);return;}
     if(region==='rain'){drawRainAtlas(ctx,w,h,localTarget);return;}
     if(region==='frost'){drawFrostAtlas(ctx,w,h,localTarget);return;}
+    if(region==='cloudSpring'){drawCloudSpringAtlas(ctx,w,h,localTarget);return;}
     if(region==='estuaryMarket'){drawEstuaryMarketAtlas(ctx,w,h,localTarget);return;}
     if(region==='canal'){drawCanalAtlas(ctx,w,h,localTarget);return;}
     if(region==='grotto'){drawGrottoAtlas(ctx,w,h,localTarget);return;}
@@ -14548,7 +14799,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -14570,6 +14821,11 @@ function start(gl) {
     }
     state.estuaryCastBest=Number.isSafeInteger(raw.estuaryCastBest)&&raw.estuaryCastBest>=3&&raw.estuaryCastBest<=5?raw.estuaryCastBest:0;
     state.outerStampBits=cliffBitmask(raw.outerStampBits);
+    state.cloudSpringStarted=raw.cloudSpringStarted===true;
+    state.cloudSpringBits=state.cloudSpringStarted?cliffBitmask(raw.cloudSpringBits):0;
+    state.cloudSpringChoice=restoreCloudSpringChoice(raw);
+    state.cloudSpringUseDay=state.cloudSpringChoice&&Number.isSafeInteger(raw.cloudSpringUseDay)&&raw.cloudSpringUseDay>=0
+      ?raw.cloudSpringUseDay:-1;
     state.estuaryNetCode=Number.isSafeInteger(raw.estuaryNetCode)&&raw.estuaryNetCode>=0&&raw.estuaryNetCode<262144?raw.estuaryNetCode:estuaryNetDefault;
     state.estuaryNetDone=raw.estuaryNetDone===true&&estuaryNetReadout(state.estuaryNetCode).sealed;
     state.cliffRubbingBits=cliffBitmask(raw.cliffRubbingBits);
@@ -14583,7 +14839,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -15563,6 +15819,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='cloudSpring'||key==='cloudSpringExit')return cloudSpringObjective(key);
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='qingTeaRun')return qingTeaObjective();
@@ -15981,6 +16238,133 @@ function start(gl) {
       ],'','routes')];
   }
 
+  const cloudSpringSouth=placeAt('古關北口 · 暖谷路牌',982.05,-487.82),cloudSpringEntry=placeAt('暖谷南口 · 踏雪道',982.6,-498.1);
+  const cloudSpringCourt=placeAt('暖玉亭 · 驗泉席',976.1,-688.28);
+  const cloudSpringCabinet=placeAt('暖谷 · 松木湯櫃',992.7,-679.44);
+  const cloudSpringBath=placeAt('暖玉亭 · 池邊歇腳石',959.3,-626.28);
+  const cloudSpringReadings=[
+    {...placeAt('冷竹泉 · 冷流石',922.34,-562.93),temp:15,verb:'冷'},
+    {...placeAt('玉磺泉 · 中溫石',964.3,-617.68),temp:37,verb:'暖'},
+    {...placeAt('白霧泉 · 熱流石',988.86,-658.66),temp:54,verb:'熱'}
+  ];
+  const cloudSpringRoad=[cloudSpringSouth,cloudSpringEntry,
+    ...[[982.3,-522],[979,-539],[969,-557],[961,-578],[964,-600],[969,-620],[977,-640],[986,-655],[975,-673]].map(([x,z],i)=>
+    placeAt(['北口石徑','松雪簷根','石泉岔口','冷竹石路','暖泉右岸','玉磺小路','背松土徑','白霧泉西岸','暖玉亭前'][i],x,z)),cloudSpringCourt];
+  const frostSpringForecourt=placeAt('望旗臺 · 先繞門前',985.2,-433.35);
+  const frostSpringApproaches=[
+    placeAt('望旗臺東側 · 北沿石壁',986.2,-449.1),placeAt('白雪古關 · 北路踏雪',986.44,-469.9),cloudSpringSouth
+  ];
+  const hasSpringWin=()=>Boolean(district().cloudSpringChoice);
+  function canTouchSpring(){
+    return started&&player.grounded&&!player.dead&&!trial&&!inBattle()&&!isEscorting()&&
+      !adventure.vault.inside&&canTravel()&&!teaSprint&&!cloudRun&&!practiceRun;
+  }
+  function cloudSpringObjective(key){
+    const where=outlandRegion(player.x,player.z),going=key==='cloudSpring';
+    const tag=(v,text)=>({...v,cloudSpringLeg:true,task:text});
+    if(where==='cloudSpring'){
+      const d=district();
+      const pin=!going?cloudSpringSouth:!d.cloudSpringStarted?cloudSpringCourt:d.cloudSpringBits===7?cloudSpringCourt:
+        cloudSpringReadings.filter((_,i)=>!(d.cloudSpringBits&(1<<i))).reduce((a,b)=>!a||Math.abs(player.z-b.z)<Math.abs(player.z-a.z)?b:a,null);
+      const aim=pin===cloudSpringSouth?'沿石徑返白雪古關':pin===cloudSpringCourt?'去暖玉亭 · '+(hasSpringWin()?'護泉回訪':'讀驗泉簿'):'到'+pin.name+'探水溫';
+      if(Math.abs(player.z-pin.z)<11.1)return tag(pin,aim);
+      const north=player.z>pin.z;
+      const road=cloudSpringRoad.filter(p=>north?p.z<player.z-2&&p.z>pin.z:p.z>player.z+2&&p.z<pin.z);
+      return tag((north?road[0]:road.at(-1))??pin,aim);
+    }
+    if(where==='frost'){
+      if(!going)return tag(frostArrival,'已返白雪古關 · 行去回谷牌');
+      if(player.x<983.2&&player.z> -443.0)return tag(frostSpringForecourt,'先沿望旗臺門前向東繞行');
+      const n=frostSpringApproaches.find(p=>p.z<player.z-3);
+      if(n&&player.z>-485.7)return tag(n,'沿望旗臺東邊北上暖谷');
+      return tag(cloudSpringEntry,'過古關北口 · 沿踏雪道去暖谷');
+    }
+    const route=where?(snowStepObjective(where,'frostPass')??storyReturnPoint(where)):null;
+    return tag(route??frostGateway,route?'先沿山道去白雪古關':'到玄雪山麓 · 由白雪古關進暖谷');
+  }
+  function restoreCloudSpringChoice(raw){
+    if(raw.cloudSpringBits!==7||raw.cloudSpringStarted!==true)return '';
+    return ['pool','tea'].includes(raw.cloudSpringChoice)?raw.cloudSpringChoice:'';
+  }
+  function cloudSpringReading(i){
+    const p=cloudSpringReadings[i],d=district();
+    if(!p||!canTouchSpring()||!reachable(p,2.05)||!d.cloudSpringStarted)return false;
+    const old=Boolean(d.cloudSpringBits&(1<<i));
+    openJob(p.name,'今日探到 '+p.temp+' 度，屬「'+p.verb+'」。石上嘅紋影同泉霧對應水溫。'+(old?' 已經寫入泉簿。':''),old?[]:[
+      ['記入泉簿',()=>{
+        if(!canTouchSpring()||!reachable(p,2.05)||d.cloudSpringBits&(1<<i))return;
+        d.cloudSpringBits|=1<<i;saveAdventure();updateHud();
+        announce(p.verb+'泉已錄 · '+cliffCount(d.cloudSpringBits)+'／3');sfx.stoneNote(i);
+      }]
+    ],'','hotspring');return true;
+  }
+  function chooseCloudSupply(key){
+    const d=district(),what=key==='pool'?cloudSpringBath:cloudSpringCabinet;
+    if(d.cloudSpringChoice!==key||d.cloudSpringUseDay===d.day||!canTouchSpring()||!reachable(what,2.65))return false;
+    if(key==='pool'){
+      if(player.hp>=player.maxHp&&player.qi>=player.maxQi)return false;
+      player.hp=Math.min(player.maxHp,player.hp+Math.ceil(player.maxHp*.29));
+      player.qi=Math.min(player.maxQi,player.qi+Math.ceil(player.maxQi*.40));
+      announce('暖泉調息 · 氣血同內力回復');
+    }else{
+      adventure.bag.tonic++;announce('松木湯櫃 · 回氣丸 ×1');
+    }
+    d.cloudSpringUseDay=d.day;sfx.parry();updateHud();saveAdventure();return true;
+  }
+  function finishCloudSpring(choice){
+    const d=district();
+    if(!['pool','tea'].includes(choice)||!canTouchSpring()||!reachable(cloudSpringCourt,3.08)||
+      !d.cloudSpringStarted||d.cloudSpringBits!==7||d.cloudSpringChoice)return false;
+    d.cloudSpringChoice=choice;d.tracking='storyHome';townState.silver+=22;earnXp(26);
+    const result=choice==='pool'?'已引暖水入池。每天可以去玉磺泉池邊調息一次。':'松木湯櫃已暖。每天可以去湯櫃攞一粒回氣丸。';
+    showQuestReceipt('暖谷測泉',22,26,result);updateHud();saveAdventure();return true;
+  }
+  function showCloudSpringBook(){
+    if(!canTouchSpring()||!reachable(cloudSpringCourt,3.08))return;
+    const d=district(),who='暖玉亭 · 護泉阿葵',n=cliffCount(d.cloudSpringBits),met=d.cloudSpringChoice;
+    if(met){
+      openJob('暖玉亭 · 泉簿已結',met==='pool'?'熱水沿竹槽入玉磺泉池邊，每日一期暖湯。':'湯櫃用泉水保溫，每日留一粒回氣丸畀路人。',[],who,'hotspring');return;
+    }
+    if(!d.cloudSpringStarted){
+      openJob('暖玉亭 · 暖谷測泉','北面有冷、暖、熱三眼泉。沿岸搵探水石，記低各處，再返亭揀暖水往邊度送。唔使落泉底。',[
+        ['接驗泉簿',()=>{d.cloudSpringStarted=true;d.tracking='cloudSpring';saveAdventure();updateHud();announce('沿岸搵三塊探水石');}]
+      ],who,'hotspring');return;
+    }
+    if(n<3){
+      openJob('暖玉亭 · 驗泉簿',n+'／3 筆已錄。睇羅盤搵未量嘅招牌，岸上就讀到水溫。',[
+        ['追蹤未量嘅泉',()=>followPineRoad('cloudSpring')]
+      ],who,'hotspring');return;
+    }
+    const list=cloudSpringReadings.map(q=>q.verb+'泉 '+q.temp+' 度').join(' · ');
+    openJob('暖玉亭 · 引暖水',list+'。水渠一分為二，只可永久開一邊；日後可帶返見其他行旅。',[
+      ['引水到玉磺泉 · 每日調息一次',()=>finishCloudSpring('pool'),false,'浸泉時即時補氣血同內力。'],
+      ['引水到松木櫃 · 每日一粒回氣丸',()=>finishCloudSpring('tea'),false,'取走留返需要時用。']
+    ],who,'hotspring');
+  }
+  function cloudSpringPrompt(){
+    if(!canTouchSpring())return null;
+    const d=district(),idx=cloudSpringReadings.findIndex(p=>reachable(p,1.98));
+    if(inCloudSpring(player.x,player.z)){
+      if(d.cloudSpringChoice==='pool'&&reachable(cloudSpringBath,2.52))
+        return ['玉磺泉 · 浸暖池',()=>openJob('玉磺泉 · 暖水休息',
+          d.cloudSpringUseDay===d.day?'今日已經浸過。':'休一休可補氣血同內力，每日一次。',
+          d.cloudSpringUseDay===d.day?[]:[['坐低調息',()=>chooseCloudSupply('pool'),player.hp>=player.maxHp&&player.qi>=player.maxQi]],'','hotspring')];
+      if(d.cloudSpringChoice==='tea'&&reachable(cloudSpringCabinet,2.52))
+        return ['松木湯櫃 · 睇暖藥',()=>openJob('松木湯櫃 · 暖藥',
+          d.cloudSpringUseDay===d.day?'今日已經取過。':'櫃內每日留一粒回氣丸。',
+          d.cloudSpringUseDay===d.day?[]:[['攞一粒回氣丸',()=>chooseCloudSupply('tea')]],'','hotspring')];
+      if(reachable(cloudSpringCourt,3.0))return ['暖玉亭 · 問阿葵',showCloudSpringBook];
+      if(d.cloudSpringStarted&&idx>=0)return [cloudSpringReadings[idx].name+' · 探溫',()=>cloudSpringReading(idx)];
+    }
+    const atSouth=reachable(cloudSpringSouth,2.59),atEntry=reachable(cloudSpringEntry,2.29);
+    if(!atSouth&&!atEntry)return null;
+    return ['玄雪暖谷 · 睇路牌',()=>openJob('玄雪暖谷 · 古關北路',
+      '北面暖谷有三眼冒煙嘅泉。沿石標走去暖玉亭；泉底唔開放，沿岸行就過到。原路可返白雪古關。',[
+      ['追蹤北面暖玉亭',()=>followPineRoad('cloudSpring')],
+      ...(atEntry?[['南返白雪古關',()=>followPineRoad('cloudSpringExit')]]:[])
+    ],'','routes')];
+  }
+
   const cliffRubbingSpots=cliffRubbingDesign.map(t=>placeAt(t.name+' · 石碑',t.x,stoneGrottoAxis(t.x)+t.z-1.36));
   const cliffScrollStand=placeAt('風磐亭 · 合卷架',1096.94,stoneGrottoAxis(1096.94)-2.30);
   const cliffSlots=['西端','棧中','東端'];
@@ -16250,6 +16634,7 @@ function start(gl) {
       ],'', 'routes')];
   }
   function storyReturnPoint(where){
+    if(where==='cloudSpring')return {...cloudSpringObjective('cloudSpringExit'),returnStory:true};
     if(where==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:true};
     const region=excursionsByRegion[where];
     if(region)return {...region.exit,returnStory:true,task:'行去'+(region.exitLabel??'回谷門')+'，返舊谷續主線'};
@@ -16314,6 +16699,8 @@ function start(gl) {
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
+    if(key==='cloudSpring'||key==='cloudSpringExit')return cloudSpringObjective(key);
+    if(teaStoneWhere==='cloudSpring')return {...cloudSpringObjective('cloudSpringExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:key==='storyHome'};
     const caveRoad=stoneGrottoObjective(teaStoneWhere,key);if(caveRoad)return caveRoad;
     const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
@@ -18556,7 +18943,9 @@ function start(gl) {
       riceRain:()=>[row('riceFlow','渠','三眼渠分水','到水尺睇三田要幾多水，再拉三個閘。',world.riceFlowDone?'已分水 · 可重訪':'無戰鬥')],
       rice:()=>[main('riceCanal','稻','稻雲水堂','去水堂睇下點解下田冇水。'),row('riceFlow','渠','南徑三眼渠','由梯田南端走到渠簿。','步行可到')],
       rain:()=>[main('rainWalk','榕','沿溪讀葉印','先去聽雨棚，搵苔石同榕根。'),row('riceFlow','渠','北徑三眼渠','沿雨林北口去石渠南徑。','步行可到')],
-      frost:()=>[main('frostPass','燈','白雪關燈','岔口揀石脊或背風棚，接一盞關燈。')],
+      frost:()=>[main('frostPass','燈','白雪關燈','岔口揀石脊或背風棚，接一盞關燈。'),row('cloudSpring','泉','由北口入玄雪暖谷','沿望旗臺後嘅踏雪路行，玉磺泉唔使渡水。','步行可到')],
+      cloudSpring:()=>[row('cloudSpring','泉','到暖玉亭量三眼泉','行岸上石徑量冷、暖、熱三個泉口。',world.cloudSpringChoice?'已完成 · 可重訪':'已錄 '+cliffCount(world.cloudSpringBits)+'／3')],
+
       snowStep:()=>[main('frostPass','雪','步行上白雪關','經暖亭同燈標進入古關。')],
       tea:()=>[main('teaRoad','驛','聽松驛信','揀北棧或南坡，先留路印再交信。')],
       teaStone:()=>[main('stoneEcho','聲','由霧嶺去石林','沿石路北走，入石林試三聲。')],
@@ -18647,6 +19036,8 @@ function start(gl) {
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
+    choices.push(['cloudSpring','玄雪暖谷']);
+    if(world.tracking==='cloudSpringExit')choices.push(['cloudSpringExit','沿暖谷石路返白雪古關']);
     if(world.tracking==='estuaryView')choices.push(['estuaryView','蘆灣望亭']);
     if(world.tracking==='estuaryExit')choices.push(['estuaryExit','沿南岸返滄瀾外埠']);
     if(adventure.duel==='done')choices.push(['duelReplay','紅楓重試']);
@@ -18671,7 +19062,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -18821,6 +19212,7 @@ function start(gl) {
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
     const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
+    const cloudSpringPosition=inCloudSpring(safe.x,safe.z)&&!cloudSpringWet(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const estuaryMarketPosition=estuaryMarketInside(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const stoneGrottoPosition=inStoneGrotto(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const caveRoadFallback=safe.x<1084?stoneGateway:grottoGateway;
@@ -18848,8 +19240,8 @@ function start(gl) {
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: estuaryMarketPosition?[canalGateway.x,canalGateway.z,player.facing]:stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
+      position: cloudSpringPosition?[frostGateway.x,frostGateway.z,player.facing]:estuaryMarketPosition?[canalGateway.x,canalGateway.z,player.facing]:stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -18945,7 +19337,8 @@ function start(gl) {
       const rr=data.riceRainPosition,rrOkay=Array.isArray(rr)&&rr.length===3&&rr.every(Number.isFinite)&&inRiceRain(rr[0],rr[1]);
       const cr=data.stoneGrottoPosition,crOkay=Array.isArray(cr)&&cr.length===3&&cr.every(Number.isFinite)&&inStoneGrotto(cr[0],cr[1]);
       const em=data.estuaryMarketPosition,emOkay=Array.isArray(em)&&em.length===3&&em.every(Number.isFinite)&&estuaryMarketInside(em[0],em[1]);
-      const [x,z,facing] = emOkay?em:crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const cs=data.cloudSpringPosition,csOkay=Array.isArray(cs)&&cs.length===3&&cs.every(Number.isFinite)&&inCloudSpring(cs[0],cs[1])&&!cloudSpringWet(cs[0],cs[1]);
+      const [x,z,facing] = csOkay?cs:emOkay?em:crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -18992,6 +19385,7 @@ function start(gl) {
     if(objective?.watchLeg)return {chapter:'北堤巡更 · 行燈練習',action:objective.task,reason:'近岸燈照緊時可停；背棚線唔入照燈圈。'};
     if(objective?.harborVowLeg)return {chapter:'滄瀾外埠 · 雨夜雙囑',action:objective.task,reason:'兩件囑託只可完成一件；已揀嘅唔會因離場消失。'};
     if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
+    if(objective?.cloudSpringLeg)return {chapter:'玄雪暖谷 · 三眼泉',action:objective.task,reason:'循岸上石徑睇路標；泉底唔開放。'};
     if(objective?.estuaryMarketLeg)return {chapter:'竹雨漁墟 · 外埠東岸',action:objective.task,reason:'沿南岸石徑步行。留意岸上路牌，暫未開放乘船入墟。'};
     if(objective?.cliffRubbingLeg)return {chapter:'風磐古卷 · 沿崖採拓',action:objective.task,reason:'三碑任意先後；返風磐亭，把拓印放回正確方位。'};
     if(objective?.stoneGrottoLeg)return {chapter:'風磐斷徑 · 崖上古道',action:objective.task,reason:'兩邊可以步行。到風磐亭路牌可揀返另一邊。'};
@@ -19954,7 +20348,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -20108,7 +20502,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -20608,16 +21002,17 @@ function start(gl) {
   }
   // Deliberately diagrammatic. Dashed lines mark actual walkable connections.
   const overviewPlatePins=[
-    ['frontierTorch','紅沙',13,24],['frostPass','雪關',69,13],['stoneEcho','石林',59,32],
+    ['frontierTorch','紅沙',13,24],['frostPass','雪關',69,13],['cloudSpring','暖谷',91,12],['stoneEcho','石林',59,32],
     ['grottoLight','石窟',89,30],['main','舊谷',37,47],['teaRoad','茶馬',73,47],
     ['riceCanal','梯田',85,64],['mineCart','青砂',17,65],['rainWalk','雨林',64,81],['canalCargo','外埠',87,86],['estuaryMarket','漁墟',94,71]
   ];
+  const springAtlasRoute={key:'cloudSpring',name:'玄雪暖谷',entry:'白雪古關北口'};
   const estuaryAtlasRoute={key:'estuaryMarket',name:'竹雨漁墟',entry:'滄瀾外埠南岸'};
   function drawOverviewPins(current,active){
     const location=excursionsByRegion[current]?.key??(current||'main');
     const pins=[];
     for(const [key,word,x,y] of overviewPlatePins){
-      const route=key==='estuaryMarket'?estuaryAtlasRoute:excursionByJob[key];
+      const route=key==='cloudSpring'?springAtlasRoute:key==='estuaryMarket'?estuaryAtlasRoute:excursionByJob[key];
       const name=route?.name??'雲嵐舊谷';
       const pin=makeChoice('',()=>active(key));
       pin.className='overview-pin'+(key==='main'?' overview-pin-main':'');
@@ -20645,14 +21040,14 @@ function start(gl) {
     if(road){drawPineRouteAtlas();return;}
     if(!worldwide){drawAtlas();return;}
     const current=outlandRegion(player.x,player.z);
-    byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='estuaryMarket'?'竹雨漁墟':current==='stoneGrotto'?'風磐斷徑':current==='riceRain'?'石渠南徑':current==='snowStep'?'霜脊古道':current==='teaStone'?'茶石峽徑':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
+    byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='cloudSpring'?'玄雪暖谷':current==='estuaryMarket'?'竹雨漁墟':current==='stoneGrotto'?'風磐斷徑':current==='riceRain'?'石渠南徑':current==='snowStep'?'霜脊古道':current==='teaStone'?'茶石峽徑':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
     const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
     const pins=drawOverviewPins(current,follow);
     function setActiveRoute(){
       const track=district().tracking==='storyHome'?'main':district().tracking;
       for(const [key,button] of [...buttons,...pins])button.setAttribute('aria-pressed',String(track===key));
-      const route=district().tracking==='estuaryMarket'?estuaryAtlasRoute:excursionByJob[district().tracking];
+      const route=district().tracking==='cloudSpring'?springAtlasRoute:district().tracking==='estuaryMarket'?estuaryAtlasRoute:excursionByJob[district().tracking];
       const delaying=teaSprint||cloudRun||trial||adventure.vault.inside;
       const next=route&&!delaying?visibleRouteObjective():null;
       byId('mapOverviewStatus').textContent=route
@@ -20660,12 +21055,12 @@ function start(gl) {
         : track==='main'?'追蹤：雲嵐舊谷主線 · '+((district().tracking==='storyHome'?visibleRouteObjective():currentObjective())?.task??'沿舊谷行走'):'揀一個地區，睇下一段路點。';
     }
     let completed=0;
-    for(const {key,name,entry} of [...excursionRoutes,estuaryAtlasRoute]){
-      const market=key==='estuaryMarket';
-      const [progress,label]=market?(district().estuaryNetDone?['done','已補網']:['open','待補網']):atlasProgress(key);
-      const [vocation,path]=market?['漁戶補網','M5 4h14v15H5zM5 4l14 15M19 4 5 19m0-7.5h14M12 4v15']:atlasRouteStamps[key];
-      const here=market?current==='estuaryMarket':excursionsByRegion[current]?.key===key;
-      completed+=Number(!market&&progress==='done');
+    for(const {key,name,entry} of [...excursionRoutes,estuaryAtlasRoute,springAtlasRoute]){
+      const market=key==='estuaryMarket',spring=key==='cloudSpring';
+      const [progress,label]=spring?(district().cloudSpringChoice?['done','已引泉']:['open','待測泉']):market?(district().estuaryNetDone?['done','已補網']:['open','待補網']):atlasProgress(key);
+      const [vocation,path]=spring?['量泉引水','M2 15c4-3 6 3 10 0s6-3 10 0M2 19c4-3 6 3 10 0s6-3 10 0M7 12c5-4-2-5 1-9m6 9c5-4-2-5 1-9']:market?['漁戶補網','M5 4h14v15H5zM5 4l14 15M19 4 5 19m0-7.5h14M12 4v15']:atlasRouteStamps[key];
+      const here=spring?current==='cloudSpring':market?current==='estuaryMarket':excursionsByRegion[current]?.key===key;
+      completed+=Number(!market&&!spring&&progress==='done');
       const button=makeChoice('',()=>follow(key));
       button.className='atlas-route';
       button.setAttribute('data-progress',progress);
@@ -20775,6 +21170,7 @@ function start(gl) {
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
     const localRegion=outlandRegion(player.x,player.z);
+    if(localRegion==='cloudSpring'){toast('玄雪暖谷本地圖只作步行指引。');return;}
     if(localRegion==='estuaryMarket'){toast('竹雨漁墟本地圖只作步行指引。');return;}
     if(localRegion==='stoneGrotto'){toast('此圖只作指引 · 東入石窟或西返石林。');return;}
     if(localRegion==='riceRain'){toast('此圖只作指引 · 北返梯田或南入雨林。');return;}
@@ -24270,7 +24666,12 @@ function start(gl) {
         draw(chestBody,0,matrix);draw(chestLid,0,model(p.x,p.y+.43,p.z,.31+i*.43));
       }
     }
-    if(inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)){
+    if(inCloudSpring(player.x,player.z)||inFrostRegion(player.x,player.z)&&player.z<-452){
+      draw(cloudSpringArt.ground,6,identity,1,low?264:0);draw(cloudSpringArt.stone,20,identity,1,low?215:0);
+      draw(cloudSpringArt.wood,20,identity,1,low?205:0);draw(cloudSpringArt.trees,22,identity,1,low?180:0);
+      if(!mirrored){draw(cloudSpringArt.water,21,identity,1,low?242:0);drawCloudSpringSupply();}
+    }
+    if(inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)||inCloudSpring(player.x,player.z)&&player.z>-573){
       draw(frostArt.ground,6,identity,1,low?230:0);
       draw(frostArt.ridge,24);
       draw(frostArt.trees,0,identity,1,mirrored?190:low?220:0);
@@ -25118,6 +25519,7 @@ function start(gl) {
     gl.depthMask(true); gl.disable(gl.BLEND);
     drawDustSoles();
     drawQingTeaSteam();
+    drawCloudSpringSteam();
     const snowFire=snowStepArt.fire;
     if(snowShelterUsed()&&Math.hypot(player.x-snowFire.x,player.z-snowFire.z)<24){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
