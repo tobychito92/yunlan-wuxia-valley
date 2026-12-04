@@ -918,6 +918,27 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 @media(max-height:510px) and (orientation:landscape){.moon-bell-row{margin:5px 0}.moon-bell-controls button{min-height:43px}}
 #jobRouteIllo{position:relative;clear:both;display:grid;grid-template-columns:minmax(0,1fr) 57px;align-items:center;min-height:65px;overflow:hidden;margin:7px 11px 13px;padding:1px 5px;border:1px solid #cda66b95;border-radius:2px;color:#edcf99;background:linear-gradient(110deg,#364e46,#3f4938);box-shadow:inset 0 0 0 3px #30271f4d}
 #jobRouteIllo[hidden]{display:none}
+.yun-start-guide{position:relative;padding:12px 13px 13px;margin:1px 0 13px;border:1px solid #b88d57ba;
+  color:#f1dfbb;background:linear-gradient(132deg,#454336,#293c35 76%);box-shadow:inset 0 0 0 3px #191d1678}
+.yun-start-guide::before,.yun-start-guide::after{content:"";width:21px;height:15px;position:absolute;pointer-events:none;border:double #c4a16b80}
+.yun-start-guide::before{top:4px;left:5px;border-width:3px 0 0 3px}.yun-start-guide::after{bottom:4px;right:5px;border-width:0 3px 3px 0}
+.yun-start-guide h3{margin:0 0 6px;padding-left:4px;font-family:'Songti TC',serif;letter-spacing:.15em;font-size:17px;color:#f7e4bb}
+.yun-start-sub{color:#d9c9ae;font-size:12px;line-height:1.44;margin:0 0 9px 4px}
+.yun-start-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.yun-start-options button{display:flex;align-items:center;text-align:left;gap:8px;padding:7px 9px;min-height:59px;min-width:0;
+  background:linear-gradient(115deg,#2a3934,#242a25);border:1px solid #a7895f96;color:#f0dfb7}
+.yun-start-options button:focus-visible{outline:2px solid #f4ddb2;outline-offset:2px}
+.yun-start-seal{display:grid;place-items:center;width:25px;height:29px;flex:0 0 25px;border:1px solid #d6b6819e;
+  background:#77523d;color:#f4deaa;font:700 14px/1 'Songti TC',serif}
+.yun-start-options button:nth-child(2) .yun-start-seal{background:#536741}
+.yun-start-options button:nth-child(3) .yun-start-seal{background:#406870}
+.yun-start-body{min-width:0;display:grid;gap:4px;max-width:100%}
+.yun-start-body strong{font-size:14px;line-height:1.2}.yun-start-body small{line-height:1.27;font-size:11.5px;color:#decbb0;overflow-wrap:anywhere}
+@media(max-width:625px){
+ .yun-start-guide{padding:10px}.yun-start-options{grid-template-columns:1fr;gap:5px}
+ .yun-start-options button{min-height:49px;padding:5px 8px}
+}
+
 #jobDialog[data-kind="soundstone"] #jobRouteIllo{background:linear-gradient(125deg,#293a40,#365658);border-color:#9bb6a99e}
 #jobDialog[data-kind="kilnroad"] #jobRouteIllo{background:linear-gradient(118deg,#524331,#283e35);border-color:#bba5789d}
 #jobDialog[data-kind="cloudroute"] #jobRouteIllo{background:linear-gradient(120deg,#2d454a,#326364);border-color:#98b19c9f}
@@ -20866,6 +20887,12 @@ function start(gl) {
       ],'', 'routes')];
   }
   function storyReturnPoint(where){
+    if(where==='bambooReturn')return {...bambooRouteObjective('bambooEastRide'),returnStory:true,task:'沿墨竹返青砂，續返舊谷主線'};
+    if(where==='dansha')return {...danshaObjective('danshaToSouth'),returnStory:true,task:'沿丹沙南口返赤雲續主線'};
+    if(where==='cloudfall'&&insideCloudfallCave(player.x,player.z)){
+      const x=cloudfallCave.x,z=player.z>cloudfallCave.z-1?cloudfallCave.z-2:cloudfallCaveMouth.z;
+      return {...placeAt('石音窟 · 出洞路',x,z),returnStory:true,task:'先由石門原路出洞'};
+    }
     if(where==='cloudfall')return {...cloudfallObjective('cloudfallExit'),returnStory:true};
     if(where==='mistTea')return {...mistTeaObjective('mistTeaExit'),returnStory:true};
     if(where==='redPlateau')return {...redPlateauObjective('redPlateauExit'),returnStory:true};
@@ -20955,7 +20982,7 @@ function start(gl) {
     if(key==='springLetter')return springLetterObjective();
     if(key==='cloudSpring'||key==='cloudSpringExit')return cloudSpringObjective(key);
     if(teaStoneWhere==='cloudSpring')return {...cloudSpringObjective('cloudSpringExit'),returnStory:key==='storyHome'};
-    if(teaStoneWhere==='cloudfall')return {...cloudfallObjective('cloudfallExit'),returnStory:key==='storyHome'};
+    if(teaStoneWhere==='cloudfall')return key==='storyHome'?storyReturnPoint('cloudfall'):{...cloudfallObjective('cloudfallExit'),returnStory:false};
     if(teaStoneWhere==='mistTea')return {...mistTeaObjective('mistTeaExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='redPlateau')return {...redPlateauObjective('redPlateauExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='jadeLake')return moonIslandRho(player.x,player.z)<1.23||player.z<891&&moonPierFoot(player.x,player.z)?
@@ -23416,6 +23443,11 @@ function start(gl) {
         ['瀑側石音窟','步入石門，查兩塊刻碑再試石匣','soundCave',d.soundCaveDone],
         ['墨竹回山','沿竹坡拓低窯及高窯，返雲瀑口或青砂口交札','bambooReturn',d.bambooRunDone]
       ]},
+      {route:'danshaTour',name:'丹沙看風',stamp:'峽',pitch:'由赤雲北坡入丹沙，望風布，再去紅沙南口。想試腳力可另去試風亭，唔使先過三風記。',places:['dansha','frontier'],steps:[
+        ['丹沙風峽','查三支風布，喺任一邊路口交三風記','dansha',d.danshaDone],
+        ['試風亭','迎風線等風隙，背石線繞開風口；任走一條','danshaTrial',Boolean(d.danshaTrials.ridge||d.danshaTrials.shade)],
+        ['紅沙逆風驛','接燈後沿石龕護住火種，再上赤燈關','frontierTorch',jobStage('frontierTorch')==='done']
+      ]},
       {route:'west',name:'西隅風土',stamp:'風',pitch:'過青砂舊窯，再行西口去紅土驛徑；察風可以行石脊，亦可以走背坡。',places:['mine','redPlateau','saltroad','mistTea'],steps:[
         ['青砂舊窯','揀對岔道，將青旗礦車送到舊窯','mineCart',jobStage('mineCart')==='done'],
         ['丹霞望台','選石脊或背坡實地查風，交雲向簿','redPlateau',d.plateauLeg===4],
@@ -23506,6 +23538,42 @@ function start(gl) {
     section.appendChild(group);
     return section;
   }
+  function journeyQuickOptions(world){
+    const area=outlandRegion(player.x,player.z),rows=nearbyTrailLeads(area,world);
+    const fresh=rows.find(q=>!q.badge.startsWith('已完成')&&!q.badge.startsWith('已交'))??rows[0];
+    const local=fresh??(!area?{key:'shoreFishing',title:'望川渡淺灣試釣',copy:'到淺灣釣座，等浮標沉落水再收線。'}:
+      {key:'storyHome',title:'跟地圖返有委託嘅路口',copy:'先沿步行接駁揀下一站。'});
+    const quest=currentObjective();
+    const chapter=adventure.phase==='offer'?'聽何掌櫃講回龍橋案':quest?.task||'續返目前主線';
+    const suggested=area==='bambooReturn'||area==='cloudfall'?'cloudWalk':area==='jadeLake'?'qinghu':
+      area==='dansha'||area==='frontier'?'danshaTour':area==='redPlateau'||area==='mine'||area==='mistTea'?'west':'';
+    return {home:area?'storyHome':'main',chapter,local,suggested};
+  }
+  function renderJourneyQuickStart(world){
+    const {home,chapter,local,suggested}=journeyQuickOptions(world),section=rpgElement('section','','yun-start-guide');
+    section.setAttribute('aria-label','想做邊樣');
+    const title=rpgElement('h3','揀下一步'),sub=rpgElement('p','按指路唔會傳送，其他委託同存檔照留。','yun-start-sub');
+    const list=rpgElement('div','','yun-start-options');
+    function card(id,seal,label,summary,action){
+      const b=makeChoice('',action),icon=rpgElement('span',seal,'yun-start-seal'),body=rpgElement('span','','yun-start-body');
+      icon.setAttribute('aria-hidden','true');body.appendChild(rpgElement('strong',label));
+      body.appendChild(rpgElement('small',summary));
+      b.setAttribute('data-journey-start',id);
+      b.appendChild(icon);b.appendChild(body);list.appendChild(b);return b;
+    }
+    card('story','卷','跟主線',chapter,()=>chooseLocalLead(world,home,chapter));
+    card('local','近','做附近一件事',local.title,()=>chooseLocalLead(world,local.key,local.title));
+    card('tour','路','揀一段遊程',suggested==='cloudWalk'?'推薦：雲瀑回山':suggested==='qinghu'?'推薦：青湖半日':
+      suggested==='danshaTour'?'推薦：丹沙看風':suggested==='west'?'推薦：西隅風土':'由行腳札揀故事、山水或修練',()=>{
+      const deck=byId('worldJournal').querySelector?.('.yun-itinerary');
+      if(!deck)return;
+      deck.open=true;itineraryOpen=true;
+      const choice=suggested?deck.querySelector?.('[data-itinerary="'+suggested+'"]'):null;
+      choice?.click();deck.scrollIntoView?.({block:'nearest'});(choice??deck.querySelector?.('summary'))?.focus?.({preventScroll:true});
+    });
+    section.appendChild(title);section.appendChild(sub);section.appendChild(list);return section;
+  }
+
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
@@ -23589,7 +23657,7 @@ function start(gl) {
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
     const nearby=renderNearbyTrailLeads(world);
-    section.replaceChildren(...(nearby?[nearby]:[]),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
+    section.replaceChildren(renderJourneyQuickStart(world),...(nearby?[nearby]:[]),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
