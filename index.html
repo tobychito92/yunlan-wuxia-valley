@@ -1176,7 +1176,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
         <path fill="none" stroke="#60573f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M310 258Q363 252 414 270"/>
         <path fill="none" stroke="#69482f" stroke-opacity=".72" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M62 81Q105 133 82 203"/>
         <path fill="none" stroke="#606044" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M352 151Q397 159 408 204"/>
-        <path fill="none" stroke="#67573c" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M178 151Q251 171 352 151M283 102Q300 125 352 151M283 102Q307 68 331 42M407 205Q377 238 308 259"/>
+        <path fill="none" stroke="#67573c" stroke-opacity=".78" stroke-width="2.4" stroke-dasharray="3.8 4.6" d="M178 151Q251 171 352 151M283 102Q300 125 352 151M283 102Q307 68 331 42M407 205Q377 238 308 259M283 102Q367 74 427 96"/>
         <g transform="translate(42 251)" stroke="#615638" fill="#86663a" opacity=".79"><path d="M0-17 5 0 0 19-5 0Z"/><path fill="none" d="M-13 0h26M0-22v44"/><text x="0" y="-25" stroke="none" text-anchor="middle" font-size="12">北</text></g>
       </svg>
       <div id="overviewSketchPins" class="overview-pins"></div>
@@ -1314,6 +1314,17 @@ function canalBridgeY(z){
   const u=clamp((z-canalBridgeZ+canalBridgeSpan)/(2*canalBridgeSpan),0,1);
   return mix(canalHeight(canalBridgeX,canalBridgeZ-canalBridgeSpan),canalHeight(canalBridgeX,canalBridgeZ+canalBridgeSpan),u)
     +.063+1.8*Math.sin(Math.PI*u)**1.22;
+}
+const stoneGrottoBounds=Object.freeze({minX:994,maxX:1172.12});
+function stoneGrottoAxis(x){
+  const t=Math.min(1,Math.max(0,(x-994)/178.12)),h=t*t*(3-2*t);
+  return -194+70.44*h+5.2*Math.sin(t*Math.PI*2);
+}
+function stoneGrottoWidth(x){
+  const t=Math.min(1,Math.max(0,(x-1144)/28.12));return 21.0-15.42*t*t*(3-2*t);
+}
+function inStoneGrotto(x,z){
+  return x>stoneGrottoBounds.minX&&x<stoneGrottoBounds.maxX&&Math.abs(z-stoneGrottoAxis(x))<stoneGrottoWidth(x);
 }
 const grottoRegion=Object.freeze({minX:1170,maxX:1324,minZ:-192,maxZ:-52});
 function inGrottoRegion(x,z){
@@ -1581,6 +1592,7 @@ function outlandRegion(x,z){
   if(inPineRoad(x,z))return 'pineRoad';
   if(inTeaStone(x,z))return 'teaStone';
   if(inSnowStep(x,z))return 'snowStep';
+  if(inStoneGrotto(x,z))return 'stoneGrotto';
   if(inFrontierRegion(x,z))return 'frontier';
   if(inMineRegion(x,z))return "mine";
   if(inSaltRoad(x,z))return 'saltroad';
@@ -1607,6 +1619,7 @@ const outlandAir={
   pineRoad:[.028,.033,-.017,.0008],
   teaStone:[-.013,.028,.071,.00138],
   snowStep:[-.027,.043,.124,.00148],
+  stoneGrotto:[.028,.041,.052,.00179],
   riceRain:[.010,.053,.027,.00174],
   tea:[.083,.034,-.022,.0005],
   rice:[.014,.076,.044,.0022],
@@ -1616,7 +1629,7 @@ const outlandAir={
   canal:[.041,.034,.013,.00128],
   grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],grainroad:[.052,.058,.024,.00126],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183],saltroad:[.068,.046,.006,.00182]
 };
-const outlandTitles={riceRain:'石渠南徑 · 榕水口',snowStep:'霜脊古道 · 迎雪坡',teaStone:'茶石峽徑 · 霧嶺',pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
+const outlandTitles={stoneGrotto:'風磐斷徑 · 崖上古道',riceRain:'石渠南徑 · 榕水口',snowStep:'霜脊古道 · 迎雪坡',teaStone:'茶石峽徑 · 霧嶺',pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
 function stoneLandHeight(x,z){
@@ -1624,7 +1637,7 @@ function stoneLandHeight(x,z){
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
 }
 function canCrossWorld(x,z) {
-  if(inGrottoRegion(x,z))return inGrottoLane(x,z);
+  if(inGrottoRegion(x,z))return inStoneGrotto(x,z)||inGrottoLane(x,z);
   return Math.hypot(x,z+7)<=terrainLimit || Boolean(outlandRegion(x,z));
 }
 function riceLandHeight(x,z){
@@ -3116,7 +3129,17 @@ function start(gl) {
     return a*(1+2*t)*(1-t)**2+b*(3-2*t)*t*t+d0*t*(1-t)**2-d1*t*t*(1-t)+
       taper*(.17+.3*Math.sin(t*TAU*2)+2.08*wall-canal);
   }
+  function getStoneGrottoMouthZ(x,z){return grottoChannel(1172.12)+clamp(z-stoneGrottoAxis(x),-6.5,6.5);}
+  function stoneGrottoHeight(x,z){
+    const t=clamp((x-994)/178.12,0,1),a=stoneLandHeight(994,z);
+    const mouth=getStoneGrottoMouthZ(x,z),b=grottoFloor(1172.12,mouth);
+    const an=(a-stoneLandHeight(993,z))*178.12,bn=(grottoFloor(1173.12,mouth)-b)*178.12;
+    const sid=Math.abs(z-stoneGrottoAxis(x)),rise=Math.sin(Math.PI*t)**2;
+    return a*(1+2*t)*(1-t)**2+b*(3-2*t)*t*t+an*t*(1-t)**2-bn*t*t*(1-t)+
+      rise*(.81+.23*Math.sin(x*.103)+1.70*smooth(4.5,18.0,sid));
+  }
   function height(x, z) {
+    if(inStoneGrotto(x,z))return stoneGrottoHeight(x,z);
     if(inRiceRain(x,z))return riceRainHeight(x,z);
     if(inSnowStep(x,z))return snowStepHeight(x,z);
     if(inTeaRegion(x,z))return teaLandHeight(x,z);
@@ -3237,6 +3260,7 @@ function start(gl) {
       envelope*(.62+.26*Math.sin(z*.22)+2.62*edge);
   }
   function terrainHeight(x, z) {
+    if(inStoneGrotto(x,z))return stoneGrottoHeight(x,z);
     if(inRiceRain(x,z))return riceRainHeight(x,z);
     if(inSnowStep(x,z))return snowStepHeight(x,z);
     if(inTeaStone(x,z))return teaStoneHeight(x,z);
@@ -7260,7 +7284,23 @@ function start(gl) {
     // Opaque end faces avoid sky leaks when viewing east or west.
     for(const x of [from,to]){
       const center=[x,grottoFloor(x,grottoChannel(x))-.14,grottoChannel(x)], normal=[x===from?1:-1,0,0];
-      for(let j=0;j<arcCount;j++)shell.tri(center,arc(x,j),arc(x,j+1),scale(slate,.87+.21*Math.sin(j*.45)**2),normal);
+      for(let j=0;j<arcCount;j++){
+        const tone=scale(slate,.87+.21*Math.sin(j*.45)**2);
+        if(x!==from){shell.tri(center,arc(x,j),arc(x,j+1),tone,normal);continue;}
+        // The western end is now an entrance. The ring of rock leaves a real visible aperture.
+        const lip=(k)=>{
+          const angle=-Math.PI*.5+Math.PI*k/arcCount,z=grottoChannel(x)+3.76*Math.sin(angle);
+          return [x,grottoFloor(x,z)+.68+4.66*Math.cos(angle),z];
+        };
+        shell.quad(arc(x,j),arc(x,j+1),lip(j+1),lip(j),tone,[-1,0,0]);
+      }
+      if(x===from){
+        const c=grottoChannel(x);
+        for(const side of [-1,1]){
+          const z=c+3.78*side,y=grottoFloor(x,z);
+          bevelBox(carving,x,y-.06,z,.75,.98,.67,ruin);
+        }
+      }
       for(const j of [0,arcCount]){
         const a=arc(x,j);
         shell.tri(center,[a[0],grottoFloor(a[0],a[2])-.6,a[2]],a,slate,normal);
@@ -8246,6 +8286,81 @@ function start(gl) {
     }
     gl.depthMask(true);gl.disable(gl.BLEND);
   }
+  const stoneGrottoArt=(()=>{
+    const saved=seed,ground=new MeshData(),stone=new MeshData(),timber=new MeshData();
+    const slope=rgb('6d7b70'),road=rgb('9b9b83'),moss=rgb('607359'),rock=rgb('677872'),beam=rgb('664939'),brass=rgb('aa895c');
+    const point=(x,d)=>{const z=stoneGrottoAxis(x)+stoneGrottoWidth(x)*d;return [x,stoneGrottoHeight(x,z),z];};
+    for(let n=0;n<89;n++){
+      const a=994+n*2,b=n===88?1172.12:a+2;
+      for(let k=0;k<20;k++){
+        const d=-1+k*.1,e=d+.1;
+        ground.quad(point(a,d),point(a,e),point(b,e),point(b,d),
+          scale(colorMix(road,slope,smooth(.09,.39,Math.abs(d+.05))),.81+.16*Math.sin(n*.777+k*.55)**2));
+      }
+    }
+    for(const side of [-1,1]){
+      const rim=(x,d)=>{
+        const z=stoneGrottoAxis(x)+side*stoneGrottoWidth(x),at=stoneGrottoHeight(x,z);
+        const q=smooth(994,1012,x)*(1-smooth(1132,1165,x));
+        return [x,at+q*(d*.44+d*.20*Math.sin(x*.124+d*.09))+.016*d,z+side*d];
+      };
+      for(let x=994;x<1170;x+=4)for(let j=0;j<8;j++){
+        const d=j*4,e=d+4;
+        ground.quad(rim(x,d),rim(x,e),rim(x+4,e),rim(x+4,d),scale(moss,.74+.14*Math.sin(j*.65+x*.059)**2));
+      }
+    }
+    for(let x=998;x<1169;x+=2.4){
+      if(x>1047.15&&x<1073.15)continue;
+      const z=stoneGrottoAxis(x),mx=x+.09*Math.sin(x*.73);
+      for(const d of [-1.17,-.08,1.13]){
+        const zs=z+d+.12*Math.cos(x*.37+d),y=stoneGrottoHeight(mx,zs);
+        bevelBox(stone,mx,y-.115,zs,1.47,.131,.97,scale(road,.87+.12*Math.sin(x*.9+d)**2),.06*Math.cos(x*.5+d));
+      }
+    }
+    for(const [x,d,h,w] of [[1006,-16,10,4.8],[1016,19,14,5.8],[1035,-16,12,5.2],[1054,18,16.7,6.0],
+      [1078,-18,12.4,5.8],[1091,17,16,5.43],[1116,-19,17.1,6.6],[1135,17,14.5,6.05],[1148,-14,13.6,5.1]]){
+      const z=stoneGrottoAxis(x)+d,y=stoneGrottoHeight(x,z);
+      ovoid(stone,x,y+h*.21,z,w,h*.59,w*.77,scale(rock,.76+.22*Math.sin(x*.16)**2),11,7,.32);
+      for(let i=0;i<3;i++){
+        const xx=x+(i-1)*w*.69,zz=z+(i%2?1:-1)*1.99;
+        ovoid(stone,xx,stoneGrottoHeight(xx,zz)+.29,zz,w*.23,.61+i*.09,w*.21,scale(moss,.89-i*.09),7,4);
+      }
+    }
+    // An elevated edge walk uses the same ground grade; put upright posts outside the main line.
+    for(let x=1048;x<1072;x+=1.07){
+      const a=x,b=x+1.07;
+      const p=(v,d)=>{const z=stoneGrottoAxis(v)+d;return [v,stoneGrottoHeight(v,z)+.039,z];};
+      timber.quad(p(a,-2.65),p(a,2.65),p(b,2.65),p(b,-2.65),scale(beam,.90+.09*Math.sin(x*2.34)**2),[0,1,0]);
+      if(Math.round((x-1048)/1.07)%3===0)for(const side of [-1,1]){
+        const d=side*2.61,q=p(x,d);
+        tube(timber,q,[q[0],q[1]+1.05,q[2]],.076,.062,beam,7);
+        bevelBox(timber,q[0],q[1]+1.02,q[2],.21,.082,.23,brass);
+        colliderBox(q[0],q[1]-.02,q[2],.19,1.1,.19);
+      }
+      for(const side of [-1,1]){
+        const q=p(a,side*2.63),w=p(b,side*2.63);
+        tube(timber,[q[0],q[1]+.80,q[2]],[w[0],w[1]+.80,w[2]],.050,.050,beam,6);
+      }
+    }
+    const sx=1092.4,sz=stoneGrottoAxis(sx)-6.1,y=stoneGrottoHeight(sx,sz);
+    footing(stone,sx,y-.13,sz,4.78,.32,4.30,rock);
+    for(const u of [-1,1])for(const v of [-1,1]){
+      const x=sx+u*1.77,z=sz+v*1.51;
+      tube(timber,[x,stoneGrottoHeight(x,z),z],[x,y+2.75,z],.106,.092,beam,8);
+      colliderBox(x,stoneGrottoHeight(x,z),z,.20,2.7,.21);
+    }
+    roof(sx,y+2.73,sz,2.63,2.29,1.17,rgb('4b635b'));
+    signboard('風磐亭',sx,y+2.53,sz+2.34,1.90,.40);lantern(sx+1.3,y+2.23,sz+1.65,.56);
+    bevelBox(timber,sx,y+.18,sz-1.39,2.79,.34,.43,beam);
+    for(const [x,sign] of [[989,'風磐斷徑'],[1091,'風磐亭'],[1165,'梵影石窟']]){
+      const z=stoneGrottoAxis(x)+2.2,y=terrainHeight(x,z);
+      for(const a of [-.52,.52])tube(timber,[x+a,y,z],[x+a,y+1.79,z],.063,.052,beam,7);
+      bevelBox(timber,x,y+1.50,z,1.58,.41,.135,beam);
+      signboard(sign,x,y+1.68,z+.082,1.36,.37);
+      signboard(sign,x,y+1.68,z-.082,1.36,.37,-1);
+    }
+    seed=saved;return {ground:ground.uploadTiles(23,true),stone:stone.uploadTiles(23,true),timber:timber.uploadTiles(23,true)};
+  })();
   const grainRoadArt=(()=>{
     const saved=seed,ground=new MeshData(),stone=new MeshData(),props=new MeshData(),plants=new MeshData();
     const soil=rgb('818264'),paver=rgb('b6ad93'),rock=rgb('69746b'),timber=rgb('73523a');
@@ -10596,6 +10711,25 @@ function start(gl) {
     ctx.fillStyle='#fbc478';ctx.fill();ctx.strokeStyle='#49352b';ctx.stroke();
   }
 
+  function drawStoneGrottoAtlas(ctx,w,h,target){
+    const x=v=>68+(v-985)/193*(w-136),z=v=>79+(v+219)/119*(h-127);
+    byId('mapNote').textContent=(target?.stoneGrottoLeg?'下一站：'+target.name+'。':'')+'東面梵影石窟，西面石林裂谷。只作步行指引。';
+    ctx.fillStyle='#b5b297';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='#566352';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
+    ctx.fillStyle='#294d3f';ctx.font='700 24px serif';ctx.fillText('風磐斷徑 · 崖上古道',32,38);
+    for(const [d,tone,width] of [[-.65,'#78877b',2],[.78,'#758277',2],[0,'#eed49a',6]]){
+      ctx.lineWidth=width;ctx.strokeStyle=tone;ctx.beginPath();
+      for(let i=0;i<76;i++){const p=989+i*2.46;ctx[i?'lineTo':'moveTo'](x(p),z(stoneGrottoAxis(p)+d*stoneGrottoWidth(p)));}
+      ctx.stroke();
+    }
+    for(const [name,p] of [['石林東口',stoneGrottoStone],['風磐亭',stoneGrottoBoard],['梵影石窟',stoneGrottoCave]]){
+      const a=x(p.x),b=z(p.z);ctx.beginPath();ctx.arc(a,b,6,0,TAU);ctx.fillStyle='#f4d99c';ctx.fill();
+      ctx.strokeStyle='#3c5c4e';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#344737';ctx.font='700 19px serif';
+      ctx.textAlign=p===stoneGrottoCave?'right':'left';ctx.fillText(name,a+(p===stoneGrottoCave?-11:11),b-12);ctx.textAlign='left';
+    }
+    if(target?.stoneGrottoLeg)drawLocalAtlasSeal(ctx,target,x,z);
+    drawAtlasSeal(ctx,x(player.x),z(player.z));
+  }
   function drawRiceRainAtlas(ctx,w,h,target){
     const x=v=>87+(v-909)/50*(w-174),z=v=>56+(v-249)/149*(h-112);
     byId('mapNote').textContent=(target?.riceRainLeg?'下一站：'+target.name+'。':'')+'北面梯田河寨，南面雨林苔谷。只作步行指引。';
@@ -10779,6 +10913,7 @@ function start(gl) {
     byId('mapNote').textContent=region
       ? (localTarget?'目標：'+localTarget.name+'。':'')+'此圖不設傳送。離開此地請走'+(excursionsByRegion[region]?.exitLabel??'回谷門')+'。'
       : '點已到地標可縮地傳送；交戰或護送未完，請先離開當前場面。鍵盤可用 T 開傳送清單。';
+    if(region==='stoneGrotto'){drawStoneGrottoAtlas(ctx,w,h,task);return;}
     if(region==='riceRain'){drawRiceRainAtlas(ctx,w,h,task);return;}
     if(region==='snowStep'){drawSnowStepAtlas(ctx,w,h,task);return;}
     if(region==='teaStone'){drawTeaStoneAtlas(ctx,w,h,task);return;}
@@ -13536,6 +13671,11 @@ function start(gl) {
     }
   }
   const grottoGateway=placeAt('雲隱禪寺東麓 · 梵影石窟',149.4,-92.3);
+  const stoneGrottoStone=placeAt('石林東口 · 風磐碑',989.0,-194);
+  const stoneGrottoCave=placeAt('梵影石窟 · 崖路口',1173.4,grottoChannel(1173.4));
+  const stoneGrottoBoard=placeAt('風磐亭 · 路牌',1091.05,stoneGrottoAxis(1091.05)+1.91);
+  const stoneGrottoStops=[stoneGrottoStone,...[997,1018,1042,1060,1084,1105,1134,1154,1170.8].map((x,i)=>
+    placeAt(['疊石東梯','苔崖古徑','木棧西口','崖上木棧','風磐亭前','背山歇腳','石窟山門','古佛外徑','梵影崖口'][i],x,stoneGrottoAxis(x))),stoneGrottoCave];
   const grottoArrival=placeAt('梵影石窟 · 回寺門',1177.4,grottoChannel(1177.4));
   const grottoTablet=placeAt('初龕 · 照影碑',1204.1,grottoChannel(1204.1)+1.51);
   const grottoBarrier={name:'鎖光門',x:grottoGateX,y:grottoFloor(grottoGateX,grottoChannel(grottoGateX)),z:grottoChannel(grottoGateX)};
@@ -13857,7 +13997,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -15054,6 +15194,24 @@ function start(gl) {
         ...(!south?[['向南 · 步行返茶馬古道',()=>followPineRoad('teaStoneSouth')]]:[])
       ],'', 'routes')];
   }
+  function stoneGrottoObjective(where,key){
+    const east=['stoneGrottoEast','grottoLight'].includes(key),west=['stoneGrottoWest','stoneEcho'].includes(key);
+    if(!['stone','stoneGrotto','grotto'].includes(where)||where==='stone'&&!east||where==='grotto'&&!west)return null;
+    const forward=east||!west&&player.x>=1084;
+    const points=forward?stoneGrottoStops:stoneGrottoStops.slice().reverse();
+    const target=points.find(p=>forward?p.x>player.x+2.3:p.x<player.x-2.3)??points.at(-1);
+    return {...target,stoneGrottoLeg:true,task:forward?'沿風磐斷徑步行入梵影石窟':'沿風磐斷徑步行返石林裂谷'};
+  }
+  function stoneGrottoPrompt(){
+    if(!player.grounded||trial||inBattle()||isEscorting()||adventure.vault.inside||teaSprint)return null;
+    const atStone=reachable(stoneGrottoStone,2.7),atCave=reachable(stoneGrottoCave,2.45),middle=reachable(stoneGrottoBoard,3.0);
+    if(!middle&&!atStone&&!atCave)return null;
+    return ['風磐斷徑 · 睇路牌',()=>openJob('風磐斷徑 · 崖上古道',
+      '東入梵影石窟，西返石林裂谷。沿木棧行過風磐亭，兩邊唔使傳送。石窟原本回寺門照用。',[
+        ...(!atCave?[['向東 · 步行入梵影石窟',()=>followPineRoad('stoneGrottoEast')]]:[]),
+        ...(!atStone?[['向西 · 步行返石林裂谷',()=>followPineRoad('stoneGrottoWest')]]:[])
+      ],'','routes')];
+  }
   function riceRainObjective(where,key){
     const toRain=['riceRainSouth','rainWalk','canalCargo'].includes(key),toRice=['riceRainNorth','riceCanal','teaRoad'].includes(key);
     if(!['rice','riceRain','rain'].includes(where)||where==='rice'&&!toRain||where==='rain'&&!toRice)return null;
@@ -15207,7 +15365,7 @@ function start(gl) {
   function storyReturnPoint(where){
     const region=excursionsByRegion[where];
     if(region)return {...region.exit,returnStory:true,task:'行去'+(region.exitLabel??'回谷門')+'，返舊谷續主線'};
-    const walk=where==='riceRain'?riceRainObjective(where,player.z<323?'riceRainNorth':'riceRainSouth'):where==='snowStep'?snowStepObjective(where,player.z< -324?'snowStepNorth':'snowStepSouth'):where==='teaStone'?teaStoneObjective(where,player.z< -133?'teaStoneNorth':'teaStoneSouth'):where==='pineRoad'?pineRoadObjective('pineReturn'):where==='grainroad'?grainRouteObjective(where,player.z<68?'teaRoad':'riceCanal'):
+    const walk=where==='stoneGrotto'?stoneGrottoObjective(where,player.x<1084?'stoneGrottoWest':'stoneGrottoEast'):where==='riceRain'?riceRainObjective(where,player.z<323?'riceRainNorth':'riceRainSouth'):where==='snowStep'?snowStepObjective(where,player.z< -324?'snowStepNorth':'snowStepSouth'):where==='teaStone'?teaStoneObjective(where,player.z< -133?'teaStoneNorth':'teaStoneSouth'):where==='pineRoad'?pineRoadObjective('pineReturn'):where==='grainroad'?grainRouteObjective(where,player.z<68?'teaRoad':'riceCanal'):
       where==='wettrail'?trailRouteObjective(where,player.z<585?'rainWalk':'canalCargo'):
       where==='saltroad'?saltRouteObjective(where,player.z<-55?'frontierTorch':'mineCart'):null;
     return walk?{...walk,returnStory:true}:null;
@@ -15265,7 +15423,8 @@ function start(gl) {
       if(route){const {returnStory,...move}=route;return {...move,[key==='canalWatch'?'watchLeg':'harborVowLeg']:true,task:(key==='canalWatch'?'北堤巡更':'外埠雙囑')+' · 先去 '+route.name};}
     }
     const sideActivity=villageActivityObjective(key,teaStoneWhere);if(sideActivity)return sideActivity;
-    if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
+    if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
+    const caveRoad=stoneGrottoObjective(teaStoneWhere,key);if(caveRoad)return caveRoad;
     const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
     const snowStepPath=snowStepObjective(teaStoneWhere,key);if(snowStepPath)return snowStepPath;
     const teaStonePath=teaStoneObjective(teaStoneWhere,key);if(teaStonePath)return teaStonePath;
@@ -17524,6 +17683,7 @@ function start(gl) {
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
+    if(world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast')choices.push([world.tracking,'風磐斷徑 · 步行']);
     if(world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth')choices.push([world.tracking,'石渠南徑 · 步行']);
     if(world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth')choices.push([world.tracking,'霜脊古道 · 步行']);
     if(world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth')choices.push([world.tracking,'茶石峽徑 · 步行']);
@@ -17553,7 +17713,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -17702,6 +17862,8 @@ function start(gl) {
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
     const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
+    const stoneGrottoPosition=inStoneGrotto(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const caveRoadFallback=safe.x<1084?stoneGateway:grottoGateway;
     const riceRainPosition=inRiceRain(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const riceRainFallback=safe.z<323?riceGateway:rainGateway;
     const snowStepPosition=inSnowStep(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
@@ -17726,8 +17888,8 @@ function start(gl) {
       version: 3, timestamp: Date.now(),
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
-      position: riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
+      position: stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
+      ...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -17820,7 +17982,8 @@ function start(gl) {
       const ts=data.teaStonePosition,tsOkay=Array.isArray(ts)&&ts.length===3&&ts.every(Number.isFinite)&&inTeaStone(ts[0],ts[1]);
       const ss=data.snowStepPosition,ssOkay=Array.isArray(ss)&&ss.length===3&&ss.every(Number.isFinite)&&inSnowStep(ss[0],ss[1]);
       const rr=data.riceRainPosition,rrOkay=Array.isArray(rr)&&rr.length===3&&rr.every(Number.isFinite)&&inRiceRain(rr[0],rr[1]);
-      const [x,z,facing] = rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const cr=data.stoneGrottoPosition,crOkay=Array.isArray(cr)&&cr.length===3&&cr.every(Number.isFinite)&&inStoneGrotto(cr[0],cr[1]);
+      const [x,z,facing] = crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
       Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
@@ -17867,6 +18030,7 @@ function start(gl) {
     if(objective?.watchLeg)return {chapter:'北堤巡更 · 行燈練習',action:objective.task,reason:'近岸燈照緊時可停；背棚線唔入照燈圈。'};
     if(objective?.harborVowLeg)return {chapter:'滄瀾外埠 · 雨夜雙囑',action:objective.task,reason:'兩件囑託只可完成一件；已揀嘅唔會因離場消失。'};
     if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
+    if(objective?.stoneGrottoLeg)return {chapter:'風磐斷徑 · 崖上古道',action:objective.task,reason:'兩邊可以步行。到風磐亭路牌可揀返另一邊。'};
     if(objective?.riceRainLeg)return {chapter:'石渠南徑 · 三眼渠',action:objective.task,reason:'跟沿路石板同行水，喺三眼渠路牌可改方向。'};
     if(objective?.snowStepLeg)return {chapter:'霜脊古道 · 迎雪坡',action:objective.task,reason:'沿雪線行；在迎雪坡路牌可轉方向。'};
     if(objective?.teaStoneLeg)return {chapter:'茶石峽徑 · 霧嶺',action:objective.task,reason:'跟沿路青石；半嶺路牌可揀去向。'};
@@ -18969,7 +19133,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -19435,7 +19599,7 @@ function start(gl) {
     if(road){drawPineRouteAtlas();return;}
     if(!worldwide){drawAtlas();return;}
     const current=outlandRegion(player.x,player.z);
-    byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='riceRain'?'石渠南徑':current==='snowStep'?'霜脊古道':current==='teaStone'?'茶石峽徑':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
+    byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='stoneGrotto'?'風磐斷徑':current==='riceRain'?'石渠南徑':current==='snowStep'?'霜脊古道':current==='teaStone'?'茶石峽徑':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
     const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
     const pins=drawOverviewPins(current,follow);
@@ -19563,6 +19727,7 @@ function start(gl) {
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
     const localRegion=outlandRegion(player.x,player.z);
+    if(localRegion==='stoneGrotto'){toast('此圖只作指引 · 東入石窟或西返石林。');return;}
     if(localRegion==='riceRain'){toast('此圖只作指引 · 北返梯田或南入雨林。');return;}
     if(localRegion==='snowStep'){toast('此圖只作指引 · 北上古關或南返石林。');return;}
     if(localRegion==='teaStone'){toast('此圖只作指引 · 沿峽徑往茶馬或石林。');return;}
@@ -22916,6 +23081,7 @@ function start(gl) {
     if(player.x>690&&player.x<940&&player.z>-120&&player.z<10){
       draw(pineRoadArt.ground,6);draw(pineRoadArt.stones,20);draw(pineRoadArt.timber,0);
     }
+    if(player.x>945&&player.x<1220&&player.z>-242&&player.z<-84){draw(stoneGrottoArt.ground,6);draw(stoneGrottoArt.stone,20);draw(stoneGrottoArt.timber,20);}
     if(Math.abs(player.x-934)<117&&player.z>208&&player.z<435){draw(riceRainArt.ground,6);draw(riceRainArt.props,20);draw(riceRainArt.water,21);drawRiceFlowControls();}
     if(Math.abs(player.x-938)<110&&player.z>-432&&player.z<-220){
       draw(snowStepArt.ground,6);draw(snowStepArt.props,20);
@@ -22994,7 +23160,7 @@ function start(gl) {
       draw(trailArt.needles,0,identity,1,low?114:0);
       draw(trailArt.cliff,24,identity,1,low?202:0);
     }
-    if(inGrottoRegion(player.x,player.z)){
+    if(inGrottoRegion(player.x,player.z)||inStoneGrotto(player.x,player.z)&&player.x>1124){
       draw(grottoArt.ground,6,identity,1,low?105:0);
       draw(grottoArt.shell,24,identity,1,low?120:0);
       draw(grottoArt.carving,20,identity,1,low?105:0);
@@ -23077,7 +23243,7 @@ function start(gl) {
       draw(rainArt.water,21,identity,1,low?180:0);
       draw(rainArt.falls,3);
     }
-    if(inStoneRegion(player.x,player.z)||inTeaStone(player.x,player.z)||inSnowStep(player.x,player.z)){
+    if(inStoneRegion(player.x,player.z)||inTeaStone(player.x,player.z)||inSnowStep(player.x,player.z)||inStoneGrotto(player.x,player.z)&&player.x<1050){
       draw(stoneGround.ground,6,identity,1,low?220:0);
       const shown=stoneGalleryGate.openAmount;
       draw(stoneGround.leaf,20,model(stoneGround.gateX+shown*3.04,stoneGround.gateY+.12,stoneGround.gateZ));
