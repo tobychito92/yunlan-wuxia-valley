@@ -182,6 +182,8 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #combatFloat span.critical{font-size:25px;color:#ffcf75}
 #combatFloat span.broken{font-size:23px;color:#f0a187}
 #introLesson{position:absolute;z-index:4;left:50%;bottom:22%;transform:translateX(-50%);max-width:min(88vw,32rem);width:max-content;padding:6px 10px;border-left:2px solid #c7a878;background:#1b302ccc;color:#f5e2bc;font-size:13px}
+#introRoutes[hidden]{display:none}
+#introRoutes{color:#fbe2ac;border-color:#bcb58b;background:#344539}
 #introLesson[data-sparring="now"]{border-color:#ffe8a2;background:#68502af2;color:#fff8df;box-shadow:0 0 0 1px #f6d59480,0 3px 24px #c4a65363}
 #introLesson[data-sparring="now"] #introLessonText{font-weight:800}
 #introLesson[data-sparring="retry"]{border-color:#d7a384}
@@ -929,7 +931,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   <span id="lockMark" hidden aria-hidden="true"></span>
   <div id="combatFloat" aria-hidden="true"></div>
   <button id="jianghuTrack" type="button" hidden aria-expanded="true"></button>
-  <section id="introLesson" hidden aria-label="初入江湖"><span id="introLessonText" role="status"></span><button id="skipLesson" type="button">略過</button></section>
+  <section id="introLesson" hidden aria-label="初入江湖"><span id="introLessonText" role="status"></span><button id="skipLesson" type="button">略過教學</button><button id="introRoutes" type="button" hidden>揀去向</button></section>
   <span id="stampNotice" role="status" hidden>江湖留痕</span>
   <div id="interactPrompt" role="button" tabindex="0"></div>
   <div id="toast" role="status"></div>
@@ -15768,7 +15770,7 @@ function start(gl) {
     touchMode?'向前移動，連按「躍」三次。':'向前行時連按三次 Space，練習踏水輕功。',
     touchMode?'靠近木樁，試「斬」同「氣」。':'靠近木樁，按 J 連斬，再按 K 放劍氣。',
     '面向渡頭試劍人，準備格擋。',
-    touchMode?'點傳送陣，揀清風客棧開始回龍橋委託。':'到石陣按 F，揀清風客棧開始回龍橋委託。'
+    touchMode?'到望川石陣揀步行或傳送，去清風客棧接回龍橋委託。':'到望川石陣按 F，揀步行或傳送去清風客棧。'
   ];
 
   function tutorialObjective() {
@@ -15801,6 +15803,7 @@ function start(gl) {
     const pane=byId('introLesson'),copy=byId('introLessonText');
     const off=!cue||!started||gameOver;
     if(pane.hidden!==off)pane.hidden=off;
+    byId('introRoutes').hidden=off||adventure.tutorial.step>=3||!canOpenFirstRoutes();
     const tone=cue?.lessonTone??'';
     if(pane.getAttribute?.('data-sparring')!==tone)pane.setAttribute('data-sparring',tone);
     if(cue&&copy.textContent!==cue.task)copy.textContent=cue.task;
@@ -15853,23 +15856,34 @@ function start(gl) {
     }
   }
 
-  function tutorialPrompt() {
-    const step=adventure.tutorial.step,walk=adventure.phase==='offer'&&!district().firstRoadWalk;
-    if(!storyStarted||!playOptions.hints||!(step===4||step===5&&walk)||!canTravel()||!reachable(introStone,4.2))return null;
-    const destinations=[['清風客棧','去客棧接回龍橋委託'],['滄瀾古城 · 鼓樓廣場','先遊滄瀾古城']];
-    return ['初啟千里陣 · 揀第一站',()=>openJob('望川渡石陣',
-      '搵何掌櫃就揀去清風客棧。想認路，可以由南道行過竹影茶棚，或者用石陣直接到埗。',[...destinations.flatMap(([name,label])=>{
+  function canOpenFirstRoutes(){
+    return storyStarted&&adventure.phase==='offer'&&!district().firstRoadWalk&&canTravel()&&reachable(introStone,4.2);
+  }
+  function openFirstRouteGuide(){
+    if(!canOpenFirstRoutes())return;
+    const early=adventure.tutorial.step<4;
+    const destinations=[['清風客棧','傳送去客棧接回龍橋委託'],['滄瀾古城 · 鼓樓廣場','先遊滄瀾古城']];
+    openJob('望川渡 · 揀第一站',
+      '接主線就去清風客棧搵何掌櫃。步行會經竹影茶棚同清風牌樓，羅盤會指路；用石陣就直接到。'+
+      (early?' 想慢慢學操作，返渡頭繼續練習就得。':''),
+      [...destinations.flatMap(([name,label],i)=>{
         const index=spots.findIndex(spot=>spot.name===name);
-        if(index<0) return [];
+        if(index<0)return [];
         return [[label,()=>{
-          if(!canTravel()) return;
+          if(!canOpenFirstRoutes())return;
+          district().tracking='main';
           advanceTutorial(5);
-          visited.add(index);
-          adventure.explored.add(index);
+          visited.add(index);adventure.explored.add(index);
           district().firstRoadWalk=false;
           teleportToSpot(index);
-        }]];
-      }),...(walk?[['沿官道步行去清風客棧',startFirstInnWalk,false,'沿路有木牌，唔會傳送。']]:[])],'','routes')];
+        },false,i===0?'最快開始劇情。':'自由遊歷，稍後可以返清風接主線。']];
+      }),['沿官道步行去清風客棧',startFirstInnWalk,false,'唔會傳送；沿途有羅盤指引。'],
+      ...(early?[['留喺望川渡繼續練習',()=>{},false,'原有教學進度保留。']]:[])],
+      '', 'routes');
+  }
+  function tutorialPrompt() {
+    if(adventure.tutorial.step<4||!canOpenFirstRoutes())return null;
+    return ['初啟千里陣 · 揀第一站',openFirstRouteGuide];
   }
 
   const masterRecordsKey='yunlan-wuxia-masters-v1';
@@ -18292,6 +18306,7 @@ function start(gl) {
   byId('landingOptions').addEventListener('click', openOptions);
   byId('openMaster').addEventListener('click',openMasters);
   byId('skipLesson').addEventListener('click',()=>advanceTutorial(5));
+  byId('introRoutes').addEventListener('click',openFirstRouteGuide);
   byId('newStory').addEventListener('click', () => {
     const index = saveJournal.slots.indexOf(null);
     openJob('新開江湖', index < 0 ? '三個位置已有存檔。可選擇一槽重開，舊進度會留喺上一份副本。' : '喺空白存檔展開新旅程。',

@@ -56,7 +56,7 @@ class Canvas extends Element {
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
   capture({ get state() { return adventure; }, get enemies() { return enemies; },
-    earlyRoad,firstRoadNext,introStone,tutorialPrompt,startFirstInnWalk,
+    earlyRoad,firstRoadNext,introStone,tutorialPrompt,startFirstInnWalk,updateLessonHud,
     saltRoadAxis, saltRoadHalf, saltRoadBounds, inSaltRoad, saltRoadHeight, terrainHeight,
     saltMineMouth,saltFrontMouth,saltMineGuide,saltFrontGuide,saltNoticeSites,mineArrival,mineGateway,mineRoadZ,frontierArrival,frontierGateway,
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
@@ -173,6 +173,15 @@ const walk=pt=>{
 };
 
 const dir=g.townState.silver, step=g.state.tutorial.step;
+g.state.tutorial.step=0;moveTo(g,g.introStone,0,.62);g.updateLessonHud();
+const routeButton=g.document.getElementById('introRoutes');
+assert.equal(routeButton.hidden,false);
+routeButton.click();
+assert.equal(g.document.getElementById('jobChoices').children.length,4);
+g.choose('留喺望川渡繼續練習');
+assert.equal(g.state.tutorial.step,0);
+assert.equal(g.district().firstRoadWalk,false);
+assert.ok(Math.hypot(g.player.x-g.introStone.x,g.player.z-g.introStone.z)<1.0);
 g.state.tutorial.step=5;moveTo(g,g.introStone,0,.62);
 const before={x:g.player.x,y:g.player.y,z:g.player.z};
 const prompt=g.tutorialPrompt();assert.ok(prompt?.[0].includes('揀第一站'));
