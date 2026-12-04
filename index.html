@@ -951,6 +951,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 .yun-start-options button{display:flex;align-items:center;text-align:left;gap:8px;padding:7px 9px;min-height:59px;min-width:0;
   background:linear-gradient(115deg,#2a3934,#242a25);border:1px solid #a7895f96;color:#f0dfb7}
 .yun-start-options button:focus-visible{outline:2px solid #f4ddb2;outline-offset:2px}
+.yun-road-traces{margin:9px 0 0;display:flex;gap:9px;align-items:flex-start;padding:7px 8px;border-top:1px solid #b69a675e;color:#e4d2af;line-height:1.35}
+.yun-road-traces .folio-seal{width:24px;height:25px;min-width:24px;background:#665542;border-color:#ab8668}
+.yun-road-traces strong,.yun-road-traces small{display:block}
+.yun-road-traces small{font-size:12px;overflow-wrap:anywhere;margin-top:2px}
 .yun-start-seal{display:grid;place-items:center;width:25px;height:29px;flex:0 0 25px;border:1px solid #d6b6819e;
   background:#77523d;color:#f4deaa;font:700 14px/1 'Songti TC',serif}
 .yun-start-options button:nth-child(2) .yun-start-seal{background:#536741}
@@ -10340,20 +10344,54 @@ function start(gl) {
           const A2=[A[0],A[1]-.064,A[2]],B2=[B[0],B[1]-.064,B[2]],C2=[C[0],C[1]-.064,C[2]],D2=[D[0],D[1]-.064,D[2]];
           houses.quad(A2,B2,C2,D2,scale(color,.66));
         }
-        const f0=[x+span*Math.cos(a),y+3.08*Math.sin(a),z],
-          f1=[x+span*Math.cos(b),y+3.08*Math.sin(b),z],
-          m0=[x+1.18*Math.cos(a),y+1.61*Math.sin(a),z-.035],
+        const m0=[x+1.18*Math.cos(a),y+1.61*Math.sin(a),z-.035],
           m1=[x+1.18*Math.cos(b),y+1.61*Math.sin(b),z-.035];
-        houses.quad(f0,m0,m1,f1,scale(color,.77+.33*Math.sin(j*1.1)**2),[0,0,-1]);
-        tube(houses,[m0[0],m0[1],z-.063],[m1[0],m1[1],z-.063],.071,.071,j%3===0?gold:dark,7);
-        houses.tri([x,y,z+.43],[m1[0],m1[1],z+.43],[m0[0],m0[1],z+.43],scale(dark,.85),[0,0,-1]);
+        tube(houses,[m0[0],m0[1],z-.070],[m1[0],m1[1],z-.070],.069,.070,
+          colorMix(ash,dark,.45+.29*Math.sin(j*.51)**2),7);
+        houses.tri([x,y,z+.43],[m1[0],m1[1],z+.43],[m0[0],m0[1],z+.43],scale(dark,.78),[0,0,-1]);
+      }
+      // Skin the arched fronts in staggered ceramic blocks. The grout is
+      // recessed instead of painting stripes on a continuously smooth fan.
+      const archBrick=(u,t,front)=>[x+mix(1.18,span,u)*Math.cos(t),y+mix(1.61,3.08,u)*Math.sin(t),z-front];
+      for(let course=0;course<6;course++){
+        const rr=course/6,ss=(course+1)/6,wide=course===0?15:course<3?19:22,step=Math.PI/wide;
+        const stem=course%2?-.36:0;
+        for(let j=0;j<=wide;j++){
+          const from=Math.max(0,step*(j+stem)),until=Math.min(Math.PI,step*(j+1+stem));
+          if(until-from<.044)continue;
+          const seed=course*1.78+j*2.31+k,margin=.010+.008*Math.sin(seed*.69)**2,
+            low=rr+.009+Math.sin(seed*.72)*.005,hi=ss-.007+Math.sin(seed*.47)*.006,
+            f=.068+.017*Math.sin(seed*.89)**2,
+            Q=archBrick(low,from+margin,f),R=archBrick(hi,from+margin,f),
+            S=archBrick(hi,until-margin,f),T=archBrick(low,until-margin,f);
+          const chalked=colorMix(color,gold,.10+.27*Math.sin(seed*.782)**2);
+          const soot=(1-smooth(.18,.81,rr))*(.33+.37*Math.sin((from+until)*.54)**2);
+          const glaze=scale(colorMix(chalked,ash,soot),.80+.20*Math.cos(seed*.466)**2);
+          houses.quad(Q,R,S,T,glaze,[0,0,-1]);
+          houses.quad(Q,T,[T[0],T[1],z-.024],[Q[0],Q[1],z-.024],scale(glaze,.70));
+          houses.quad(R,[R[0],R[1],z-.024],[S[0],S[1],z-.024],S,scale(glaze,.86));
+        }
+        for(let j=0;j<20;j++){
+          const a=Math.PI*j/20,b=Math.PI*(j+1)/20;
+          houses.quad(archBrick(rr,a,.027),archBrick(ss,a,.027),archBrick(ss,b,.027),archBrick(rr,b,.027),ash,[0,0,-1]);
+        }
       }
       for(let b=0;b<4;b++){
         const Y=y+2.01+b*.55,R=.57-.038*b;
         bevelBox(houses,x+.49,Y,z+3.14,1.25-.075*b,.53,1.33-.061*b,b%2?warm:color,.02*k);
         tube(houses,[x+.49,Y+.215,z+3.14],[x+.49,Y+.27,z+3.14],R,R,scale(dark,.90),10);
       }
-      bevelBox(houses,x+.49,y+4.11,z+3.14,1.14,.20,1.16,ash,.023*k);
+      const tx=x+.49,smokeZ=z+3.14;bevelBox(houses,tx,y+4.11,smokeZ,1.14,.20,1.16,ash,.023*k);
+      for(const side of [-1,1]){
+        bevelBox(houses,tx+side*.42,y+4.25,smokeZ,.25,.14,1.14,scale(color,.82),.02);
+        bevelBox(houses,tx,y+4.25,smokeZ+side*.43,.70,.14,.27,scale(color,.86),.02);
+      }
+      bevelBox(houses,tx,y+4.214,smokeZ,.60,.04,.61,scale(dark,.68),.014);
+      for(let i=0;i<10;i++){
+        const tx=x-2.62+(i%5)*.456,tz=z-1.25-Math.floor(i/5)*.29,Y=h(tx,tz)+.019;
+        const r=.11+.07*Math.sin(i*2.8+k)**2;
+        houses.tri([tx-r,Y,tz],[tx+.12,Y+.012,tz-r],[tx+r,Y,tz+.065],scale(i%3?clay:ash,.89),[0,1,0]);
+      }
       for(const i of [-1,1])for(let j=0;j<3;j++)bevelBox(houses,x+i*(1.45+.40*j),y+.11+j*.07,z-.13,1.05,.27,.67,rock,.05*j);
     }
     kiln(p.x-3.7,p.z+3.30,0);kiln(p.x+4.3,p.z+3.05,1);
@@ -10394,6 +10432,27 @@ function start(gl) {
     if(clayTerraceArt)return;
     clayBuild??=makeClayTerraceArt();
     do{const next=clayBuild.next();if(next.done){clayTerraceArt=next.value;clayBuild=null;break;}}while(force);
+  }
+  function kilnPlumeLook(fired,index,time,distance){
+    if(!Number.isFinite(time+distance)||distance>76||index<0||index>1)return null;
+    const active=index===0?fired==='teal':fired==='ochre',gain=smooth(76,35,distance);
+    const breath=.69+.31*Math.sin(time*.86+index*1.78)**2;
+    return {active,alpha:gain*(active?.72:.32)*breath,
+      drift:(.39*Math.sin(time*.79+index*.68)+.16*Math.sin(time*1.36))*gain, rise:active?2.24:1.65};
+  }
+  function drawClayKilnSmoke(){
+    if(!inClayTerrace(player.x,player.z)||!clayTerraceArt)return;
+    const p=clayKilnCourt,d=district();
+    if(Math.hypot(player.x-p.x,player.z-p.z)>83)return;
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const [index,[ox,oz]] of [[-3.70,3.30],[4.30,3.05]].entries()){
+      const x=p.x+ox,z=p.z+oz,dist=Math.hypot(player.x-x,player.z-z),q=kilnPlumeLook(d.clayFired,index,worldTime,dist);
+      if(!q||q.alpha<.04)continue;
+      const top=clayTerraceHeight(x,z)+4.30,spin=index*.72+worldTime*.11;
+      draw(qingTeaSteam,27,model(x+.49+q.drift*.22,top,z+3.14,spin,-.043,q.drift*.25,.91,q.rise,.89),q.alpha);
+      if(q.active&&playOptions.graphics!=='low')draw(qingTeaSteam,27,model(x+.50+q.drift*.57,top+.61,z+3.26,spin+1.10,0,q.drift*.41,1.24,2.81,1.06),q.alpha*.45);
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
   }
   function drawClayTerrace(quality){
     const a=clayTerraceArt;if(!a)return;
@@ -11281,6 +11340,20 @@ function start(gl) {
     tube(shoreMark,[0,-.493,0],[0,-.424,0],.019,.020,dark,8);
     seed=oldSeed;
     return {staticMesh:m.upload(),sign:sign.upload(),span:spanMark.upload(),shore:shoreMark.upload(),at:[markerBase[0],y+1.77,markerBase[2]]};
+  })();
+  const cloudfallBypassArt=(()=>{
+    const m=new MeshData(),w=rgb('baa58d'),d=rgb('8b8f7e');
+    for(let i=0;i<45;i++){
+      const z=554+i*1.35,x=cloudfallSafeTrack(z);
+      if(!inCloudfall(x,z)||cloudfallWet(x,z))continue;
+      const tone=colorMix(w,d,.32+.36*Math.sin(i*1.74)**2);
+      const P=(dx,dz)=>{
+        const x0=x+dx,z0=z+dz;return [x0,cloudfallHeight(x0,z0)+.055,z0];
+      };
+      m.quad(P(-.83,-.43),P(-.84,.48),P(.82,.44),P(.84,-.47),tone,[0,1,0]);
+      if(i%9===0)bevelBox(m,x+1.35,cloudfallHeight(x+1.35,z)+.09,z,.26,.22,.29,scale(w,.88),.12*i);
+    }
+    return m.uploadTiles(18,true,true);
   })();
   const cloudfallPadGeometry=(()=>{
     const m=new MeshData(),tint=rgb('819a91'),cut=rgb('607971'),warm=rgb('d0bd84');
@@ -20686,7 +20759,11 @@ function start(gl) {
   const cloudfallArrival=placeAt('上瀑台 · 掛路記',cloudfallTrack(636)+1.6,636);
   const cloudfallSpan=placeAt('白浪木棧 · 木板中央',cloudfallTrack(507.2),507.2);
   const cloudfallRing=placeAt('東岸乾石 · 繞水徑',cloudfallTrack(511.2)+26.9,511.2);
-  const cloudfallMain=[cloudfallOldGate,cloudfallNewGate,...[333,364,394,421,450,473,491,527,554,576,601,623].map(z=>placeAt('沿石徑去下個路點',cloudfallTrack(z),z))];
+  function cloudfallSafeTrack(z){
+    return cloudfallTrack(z)+7.2*smooth(553,572,z)*(1-smooth(595,614,z));
+  }
+  const cloudfallMain=[cloudfallOldGate,cloudfallNewGate,...[333,364,394,421,450,473,491,527,548,558,568,576,584,592,601,612,623]
+    .map(z=>placeAt('沿石徑去下個路點',cloudfallSafeTrack(z),z))];
   const cloudfallDetour=[477,496,524,539].map((z,i)=>placeAt('東岸乾石 · 繞水標',cloudfallTrack(z)+[12,26.4,27.6,12.8][i],z));
   // Local side-quest navigation follows the same physical crossings even when
   // no crossing job is active yet. It never points straight across the pool.
@@ -20694,7 +20771,7 @@ function start(gl) {
     ...[338,359,382,406,430,451,471].map(z=>placeAt('雲瀑 · 石徑',cloudfallTrack(z),z)),
     ...[[477,12],[489,22],[496,26.4],[511.2,26.9],[524,27.6],[532,20],[539,12.8]].map(([z,dx])=>
       placeAt('雲瀑 · 東岸乾石',cloudfallTrack(z)+dx,z)),
-    ...[546,560,579,598,618,632].map(z=>placeAt('雲瀑 · 上瀑臺徑',cloudfallTrack(z),z))
+    ...[546,558,568,576,584,592,601,612,630].map(z=>placeAt('雲瀑 · 上瀑臺徑',cloudfallSafeTrack(z),z))
   ]);
   const cloudfallSpanGuide=Object.freeze([
     ...cloudfallDryGuide.slice(0,7),
@@ -20710,6 +20787,7 @@ function start(gl) {
       const a=x+dx*i/N,b=z+dz*i/N;
       if(!inCloudfall(a,b)||!canCrossWorld(a,b)||!canCrossWorld(a+ox,b+oz)||!canCrossWorld(a-ox,b-oz))return false;
       const y=cloudfallHeight(a,b);
+      if(b>566&&b<603&&blockedAt(a,y+.027,b,playerBody))return false;
       if(prior!==null&&Math.abs(y-prior)>.72)return false;
       prior=y;
     }
@@ -20748,6 +20826,10 @@ function start(gl) {
       let task=exit?'沿棧道向北返霧茶':d.cloudfallLeg===1?(d.cloudfallPath==='span'?'實地踩過白浪木棧':'沿東岸乾石繞過白瀑'):d.cloudfallLeg>=2?'上望台掛路記':'去望瀑口揀路';
       if(exit&&near(cloudfallOldGate,2.5))return tag(wayBetweenCloudfallTea(),'返霧茶主徑');
       const forward=aim.z>=player.z;
+      if((player.z>=546&&player.z<=616)||(aim.z>567&&player.z>527&&player.z<546)||
+         (exit&&player.z>616&&player.z<632)){
+        return cloudfallSideRoute(aim,player.z>558&&player.z<612?'沿三臺外側石徑，再'+task:task);
+      }
       const side=d.cloudfallPath==='shore'&&!exit&&player.z>474&&player.z<538;
       const on=side?cloudfallDetour:cloudfallMain;
       const between=on.filter(p=>forward?p.z>player.z+3&&p.z<aim.z:p.z<player.z-3&&p.z>aim.z);
@@ -21283,7 +21365,7 @@ function start(gl) {
     }
     const d=district(),exit=key==='clayTerraceExit',missing=clayClues.find((p,i)=>!(d.clayClues&(1<<i))),
       goal=exit?clayOldPath[0]:!d.clayStarted?clayGate:missing??clayKilnCourt,
-      task=exit?'沿淺色土徑步行返白鷺':d.clayFired?'兩印已合成 · 可以去雙窯院睇陶器':
+      task=exit?'沿淺色土徑步行返白鷺':d.clayFired?(d.clayKeepsake?'兩印已合成 · 可以去雙窯院睇陶器':'返雙窯院向程窯師領陶佩'):
         !d.clayStarted?'到陶嶺西門接窯札':missing?'查'+missing.name:'返雙窯院，揀一件成器';
     if(Math.abs(goal.x-player.x)<13)return tag(goal,task);
     const east=goal.x>player.x,arr=(east?clayTrail:[...clayTrail,...clayOldPath].sort((a,b)=>b.x-a.x)).
@@ -25024,9 +25106,10 @@ function start(gl) {
         row('bambooWestRide','竹','走墨竹去雲瀑','從青砂南坡上山，唔使先入赤雲。','回山路')],
       frontier:()=>[main('frontierTorch','火','替紅沙驛送燈','沿遮風處歇低添火，再去赤燈關。'),
         row('danshaToSouth','峽','沿丹沙去赤雲','沿紅沙南坡走峽路，唔使先返礦谷。','雙向步行')],
-      clayTerrace:()=>[row('clayTerrace','陶','陶嶺兩印','讀朱土同松煙兩印，親手揀窯色。',world.clayFired?'已成器':'可接兩印窯札'),row('clayTerraceExit','路','沿土徑返白鷺','西落三叠坡，返到下埠。','雙向步行')],
+      clayTerrace:()=>[row('clayTerrace','陶','陶嶺兩印','讀朱土同松煙兩印，親手揀窯色。',world.clayFired?(world.clayKeepsake?'已成器':'可向窯師領陶佩'):'可接兩印窯札'),row('clayTerraceExit','路','沿土徑返白鷺','西落三叠坡，返到下埠。','雙向步行')],
       reedDelta:()=>[row('clayTerrace','陶','往陶嶺驛','由下埠向東，沿淺色土徑去燒窯。','新區 · 可步行'),row('reedDelta','鷺','白鷺汊雙橋','高廊橋近、低棧見水，想留印先去西碼頭牌。',world.reedDeltaDone?'可再走另一邊':'可過兩岸'),
         row('reedWatch','羽','白鷺影譜','喺兩處台前企定，睇靜棲同掠水。',world.reedWatchBits===3?'兩景俱全':'可觀鷺'),
+        row('reedRoofs','簷','白鷺飛簷','沿木梯或輕功，去四座高臺留印。',world.reedRoofDone?'四印已齊':'可登高臺'),
         ...(world.reedDeltaDone?[row('reedCase','簿','白鷺失簿','走兩處查證，再揀點交還失簿。',world.reedCaseEnd?'已交代':'可接支線')]:[]),
         ...(world.reedCaseEnd?[row('reedNight','更','白鷺夜還','揀高橋點燈或低棧紮繩，兩邊留低不同實景。',world.reedWatchSettled?'已交夜簿':'可接後續')]:[])],
       dansha:()=>[row('dansha','風','三風記','望三處風布，再喺任何一邊路口交簿。',world.danshaDone?'已交風記':'可查風'),
@@ -25313,19 +25396,37 @@ function start(gl) {
     section.appendChild(group);
     return section;
   }
+  function journeyLocalPick(area,w){
+    if(area==='reedDelta')return !w.reedDeltaDone?'reedDelta':!w.reedCaseEnd?'reedCase':w.reedWatchBits!==3?'reedWatch':
+      !w.reedRoofDone?'reedRoofs':!w.reedWatchSettled?'reedNight':'clayTerrace';
+    if(area==='clayTerrace')return !w.clayFired||!w.clayKeepsake?'clayTerrace':'clayTerraceExit';
+    return '';
+  }
+  function journeyLocalTraces(area,d){
+    if(area==='reedDelta'){
+      const marks=[];
+      if(d.reedCaseEnd)marks.push(d.reedCaseEnd==='notice'?'乾棚外留低新潮告。':'木簿已放返皓姨張桌。');
+      if(d.reedWatchSettled)marks.push(d.reedWatchRoute==='lamps'?'高橋兩邊有你點嘅燈。':'低棧兩岸留低你紮嘅繩。');
+      return marks;
+    }
+    if(area==='clayTerrace'&&d.clayFired)return [d.clayFired==='teal'?'淡青茶器仲喺雙窯院左架。':'暖赭燈器仲喺雙窯院右架。',
+      d.clayKeepsake?'陶佩可喺裝備頁換上。':'可返雙窯院向程窯師領陶佩。'];
+    return [];
+  }
   function journeyQuickOptions(world){
     const area=outlandRegion(player.x,player.z),rows=nearbyTrailLeads(area,world);
-    const fresh=rows.find(q=>!q.badge.startsWith('已完成')&&!q.badge.startsWith('已交'))??rows[0];
+    const targeted=journeyLocalPick(area,world),fresh=rows.find(q=>q.key===targeted)??
+      rows.find(q=>!q.badge.startsWith('已完成')&&!q.badge.startsWith('已交'))??rows[0];
     const local=fresh??(!area?{key:'shoreFishing',title:'望川渡淺灣試釣',copy:'到淺灣釣座，等浮標沉落水再收線。'}:
       {key:'storyHome',title:'跟地圖返有委託嘅路口',copy:'先沿步行接駁揀下一站。'});
     const quest=currentObjective();
     const chapter=adventure.phase==='offer'?'聽何掌櫃講回龍橋案':quest?.task||'續返目前主線';
     const suggested=area==='bambooReturn'||area==='cloudfall'?'cloudWalk':area==='reedDelta'?'reedLoop':area==='jadeLake'?'qinghu':
       area==='dansha'||area==='frontier'?'danshaTour':area==='redPlateau'||area==='mine'||area==='mistTea'?'west':'';
-    return {home:area?'storyHome':'main',chapter,local,suggested};
+    return {home:area?'storyHome':'main',chapter,local,suggested,traces:journeyLocalTraces(area,world)};
   }
   function renderJourneyQuickStart(world){
-    const {home,chapter,local,suggested}=journeyQuickOptions(world),section=rpgElement('section','','yun-start-guide');
+    const {home,chapter,local,suggested,traces}=journeyQuickOptions(world),section=rpgElement('section','','yun-start-guide');
     section.setAttribute('aria-label','想做邊樣');
     const title=rpgElement('h3','揀下一步'),sub=rpgElement('p','按指路唔會傳送，其他委託同存檔照留。','yun-start-sub');
     const list=rpgElement('div','','yun-start-options');
@@ -25346,7 +25447,16 @@ function start(gl) {
       const choice=suggested?deck.querySelector?.('[data-itinerary="'+suggested+'"]'):null;
       choice?.click();deck.scrollIntoView?.({block:'nearest'});(choice??deck.querySelector?.('summary'))?.focus?.({preventScroll:true});
     });
-    section.appendChild(title);section.appendChild(sub);section.appendChild(list);return section;
+    section.appendChild(title);section.appendChild(sub);section.appendChild(list);
+    if(traces.length){
+      const leaf=rpgElement('aside','','yun-road-traces');
+      leaf.setAttribute('aria-label','留低嘅故事');
+      const stamp=rpgElement('b','留','folio-seal'),text=rpgElement('div');
+      stamp.setAttribute('aria-hidden','true');text.appendChild(rpgElement('strong','留低嘅故事'));
+      for(const sentence of traces)text.appendChild(rpgElement('small',sentence));
+      leaf.appendChild(stamp);leaf.appendChild(text);section.appendChild(leaf);
+    }
+    return section;
   }
 
   function renderWorldGuide() {
@@ -27659,7 +27769,7 @@ function start(gl) {
   byId('saveGuide').addEventListener('click', () => {
     renderGuide(saveAdventure() ? '已儲存進度。' : '無法儲存進度，請檢查瀏覽器設定。');
   });
-  window.addEventListener('pagehide', () => { if (!graphicsInterrupted&&safeToSave()) saveAdventure(); });
+  window.addEventListener('pagehide', saveBackgroundProgress);
 
   byId('closeTp').addEventListener('click', toggleTp);
   byId('closeTown').addEventListener('click',()=>townDialog.close());
@@ -27814,7 +27924,11 @@ function start(gl) {
   });
   window.addEventListener('blur', clearControls);
   window.addEventListener('orientationchange', clearControls);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearControls(); });
+  document.addEventListener('visibilitychange', () => {
+    if(!document.hidden)return;
+    clearControls();
+    saveBackgroundProgress();
+  });
 
   let orbitPointer = null, orbitX = 0, orbitY = 0, downX = 0, downY = 0, downTime = 0;
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -27932,6 +28046,18 @@ function start(gl) {
   function safeGraphicsCheckpoint(){
     return safeToSave()&&canTravel()&&player.grounded&&!gameOver&&!teaSprint&&!cloudRun&&
       !practiceRun&&!danshaTrial&&!windDummyRun;
+  }
+  const backgroundCheckpoint={at:-Infinity,revision:null,slot:-1};
+  function saveBackgroundProgress(){
+    // Mobile tabs can be suspended before pagehide. Save on the earlier
+    // visibility signal, but never write a half-completed moving sequence.
+    if(graphicsInterrupted||!safeGraphicsCheckpoint()||reedNightHold||reedWatch)return false;
+    const now=performance.now();
+    if(backgroundCheckpoint.revision===journalRevision&&backgroundCheckpoint.slot===saveJournal.active&&
+       now-backgroundCheckpoint.at<1600)return false;
+    if(!saveAdventure())return false;
+    backgroundCheckpoint.at=now;backgroundCheckpoint.revision=journalRevision;backgroundCheckpoint.slot=saveJournal.active;
+    return true;
   }
   function openGraphicsRecovery(event){
     event.preventDefault();
@@ -31496,7 +31622,7 @@ function start(gl) {
       draw(cloudfallTrailLanterns.mesh,0);
       if(Math.abs(player.z-609)<123)draw(cloudfallBountyBoardMesh,20);
       if(Math.abs(player.z-586)<106)draw(cloudfallPadGeometry.mesh,20);
-      if(!mirrored){drawCloudfallLookout();drawCloudfallCave();}
+      if(!mirrored){drawCloudfallLookout();drawCloudfallCave();draw(cloudfallBypassArt,0,identity,1,86);}
       if(!mirrored){
         draw(cloudfallArt.water,36,identity,.79+.08*Math.sin(worldTime*2.1),low?145:225);
         draw(cloudfallArt.foam,37,identity,.44+.15*Math.sin(worldTime*2.9),low?133:201);
@@ -32565,6 +32691,7 @@ function start(gl) {
     drawDustSoles();
     drawQingTeaSteam();
     drawCloudSpringSteam();
+    drawClayKilnSmoke();
     const snowFire=snowStepArt.fire;
     if(snowShelterUsed()&&Math.hypot(player.x-snowFire.x,player.z-snowFire.z)<24){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);

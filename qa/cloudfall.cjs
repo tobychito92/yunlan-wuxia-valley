@@ -55,7 +55,7 @@ class Canvas extends Element {
 }
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
-  capture({ get state() { return adventure; }, get enemies() { return enemies; },
+  capture({ cloudfallSafeTrack,cloudfallMain,cloudfallGuideSegment,get state() { return adventure; }, get enemies() { return enemies; },
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
@@ -145,7 +145,7 @@ function walk(goal,region){
   for(let i=0;i<4900;i++){
     const dz=goal-p.z;
     if(Math.abs(dz)<.68){assert.equal(g.outlandRegion(p.x,p.z),region);return {ticks:c,maxGrade,delta};}
-    const tz=p.z+Math.min(1.86,Math.abs(dz))*Math.sign(dz),dx=g.cloudfallTrack(tz)-p.x,r=Math.hypot(dx,tz-p.z);
+    const tz=p.z+Math.min(1.86,Math.abs(dz))*Math.sign(dz),dx=g.cloudfallSafeTrack(tz)-p.x,r=Math.hypot(dx,tz-p.z);
     const old=p.y;p.vx=6.2*dx/r;p.vz=6.2*(tz-p.z)/r;g.moveActor(p,.03,g.playerBody);
     const dy=p.y-old;
     assert.ok(Math.abs(dy)<.52,JSON.stringify({x:p.x,z:p.z,y:p.y,goal}));
@@ -154,6 +154,19 @@ function walk(goal,region){
   assert.fail(JSON.stringify({goal,here:[p.x,p.y,p.z]}));
 }
 const out=walk(648,'cloudfall'),back=walk(start,'mistTea');
+assert.ok(g.cloudfallSafeTrack(584)-g.cloudfallTrack(584)>6);
+assert.ok(g.cloudfallMain.some(q=>q.z===584&&q.x===g.cloudfallSafeTrack(584)));
+// Every marked section is clear in both directions, not just a usable set
+// of isolated points. The former center line intersects the leap platforms.
+const bypassGuide=g.cloudfallMain.filter(q=>q.z>=558&&q.z<=612);
+assert.ok(bypassGuide.length>=7);
+for(let i=1;i<bypassGuide.length;i++){
+ const a=bypassGuide[i-1],b=bypassGuide[i];
+ assert.ok(g.cloudfallGuideSegment(a.x,a.z,b),'blocked forward compass segment '+a.z+' → '+b.z);
+ assert.ok(g.cloudfallGuideSegment(b.x,b.z,a),'blocked reverse compass segment '+b.z+' → '+a.z);
+}
+assert.equal(g.cloudfallGuideSegment(g.cloudfallTrack(570),570,{x:g.cloudfallTrack(593),z:593}),false);
+
 assert.ok(out.delta>3&&Math.abs(back.delta+out.delta)<1.1);
 
 function to(target){
