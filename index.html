@@ -613,6 +613,18 @@ body:has(#enemyBar.show) #journeyCue{display:none}
  .place{padding:4px 9px}
 }
 @media(max-height:490px) and (orientation:landscape){#journeyCue{top:max(173px,calc(env(safe-area-inset-top) + 161px));width:185px}}
+.nearby-trails{isolation:isolate;margin:10px 0 14px;padding:9px 10px 8px;color:#efd8ae;
+  background:radial-gradient(ellipse at 90% 12%,#a0844540,transparent 63%),linear-gradient(106deg,#293832,#26302a);
+  border:1px solid #ac8f5c;box-shadow:inset 0 0 0 3px #1c2823,inset 0 0 0 4px #d1b47746}
+#worldJournal .nearby-trails h3{margin:0 0 3px;color:#f8dfaa;font-family:"Songti TC","PMingLiU",serif;letter-spacing:.08em}
+#guideDialog .nearby-trails .nearby-caption{margin:0 0 9px;color:#d1c6a6;font-size:12px;line-height:1.35}
+.nearby-trail{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:7px;align-items:center;padding:7px 2px;border-top:1px solid #ac915949}
+.nearby-mark{background:#644238;border:1px solid #bf9065;color:#ffdfae;display:grid;place-items:center;width:24px;height:27px;font:700 14px/1 "Songti TC","PMingLiU",serif}
+.nearby-main strong{display:block;color:#ffe6b3;font-size:14px}
+#guideDialog .nearby-main p{margin:2px 0;color:#dccdad;font-size:12px;line-height:1.32}
+.nearby-main small{font-size:11px;color:#bcd2a8}
+#guideDialog .nearby-trail button{min-height:40px;min-width:48px;padding:5px 6px;text-align:center;font-size:12px;white-space:nowrap}
+
 #worldJournal .adventure-paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 12px}
 .adventure-path{position:relative;display:grid;grid-template-columns:22px 1fr;align-items:start;gap:3px 7px;border:1px solid #a182547a;padding:8px;background:linear-gradient(147deg,#3b372b,#202c22);box-shadow:inset 0 0 0 2px #1a2119}
 .adventure-path .adventure-path-seal{display:grid;place-items:center;width:20px;height:23px;border:1px solid #bc7e67;background:#6e362a;color:#ffdcb0;font:700 13px/1 "PMingLiU",serif}
@@ -10986,7 +10998,7 @@ function start(gl) {
     ctx.strokeStyle='#eed393';ctx.lineWidth=6;ctx.beginPath();
     for(let i=0;i<40;i++){const a=1104+i*199/39;ctx[i?'lineTo':'moveTo'](x(a),z(estuaryCenter(a)));}
     ctx.stroke();
-    for(const [p,n] of [[estuaryCord,'滄瀾外埠'],[estuaryFishWalk,'沙尾埠'],[estuaryNetShed,'收網棚'],[estuaryGate,'望亭界牌']]){
+    for(const [p,n] of [[estuaryCord,'滄瀾外埠'],[estuaryFishWalk,'沙尾埠'],[estuaryNetShed,'收網棚'],[estuaryViewStand,'蘆灣望亭'],[estuaryGate,'東岸界牌']]){
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#eed393';ctx.fill();
       ctx.strokeStyle='#514538';ctx.stroke();ctx.fillStyle='#443526';ctx.font='700 16px serif';
       ctx.textAlign=p===estuaryGate?'right':'left';ctx.fillText(n,x(p.x)+(p===estuaryGate?-8:8),z(p.z)-9);ctx.textAlign='left';
@@ -14350,7 +14362,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -15330,7 +15342,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
-    if(key==='estuaryMarket'||key==='estuaryExit')return estuaryMarketObjective(key);
+    if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView')return estuaryMarketObjective(key);
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='qingTeaRun')return qingTeaObjective();
     if(key==='trySkiff'){
@@ -15549,6 +15561,7 @@ function start(gl) {
         ...(!south?[['向南 · 步行返茶馬古道',()=>followPineRoad('teaStoneSouth')]]:[])
       ],'', 'routes')];
   }
+  const estuaryViewStand=placeAt('蘆灣望亭 · 河谷欄邊',1255.2,estuaryCenter(1255.2)-4.15);
   const estuaryCord=placeAt('南埠東口 · 竹雨市徑',1103.8,793.5),
     estuaryFishWalk=placeAt('沙尾埠 · 蘆塘曲徑',1167,estuaryCenter(1167)),
     estuaryNetShed=placeAt('竹雨漁墟 · 收網棚',1223,830.12),
@@ -15556,13 +15569,14 @@ function start(gl) {
   const estuaryTrack=[estuaryCord,...[1108,1124,1143,1158].map(x=>placeAt('南岸石徑',x,estuaryCenter(x))),
     estuaryFishWalk,...[1182,1203,1221,1240,1257,1275].map(x=>placeAt('竹雨市徑',x,estuaryCenter(x))),estuaryGate];
   function estuaryMarketObjective(key){
-    const where=outlandRegion(player.x,player.z),going=key==='estuaryMarket';
+    const where=outlandRegion(player.x,player.z),going=key!=='estuaryExit',scenic=key==='estuaryView';
     const tag=(p,task)=>({...p,estuaryMarketLeg:true,task});
     if(where==='estuaryMarket'){
-      if(going&&Math.abs(player.x-estuaryNetShed.x)<16)return tag(estuaryNetShed,'往收網棚睇下有咩需要幫手');
-      const end=going?estuaryNetShed.x:estuaryCord.x;
+      const dest=scenic?estuaryViewStand:estuaryNetShed;
+      if(going&&Math.abs(player.x-dest.x)<14)return tag(dest,scenic?'到望亭看蘆灣河谷':'往收網棚睇下有咩需要幫手');
+      const end=going?dest.x:estuaryCord.x;
       const toward=end>player.x,filtered=estuaryTrack.filter(q=>toward?q.x>player.x+2&&q.x<=end:q.x<player.x-2&&q.x>=end);
-      return tag((toward?filtered[0]:filtered.at(-1))??(going?estuaryNetShed:estuaryCord),
+      return tag((toward?filtered[0]:filtered.at(-1))??(going?dest:estuaryCord),
         going?'沿南岸走去竹雨漁墟':'沿南岸西走返滄瀾外埠');
     }
     if(where==='canal'){
@@ -15623,6 +15637,9 @@ function start(gl) {
 
   function estuaryMarketPrompt(){
     if(!player.grounded||player.dead||trial||inBattle()||isEscorting()||adventure.vault.inside||teaSprint)return null;
+    if(reachable(estuaryViewStand,2.28))return ['蘆灣望亭 · 歇腳睇山水',()=>openJob('蘆灣望亭 · 河谷留影',
+      '水貼住沙岸往東流。日頭見到蘆葦、漁棚同對岸嘅石屏；入夜燈火會喺水面浮。想留圖可用「近看 → 山水 → 留影」。',
+      [['留喺原地睇風景',()=>{if(district().tracking==='estuaryView'){district().tracking='off';saveAdventure();updateHud();}}]],'','routes')];
     if(canMendEstuaryNet())return ['收網棚 · '+(district().estuaryNetDone?'睇新補魚網':'幫手補魚網'),showEstuaryNet];
     const access=reachable(estuaryCord,3.1),rest=reachable(estuaryGate,3.11),inside=reachable(estuaryFishWalk,2.1);
     if(!access&&!rest&&!inside)return null;
@@ -15965,7 +15982,7 @@ function start(gl) {
     const sideActivity=villageActivityObjective(key,teaStoneWhere);if(sideActivity)return sideActivity;
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     if(key==='cliffRubbings')return cliffRubbingObjective();
-    if(key==='estuaryMarket'||key==='estuaryExit')return estuaryMarketObjective(key);
+    if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView')return estuaryMarketObjective(key);
     if(teaStoneWhere==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:key==='storyHome'};
     const caveRoad=stoneGrottoObjective(teaStoneWhere,key);if(caveRoad)return caveRoad;
     const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
@@ -18188,6 +18205,67 @@ function start(gl) {
     return list;
   }
 
+  function nearbyTrailLeads(where,world){
+    const active=(key)=>jobStage(key)!=='done';
+    const row=(key,seal,title,copy,badge='可追蹤')=>({key,seal,title,copy,badge});
+    const main=(key,seal,title,copy)=>row(key,seal,title,copy,jobStage(key)==='done'?'已完成 · 可重訪':'可行首案');
+    const selection={
+      estuaryMarket:()=>[
+        row('estuaryMarket','網','去收網棚','同阿澄接九個網扣，唔使打鬥。',world.estuaryNetDone?'已補好 · 可睇新網':'補網'),
+        row('estuaryView','亭','上蘆灣望亭','沿石徑去河邊望亭，睇河谷同日夜轉色。','山水')],
+      canal:()=>[
+        ...(active('canalCargo')?[main('canalCargo','封','查驗貨封','查三個木箱，按貨簿搵正封。')]:
+          [row('canalWatch','更','北堤巡更','揀短近岸線，或者行遠啲避光。','可重試')]),
+        row('trySkiff','舟','東水道試舟','划過四個浮標，唔使等渡船。','可重試'),
+        row('estuaryMarket','網','去新漁墟','到南岸再向東，沿石徑去收網棚。','實地步行')],
+      stoneGrotto:()=>[row('cliffRubbings','拓','風磐古卷','採拓三碑，再去亭旁合卷。',world.cliffRubbingDone?'已合卷 · 可重訪':'已拓 '+cliffCount(world.cliffRubbingBits)+'／3')],
+      grotto:()=>[main('grottoLight','鏡','三鏡照壁','對照影碑調三面反光鏡。'),row('cliffRubbings','拓','出崖口採拓','石窟西口有實地崖路，沿路搵三碑。','步行可到')],
+      stone:()=>[main('stoneEcho','聲','石林三聲','跟音牒敲清聲、厚聲同遠聲。'),row('cliffRubbings','拓','由石林東口採拓','沿東面崖口行入風磐斷徑。','步行可到')],
+      riceRain:()=>[row('riceFlow','渠','三眼渠分水','到水尺睇三田要幾多水，再拉三個閘。',world.riceFlowDone?'已分水 · 可重訪':'無戰鬥')],
+      rice:()=>[main('riceCanal','稻','稻雲水堂','去水堂睇下點解下田冇水。'),row('riceFlow','渠','南徑三眼渠','由梯田南端走到渠簿。','步行可到')],
+      rain:()=>[main('rainWalk','榕','沿溪讀葉印','先去聽雨棚，搵苔石同榕根。'),row('riceFlow','渠','北徑三眼渠','沿雨林北口去石渠南徑。','步行可到')],
+      frost:()=>[main('frostPass','燈','白雪關燈','岔口揀石脊或背風棚，接一盞關燈。')],
+      snowStep:()=>[main('frostPass','雪','步行上白雪關','經暖亭同燈標進入古關。')],
+      tea:()=>[main('teaRoad','驛','聽松驛信','揀北棧或南坡，先留路印再交信。')],
+      teaStone:()=>[main('stoneEcho','聲','由霧嶺去石林','沿石路北走，入石林試三聲。')],
+      pineRoad:()=>[main('teaRoad','驛','沿東棧去茶驛','過木橋及聽松亭，唔使傳送。')],
+      mine:()=>[main('mineCart','礦','找伍掌窯','扳道送青旗礦車去舊窯。')],
+      frontier:()=>[main('frontierTorch','火','替紅沙驛送燈','沿遮風處歇低添火，再去赤燈關。')],
+      saltroad:()=>[main('mineCart','礦','沿鹽路去礦谷','跟石標由古鹽路走向工棚。')],
+      wettrail:()=>[main('canalCargo','埠','沿南澗去外埠','過棧道後到滄瀾外埠驗貨棧。')]
+    };
+    if(Object.hasOwn(selection,where))return selection[where]();
+    if(!where&&near(shoreFishSpot,53))return [row('shoreFishing','魚','望川渡淺灣試釣','等浮標沉咗先收線，三尾入簍。','可重試')];
+    if(!where&&near(contacts.dojo,55))return adventure.duel==='done'?
+      [row('duelReplay','式','同陸衡重試','溫故同快式分開記錄。','可重試')]:
+      [row('training','式','紅楓練招','先去試招木靶，熟習劍招同步法。','練武')];
+    return [];
+  }
+  function chooseLocalLead(world,key,title){
+    if(!started||trial||duelRematch||harborWatchRun||skiffDrill||teaSprint||cloudRun||practiceRun||adventure.vault.inside||isEscorting()||inBattle())return false;
+    world.tracking=key;saveAdventure();
+    if(guideDialog.open)guideDialog.close();
+    updateHud();announce('追蹤 · '+title);return true;
+  }
+  function renderNearbyTrailLeads(world){
+    const where=outlandRegion(player.x,player.z),rows=nearbyTrailLeads(where,world);
+    if(!rows.length||trial||duelRematch||harborWatchRun||skiffDrill||teaSprint||cloudRun||practiceRun||adventure.vault.inside||isEscorting()||inBattle())return null;
+    const section=rpgElement('section','','nearby-trails');
+    const title=rpgElement('h3','附近可以做咩');
+    const sub=rpgElement('p',where?(outlandTitles[where]??'山河之間').split(' · ')[0]+' · 揀一項，羅盤會幫你指路。':'望住所在地方揀一項。追蹤唔會傳送。','nearby-caption');
+    section.appendChild(title);section.appendChild(sub);
+    for(const r of rows){
+      const line=rpgElement('article','','nearby-trail'),tag=rpgElement('span',r.seal,'nearby-mark'),copy=rpgElement('div','','nearby-main');
+      tag.setAttribute('aria-hidden','true');
+      copy.appendChild(rpgElement('strong',r.title));copy.appendChild(rpgElement('p',r.copy));copy.appendChild(rpgElement('small',r.badge));
+      const button=makeChoice(world.tracking===r.key?'追蹤中':'追蹤',()=>chooseLocalLead(world,r.key,r.title));
+      button.setAttribute('data-lead',r.key);
+      button.setAttribute('aria-label','追蹤 '+r.title);button.setAttribute('aria-pressed',String(world.tracking===r.key));
+      line.appendChild(tag);line.appendChild(copy);line.appendChild(button);section.appendChild(line);
+    }
+    return section;
+  }
+
   function renderShortActivityBoard(world){
     const section=rpgElement('section','','short-activity-board');
     const group=rpgElement('div','','adventure-paths');
@@ -18236,6 +18314,7 @@ function start(gl) {
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
+    if(world.tracking==='estuaryView')choices.push(['estuaryView','蘆灣望亭']);
     if(world.tracking==='estuaryExit')choices.push(['estuaryExit','沿南岸返滄瀾外埠']);
     if(adventure.duel==='done')choices.push(['duelReplay','紅楓重試']);
     if(jobStage('canalCargo')==='done')choices.push(['canalWatch','北堤巡更']);
@@ -18259,7 +18338,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -18290,7 +18369,8 @@ function start(gl) {
     const vaultLead=!adventure.vault.claimed&&(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done')
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
-    section.replaceChildren(rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
+    const nearby=renderNearbyTrailLeads(world);
+    section.replaceChildren(...(nearby?[nearby]:[]),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
