@@ -826,6 +826,17 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #townChoices button .loot-icon{order:-1;width:32px;height:32px}
 #townChoices button:disabled{opacity:.57}
 @media(max-width:430px){#townDialog{padding:13px 10px 17px}#townChoices{padding:5px}}
+#jobDialog #jobScaleVisual[data-scale-state="mist-tasting"]:not([hidden]){display:block;clear:both;margin:8px 8px 10px;padding:8px 9px 4px;color:#ecdba9;border:1px solid #c4a66c99;background:linear-gradient(139deg,#40584c,#2d4237 71%);box-shadow:inset 0 0 0 2px #4e5d424a}
+.taster-course{display:block;color:#fae8b4;text-align:center;font-size:14px;letter-spacing:.16em}
+#jobDialog .taster-clue{color:#f3e1b5;margin:5px 0 8px;font-size:13px}
+.taster-select{display:flex;gap:5px;margin:6px auto}
+.taster-select button{flex:1;display:grid;place-items:center;align-content:center;min-width:0;min-height:43px;padding:5px 2px;text-align:center;line-height:1.22;font-size:12px;color:#f6e0ae}
+.taster-select button[data-taster^="leaf-"]{min-height:68px;border:1px solid #b6a2719c;background:#33483c}
+.taster-select button[aria-pressed="true"]{background:#70583d;border-color:#e4c889;color:#fff3c4;box-shadow:inset 0 0 0 1px #edcf885e}
+.taster-select button:disabled[aria-pressed="true"]{opacity:.92}
+.taster-stamp{display:grid;place-items:center;min-width:19px;height:20px;margin-bottom:2px;border:1px solid #c8b37599;background:#604c38;color:#f0d897;font:700 11px/1 'Songti TC',serif}
+.taster-select small{font-size:9px;margin-top:4px;color:#e6d4ad}
+#jobDialog .taster-status{min-height:1.4em;margin:7px 0 4px;color:#eecb8e;font-size:12px}
 #mistTeaHud[hidden]{display:none}
 #mistTeaHud{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(18px,1fr) auto;align-items:center;gap:6px;margin-top:3px;color:#f1db9c;font-size:10px;line-height:1.25}
 #mistTeaHud .mist-thermo{position:relative;height:5px;min-width:0;border:1px solid #a89b626e;border-radius:8px;background:#162523;overflow:hidden}
@@ -16492,7 +16503,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -16522,6 +16533,7 @@ function start(gl) {
     }
     state.saltBasinDay=Number.isSafeInteger(raw.saltBasinDay)&&raw.saltBasinDay>=0&&raw.saltBasinDay<=state.day?raw.saltBasinDay:-1;
     state.mistTeaDone=raw.mistTeaDone===true;
+    state.mistTeaTasting=state.mistTeaDone&&Number.isInteger(raw.mistTeaTasting)?clamp(raw.mistTeaTasting,0,3):0;
     if(['ridge','shade'].includes(raw.mistTeaPath)&&[1,2].includes(raw.mistTeaLeg)){
       state.mistTeaLeg=raw.mistTeaLeg;state.mistTeaPath=raw.mistTeaPath;
       state.mistTeaHeat=Number.isFinite(raw.mistTeaHeat)?clamp(raw.mistTeaHeat,0,100):0;
@@ -18672,6 +18684,79 @@ function start(gl) {
     else announce('茶仍暖 · '+warm+' 度 · 已記入茶囑');
     saveAdventure();updateHud();return true;
   }
+  const mistTasters=Object.freeze([
+    {name:'第一席 · 趕路客',clue:'想要清香，唔要焙火味。落口最好淡一啲。',leaf:0,brew:0},
+    {name:'第二席 · 窯工',clue:'畀我一盞帶焙香嘅，口味要厚，唔好沖得太淡。',leaf:1,brew:1},
+    {name:'第三席 · 竹匠',clue:'我唔要焙香，想飲帶木香回甘嘅。味要清，毋須煮濃。',leaf:2,brew:0}
+  ]);
+  const mistLeaves=[
+    {name:'青露芽',note:'清香 · 無焙香',seal:'芽'},
+    {name:'谷紅葉',note:'焙香 · 口感厚',seal:'焙'},
+    {name:'月影梗',note:'木香 · 回甘',seal:'梗'}
+  ];
+  let teaTasting=null;
+  function teaTastingReady(){
+    return plateauUse()&&district().mistTeaDone&&reachable(mistTeaFinish,2.6);
+  }
+  function drawTeaTasting(focus=''){
+    const st=teaTasting;if(!st)return;
+    const d=district(),q=mistTasters[st.i],ui=byId('jobScaleVisual'),outer=byId('jobChoices');
+    const group=(label)=>{const n=rpgElement('div','','taster-select');n.setAttribute('role','group');n.setAttribute('aria-label',label);return n;};
+    const header=rpgElement('strong',q.name,'taster-course');
+    const clue=rpgElement('p',q.clue,'taster-clue');
+    const leaves=group('茶葉'),process=group('沖法');
+    for(const [i,part] of mistLeaves.entries()){
+      const b=makeChoice('',()=>{
+        if(st.review||st.won)return;
+        st.leaf=i;st.status='揀埋沖法，就可以送上枱。';drawTeaTasting('leaf-'+i);
+      },st.review||st.won);
+      b.setAttribute('data-taster','leaf-'+i);b.setAttribute('aria-pressed',String(i===st.leaf));
+      b.appendChild(rpgElement('b',part.seal,'taster-stamp'));
+      b.appendChild(rpgElement('strong',part.name));b.appendChild(rpgElement('small',part.note));
+      leaves.appendChild(b);
+    }
+    for(const [i,label] of ['清沖 · 味淡','慢煮 · 味厚'].entries()){
+      const b=makeChoice(label,()=>{
+        if(st.review||st.won)return;
+        st.brew=i;st.status='選好茶葉同沖法，試下送上枱。';drawTeaTasting('brew-'+i);
+      },st.review||st.won);
+      b.setAttribute('data-taster','brew-'+i);b.setAttribute('aria-pressed',String(i===st.brew));process.appendChild(b);
+    }
+    const status=rpgElement('p',st.status,'taster-status');status.setAttribute('role','status');
+    ui.hidden=false;ui.setAttribute('data-scale-state','mist-tasting');ui.setAttribute('aria-hidden','false');
+    ui.replaceChildren(header,clue,leaves,process,status);
+    const b=st.review||st.won?makeChoice(st.won&&d.mistTeaTasting<3?'下一席':'翻茶帖 · 下一席',()=>openTeaTasting(d.mistTeaTasting<3?undefined:(st.i+1)%3)):
+      makeChoice('送上茶席',confirmTeaTasting,st.leaf<0||st.brew<0);
+    b.setAttribute('data-taster','submit');outer.replaceChildren(b);
+    if(focus)(focus==='submit'?b:ui.querySelector?.('[data-taster="'+focus+'"]'))?.focus?.({preventScroll:true});
+  }
+  function confirmTeaTasting(){
+    const st=teaTasting,d=district();
+    if(!jobDialog.open||!teaTastingReady()||!st||st.won||st.review||st.i!==d.mistTeaTasting||st.leaf<0||st.brew<0)return false;
+    const q=mistTasters[st.i];
+    if(st.leaf!==q.leaf||st.brew!==q.brew){
+      st.status=st.leaf!==q.leaf?'味道唔啱。對一對客人講嘅清香、焙香或者木香。':'茶葉啱喇；客人想清淡定濃厚？';
+      drawTeaTasting('submit');return false;
+    }
+    d.mistTeaTasting++;st.won=true;st.status=d.mistTeaTasting===3?'三席茶都啱口味，已留茶帖。':'啱口味，可以準備下一席。';
+    if(d.mistTeaTasting===3){
+      townState.silver+=21;earnXp(22);showQuestReceipt('雲茶三席',21,22,'洛叔留低三頁茶帖。返嚟可翻睇，不會重領。');
+    }
+    sfx.stoneNote(st.i);saveAdventure();updateHud();drawTeaTasting('submit');return true;
+  }
+  function openTeaTasting(review){
+    if(!teaTastingReady())return false;
+    const completed=district().mistTeaTasting,done=completed===3,i=done&&Number.isInteger(review)?clamp(review,0,2):done?0:completed;
+    const q=mistTasters[i];
+    teaTasting={i,leaf:done?q.leaf:-1,brew:done?q.brew:-1,review:done,won:false,
+      status:done?'茶帖只供翻睇，唔會重領首賞。':'睇清客人想要嘅香味同濃淡，再揀茶。'};
+    openJob(done?'雲茶三席 · 翻茶帖':'雲茶三席 · 看水辨茶',
+      done?'照客人當日嘅口味記低嘅茶帖。':'洛叔想請你為三位客人各配一盞。茶葉同沖法各揀一樣；揀錯唔扣茶葉或銀兩。',
+      [],'雲茶西寨 · 洛叔','mistTeaTalk');
+    drawTeaTasting();
+    return true;
+  }
+
   function showMistTeaRecords(){
     const d=district(),fmt=(k)=>Number.isInteger(d.mistTeaBest[k])?d.mistTeaBest[k]+' 度':'未記低';
     if(!plateauUse()||!reachable(mistTeaCamp,2.5))return false;
@@ -18698,7 +18783,10 @@ function start(gl) {
         d.mistTeaLeg===2?(warm>=25?'仲暖，有 '+warm+' 度。':'只餘 '+warm+' 度，返聞葉歇亭可免費另接一盞。'):
           d.mistTeaLeg===1?'仲未喺中途驗茶。':'先去聞葉歇亭接一盞茶。'+(d.mistTeaDone?' 今日可以再行。':''),
         d.mistTeaLeg===2&&warm>=25?[['把暖茶交俾山家',finishMistTeaCarry]]:
-          [['上羅盤睇下一站',()=>followPineRoad('mistTea')]],'雲茶西寨 · 洛叔','mistTeaTalk')];
+          [
+            ...(d.mistTeaDone?[[d.mistTeaTasting===3?'翻茶帖':'坐低配三席茶',()=>openTeaTasting()]]:[]),
+            ['上羅盤睇下一站',()=>followPineRoad('mistTea')]
+          ],'雲茶西寨 · 洛叔','mistTeaTalk')];
     }
     return null;
   }
