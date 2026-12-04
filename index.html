@@ -10117,6 +10117,17 @@ function start(gl) {
     return {pads,mesh:m.upload()};
   })();
 
+  const cloudfallBountyBoardMesh=(()=>{
+    const x=cloudfallTrack(609.1)+7.75,z=609.1,y=cloudfallHeight(x,z),m=new MeshData(),wood=rgb('79563d'),red=rgb('9e5f48');
+    for(const a of [-1,1])tube(m,[x+a*.39,y-.11,z],[x+a*.39,y+1.76,z],.049,.042,wood,9);
+    bevelBox(m,x,y+1.02,z,1.18,.69,.102,wood);
+    bevelBox(m,x,y+1.09,z-.064,1.04,.49,.036,red);
+    for(let i=0;i<11;i++){
+      const x0=x+(i-5)*.076;
+      tube(m,[x0,y+1.51,z-.099],[x0+.025,y+1.21,z-.104],.008,.007,scale(rgb('e7c181'),.79+.20*Math.sin(i*.71)**2),6);
+    }
+    return m.upload();
+  })();
   const cloudfallTrailLanterns=(()=>{
     const m=new MeshData(),pl=rgb('635346'),rim=rgb('927861'),gold=rgb('c5a268');
     const fixtures=[
@@ -14089,6 +14100,7 @@ function start(gl) {
   ];
   const forgeGoods={copper:'赤銅',jade:'寒玉髓',stone:'磨刀石'};
   const bounties={
+    cloudfallWatch:{name:'繞鷹臺盾衛',point:[cloudfallTrack(595.4)+23.8,595.4],style:'guard',silver:39,copper:2,ore:1,jade:0,regional:true},
     road:{name:'山賊據點',point:[41,204],style:'raider',silver:45,copper:2,ore:1,jade:0},
     maple:{name:'紅楓精英刀客',point:[133,55],style:'elite',silver:75,copper:3,ore:2,jade:0},
     grave:{name:'劍塚魔化劍奴',point:[-119,55],style:'elite',silver:110,copper:3,ore:3,jade:1}
@@ -16911,7 +16923,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -16941,6 +16953,7 @@ function start(gl) {
     }
     state.saltBasinDay=Number.isSafeInteger(raw.saltBasinDay)&&raw.saltBasinDay>=0&&raw.saltBasinDay<=state.day?raw.saltBasinDay:-1;
     state.cloudfallDone=raw.cloudfallDone===true;
+    state.cloudfallWatchCleared=state.cloudfallDone&&raw.cloudfallWatchCleared===true;
     state.cloudfallLeapBest=state.cloudfallDone&&Number.isInteger(raw.cloudfallLeapBest)?clamp(raw.cloudfallLeapBest,0,4000000):0;
     if(state.cloudfallDone&&['span','shore'].includes(raw.cloudfallLast))state.cloudfallLast=raw.cloudfallLast;
     if(['span','shore'].includes(raw.cloudfallPath)&&[1,2].includes(raw.cloudfallLeg)){
@@ -16987,7 +17000,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -17971,6 +17984,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='cloudfallBounty')return cloudfallBountyObjective();
     if(key==='cloudfallPads'&&inCloudfall(player.x,player.z))return cloudfallPadsObjective();
     if(key.startsWith('cloudfall'))return cloudfallObjective(key);
     if(key.startsWith('mistTea'))return mistTeaObjective(key);
@@ -19353,6 +19367,36 @@ function start(gl) {
   }
 
 
+  const cloudfallBountyPost=placeAt('雲瀑南崖 · 擋牌',cloudfallTrack(609.1)+7.75,609.1);
+  function cloudfallBountyObjective(){
+    if(!inCloudfall(player.x,player.z))return cloudfallObjective('cloudfall');
+    if(adventure.economy.bounty==='cloudfallWatch'){
+      const e=enemies.find(n=>n.id==='bounty-cloudfallWatch'&&n.alive);
+      if(e)return {...e,cloudfallLeg:true,task:'繞鷹臺 · 擊退攔路盾衛'};
+    }
+    return {...cloudfallBountyPost,cloudfallLeg:true,task:'去雲瀑南崖睇擋牌'};
+  }
+  function beginCloudfallBounty(){
+    const d=district();
+    if(!d.cloudfallDone||d.cloudfallWatchCleared||adventure.economy.bounty||!plateauUse()||!reachable(cloudfallBountyPost,2.65))return false;
+    adventure.economy.bounty='cloudfallWatch';
+    d.tracking='cloudfallBounty';spawnBounty();saveAdventure();updateHud();
+    announce('已接繞鷹臺懸賞 · 盾衛喺東側平台');
+    return true;
+  }
+  function cloudfallBountyPrompt(){
+    if(!plateauUse()||!reachable(cloudfallBountyPost,2.65))return null;
+    const d=district(),busy=Boolean(adventure.economy.bounty),own=adventure.economy.bounty==='cloudfallWatch';
+    const text=d.cloudfallWatchCleared?'繞鷹臺已清。呢張懸賞唔會重派。':!d.cloudfallDone?'先行過白瀑兩途，掛好路記先來。':
+      '一個盾衛攔住東面個平台。先用格擋睇出手，睇佢收招再反擊，或者用破勢招。唔會即時傳送。';
+    const options=d.cloudfallDone&&!d.cloudfallWatchCleared?(own?[
+      ['指路去繞鷹臺',()=>followPineRoad('cloudfallBounty')],
+      ['暫退懸賞',()=>{if(adventure.economy.bounty!=='cloudfallWatch')return;adventure.economy.bounty='';spawnBounty();followPineRoad('cloudfall');}]
+    ]:[['接繞鷹臺懸賞',beginCloudfallBounty,busy,busy?'先處理手頭另一張懸賞。':'首通 39 銀、赤銅同玄鐵。']]):[];
+    return ['雲瀑南崖 · 睇擋牌',()=>openJob('繞鷹臺 · 掛牌懸賞',text,options,'','routes')];
+  }
+
+
   function cloudfallPrompt(){
     if(!plateauUse())return null;
     if(reachable(cloudfallOldGate,2.5)||reachable(cloudfallNewGate,2.5))return ['雲瀑南口 · 睇路牌',()=>openJob('茶坡南口 · 雲瀑棧道','霧茶南面接白水崖。前面有木棧同乾石路兩條，可步行去望瀑口。',[
@@ -19977,6 +20021,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='cloudfallBounty')return cloudfallBountyObjective();
     if(key==='cloudfallPads'&&inCloudfall(player.x,player.z))return cloudfallPadsObjective();
     if(key.startsWith('cloudfall'))return cloudfallObjective(key);
     if(key.startsWith('mistTea'))return mistTeaObjective(key);
@@ -20568,14 +20613,20 @@ function start(gl) {
     const key=adventure.economy.bounty;
     if (!key) return;
     const job=bounties[key];
+    if(job.regional&&district().cloudfallWatchCleared){adventure.economy.bounty='';return;}
     const [x,z]=job.point;
     enemies.push(makeEncounterEnemy({id:'bounty-'+key,name:job.name,style:job.style,point:safeSpawn(x,z),
       hp:encounterTypes[job.style].hp+28,boss:job.style==='elite'},'bounty'));
   }
 
   function completeBounty() {
-    const job=bounties[adventure.economy.bounty];
+    const key=adventure.economy.bounty,job=bounties[key];
     if (!job) return;
+    if(job.regional){
+      const d=district();if(d.cloudfallWatchCleared){adventure.economy.bounty='';return;}
+      d.cloudfallWatchCleared=true;
+      if(d.tracking==='cloudfallBounty')d.tracking='off';
+    }
     for (const key of ['silver','copper','ore','jade']) rewardMaterial(key,job[key]);
     adventure.economy.bounty='';
     earnXp(64+job.ore*24);
@@ -20585,7 +20636,7 @@ function start(gl) {
 
   function openGuild() {
     const economy=adventure.economy;
-    const offers=Object.entries(bounties).map(([key,job])=>[job.name+' · '+job.silver+' 銀',()=>{
+    const offers=Object.entries(bounties).filter(([,job])=>!job.regional).map(([key,job])=>[job.name+' · '+job.silver+' 銀',()=>{
       economy.bounty=key; spawnBounty();
       announce('已接懸賞 · '+job.name); saveAdventure();
     },Boolean(economy.bounty)]);
@@ -24080,7 +24131,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -28374,6 +28425,7 @@ function start(gl) {
       draw(cloudfallArt.leaf,0,identity,1,low?100:147);
       draw(cloudfallArt.deck,0,identity,1,low?110:155);
       draw(cloudfallTrailLanterns.mesh,0);
+      if(Math.abs(player.z-609)<123)draw(cloudfallBountyBoardMesh,20);
       if(Math.abs(player.z-586)<106)draw(cloudfallPadGeometry.mesh,20);
       if(!mirrored)drawCloudfallLookout();
       if(!mirrored){
