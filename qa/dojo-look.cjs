@@ -1,0 +1,12 @@
+const fs=require('node:fs'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+a.match(s,/addTownNpc\(119\.5, 30\.5, \.25, 'duelMaster', '紅楓劍師 · 陸衡'\)/);
+a.match(s,/duelMaster:\['704239','cba572','knot'\]/);
+a.match(s,/const dojoMasterLook=townAppearances\[cityNpcs.indexOf\(contacts.dojo\)\]/);
+const d=s.slice(s.indexOf('  function drawEnemies('),s.indexOf('  function drawLanternHalos'));
+a.match(d,/e.id===duelId\?dojoMasterLook:null/);
+a.match(d,/dojo\?dojo\.costume:e\.boss/);
+a.match(d,/if\(dojo\)[\s\S]{0,280}drawCharacterPart\(dojo.head,13/);
+a.match(d,/dojo\?dojo\.arm:buffers.foeArm/);
+a.match(d,/if\(!dojo\)drawCharacterPart\(bridgeGuard/);
+console.log('PASS one identity for the dojo host and both fight modes; standard enemy armor and silhouettes remain separate');

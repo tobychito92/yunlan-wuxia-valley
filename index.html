@@ -8721,6 +8721,7 @@ function start(gl) {
   }));
   const townWardrobe = {
     guard:['533946','7e6555','military'], imperial:['783733','bd925b','helmet'],
+    duelMaster:['704239','cba572','knot'],
     citizen:['5a7251','a68d64','knot'],dockKeeper:['435e5d','968a6c','wovenHat'], merchant:['855748','aa8c63','cap'],
     host:['66455b','b997a0','loops'], smith:['5d4434','68554a','band'],
     banker:['42594a','d0ad69','cap'], qingHost:['81484d','bb9a79','qingLoops'], innkeeper:['914f53','c4a382','loops'],
@@ -8841,7 +8842,7 @@ function start(gl) {
   const palaceArena = { name: '承天宮 · 朝會廣場', ...safeSpawn(145, 524) };
   addTownNpc(-33, -20, .26, 'herbalYouth', '藥童 · 阿禾');
   addTownNpc(3, bridgeZ + 15.4, 1.7, 'merchant', '行商 · 余叔');
-  addTownNpc(119.5, 30.5, .25, 'imperial', '紅楓劍師 · 陸衡');
+  addTownNpc(119.5, 30.5, .25, 'duelMaster', '紅楓劍師 · 陸衡');
   addTownNpc(-40, 489, -.7, 'official', '城巡 · 蘇荷');
 
   addTownNpc(-8, 447, Math.PI, 'merchant', '藥貨腳夫 · 阿樹');
@@ -9151,7 +9152,7 @@ function start(gl) {
     const lining=rgb(trim), ink=rgb('25282a');
     const baseSkin=colorMix(rgb('b48262'),rgb('e0b096'),grain(4)*.78);
     const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper','frontierKeeper','teaSteward'].includes(person.role);
-    const gray=['tea','grain','minister','doctor','portStamp','dockKeeper','teaSteward'].includes(person.role);
+    const gray=['tea','grain','minister','doctor','portStamp','dockKeeper','teaSteward','duelMaster'].includes(person.role);
     const hair=gray ? colorMix(ink,rgb('9b9486'),.32+grain(3)*.32):scale(ink,.75+grain(2)*.45);
     const heightScale=person.role==='riceKeeper'?.86:person.role==='teaSteward'?.94:.83+grain(11)*.17, build=.92+grain(7)*.20;
     const jaw=.81+grain(1)*.41, brow=.88+grain(2)*.25, length=.91+grain(3)*.22, depth=.86+grain(8)*.26;
@@ -9172,8 +9173,38 @@ function start(gl) {
       oval(costume,[.157,1.151,.037],[.048,.075,.041],lining,8,12);
     }
     crowdAccessories(costume,person.role,fabric,lining,build);
+    if(person.role==='duelMaster'){
+      const dark=rgb('3e302d'),thread=rgb('bf7360'),bronze=rgb('bd9263'),gold=rgb('e0bc82');
+      // Hand-set diagonal silk binding, not a rigid breast plate.
+      cord(costume,[[.105,1.786,-.043],[.111,1.736,-.087],[.094,1.691,-.113],[.062,1.629,-.143],
+        [.021,1.571,-.156],[-.036,1.488,-.158],[-.088,1.414,-.148],[-.132,1.329,-.132]],
+        [.024,.028,.027,.025,.021,.018,.014,.010],dark,9);
+      cord(costume,[[.118,1.773,-.069],[.103,1.693,-.134],[.035,1.574,-.178],[-.03,1.489,-.176],[-.079,1.414,-.167]],
+        [.007,.006,.006,.006,.004],thread,7);
+      for(const side of [-1,1]){
+        cord(costume,[[side*.177,1.604,-.110],[side*.166,1.56,-.129],[side*.151,1.512,-.141],
+          [side*.143,1.458,-.144],[side*.109,1.439,-.154]], [.005,.006,.006,.005,.004],bronze,6);
+        for(let i=0;i<3;i++){
+          const x=side*(.153-i*.008),y=1.57-i*.039,z=-.135-i*.007;
+          tube(costume,[x,y,z],[x-.024*side,y+.012,z-.011],.0038,.0034,gold,5);
+        }
+      }
+      oval(costume,[.125,1.215,-.153],[.041,.056,.025],bronze,8,12);
+      oval(costume,[.125,1.216,-.175],[.030,.038,.009],rgb('834c36'),8,11);
+      for(const side of [-1,1]){
+        cord(costume,[[.122,1.203,-.181],[.125+side*.012,1.163,-.176],[.129+side*.014,1.109,-.173],
+          [.131+side*.016,1.055,-.156]], [.004,.004,.003,.002],thread,7);
+      }
+    }
     tailored(arm,[[-.548,.061,.049],[-.43,.075,.060],[-.26,.086,.066],[.027,.098,.080]],fabric,.008,14,16);
     tailored(arm,[[-.562,.063,.052],[-.527,.064,.052]],lining,0,4,18);
+    if(person.role==='duelMaster'){
+      tailored(arm,[[-.505,.063,.052],[-.454,.073,.065],[-.408,.077,.071]],rgb('573932'),.004,8,17);
+      for(let i=0;i<3;i++){
+        const y=-.489+i*.033,r=.068+i*.004;
+        tube(arm,[0,y,0],[0,y+.008,0],r,r*.99,scale(lining,.86+i*.06),15);
+      }
+    }
     oval(arm,[0,-.586,-.005],[.046,.067,.029],baseSkin,8,12);
     const point=(x,y,z)=>{
       const lower=smooth(1.80,1.93,y),upper=smooth(1.95,2.10,y);
@@ -23023,6 +23054,7 @@ function start(gl) {
     return {helmet:helmet.upload(),hood:hood.upload(),collar:collar.upload(),runnerTail:runnerTail.upload(),shield:guardShield.upload()};
   }
   const bridgeWatchLooks=buildBridgeWatchLooks();
+  const dojoMasterLook=townAppearances[cityNpcs.indexOf(contacts.dojo)];
 
   function bridgeWatchSettle(now,desired,dt){
     const start=Number.isFinite(now)?clamp(now,0,1):0;
@@ -23036,17 +23068,22 @@ function start(gl) {
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
       if (Math.hypot(e.x - player.x, e.z - player.z) > 85 || !actorInView(e)) continue;
-      const sc = e.boss ? 1.22 : 1.02;
+      const dojo=e.id===duelId?dojoMasterLook:null;
+      const sc = dojo?dojo.heightScale:e.boss ? 1.22 : 1.02;
       const stride = Math.sin(e.stride) * e.pace;
       const bob = Math.abs(Math.sin(e.stride)) * .05 * e.pace + Math.sin(worldTime * 2.8 + e.homeX*.16 + e.homeZ*.12) * .012;
       const stunTilt = e.stunTimer > 0 ? Math.sin(worldTime * 18) * 0.14 : 0;
       const pose=enemyBodyGesture(e,dt,stride);
       const body = model(e.x, e.y + bob, e.z, e.facing, stunTilt+pose.bend, -.025*stride, sc);
       const bodyMode = e.hitFlash > 0 ? 4 : 10;
-      drawCharacterPart(e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
+      drawCharacterPart(dojo?dojo.costume:e.boss ? buffers.bossBody : buffers.foeBody, bodyMode, body);
+      if(dojo){
+        const calm=e.state==='windup'?-.075:e.state==='strike'?.10:.0;
+        drawCharacterPart(dojo.head,13,multiply(body,multiply(model(0,1.74,0,.02*stride,calm),model(0,-1.74,0))));
+      }
       const bridgeGuard=e.group===1&&e.style==='guard',bridgeScout=e.group===1&&e.style==='fast';
       const brace=bridgeGuard?(e.bridgeBrace=bridgeWatchSettle(e.bridgeBrace,bridgeGuardActive(e),dt)):0;
-      drawCharacterPart(bridgeGuard?bridgeWatchLooks.helmet:bridgeScout?bridgeWatchLooks.hood:e.boss?buffers.bossCrown:buffers.foeHat,
+      if(!dojo)drawCharacterPart(bridgeGuard?bridgeWatchLooks.helmet:bridgeScout?bridgeWatchLooks.hood:e.boss?buffers.bossCrown:buffers.foeHat,
         bridgeGuard?14:e.boss?14:10,body);
       if(bridgeScout){
         drawCharacterPart(bridgeWatchLooks.collar,10,body);
@@ -23054,13 +23091,13 @@ function start(gl) {
           model(.033,1.81,.089,.105*Math.sin(worldTime*2.4+e.homeZ),-.12*stride-.16*e.pace,0)));
       }
       const detail=e.boss?'boss':Object.hasOwn(enemyRoleGear,e.style)?e.style:'raider';
-      if(near(e,touchMode?36:54))drawCharacterPart(enemyRoleGear[detail],bodyMode,body);
+      if(!dojo&&near(e,touchMode?36:54))drawCharacterPart(enemyRoleGear[detail],bodyMode,body);
       for (const a of [-1, 1]) {
         const legPitch = stride * .62 * a;
         const armPitch=a===1?pose.attack:bridgeGuard?mix(pose.support,.81,brace):pose.support;
         drawCharacterPart(buffers.leg, 10, multiply(body, model(a * .11, .75, 0, 0, legPitch, -a * .05)));
-        const arm = multiply(body, model(a * .23, 1.60, .01, 0, armPitch, -a * .15));
-        drawCharacterPart(buffers.foeArm, bodyMode, arm);
+        const arm = multiply(body, model(a * .23 * (dojo?.build??1), 1.60, .01, 0, armPitch, -a * .15));
+        drawCharacterPart(dojo?dojo.arm:buffers.foeArm, bodyMode, arm);
         if(a===-1&&e.style==='guard'){
           const grip=bridgeGuard?model(-.040+.14*brace,-.26+.10*brace,-.175-.07*brace,.064,-armPitch*.68,.045):model(-.03,-.28,-.22);
           drawCharacterPart(bridgeGuard?bridgeWatchLooks.shield:shield,0,multiply(arm,grip));
