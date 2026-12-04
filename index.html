@@ -2525,6 +2525,20 @@ function start(gl) {
       albedo*=mix(1.,thread,1.-smoothstep(10.,37.,dist));
       roughness=.87;
     }
+    if(uMode==34.){
+      // Wind scours darker gullies and leaves snow in pockets, seen from the
+      // walkable pass. This is only the decorative distant mountain material.
+      float h=vPos.y,side=vPos.x*.58+vPos.z*.79;
+      float wash=fbm(vec2(side*.124,h*.16));
+      float streak=fbm(vec2(side*.623+wash*3.9,h*.142+vPos.z*.063));
+      float rind=fbm(vec2(side*.41,h*.86+3.4*wash));
+      float pocket=smoothstep(.46,.79,streak+.26*n.y);
+      float peat=smoothstep(.53,.76,rind)*(.63+.37*streak);
+      float sleet=1.-smoothstep(78.,157.,dist);
+      albedo=mix(albedo,albedo*vec3(.66,.71,.78),sleet*pocket*.35);
+      albedo*=1.+sleet*(.27*(rind-.44)-.24*peat*(1.-n.y));
+      roughness=.97;
+    }
     if(uMode==24.){
       // Distant bedrock still needs a projected grain; the close-only atlas is too
       // soft here. Break bands with two differently pitched, irregular planes.
@@ -6558,43 +6572,46 @@ function start(gl) {
       ovoid(trees,x,y+.22,z,a,b,a*.82,scale(rock,.88+.09*(i%4)),8,6,.18);
       ovoid(trees,x-.09,y+.26+b*.57,z+.12,a*.83,.16+b*.16,a*.61,scale(snow,.83+.074*(i%3)),8,4,.15);
     }
-    // Windward shelves hang on steep, continuous rock strata instead of a detached
-    // snow boulder. Gullies run through successive rings, not as stacked scenery shells.
+    // Mineral facets share the same smoothed slope at vertices. Snow settles in
+    // wind lee and shallow shelves, not on an entire horizontal mesh strip.
     function cliff(x,z,h,sx,sz,key){
-      const levels=[[0,1.05],[.12,1.00],[.23,.92],[.30,.78],[.36,.84],[.45,.72],[.55,.62],
-        [.62,.50],[.68,.54],[.76,.42],[.84,.32],[.91,.26],[.97,.11],[1.02,.013]];
-      const count=17,faces=levels.map(([u,r],k)=>Array.from({length:count},(_,j)=>{
-        const a=j*TAU/count,kink=Math.sin(5*a+.83*key)*.071+Math.cos(7*a+key)*.066;
-        const cleft=Math.sin(a*4.0-key*.86+u*2.2)**8;
-        const shear=Math.sin(a-key*.64)*.16;
-        const delta=kink+shear-.132*cleft;
-        const ledgeWave=(Math.sin(3*a+key*.71+k*.31)*.046+Math.cos(a*5-key)*.024)*Math.sin(Math.PI*u);
-        return [x+sx*(Math.cos(a)*r*(1+delta)+u*(.23+.26*Math.sin(key*2.17))),
-          7.2+h*(u+ledgeWave)*1.33,
-          z+sz*(Math.sin(a)*r*(1+delta)+u*(.13+.24*Math.cos(key*1.87)))];
+      const levels=[[0,1.05],[.075,1.015],[.14,.998],[.21,.936],[.27,.874],[.33,.814],[.39,.797],[.45,.717],
+        [.51,.678],[.57,.61],[.63,.552],[.69,.49],[.75,.42],[.81,.353],[.87,.290],[.92,.222],[.96,.119],[.992,.037],[1.006,.008]];
+      const count=24;
+      const faces=levels.map(([u,r],k)=>Array.from({length:count},(_,j)=>{
+        const a=j*TAU/count,keyPhase=a-key*.61;
+        const fault=Math.sin(4*a-.91*key+u*2.6),channel=Math.abs(fault)**8;
+        const offset=Math.sin(a*2+key)*.13+Math.sin(a*5+.74*key)*.13+Math.cos(a*7-key*1.8)*.038;
+        const ledge=Math.sin((a*3+key)*.94+u*7.2)*.063+Math.cos(a*6-key+u*3)*.030;
+        const shelf=Math.sin(a*3.3+key*.67+u*15.12)*.011*Math.cos(k*.88);
+        const ra=r*(1+offset-.18*channel)+.017*Math.sin(a*6.21+u*29)*Math.sin(u*Math.PI);
+        return [x+sx*(Math.cos(a)*ra+u*(.23+.26*Math.sin(key*2.17))+.035*Math.sin(u*7.18+key)*Math.sin(u*Math.PI)),
+          7.2+h*(u+(ledge+shelf)*Math.sin(Math.PI*u))*1.33,
+          z+sz*(Math.sin(a)*ra+u*(.13+.24*Math.cos(key*1.87))+.027*Math.sin(u*8.1+keyPhase)*Math.sin(u*Math.PI))];
       }));
-      const rockTone=colorMix(rgb('596675'),rgb('7a8691'),.19+.36*Math.sin(key*1.62)**2);
-      const iceTone=colorMix(rgb('a3b7c6'),snow,.67);
-      function vertex(layer,i,glaze){
-        const loop=faces[layer],j=(i+count)%count,p=loop[j];
-        const tangent=sub(loop[(j+1)%count],loop[(j+count-1)%count]);
-        const incline=sub(faces[Math.min(layer+1,levels.length-1)][j],faces[Math.max(0,layer-1)][j]);
-        const n=norm(cross(incline,tangent));
-        const u=levels[layer][0],a=j*TAU/count;
-        const basin=Math.max(0,Math.sin(a*3+key+u*4))**2;
-        const exposed=scale(rockTone,.83+.17*Math.sin(layer*1.47+a*4+key)**2);
-        const frozen=smooth(.38,.86,u*.73+basin*.30+glaze*.16+Math.max(n[1],0)*.27);
-        ridge.vertex(p,n,colorMix(exposed,iceTone,frozen));
+      const dark=rgb('3b4655'),lime=rgb('758492'),snowshade=rgb('bac9ce'),crust=rgb('e1e3d8');
+      const verts=faces.map((loop,k)=>loop.map((p,j)=>{
+        const a=j*TAU/count,u=levels[k][0];
+        const along=sub(loop[(j+1)%count],loop[(j+count-1)%count]);
+        const up=sub(faces[Math.min(k+1,levels.length-1)][j],faces[Math.max(0,k-1)][j]);
+        const n=norm(cross(up,along));
+        const wind=Math.sin(a*2.21+key*.6+u*5.7)*.23+Math.cos(a*5.8-key-u*7.1)*.115;
+        const cov=smooth(.17,.72,u*.53+n[1]*.43+wind+.096*Math.sin(p[1]*.61+p[0]*.15));
+        const fissure=.20+.34*Math.abs(Math.sin(a*4.0-key*.91+u*2.6))**4;
+        const band=.14*Math.cos(p[1]*.97+Math.sin(p[0]*.19+(p[2]-z)*.25)*1.2);
+        const variance=.13*Math.sin(p[0]*.113+p[2]*.14)+.093*Math.sin(p[0]*.32-p[2]*.27+p[1]*1.87);
+        const stone=colorMix(dark,lime,clamp(.37+band+variance+n[1]*.2-fissure*.23,0,1));
+        const ice=colorMix(snowshade,crust,clamp(n[1]*.68+.18+variance,0,1));
+        return [p,n,colorMix(stone,ice,cov*.96)];
+      }));
+      for(let k=0;k<levels.length-1;k++)for(let j=0;j<count;j++){
+        const q=(j+1)%count;
+        const a=verts[k][j],b=verts[k+1][j],c=verts[k+1][q],d=verts[k][q];
+        ridge.vertex(...a);ridge.vertex(...b);ridge.vertex(...c);
+        ridge.vertex(...a);ridge.vertex(...c);ridge.vertex(...d);
       }
-      for(let k=0;k<levels.length-1;k++){
-        for(let j=0;j<count;j++){
-          const strip=k===2||k===6||k===10?1:0;
-          vertex(k,j,strip);vertex(k+1,j,strip);vertex(k+1,j+1,strip);
-          vertex(k,j,strip);vertex(k+1,j+1,strip);vertex(k,j+1,strip);
-        }
-      }
-      const last=faces.at(-1),peak=[x+sx*1.02*(.23+.26*Math.sin(key*2.17)),7.2+h*1.37,z+sz*1.02*(.13+.24*Math.cos(key*1.87))];
-      for(let j=0;j<count;j++)ridge.tri(peak,last[(j+1)%count],last[j],iceTone,[0,1,0]);
+      const last=verts.at(-1),peak=[x+sx*1.01*(.23+.26*Math.sin(key*2.17)),7.2+h*1.346,z+sz*1.01*(.13+.24*Math.cos(key*1.87))];
+      for(let j=0;j<count;j++)ridge.tri(peak,last[(j+1)%count][0],last[j][0],crust,[0,1,0]);
     }
     let cliffKey=0;
     for(const [x,z,h,sx,d] of [[913,-522,39,27,28],[948,-519,45,25,29],[1029,-531,35,25,23],
@@ -25140,7 +25157,7 @@ function start(gl) {
     if(!mirrored)drawSpringLetter();
     if(inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)||inCloudSpring(player.x,player.z)&&player.z>-573){
       draw(frostArt.ground,6,identity,1,low?230:0);
-      draw(frostArt.ridge,24);
+      draw(frostArt.ridge,34);
       draw(frostArt.trees,0,identity,1,mirrored?190:low?220:0);
       draw(frostArt.boughs,0,identity,1,mirrored?148:low?176:0);
       draw(frostArt.heritage,0,identity,1,low?180:0);
