@@ -1,0 +1,23 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]??'index.html','utf8');
+const a=s.indexOf('  const scenePixelSteps='),b=s.indexOf('  const lanternLocations =',a);
+assert.ok(a>=0&&b>a);
+const {scenePixelSteps,tuneRenderBudget}=new Function(s.slice(a,b)+'return {scenePixelSteps,tuneRenderBudget};')();
+const fresh=()=>({level:0,bad:0,good:0,cool:0,hitches:0,safe:false});
+function tick(n,t,q,active=true){for(let i=0;i<n;i++)tuneRenderBudget(q,t,active);return q;}
+const isolated=fresh();
+tick(1,.88,isolated);tick(1,.016,isolated);tick(2,1.8,isolated);tick(1,.016,isolated);
+assert.equal(isolated.level,0);assert.equal(isolated.safe,false);
+tick(50,.87,isolated,false);assert.equal(isolated.level,0,'manual high and modal remain unaltered');
+tick(30,12,isolated);assert.equal(isolated.level,0,'long tab suspension discarded');
+const heavy=fresh();tick(9,.620,heavy);assert.equal(heavy.level,scenePixelSteps.length-1);
+assert.equal(heavy.safe,false);tick(4,.620,heavy);assert.equal(heavy.safe,true);
+tick(420,.016,heavy);assert.equal(heavy.safe,true,'do not oscillate in short bursts');
+tick(430,.016,heavy);assert.equal(heavy.safe,false);
+tick(4000,.016,heavy);assert.equal(heavy.level,0);
+const gradual=fresh();
+tick(148,.130,gradual);assert.equal(gradual.safe,true,'sustained sub-9 Hz enters a temporary low load mode');
+tick(1900,.033,fresh()); 
+assert.match(s,/const quality = requested==='auto'&&renderBudget.safe&&!photoRequested\?'low':requested/);
+assert.match(s,/tuneRenderBudget\(renderBudget,frameSeconds,requested==='auto'&&landing.hidden/);
+console.log('PASS slow and severely slow rendering adapt, isolated hitches ignored, auto recovers, user preset and photo/paused paths preserved');
