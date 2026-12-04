@@ -3932,6 +3932,11 @@ function start(gl) {
       this.vertices.length = 0;
       return { vao, count, buffer };
     }
+    deferStatic() {
+      const pending=new Float32Array(this.vertices),count=pending.length/this.stride;
+      this.vertices.length=0;
+      return {pending,count,stride:this.stride,textured:this.textured,vao:null,buffer:null};
+    }
     uploadTiles(cellSize,deferGpu=false,compactGpu=false,pageSize=0) {
       const cells=new Map(),source=this.vertices,step=this.stride,total=source.length;
       const compact=compactGpu&&canPackStaticVertices(source,step);
@@ -9402,11 +9407,11 @@ function start(gl) {
           p=(r,a)=>[px+r*Math.cos(a),pady-y,pz+1.49+r*Math.sin(a)];
         m.quad(p(.67,t),p(.76,t),p(.76,u),p(.67,u),c,[0,1,0]);
       }
-      return m.upload();
+      return m.deferStatic();
     };
     const dormant=cue(rgb('8e896e')),strike=cue(rgb('f0cb71'));
     placeWeatherRoof(weatherRoofMap,x,y+2.79,z,3.51,1.76,.85);
-    return {base:b.upload(),lever:lever.upload(),dormant,strike,pivot:[x+px,y+py,z+pz],cue:[x,y,z]};
+    return {base:b.deferStatic(),lever:lever.deferStatic(),dormant,strike,pivot:[x+px,y+py,z+pz],cue:[x,y,z]};
   })();
   function drawRicePress(){
     if(Math.hypot(player.x-ricePressX,player.z-ricePressZ)>83)return;
@@ -9649,10 +9654,10 @@ function start(gl) {
     const pennant=(c)=>{
       const m=new MeshData(),A=[0,0,0],B=[.52,-.018,.075],C=[.32,-.26,.04],D=[0,-.41,.01];
       m.quad(A,B,C,D,c,[0,0,1]);m.quad(D,C,B,A,scale(c,.9),[0,0,-1]);
-      return m.upload();
+      return m.deferStatic();
     };
     placeWeatherRoof(weatherRoofMap,x,y+2.83,z-.05,3.55,1.69,.64);
-    return {base:p.upload(),ordinary:pennant(rgb('90775e')),ready:pennant(rgb('d8b269')),mount};
+    return {base:p.deferStatic(),ordinary:pennant(rgb('90775e')),ready:pennant(rgb('d8b269')),mount};
   })();
   function drawWindRope(){
     if(Math.hypot(player.x-windRopeX,player.z-windRopeZ)>99)return;
@@ -9961,7 +9966,7 @@ function start(gl) {
       for(let k=-1;k<=1;k++)pole([a+k*.127,2.26,b+.038],[a+k*.127+.061,2.42,b+.038],.010,.010,rush,6);
     }
     placeWeatherRoof(weatherRoofMap,x,y+2.74,z+.28,4.9,2.04,.80);
-    return {base:m.upload(),ember:fire.upload()};
+    return {base:m.deferStatic(),ember:fire.deferStatic()};
   })();
   let mineFoundryHotUntil=0;
   function drawMineFoundry(){
@@ -11114,9 +11119,9 @@ function start(gl) {
           ovoid(m,px+.038,d+reach*1.38,pz,.053,.053,.054,petal,7,4,.3);
         }
       }
-      return m.upload();
+      return m.deferStatic();
     };
-    return {base:base.upload(),herbGrow:stage('herb',false),herbRipe:stage('herb',true),frostGrow:stage('frost',false),frostRipe:stage('frost',true)};
+    return {base:base.deferStatic(),herbGrow:stage('herb',false),herbRipe:stage('herb',true),frostGrow:stage('frost',false),frostRipe:stage('frost',true)};
   })();
   function drawDanGarden(){
     if(Math.hypot(player.x-danGardenX,player.z-danGardenZ)>96)return;
@@ -11911,10 +11916,10 @@ function start(gl) {
       const m=new MeshData();
       m.quad([0,0,0],[.42,0,.032],[.36,-.43,.045],[0,-.39,0],col,[0,0,-1]);
       m.quad([0,-.39,0],[.36,-.43,.045],[.42,0,.032],[0,0,0],scale(col,.93),[0,0,1]);
-      return m.upload();
+      return m.deferStatic();
     };
     placeWeatherRoof(weatherRoofMap,x+2.06,y+2.95,z+.23,2.20,1.52,.72);
-    return {base:art.upload(),wheel:wheel.upload(),mill:mill.upload(),intake:intake.upload(),spill:spill.upload(),
+    return {base:art.deferStatic(),wheel:wheel.deferStatic(),mill:mill.deferStatic(),intake:intake.deferStatic(),spill:spill.deferStatic(),
       flags:{pump:flag(rgb('629b9c')),grind:flag(rgb('bd895b'))},y,wx,wz,wy};
   })();
   function drawCloudWatermill(){
@@ -12554,7 +12559,7 @@ function start(gl) {
       stick([u-.095,2.07,-2.232],[u+.105,2.09,-2.232],.009,.009,ivory,6);
     }
     placeWeatherRoof(weatherRoofMap,x,y+2.76,z+.02,3.7,2.9,1.23);
-    return m.upload();
+    return m.deferStatic();
   })();
 
   const saltBasinArt=(()=>{
@@ -23352,7 +23357,7 @@ function start(gl) {
         ovoid(lamp,X+.47,Y+1.22,Z,.115,.178,.139,amber,9,6,.10);
       }
     }
-    return {site:m.uploadTiles(21,true,true),lamp:lamp.upload(),tea:teaware.upload()};
+    return {site:m.uploadTiles(21,true,true),lamp:lamp.deferStatic(),tea:teaware.deferStatic()};
   })();
   function drawReedCargoLink(){
     if(outlandRegion(player.x,player.z)!=='reedDelta')return;
@@ -31199,6 +31204,7 @@ function start(gl) {
       if (multiDraw) multiDraw.multiDrawArraysWEBGL(gl.TRIANGLES,part.starts,0,part.counts,0,drawn);
       else for (let i=0;i<drawn;i++) gl.drawArrays(gl.TRIANGLES,part.starts[i],part.counts[i]);
     } else {
+      if(part.pending)realizeDistrictBuffer(part);
       gl.bindVertexArray(part.vao); gl.drawArrays(gl.TRIANGLES, 0, part.count);
     }
   }
