@@ -142,7 +142,10 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 .touchmode .touch{display:block}
 .inspecting .touch,.inspecting .keys{display:none}
 #inspectModes{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;max-width:94vw;padding:4px;background:var(--panel);border:1px solid var(--line);pointer-events:auto;white-space:nowrap}
-#inspectModes[hidden]{display:none}
+#inspectModes[hidden],#inspectGaitPicker[hidden]{display:none}
+#inspectGaitPicker{display:flex;align-items:center;gap:5px;color:#f6e1b4;padding:2px 3px;font-size:12px}
+#inspectGaitChoice{min-height:38px;max-width:150px;padding:4px 5px;color:#ffebbe;background:#33453a;border:1px solid #bb9965;font:inherit}
+@media(max-width:740px){#inspectGaitPicker{flex:0 1 160px;justify-content:center}}
 @media(max-width:420px){
   #inspectModes{width:min(319px,95vw);max-width:95vw;flex-wrap:wrap;justify-content:center}
   #inspectModes output{flex:0 0 100%;text-align:center}
@@ -1032,6 +1035,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <button type="button" id="inspectHand" data-view="hand" aria-pressed="false">持兵</button>
     <button type="button" id="inspectBack" data-view="back" aria-pressed="false">背負</button>
     <button type="button" id="inspectScenery" data-view="scenery" aria-pressed="false">山水</button>
+    <button type="button" id="inspectGait" data-view="gait" aria-pressed="false">步態</button>
+    <label id="inspectGaitPicker" hidden>動作 <select id="inspectGaitChoice" aria-label="步態展示動作">
+      <option value="stroll">慢行</option><option value="walk">步行</option><option value="traveljog" selected>輕跑</option><option value="run">疾跑</option>
+    </select></label>
     <button type="button" id="inspectPhoto" title="儲存遊戲畫面 PNG">留影</button>
   </div>
   <div id="comboHud">
@@ -11119,7 +11126,21 @@ function start(gl) {
     queuedDefense = null;
   }
 
+  const gaitDisplayNames=Object.freeze({stroll:'慢行',walk:'步行',traveljog:'輕跑',run:'疾跑'});
+  const currentGaitDisplay=()=>Object.hasOwn(gaitDisplayNames,byId('inspectGaitChoice').value)?byId('inspectGaitChoice').value:'traveljog';
+  function gateGaitPreview(){
+    const rig=activeHeroRig();
+    return started&&!player.dead&&player.grounded&&!gameOver&&canTravel()&&!inBattle()&&!teaSprint&&!cloudRun&&!practiceRun&&
+      !duelRematch&&!shoreFishing&&player.attackTimer<=0&&Boolean(rig?.builtIn&&rig.fullBody&&rig.actions.has('traveljog'));
+  }
+  function openGaitPreview(){
+    if(!gateGaitPreview()){toast('場景安全同角色模型載妥後，先可以睇步態。');return false;}
+    if(guideDialog.open)guideDialog.close();
+    if(!inspectView.active)setInspect(true);
+    setInspectAngle('gait');return true;
+  }
   const inspectAngles = {
+    gait:{id:'inspectGait',yaw:2.00,pitch:.045,distance:4.17,height:.71,side:.04},
     portrait:{id:'inspectPortrait',yaw:Math.PI-.34,pitch:.075,distance:1.82,height:1.58,side:0},
     hand:{id:'inspectHand',yaw:2.12,pitch:.10,distance:2.92,height:1.04,side:.24},
     back:{id:'inspectBack',yaw:-.30,pitch:.055,distance:2.46,height:1.18,side:0},
@@ -11127,14 +11148,17 @@ function start(gl) {
   };
 
   function setInspectAngle(mode) {
+    if(mode==='gait'&&!gateGaitPreview()){toast('場景安全同角色模型載妥後，先可以睇步態。');return;}
     const angle = inspectAngles[mode];
+    byId('inspectGaitPicker').hidden=mode!=='gait';
+    if(mode==='gait'){player.vx=player.vz=0;clearControls();}
     Object.assign(inspectView,{mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance});
     for(const [key,entry] of Object.entries(inspectAngles)) {
       byId(entry.id).setAttribute('aria-pressed',String(key===mode));
     }
     const readout=byId('inspectGear');
-    readout.setAttribute('aria-label',mode==='scenery'?'留影位置':'已裝備兵器');
-    readout.textContent=mode==='scenery'
+    readout.setAttribute('aria-label',mode==='scenery'?'留影位置':mode==='gait'?'展示中嘅步態':'已裝備兵器');
+    readout.textContent=mode==='gait'?gaitDisplayNames[currentGaitDisplay()]+' · 原地循環示範':mode==='scenery'
       ?(outlandTitles[outlandRegion(player.x,player.z)]??byId('place').textContent)+' · 山水留影'
       :itemCatalog[adventure.rpg.equipped.weapon].name;
   }
@@ -11146,6 +11170,7 @@ function start(gl) {
       setInspectAngle('portrait');
     }
     byId('inspectModes').hidden=!active;
+    if(!active)byId('inspectGaitPicker').hidden=true;
     inspectButton.textContent = active ? '返回' : '近看';
     inspectButton.setAttribute('aria-pressed', String(active));
     document.body.classList.toggle('inspecting', active);
@@ -12706,6 +12731,7 @@ function start(gl) {
     const motions=rpgElement('section','','rpg-card');
     motions.appendChild(rpgElement('h3','角色動作'));
     motions.appendChild(rpgElement('small','適用於原有外貌'));
+    motions.appendChild(makeChoice('睇步態示範',openGaitPreview,!gateGaitPreview()));
     motions.appendChild(makeChoice(tideLookOptions.rig[looks.rig],()=>{
       if(inBattle()) return renderGuide('離開交戰範圍後先可以更換角色動作。');
       changeTideLooks('rig',(looks.rig+1)%tideLookOptions.rig.length);
@@ -21402,6 +21428,11 @@ function start(gl) {
   byId('light').addEventListener('click', () => changePeriod(!targetNight));
   byId('home').addEventListener('click',openJourneyHome);
   inspectButton.addEventListener('click', () => setInspect(!inspectView.active));
+  byId('inspectGaitChoice').addEventListener('change',()=>{
+    if(inspectView.active&&inspectView.mode==='gait'){
+      byId('inspectGear').textContent=gaitDisplayNames[currentGaitDisplay()]+' · 原地循環示範';
+    }
+  });
   inspectPhoto.addEventListener('click',()=>{
     if(!inspectView.active||photoRequested) return;
     photoRequested=true;
@@ -23285,8 +23316,9 @@ function start(gl) {
     const actor = activeHeroRig();
     if (!actor?.actions.size) return;
     const actions = actor.actions;
-    let clip, phase = null;
-    if(actor.builtIn&&actor.fullBody&&skiffDrill?.phase==='slide')clip=actions.get('skiff');
+    const showcase=inspectView.active&&inspectView.mode==='gait'&&actor.builtIn&&actor.fullBody&&!player.dead&&player.grounded;
+    let clip=showcase?actions.get(currentGaitDisplay()):null,phase=null;
+    if(!clip&&actor.builtIn&&actor.fullBody&&skiffDrill?.phase==='slide')clip=actions.get('skiff');
     if (!clip&&player.attackTimer > 0) {
       const style = player.attackStyle;
       const polearmFinish=style==='spear'&&actor.fullBody&&!player.heavyCut&&player.combo===3
@@ -23362,7 +23394,7 @@ function start(gl) {
       actor.time = keepPhase ? actor.time%last.duration/last.duration*clip.duration : 0;
       actor.playing = clip;
     }
-    const rate=clip&&clip===stroll?clamp(speed/strollWorldPace,.23,1.24):clip&&clip===jog?clamp(speed/6.08,.61,1.35):
+    const rate=showcase?1:clip&&clip===stroll?clamp(speed/strollWorldPace,.23,1.24):clip&&clip===jog?clamp(speed/6.08,.61,1.35):
       actor.fullBody&&groundCycle ? Math.min(1.3,Math.max(.53,speed/(clip===run?21:lockCycle?6:7))) : 1;
     actor.lastGaitRate=rate;
     actor.time += dt*rate;
