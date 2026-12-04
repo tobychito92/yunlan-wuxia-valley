@@ -985,6 +985,10 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
 #jobDialog[data-kind='wangMarket'] .dialog-crest b{background:#864e39;color:#f9e6ac;border-color:#ba9964}
 #jobDialog[data-kind='wangMarket'] .wuxia-corner{border-color:#b89c68}
 #jobDialog[data-kind='wangMarket'] #jobChoices button{border-color:#a8855a;color:#f5e0ad}
+#jobDialog[data-kind='clayGlazeGarden'] #jobRouteIllo{background:linear-gradient(115deg,#344744,#6f7666);border-color:#bea17b}
+#jobDialog[data-kind='clayGlazeGarden'] .dialog-crest b{background:#576b5c;color:#f9e2ad;border-color:#b99b65}
+#jobDialog[data-kind='clayGlazeGarden'] .wuxia-corner{border-color:#9eaa8d}
+#jobDialog[data-kind='clayGlazeGarden'] #jobChoices button{border-color:#839970;color:#f1e5b9}
 #jobDialog[data-kind='clayBook'] #jobRouteIllo{background:linear-gradient(118deg,#402d29,#6c4838);border-color:#d3a676}
 #jobDialog[data-kind='clayBook'] .dialog-crest b{background:#753e36;color:#ffdeb2;border-color:#c08863}
 #jobDialog[data-kind='clayBook'] .wuxia-corner{border-color:#d49c70}
@@ -9189,14 +9193,19 @@ function start(gl) {
       for(let j=0;j<5;j++)tube(m,[a,.67+j*.051,b],[a,.687+j*.05,b],.21+j*.010,.21+j*.010,scale(linen,.73+.051*j),12);
       ovoid(m,a,.923,b,.225,.088,.25,c,11,5,.15*i);
       tube(m,[a-.13,.93,b],[a+.17,.96,b],.015,.012,paper,6);
-      return m.upload();
+      return m.deferStatic();
     };
     const booking=new MeshData();
     booking.quad([0,0,0],[.34,-.012,.03],[.26,-.35,.041],[0,-.30,0],clay,[0,0,1]);
     booking.quad([0,-.30,0],[.26,-.35,.041],[.34,-.012,.03],[0,0,0],clay,[0,0,-1]);
-    return {board:A.m.upload(),stall:B.m.upload(),sled:C.m.upload(),source:[C.x,C.y,C.z],
+    const local=m=>{
+      const part=m.uploadTiles(19,true,true);
+      part.count=part.tiles.reduce((sum,t)=>sum+t.count,0);
+      return part;
+    };
+    return {board:local(A.m),stall:local(B.m),sled:local(C.m),source:[C.x,C.y,C.z],
       stock:{herb:[basket('herb',0),basket('herb',1)],frost:[basket('frost',0),basket('frost',1)]},
-      booking:booking.upload()};
+      booking:booking.deferStatic()};
   }
   function drawWangMarket(){
     if(player.z<8||player.z>123||Math.abs(player.x-12)>69)return;
@@ -9497,6 +9506,83 @@ function start(gl) {
     for(let i=0;i<6;i++)ovoid(ember,fx+Math.sin(i*2.4)*.218,fy+.533,fz+Math.cos(i*2.4)*.218,.079,.026,.064,rgb(i%2?'f1a956':'d9693c'),8,4);
     seed=kept;return {ground:ground.uploadTiles(19,true),props:props.uploadTiles(19,true),ember:ember.upload(),fire:{x:fx,y:fy+.545,z:fz}};
   })();
+
+  const frostVistas=[
+    {z:-299.3,side:-8.15,h:4.15,turn:.32},
+    {z:-307.8,side:10.35,h:5.14,turn:1.08},
+    {z:-319.5,side:-11.60,h:6.35,turn:.84},
+    {z:-326.2,side:-8.65,h:4.64,turn:2.14},
+    {z:-347.7,side:11.30,h:5.25,turn:2.9},
+    {z:-354.0,side:-8.83,h:4.36,turn:1.58}
+  ];
+  const frostFlagXZ=[snowShelterSite.x-2.51,snowShelterSite.z+1.68];
+  let frostVistasMeshes;
+  function composeFrostVistas(){
+    if(frostVistasMeshes)return frostVistasMeshes;
+    const m=new MeshData(),ice=rgb('d5dbd3'),bark=rgb('5f6157'),cedar=rgb('446c60'),
+      dark=rgb('364d4a'),stone=rgb('827b6d');
+    for(const [k,t] of frostVistas.entries()){
+      const x=snowStepAxis(t.z)+t.side,z=t.z,y=snowStepHeight(x,z),h=t.h;
+      tube(m,[x,y-.14,z],[x+.22,y+h*.75,z-.13],.112*h/4,.038,bark,9);
+      tube(m,[x+.22,y+h*.73,z-.13],[x+.32,y+h,z-.20],.040,.009,bark,8);
+      for(let i=0;i<5;i++){
+        const rise=.31+i*.123,r=(1.32-i*.18)*h/4,cy=y+h*rise,cx=x+.22*rise,cz=z-.15*rise;
+        for(let j=0;j<6;j++){
+          const a=t.turn+j*TAU/6+i*.41,dx=Math.cos(a),dz=Math.sin(a);
+          const bend=[cx+dx*r*.52,cy-.05,cz+dz*r*.52],
+            tip=[cx+dx*r,cy-.22-.09*Math.sin(j+i),cz+dz*r],
+            origin=[cx,cy+.23,cz];
+          tube(m,origin,bend,.037,.022,bark,6);tube(m,bend,tip,.023,.005,bark,6);
+          for(let n=0;n<3;n++){
+            const q=n/3*.66+.18,arm=[cx+dx*r*q,cy+.15-.29*q,cz+dz*r*q],spread=.28*(1-.14*n)*h/4;
+            const fore=[arm[0]+dx*.29,arm[1]-.09,arm[2]+dz*.29],tipUp=[arm[0]+dx*.09,arm[1]+.16,arm[2]+dz*.09],
+              L=[arm[0]-.17*dx-dz*spread,arm[1]-.12,arm[2]-.17*dz+dx*spread],
+              R=[arm[0]-.17*dx+dz*spread,arm[1]-.10,arm[2]-.17*dz-dx*spread];
+            m.tri(L,fore,tipUp,scale(cedar,.76+.21*Math.sin(k*1.61+j+n)**2));
+            m.tri(tipUp,fore,R,cedar);m.tri(R,fore,L,dark);
+            if((j+i+n+k)%3!==1){
+              const cap=p=>[p[0]*.81+tipUp[0]*.19,p[1]+.048,p[2]*.81+tipUp[2]*.19];
+              m.tri(cap(L),cap(fore),cap(tipUp),scale(ice,.85+.11*Math.sin(k+n*2.7)**2),[0,1,0]);
+              m.tri(cap(tipUp),cap(fore),cap(R),ice,[0,1,0]);
+            }
+          }
+        }
+      }
+      for(let j=0;j<3;j++){
+        const a=(j*2.1+t.turn),xx=x+Math.cos(a)*1.24,zz=z+Math.sin(a)*1.08,yy=snowStepHeight(xx,zz);
+        ovoid(m,xx,yy-.05,zz,.56+.105*j,.18,.42+.09*j,scale(stone,.78+j*.073),10,4,a);
+        ovoid(m,xx-.09,yy+.055,zz,.35+.085*j,.10,.35,scale(ice,.84+.045*j),10,4,a);
+      }
+    }
+    const sx=frostFlagXZ[0],sz=frostFlagXZ[1],sy=snowStepHeight(sx,sz),bronze=rgb('9c7650');
+    ovoid(m,sx,sy+.065,sz,.30,.22,.31,stone,10,4,.17);
+    tube(m,[sx,sy-.16,sz],[sx,sy+2.26,sz],.061,.053,bark,10);
+    tube(m,[sx-.04,sy+2.05,sz],[sx+.74,sy+2.04,sz],.041,.030,bark,9);
+    tube(m,[sx,sy+1.84,sz],[sx+.43,sy+2.03,sz],.035,.022,bronze,7);
+    ovoid(m,sx,sy+2.26,sz,.087,.091,.084,bronze,9,5);
+    const flags=new MeshData(),cold=rgb('7c948c'),lit=rgb('d5a34b');
+    for(let i=0;i<13;i++){
+      const t=i/13,u=(i+1)/13;
+      const fl=(x,y)=>[x*.64,.07*Math.sin(x*5)-y*.44*(1-x*.45),.048*Math.sin(x*6)];
+      flags.quad(fl(t,0),fl(u,0),fl(u,1),fl(t,1),scale(cold,.85+.12*Math.cos(i*.61)**2),[0,0,1]);
+      flags.quad(fl(t,1),fl(u,1),fl(u,0),fl(t,0),scale(cold,.77+.10*Math.cos(i*.61)**2),[0,0,-1]);
+    }
+    const tag=new MeshData();
+    tube(tag,[0,.05,0],[0,-.118,0],.010,.010,bark,5);
+    ovoid(tag,0,-.210,0,.096,.111,.082,lit,11,6);
+    tube(tag,[0,-.280,0],[0,-.399,.002],.015,.004,stone,6);
+    frostVistasMeshes={pine:m.uploadTiles(22,true,true),flags:flags.deferStatic(),tag:tag.deferStatic()};
+    return frostVistasMeshes;
+  }
+  function drawFrostVistas(){
+    if(player.z< -392||player.z> -266||Math.abs(player.x-snowStepAxis(player.z))>46)return;
+    const p=composeFrostVistas();draw(p.pine,0,identity,1,56);
+    const [x,z]=frostFlagXZ,y=snowStepHeight(x,z)+2.03;
+    if(Math.hypot(player.x-x,player.z-z)>37)return;
+    const wobble=.13*Math.sin(worldTime*2.20)+.068*Math.sin(worldTime*4.18+.56);
+    draw(p.flags,0,model(x,y,z,.13+wobble,.03));
+    if(snowShelterUsed())draw(p.tag,5,model(x+.13,y-.22,z+.08,-wobble*.8,.08));
+  }
 
   const ricePressZ=350.8,ricePressX=riceRainAxis(ricePressZ)-8.63;
   const ricePressArt=(()=>{
@@ -10875,6 +10961,158 @@ function start(gl) {
     }
   }
 
+
+  const glazeGardenX=2355.7,glazeGardenZ=clayTerraceAxis(glazeGardenX)+10.83;
+  const glazeGardenObstacles=Object.freeze([
+    [-2.31,-3.50,.84,.62,1.50],[2.31,-3.50,.84,.62,1.50],
+    [-3.75,-3.54,2.02,.52,1.91],[3.75,-3.54,2.02,.52,1.91],
+    [-2.43,1.02,2.23,1.62,.46],[2.50,.96,2.28,1.64,.45],
+    [3.81,3.73,.32,.37,2.17],[-3.71,3.44,.34,.34,1.40],
+    [0.11,3.61,1.91,.43,.64]
+  ]);
+  for(const [a,b,w,d,H] of glazeGardenObstacles){
+    const x=glazeGardenX+a,z=glazeGardenZ+b;
+    colliderBox(x,clayTerraceHeight(x,z)-.14,z,w,H+.14,d);
+  }
+  let glazeGardenMeshes=null;
+  function buildGlazeGarden(){
+    const x=glazeGardenX,z=glazeGardenZ,y=clayTerraceHeight(x,z),m=new MeshData(),plants=new MeshData(),water=new MeshData(),
+      sand=rgb('a08d78'),lime=rgb('b6ad96'),moss=rgb('7b896c'),slate=rgb('65736b'),
+      teal=rgb('577d76'),ochre=rgb('ae754e'),umber=rgb('5a4941'),wood=rgb('795b48'),
+      coast=rgb('6f8e89'),silver=rgb('b8b99f'),amber=rgb('b39d64'),red=rgb('9a694c');
+    const h=(a,b)=>clayTerraceHeight(x+a,z+b);
+    const box=(a,d,b,w,H,D,c,r=0)=>bevelBox(m,x+a,y+d,z+b,w,H,D,c,r);
+    const pole=(dest,a,b,r,q,c,n=8)=>tube(dest,[x+a[0],y+a[1],z+a[2]],[x+b[0],y+b[1],z+b[2]],r,q,c,n);
+    // Quiet prospect: a shallow S-pattern of individual stepping slabs from the
+    // original road shoulder, angled to reveal the round gate and planting court.
+    for(let i=0;i<12;i++){
+      const b=-8.85+i*.61,mid=-.52*Math.sin(i*.37)+.30*Math.cos(i*.55);
+      for(const s of [-1,1]){
+        const a=mid+s*.57,base=h(a,b);
+        bevelBox(m,x+a,base-.071,z+b,.98,.118,.555,scale(lime,.76+.22*Math.cos(i*1.94+s*.65)**2),.075*Math.sin(i*1.63));
+      }
+    }
+    for(let i=-8;i<=8;i++)for(let j=-5;j<=6;j++){
+      const a=i*.58+(j%2)*.091,b=j*.62,base=h(a,b);
+      if(Math.abs(a)>3.0&&Math.abs(b)>2.55)continue;
+      bevelBox(m,x+a,base-.083,z+b,.556,.136,.605,scale(sand,.89+.19*Math.sin(i*1.72+j*.86)**2),.025*Math.sin(i+j));
+    }
+    // Peach-coloured masonry arch with charcoal lime joints and individually shaped
+    // curves. The lower stones terminate outside the usable two-metre passage.
+    const arc=(t,r,b)=>[x+r*Math.cos(t),y+1.42+r*Math.sin(t),z+b];
+    const begin=-.83,end=Math.PI+.83;
+    for(let i=0;i<24;i++){
+      const a=begin+(end-begin)*(i/24+.0007),b=begin+(end-begin)*((i+1)/24-.0007),
+        front=-3.79,rear=-3.21,rad=1.72,outer=2.16+.035*Math.sin(i*1.52)**2,
+        color=scale(i%5===0?ochre:lime,.87+.22*Math.sin(i*.876)**2);
+      const A=arc(a,rad,front),B=arc(b,rad,front),C=arc(b,outer,front),D=arc(a,outer,front),
+        E=arc(a,rad,rear),F=arc(b,rad,rear),G=arc(b,outer,rear),H=arc(a,outer,rear);
+      m.quad(A,B,C,D,color,[0,0,-1]);m.quad(H,G,F,E,scale(color,.94),[0,0,1]);
+      m.quad(D,C,G,H,scale(color,.82),[Math.cos((a+b)*.5),Math.sin((a+b)*.5),0]);
+      m.quad(E,F,B,A,scale(color,.78),[-Math.cos((a+b)*.5),-Math.sin((a+b)*.5),0]);
+      const line=(r,t)=>arc(t,r,front-.012);
+      if(i%2===0)tube(m,line(1.835,a+.015),line(1.835,b-.010),.014,.012,teal,7);
+    }
+    for(const dir of [-1,1]){
+      const a=dir*2.20,b=-3.50,base=h(a,b)-y;
+      box(a,base-.19,b,1.10,.45,.78,slate);
+      for(let i=0;i<3;i++){
+        const xx=dir*(2.88+i*.66);
+        for(let j=0;j<5;j++){
+          const g=h(xx,b)-y-.12+j*.31,p=xx+dir*.14*(j%2);
+          box(p,g,b,.65,.30,.49,scale(j%3===0?moss:lime,.88+.21*Math.cos(i*.97+j*1.47)**2));
+        }
+        const f=h(xx,b)-y;
+        box(xx,f+1.49,b,.67,.135,.59,teal,.05*Math.cos(i));
+      }
+      // Wall recess reveals a sequence of stamped glaze patches beyond the gate.
+      for(let j=0;j<3;j++){
+        const xx=dir*(2.97+j*.46),g=h(xx,b)-y;
+        box(xx,g+.65,b-.265,.34,.37,.045,j===0?teal:j===1?ochre:slate);
+        for(let n=0;n<3;n++)pole(m,[xx+(n-1)*.072,g+.73,b-.293],[xx+(n-1)*.072+.04,g+.93,b-.293],.010,.009,silver,6);
+      }
+    }
+    // Two shell-shaped ceramic pools, separated by a low viewing seat. Each ring
+    // is lofted in cross-section, not a pedestal dressed with a stock texture.
+    function bowl(a,b,rx,rz,tone){
+      const base=h(a,b)-y, rings=[[.65,-.04],[.83,.07],[.98,.26],[1.00,.39],[.87,.48],[.75,.43],[.70,.26],[.64,.15]],N=30,
+        P=(profile,i)=>{const t=i*TAU/N,r=profile[0]*(1+.057*Math.cos(t*4+.36)+.023*Math.sin(t*7));
+          return [x+a+rx*r*Math.cos(t),y+base+profile[1],z+b+rz*r*Math.sin(t)];};
+      for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){
+        const A=P(rings[j],i),B=P(rings[j],i+1),C=P(rings[j+1],i+1),D=P(rings[j+1],i);
+        m.quad(A,D,C,B,scale(tone,.73+.30*Math.sin(i*.66+j*.92)**2+.10*(j===3)),
+          norm(cross(sub(D,A),sub(B,A))));
+      }
+      const p=[.745,.337],center=[x+a,y+base+p[1],z+b];
+      for(let i=0;i<N;i++)water.tri(center,P(p,i+1),P(p,i),scale(coast,.76+.22*Math.cos(i*.57)**2),[0,1,0]);
+      for(let i=0;i<7;i++){
+        const d=.31+.16*i,t=-.70+i*.74;
+        const A=[a+.70*rx*Math.cos(t),base+.443,b+.72*rz*Math.sin(t)],
+          C=[A[0]+.11*Math.cos(t+d),A[1]-.14,A[2]+.10*Math.sin(t+d)];
+        pole(m,A,C,.012,.010,silver,5);
+      }
+      return base;
+    }
+    bowl(-2.43,1.02,1.16,.87,teal);bowl(2.50,.96,1.23,.93,ochre);
+    // A small ceramic viewing seat and a single ceremonial cup catch the light.
+    box(.11,.011,3.61,1.91,.42,.42,slate);
+    box(.11,.398,3.61,2.05,.136,.52,moss);
+    box(.91,.39,2.70,.45,.33,.38,umber);
+    pole(m,[.91,.701,2.70],[.91,.741,2.70],.18,.187,scale(ochre,.89));
+    function cup(col){
+      const a=new MeshData(),K=24,loops=[[.070,0],[.104,.019],[.150,.14],[.154,.163],[.134,.167],[.121,.14],[.079,.040]],
+        P=(r,i)=>[r[0]*Math.cos(i*TAU/K),r[1],r[0]*Math.sin(i*TAU/K)];
+      for(let j=0;j<loops.length-1;j++)for(let k=0;k<K;k++){
+        const A=P(loops[j],k),B=P(loops[j],k+1),C=P(loops[j+1],k+1),D=P(loops[j+1],k);
+        a.quad(A,D,C,B,scale(col,.87+.22*Math.sin(k*.81+j*1.14)**2),norm(cross(sub(D,A),sub(B,A))));
+      }
+      return a.upload();
+    }
+    const pearl=new MeshData();
+    for(let k=0;k<18;k++){
+      const a=k*TAU/18,b=(k+1)*TAU/18;
+      pearl.tri([0,.125,0],[.111*Math.cos(b),.125,.111*Math.sin(b)],[.111*Math.cos(a),.125,.111*Math.sin(a)],coast,[0,1,0]);
+    }
+    // Irregular stone pockets, a trained juniper and long dry grasses complete the
+    // prospect. The dominant fork frames the view through the moon gate.
+    const limb=(a,b,r,q,c)=>pole(plants,a,b,r,q,c,11);
+    const root=[3.81,h(3.81,3.73)-y,3.73],fork=[3.55,1.32,3.68],knot=[3.98,2.33,3.86];
+    limb(root,fork,.176,.127,umber);limb(fork,knot,.124,.093,wood);
+    const ends=[[3.58,3.70,3.89],[2.65,3.38,4.06],[3.04,2.91,3.38],[4.72,3.14,4.48],[4.93,2.78,3.54],[3.94,4.01,4.52]];
+    for(let i=0;i<ends.length;i++){
+      const a=ends[i],elbow=[(a[0]+knot[0])*.50+.098*Math.sin(i),a[1]-.53,(a[2]+knot[2])*.50];
+      limb(i%2?knot:fork,elbow,.077,.055,wood);limb(elbow,a,.053,.023,wood);
+      for(let j=0;j<12;j++){
+        const t=j*2.4+i*.66,r=.24+.048*j,u=a[0]+r*Math.cos(t),v=a[2]+r*.66*Math.sin(t),d=a[1]+.20*Math.sin(j*1.68);
+        const c=scale(j%4?moss:teal,.80+.27*Math.sin(i+j*.92)**2);
+        const A=[x+u-.25,y+d-.025,z+v-.13],B=[x+u+.24,y+d+.09,z+v-.11],
+          C=[x+u+.18,y+d+.049,z+v+.20],D=[x+u-.21,y+d+.004,z+v+.13];
+        plants.quad(A,D,C,B,c,[0,1,0]);
+        plants.tri(A,B,[x+u,y+d-.17,z+v-.02],scale(c,.72),[0,0,-1]);
+      }
+    }
+    for(const [i,a,b,r] of [[0,-3.84,3.47,.99],[1,-4.52,-.38,.57],[2,4.33,1.18,.61],[3,-4.30,-2.17,.42],[4,2.97,3.98,.45]]){
+      const base=h(a,b)-y;
+      ovoid(plants,x+a,y+base+r*.31,z+b,r,r*.72,r*.70,scale(i%2?slate:moss,.87+.15*i),10,6,i*.31);
+      for(let j=0;j<12;j++){
+        const t=i*.29+j*2.48,R=r*.59+.39*Math.sin(j*1.31)**2,a0=a+Math.cos(t)*R,b0=b+Math.sin(t)*R;
+        const u=h(a0,b0)-y,L=.22+.39*Math.sin(j*1.091+i)**2;
+        const c=j%4===0?red:j%4===1?amber:moss;
+        plants.tri([x+a0-.05,y+u,z+b0],[x+a0+.08,y+u+.15,z+b0+.058],[x+a0+Math.cos(t)*.23,y+u+L,z+b0+.22*Math.sin(t)],c,[0,1,0]);
+      }
+    }
+    return {base:m.upload(),plants:plants.upload(),water:water.upload(),cup:{base:cup(lime),teal:cup(teal),ochre:cup(ochre)},pearl:pearl.upload(),
+      cupAt:[x+.91,y+.745,z+2.70]};
+  }
+  function drawGlazeGarden(){
+    if(Math.hypot(player.x-glazeGardenX,player.z-glazeGardenZ)>80)return;
+    const a=glazeGardenMeshes??(glazeGardenMeshes=buildGlazeGarden()),d=district();
+    const key=d.clayFired==='teal'?'teal':d.clayFired==='ochre'?'ochre':'base';
+    draw(a.base);draw(a.plants);draw(a.water,21);
+    draw(a.cup[key],0,model(...a.cupAt));
+    if(d.glazeGardenDay!==d.day)draw(a.pearl,21,model(...a.cupAt));
+  }
+
   let clayTerraceArt=null,clayBuild=null;
   function* makeClayTerraceArt(){
     const terrain=new MeshData(),brick=new MeshData(),plants=new MeshData(),houses=new MeshData(),fired=new MeshData();
@@ -11059,6 +11297,7 @@ function start(gl) {
     const r=quality==='low'?104:163;
     gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
     drawMesh(a.ground,null,viewEye,r+65);draw(a.banks,24,identity,1,r);draw(a.structures,0,identity,1,r);
+    drawGlazeGarden();
     draw(a.foliage,0,identity,1,r-12);draw(a.stands,0,identity,1,62);
     const verdict=district().clayFired;
     if(verdict){
@@ -14913,6 +15152,8 @@ function start(gl) {
   }
 
   function damageEnemy(enemy,dmg,knock=4.5,heavy=false,posture=(heavy?26:13),pierce=false,linked=false,critical=false) {
+    const tempo=tempoRun(enemy);
+    if(tempo){if(enemy.alive&&dmg>0&&knock>0)tempoHit(enemy,tempo);return;}
     const reading=enemy.id===duelId?readingRun():null;
     if(reading){
       const clear=reading.beat===2&&reading.reply&&enemy.state==='strike'&&player.attackTimer>0&&
@@ -15764,7 +16005,7 @@ function start(gl) {
     ctx.strokeStyle='#7a5849';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#ebcd91';ctx.lineWidth=3;ctx.stroke();
     ctx.font='700 15px serif';
     for(const [p,caption,dx,dz] of [[clayGate,'西返白鷺',0,-16],[claySoilBoard,'朱土臺',-17,19],
-      [clayFlueBoard,'松煙坡',-12,-16],[clayKilnCourt,'雙窯院',-15,21]]){
+      [glazeGardenDesk,'釉影園',-13,-12],[clayFlueBoard,'松煙坡',-12,-16],[clayKilnCourt,'雙窯院',-15,21]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#eed49a';ctx.fillRect(x-3,z-3,6,6);
       ctx.lineWidth=4;ctx.strokeStyle='#e4c8a6';ctx.strokeText(caption,x+dx,z+dz);
       ctx.fillStyle='#64483f';ctx.fillText(caption,x+dx,z+dz);
@@ -18203,7 +18444,34 @@ function start(gl) {
     });
   }
 
-  const duelReplays={classic:{name:'溫故',speed:1},swift:{name:'快式',speed:.84},readings:{name:'見招三式',speed:1}};
+  const duelReplays={classic:{name:'溫故',speed:1},swift:{name:'快式',speed:.84},readings:{name:'見招三式',speed:1},tempo:{name:'長短拍',speed:1}};
+  const tempoSteps=Object.freeze([
+    {move:'slash',wind:.70,rest:1.04,tell:'白光短斬 · 可擋或側閃'},
+    {move:'thrust',wind:1.20,rest:1.24,tell:'蓄力長刺 · 唔好太早閃'},
+    {move:'nova',wind:1.04,rest:1.35,tell:'紅圈震步 · 唔可以擋'},
+    {move:'thrust',wind:.79,rest:1.10,tell:'短刺 · 比上一記長刺快'}
+  ]);
+  function tempoRun(enemy){
+    return enemy?.id===duelId&&duelRematch?.key==='tempo'?duelRematch:null;
+  }
+  function tempoOpen(enemy,match){
+    return match.armed===match.beat&&worldTime>=match.openAt&&worldTime<match.until&&near(enemy,7.5);
+  }
+  function tempoHit(enemy,match){
+    if(!tempoOpen(enemy,match)){
+      if(worldTime>=(match.nextHint??0)){
+        match.nextHint=worldTime+.85;
+        combatNote('未到還擊拍 · 等「收勢空檔」');
+      }
+      return;
+    }
+    match.beat++;
+    enemy.hitFlash=.22;
+    spawnFlare(enemy.x,enemy.y+1.25,enemy.z,rgb('f4d6a4'),1.3,.32);
+    sfx.hit(true);
+    if(match.beat>=tempoSteps.length){finishDuelReplay('win');return;}
+    combatNote('還擊已計 · '+match.beat+'／'+tempoSteps.length,1.05);
+  }
   const readingSteps=[
     {move:'slash',title:'格 · 白光落刀',rest:'接白光斬 · 落刀前一下撳格擋',warn:'白弧捲起 · 等刀身落下先格'},
     {move:'nova',title:'閃 · 紅圈震步',rest:'見紅圈就準備向側閃',warn:'紅圈擴闊 · 撳閃避，唔好格擋'},
@@ -18237,11 +18505,11 @@ function start(gl) {
   function openDuelReplay(){
     if(!canReplayDuel())return;
     openJob('紅楓重試 · 陸衡',
-      '溫故照原本招式，快式起手短一截。見招三式唔鬥血量，只練格、閃、還。三種都用臨時氣血同內力，離場還原。',[
+      '溫故照原本招式，快式縮短起手。見招三式練格、閃、還；長短拍等收勢先打，四次就贏。全部用臨時氣血同內力，離場還原。',[
         ...Object.entries(duelReplays).map(([key,rule])=>{
           const record=district().duelReplayBests[key];
           return [rule.name+(record?' · 最快 '+(record/1000).toFixed(2)+' 秒':''),()=>beginDuel(key),false,
-            key==='classic'?'照原本節奏，重練格擋同閃避。':key==='swift'?'縮短起手，考格擋時機。':'完美格擋白斬、閃開紅圈、趁收招命中。未做到可以再等一輪。'];
+            key==='classic'?'照原本節奏，重練格擋同閃避。':key==='swift'?'縮短起手，考格擋時機。':key==='tempo'?'白斬、長刺、紅圈、短刺。只計收勢空檔內第一下；錯過可以再等。':'完美格擋白斬、閃開紅圈、趁收招命中。未做到可以再等一輪。'];
         })
       ],'紅楓劍師 · 陸衡','dojo');
   }
@@ -18251,7 +18519,7 @@ function start(gl) {
     const rival=enemies.find(e=>e.id===duelId);
     if(rival){resetDuelEnemy(rival);rival.alive=false;}
     const runtime=Math.max(1,Math.round((worldTime-match.started)*1000));
-    const drill=match.key==='readings';
+    const drill=match.key==='readings', tempo=match.key==='tempo';
     const old=district().duelReplayBests[match.key],record=outcome==='win'&&(!old||runtime<old);
     if(record)district().duelReplayBests[match.key]=runtime;
     resetCombat();
@@ -18267,8 +18535,8 @@ function start(gl) {
     if(outcome==='leave'){announce('已退出紅楓重試 · 原有進度同氣血已還原');return true;}
     const format=(runtime/1000).toFixed(2),show=outcome==='win';
     announce(show?'紅楓重試 · '+format+' 秒'+(record?' · 個人紀錄':''):'切磋收手 · 原有進度不變');
-    openJob('紅楓重試 · '+(show?(drill?'三式全過':'勝出'):'收手'),
-      show?(drill?'白斬完美格擋、紅圈閃避、收招命中都已完成。':'')+'用時 '+format+' 秒。'+(record?'呢次係你嘅最快紀錄。':'未改最快紀錄。'):'陸衡收劍停手。氣血同內力已還原，原有戰績不變。',
+    openJob('紅楓重試 · '+(show?(drill?'三式全過':tempo?'四拍全中':'勝出'):'收手'),
+      show?(drill?'白斬完美格擋、紅圈閃避、收招命中都已完成。':tempo?'四次都捉到收勢空檔。呢場只記個人時間，冇銀兩或者掉寶。':'')+'用時 '+format+' 秒。'+(record?'呢次係你嘅最快紀錄。':'未改最快紀錄。'):'陸衡收劍停手。氣血同內力已還原，原有戰績不變。',
       reachable(contacts.dojo,3.6)?[['揀節奏再試',openDuelReplay]]:[],'紅楓劍師 · 陸衡','dojo');
     return true;
   }
@@ -18279,7 +18547,7 @@ function start(gl) {
     if(!enemy)return false;
     if(replay){
       duelRematch={key,started:worldTime,hp:player.hp,qi:player.qi,
-        stamina:combat.stamina,intent:swordIntent,difficulty:adventure.difficulty,cooldowns:{...combat.cooldowns},beat:0,reply:false,dodgeStart:null};
+        stamina:combat.stamina,intent:swordIntent,difficulty:adventure.difficulty,cooldowns:{...combat.cooldowns},beat:0,reply:false,dodgeStart:null,armed:-1,openAt:0,until:0};
       enemy.alive=true;
       practiceRun=null;practiceUntil=0;
       for(const k of Object.keys(combat.cooldowns))combat.cooldowns[k]=0;
@@ -19778,7 +20046,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], springPostBests:{}, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false,       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false,       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -19811,6 +20079,7 @@ function start(gl) {
     const b=m?.booking;
     if((b?.key==='herb'||b?.key==='frost')&&Number.isSafeInteger(b.day)&&b.day>=state.day&&b.day<=state.day+1)
       state.wangMarket.booking={key:b.key,day:b.day};
+    state.glazeGardenDay=Number.isSafeInteger(raw.glazeGardenDay)&&raw.glazeGardenDay>=0&&raw.glazeGardenDay<=state.day?raw.glazeGardenDay:-1;
     for(const key of Object.keys(duelReplays)){
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
@@ -19931,7 +20200,7 @@ function start(gl) {
     state.southPatrol=restoreSouthPatrol(raw.southPatrol);
     state.patrolLesson=restorePatrolLesson(raw.patrolLesson);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
-    state.tracking = ['wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -20997,6 +21266,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='glazeGarden')return glazeGardenObjective();
     if(key==='wangMarket')return wangMarketObjective();
     if(key==='ricePress')return ricePressObjective();
     if(key==='windRope')return windRopeObjective();
@@ -23214,6 +23484,44 @@ function start(gl) {
        ],'陶嶺驛 · 程窯師','clayBook')];
     return null;
   }
+
+  const glazeGardenDesk=placeAt('釉影園 · 對景石',glazeGardenX+.04,glazeGardenZ+2.04);
+  const glazeGardenApproach=[-8.65,-6.69,-4.73,-2.83,-.86].map(b=>placeAt('釉影園 · 入園石徑',glazeGardenX,glazeGardenZ+b));
+  const glazeGardenHere=()=>Math.abs(player.x-glazeGardenX)<5&&Math.abs(player.z-glazeGardenZ)<7&&
+    inClayTerrace(player.x,player.z)&&plateauUse()&&reachable(glazeGardenDesk,2.34);
+  function glazeGardenObjective(){
+    if(outlandRegion(player.x,player.z)!=='clayTerrace')return clayTerraceObjective();
+    const dx=glazeGardenDesk.x-player.x;
+    if(Math.abs(dx)<14){
+      const k=glazeGardenApproach.find(p=>p.z>player.z+1.75);
+      const via=k&&Math.abs(player.x-glazeGardenX)<9?k:Math.abs(dx)>5?glazeGardenApproach[0]:glazeGardenDesk;
+      return {...via,clayLeg:true,task:via===glazeGardenDesk?'去釉影園對景石 · 歇息調氣':'行入月洞門，沿石徑入釉影園'};
+    }
+    const dir=dx>0?1:-1,nodes=clayTrail.filter(p=>(p.x-player.x)*dir>3&&(glazeGardenDesk.x-p.x)*dir>0);
+    return {...(dx>0?nodes[0]:nodes.at(-1))??glazeGardenApproach[0],clayLeg:true,task:'沿陶嶺土徑去釉影園'};
+  }
+  function glazeGardenBreathe(){
+    const d=district();
+    if(!glazeGardenHere()||d.glazeGardenDay===d.day||player.qi>=player.maxQi)return;
+    const before=player.qi;
+    player.qi=Math.min(player.maxQi,player.qi+Math.ceil(player.maxQi*.28));
+    d.glazeGardenDay=d.day;saveAdventure();updateHud();sfx.heal();
+    openGlazeGarden('回復 '+Math.round(player.qi-before)+' 點內力。');
+  }
+  function openGlazeGarden(message=''){
+    if(!glazeGardenHere())return;
+    const d=district(),used=d.glazeGardenDay===d.day,
+      palette=d.clayFired==='teal'?'窯院送嚟嘅松煙青釉盞而家擺喺石邊。':
+        d.clayFired==='ochre'?'窯院送嚟嘅朱土暖釉盞而家擺喺石邊。':'雙池都有舊釉色，對景石暫時用素陶盞。';
+    openJob('釉影園 · 對景石',[message,'圓門外係陶嶺土徑；入園之後，青池同赭池各望到一角石坡。',palette,
+      used?'今朝嗰盞已取。下一個遊戲日再嚟，可以再調息。':'等水面平落嚟，可以借呢盞泉水調息，一個遊戲日一次。'].filter(Boolean).join(' '),used?[]:[
+      ['坐下調息',glazeGardenBreathe,player.qi>=player.maxQi,'回復約 28% 內力；唔加氣血、銀兩或閱歷。']
+    ],'','clayGlazeGarden');
+  }
+  function glazeGardenPrompt(){
+    return glazeGardenHere()?['釉影園 · 對景石',()=>openGlazeGarden()]:null;
+  }
+
   function clayTerraceObjective(key='clayTerrace'){
     const area=outlandRegion(player.x,player.z),tag=(p,task)=>({...p,task,clayLeg:true,reedLeg:area==='reedDelta'});
     if(area!=='clayTerrace'){
@@ -26735,6 +27043,19 @@ function start(gl) {
     }
     if(duelRematch){
       const rival=enemies.find(e=>e.id===duelId),stage=rival?.duelStage===2?2:1;
+      const tempo=tempoRun(rival);
+      if(tempo){
+        const progress=byId('practiceProgress'),step=tempoSteps[tempo.beat];
+        const opening=tempoOpen(rival,tempo), wind=rival.state==='windup';
+        view.hidden=false;view.setAttribute('aria-label','長短拍練習');
+        if(opening||wind)view.setAttribute('data-beat',opening?'ready':'strike');
+        byId('practiceLabel').textContent='長短拍 · '+tempo.beat+'／'+tempoSteps.length+' 次還擊';
+        byId('practiceTime').textContent=Math.floor(Math.max(0,worldTime-tempo.started))+' 秒';
+        byId('practiceCount').textContent=opening?'收勢空檔 · 而家還擊':wind?step.tell:
+          tempo.armed===tempo.beat&&worldTime<tempo.openAt?'刀勢未收 · 等半拍':'等陸衡下一拍';
+        progress.setAttribute('aria-label','已成功還擊次數');progress.max=tempoSteps.length;progress.value=tempo.beat;
+        return;
+      }
       const reading=readingRun();
       if(reading){
         const step=readingSteps[reading.beat],t=byId('practiceProgress'),wind=rival?.state==='windup',open=reading.beat===2&&reading.reply&&rival?.state==='strike';
@@ -27778,7 +28099,7 @@ function start(gl) {
         row('bambooWestRide','竹','走墨竹去雲瀑','從青砂南坡上山，唔使先入赤雲。','回山路')],
       frontier:()=>[main('frontierTorch','火','替紅沙驛送燈','沿遮風處歇低添火，再去赤燈關。'),
         row('danshaToSouth','峽','沿丹沙去赤雲','沿紅沙南坡走峽路，唔使先返礦谷。','雙向步行')],
-      clayTerrace:()=>[...(world.reedCargo?.route?[reedCargoLead(world)]:[]),row('clayTerrace','陶','陶嶺兩印','讀朱土同松煙兩印，親手揀窯色。',world.clayFired?(world.clayKeepsake?'已成器':'可向窯師領陶佩'):'可接兩印窯札'),row('clayTerraceExit','路','沿土徑返白鷺','西落三叠坡，返到下埠。','雙向步行')],
+      clayTerrace:()=>[...(world.reedCargo?.route?[reedCargoLead(world)]:[]),row('glazeGarden','釉','釉影園','沿土徑去月洞門，望雙釉池，對景石可以調息。',world.glazeGardenDay===world.day?'今日已調息':'可調息'),row('clayTerrace','陶','陶嶺兩印','讀朱土同松煙兩印，親手揀窯色。',world.clayFired?(world.clayKeepsake?'已成器':'可向窯師領陶佩'):'可接兩印窯札'),row('clayTerraceExit','路','沿土徑返白鷺','西落三叠坡，返到下埠。','雙向步行')],
       reedDelta:()=>[...(world.reedCaseEnd?[reedCargoLead(world)]:[]),row('clayTerrace','陶','往陶嶺驛','由下埠向東，沿淺色土徑去燒窯。','新區 · 可步行'),row('reedDelta','鷺','白鷺汊雙橋','高廊橋近、低棧見水，想留印先去西碼頭牌。',world.reedDeltaDone?'可再走另一邊':'可過兩岸'),
         row('reedWatch','羽','白鷺影譜','喺兩處台前企定，睇靜棲同掠水。',world.reedWatchBits===3?'兩景俱全':'可觀鷺'),
         row('reedRoofs','簷','白鷺飛簷','沿木梯或輕功，去四座高臺留印。',world.reedRoofDone?'四印已齊':'可登高臺'),
@@ -28072,7 +28393,7 @@ function start(gl) {
       {key:'estuaryMarket',tag:'網',title:'竹雨補網',copy:'沿南埠東岸去竹雨漁墟，試連起九個漁網扣。',badge:world.estuaryNetDone?'已補網 · 可重訪':'竹雨市徑 · 到收網棚'},
       {key:'cliffRubbings',tag:'拓',title:'風磐古卷',copy:'沿斷徑拓三塊石碑，再到風磐亭合成山水卷。',badge:world.cliffRubbingDone?'已合卷 · 可重訪':'已採拓 '+cliffCount(world.cliffRubbingBits)+'／3'},
       ...(jobStage('canalCargo')==='done'?[{key:'canalWatch',tag:'更',title:'北堤巡更',copy:'行近岸或背棚。要睇兩盞照燈，唔使打鬥。',badge:'已記 '+Object.keys(world.harborWatchBests).length+'／2 路'}]:[]),
-      ...(adventure.duel==='done'?[{key:'duelReplay',tag:'式',title:'紅楓重試',copy:'同陸衡切磋，揀溫故、快式或者見招三式。',badge:'已記 '+Object.keys(world.duelReplayBests).length+'／3 種練習'}]:[])
+      ...(adventure.duel==='done'?[{key:'duelReplay',tag:'式',title:'紅楓重試',copy:'同陸衡切磋，揀溫故、快式、見招三式或長短拍。',badge:'已記 '+Object.keys(world.duelReplayBests).length+'／4 種練習'}]:[])
     ];
     for(const v of rows){
       const card=rpgElement('article','','adventure-path short-activity-card');
@@ -28214,6 +28535,7 @@ function start(gl) {
       {area:'mine',place:'青砂礦谷',stamp:'爐',name:'青砂回爐場',key:'mineFoundry',detail:'秤料先排單，火口先確認同扣料。',done:false},
       {area:'cloudfall',place:'雲瀑東岸乾石路',stamp:'輪',name:'飛瀑水輪坊',key:'cloudWatermill',detail:'可接通抽水或磨盤，兩種唔同調法。',done:Boolean(world.cloudMillBits)},
       {area:'stoneGrotto',place:'風磐斷徑西肩',stamp:'繩',name:'風磐繩坊',key:'windRope',detail:'備一次同區接應；折返唔補血。',done:Boolean(world.windRopeReady)},
+      {area:'clayTerrace',place:'陶嶺雙窯院以西',stamp:'釉',name:'釉影園',key:'glazeGarden',detail:'穿月洞門睇雙釉池，沿池邊歇息調氣。',done:Boolean(world.glazeGardenDay>=0)},
       {area:'riceRain',place:'石渠南徑西岸',stamp:'米',name:'石渠舂米棚',key:'ricePress',detail:'按金燈踏碓六拍，慢快各有紀錄。',done:Boolean(world.ricePressBest?.easy||world.ricePressBest?.quick)}
     ];
   }
@@ -29818,6 +30140,17 @@ function start(gl) {
       <path d="m216 62 38-2 8-7m-43 8v-8h32v7" fill="#906950" stroke="#d4b785"/>
       <circle cx="229" cy="66" r="6" fill="none" stroke="#dac28f"/><circle cx="249" cy="66" r="6" fill="none" stroke="#dac28f"/>
     `},
+    clayGlazeGarden:{stamp:'釉影',art:`
+      <path d="M0 61 38 43 65 25 86 33 121 47 155 29 181 30 210 15 245 31 275 24 300 44v58H0Z" fill="#818f7a"/>
+      <path d="M0 70q32-8 69-7t71 6q41 3 72-4t88-4v34H0Z" fill="#617760"/>
+      <path d="M0 75q45-13 105-3t108-5q52-5 87-1" fill="none" stroke="#c9bb9b" opacity=".71"/>
+      <path d="M112 75V62a27 27 0 1 1 49 0v13m-49-14H76v13m85-13h30v13" fill="none" stroke="#d5b394" stroke-width="7"/>
+      <path d="M109 60a30 30 0 1 1 54 0" fill="none" stroke="#938e76" stroke-width="1.5"/>
+      <ellipse cx="77" cy="76" rx="24" ry="6" fill="#77a6a1" stroke="#d1c5a2"/>
+      <ellipse cx="202" cy="74" rx="24" ry="6" fill="#b58a63" stroke="#dfc393"/>
+      <path d="M244 68q9-27 0-39m5 27q13-9 24-4m-25-6q-13-5-18-14m18 3q10-13 19-12" fill="none" stroke="#d2b78e" stroke-width="2"/>
+      <path d="M221 30q8-9 19-2m15-6q7-9 22-7m-15 35q16-6 24 0" fill="none" stroke="#b9d19e" stroke-width="3"/>
+    `},
     clayBook:{stamp:'兩印',art:`
       <path d="M0 53q37-34 86-25l51 16 44-23 57 11 62-9v57H0Z" fill="#a36952" opacity=".75"/>
       <path d="M0 59q52-12 101-7t102-1q48-14 97-7v36H0Z" fill="#6e5142"/>
@@ -29892,7 +30225,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='wangMarket'?['墟','望川南埠墟']:kind==='ricePress'?['米','石渠舂米棚']:kind==='windRope'?['繩','風磐繩坊']:kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='clayGlazeGarden'?['釉','釉影園']:kind==='wangMarket'?['墟','望川南埠墟']:kind==='ricePress'?['米','石渠舂米棚']:kind==='windRope'?['繩','風磐繩坊']:kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -30126,6 +30459,7 @@ function start(gl) {
     const material=preferred??allMaterialNodes.find(node=>!nodeTaken(node)&&reachable(node,2.15));
     if (material) return ['採集' + supplies[material.kind], () => collectMaterial(material)];
     const wangLocal=wangMarketPrompt();if(wangLocal)return wangLocal;
+    const glazeView=glazeGardenPrompt();if(glazeView)return glazeView;
     return explorePrompt();
   }
 
@@ -31407,9 +31741,13 @@ function start(gl) {
           } else if (dist<=e.range && e.attackCd<=0 && attackSlots<difficulty.attacks && Math.abs(player.y-e.y)<(e.style==='archer'?6:2.8)) {
             e.state = 'windup';
             attackSlots++;
-            e.telegraphType=e.tideDrill??bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
+            const tempo=tempoRun(e);
+            const pattern=tempo?tempoSteps[tempo.beat]:null;
+            if(tempo){tempo.armed=-1;tempo.openAt=tempo.until=0;}
+            e.telegraphType=pattern?.move??e.tideDrill??bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
             e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind*(duelRematch&&e.id===duelId?duelReplays[duelRematch.key].speed:1)*(e.bossStage===2?.84:1)*(adventure.cycle?.88:1);
-            if(e.id===duelId&&readingRun())e.stateTimer=(e.telegraphType==='nova'?1.09:.93)*difficulty.wind;
+            if(pattern)e.stateTimer=pattern.wind*difficulty.wind;
+            else if(e.id===duelId&&readingRun())e.stateTimer=(e.telegraphType==='nova'?1.09:.93)*difficulty.wind;
             e.stateTimer=normalPatrolWindup(e,e.stateTimer);
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
@@ -31479,6 +31817,13 @@ function start(gl) {
           e.attackCd = e.style==='archer'?1.9:e.boss?1.25:1.55;
           const strikeRange = e.telegraphType === 'nova' ? (e.bossStage===2?6.3:4.4) : e.range + 0.75;
           readDuelStrike(e,strikeRange,dist);
+          const tempo=tempoRun(e);
+          if(tempo){
+            const step=tempoSteps[tempo.beat];
+            tempo.armed=tempo.beat;tempo.openAt=worldTime+.18;tempo.until=worldTime+step.rest;
+            e.stateTimer=step.rest;
+            e.attackCd=Math.max(e.attackCd,step.rest+.43);
+          }
           if (e.telegraphType==='arrow') shootArrow(e);
           else if (e.telegraphType === 'nova') {
             spawnParticles(e.x, e.y + 0.8, e.z, rgb('ff624d'), 32, 7.6, 0.65, 'spark');
@@ -34456,6 +34801,7 @@ function start(gl) {
     if(Math.abs(player.x-938)<110&&player.z>-432&&player.z<-220){
       draw(snowStepArt.ground,6);draw(snowStepArt.props,20);
       if(snowShelterUsed())draw(snowStepArt.ember,5);
+      if(!mirrored)drawFrostVistas();
     }
     if(Math.abs(player.x-932)<104&&player.z>-236&&player.z<-48){draw(teaStoneArt.ground,6);draw(teaStoneArt.dressing,0);}
     if(inPineRoad(player.x,player.z)||inTeaRegion(player.x,player.z)||inTeaStone(player.x,player.z)){
