@@ -2196,6 +2196,9 @@ function frontierWind(t){
   const rise=frontierEase((phase-.23)/.16),fall=1-frontierEase((phase-.68)/.14);
   return .14+.81*rise*fall;
 }
+function frontierCharmSeconds(charm,wind,underRoof,seconds){
+  return charm==='danshaCharm'&&wind>.45&&!underRoof?seconds*.84:seconds;
+}
 function frontierLanternStep(ember,wind,cover,seconds){
   if(!Number.isFinite(seconds)||seconds<=0)return ember;
   if(cover)return Math.min(1,Math.max(0,ember)+.34*seconds);
@@ -14384,6 +14387,7 @@ function start(gl) {
   };
   const slots = { weapon: '兵器', armor: '衣甲', charm: '飾物' };
   const itemCatalog = {
+    danshaCharm:{name:'丹沙風扣',slot:'charm',rarity:1,stats:{stamina:8,def:1},trait:'腰間銅扇；紅沙行燈時，迎猛風少耗 16% 火種',origin:'丹沙風峽 · 交三風記後向路口領'},
     mistTeaCharm:{name:'雲茶佩',slot:'charm',rarity:1,stats:{qi:9,flow:1.2,def:1},trait:'腰側佩茶葉紋墜 · 回氣同薄護',origin:'雲茶西寨 · 雲茶三席後向洛叔領'},
     travelFolioCharm:{name:'行旅印墜',slot:'charm',rarity:2,stats:{qi:9,flow:2},trait:'佩戴時腰側可見三方旅印',origin:'江湖錄 · 三方旅印全集'},
     tideRainSword:{name:'聽雨青鋒',slot:'weapon',style:'sword',tideWeapon:true,rarity:2,stats:{atk:16,flow:2},lightTempo:.91,trait:'輕攻收勢較快',origin:'蘆灣旗商／染坊貨簍'},
@@ -17396,7 +17400,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -17432,6 +17436,7 @@ function start(gl) {
     state.bambooNightSignal=state.bambooRunDone&&raw.bambooNightSignal===true;
     state.danshaMask=Number.isInteger(raw.danshaMask)?clamp(raw.danshaMask,0,7):0;
     state.danshaDone=state.danshaMask===7&&raw.danshaDone===true;
+    state.danshaCharmClaimed=state.danshaDone&&raw.danshaCharmClaimed===true;
     state.soundCaveSeen=Number.isInteger(raw.soundCaveSeen)?clamp(raw.soundCaveSeen,0,3):0;
     if(Array.isArray(raw.soundCaveTurns)&&raw.soundCaveTurns.length===2&&raw.soundCaveTurns.every(v=>[0,1,2,3].includes(v)))
       state.soundCaveTurns=raw.soundCaveTurns.slice();
@@ -17953,7 +17958,7 @@ function start(gl) {
     const wind=frontierWind(worldTime),which=frontierShelterIndex(player.x,player.z);
     const inside=which>=0&&player.y<frontierPosts[which].y+2.42;
     const d=district(),before=d.frontierFuel;
-    d.frontierFuel=frontierLanternStep(before,wind,inside,dt);
+    d.frontierFuel=frontierLanternStep(before,wind,inside,frontierCharmSeconds(adventure.rpg.equipped.charm,wind,inside,dt));
     if(before>0&&d.frontierFuel===0)toast('風燈熄咗 · 去旗旁遮風處重新點亮');
     const label=inside?'遮風補火':wind>.66?'風勢猛烈':'可以出發';
     if(frontierLabel!==label){frontierLabel=label;byId('frontierWindLabel').textContent=label;}
@@ -20000,14 +20005,20 @@ function start(gl) {
     showQuestReceipt('丹沙風峽 · 三風記',34,34,'邊城同赤雲兩邊都認呢份風記。只獎一次。');
     saveAdventure();updateHud();return true;
   }
+  function claimDanshaCharm(point){
+    const d=district();
+    if(!plateauUse()||!d.danshaDone||d.danshaCharmClaimed||!reachable(point,2.65))return false;
+    d.danshaCharmClaimed=true;grantGear('danshaCharm');saveAdventure();updateHud();
+    announce('入囊 · 丹沙風扣；可在裝備頁試配');return true;
+  }
   function danshaPrompt(){
     if(!plateauUse())return null;
     const d=district();
     for(const [i,p] of [danshaNorth,danshaSouth].entries())if(reachable(p,2.65))return ['丹沙口 · 睇風記牌',()=>openJob(
-      p.name,d.danshaDone?'三風記已交。北去紅沙、南返赤雲，兩個風門都行得。':
+      p.name,d.danshaDone?(d.danshaCharmClaimed?'三風記已交，丹沙風扣已領。北去紅沙、南返赤雲。':'三風記已交。路牌下面留咗丹沙風扣，可領入囊後慢慢試配。'):
       '由北口可去紅沙、南口返赤雲。峽入面有三支風布，企近睇佢飄向邊。任意先後，記齊可以喺兩個路口交。過路唔使解。',
       [...(d.danshaMask===7&&!d.danshaDone?[['交三風記',()=>finishDansha(p)]]:[]),
-        ...(d.danshaDone?[]:[['追蹤三風記',()=>followPineRoad('dansha')]]),
+        ...(d.danshaDone?(d.danshaCharmClaimed?[]:[['領丹沙風扣',()=>claimDanshaCharm(p)]]):[['追蹤三風記',()=>followPineRoad('dansha')]]),
         [i===0?'指路去赤雲':'指路去紅沙',()=>followPineRoad(i===0?'danshaToSouth':'danshaToNorth')]],'','routes')];
     for(const [i,p] of danshaKnots.entries())if(reachable(p,2.65))return [p.name,()=>openJob(
       p.name,p.hint+(d.danshaMask&(1<<i)?' 已記。':' 布尾而家係飄向邊？'),
@@ -28876,15 +28887,44 @@ function start(gl) {
     seed=originalSeed;
     return m.upload();
   })();
+  const danshaPendant=(()=>{
+    const backup=seed,m=new MeshData(),bronze=rgb('be9a60'),dark=rgb('6f5442'),jade=rgb('b06448'),fiber=rgb('58463c');
+    const ring=(a,r,z)=>[-Math.cos(a)*r,-.045-Math.sin(a)*r,z];
+    for(const side of [-1,1]){
+      const z=side*.014;
+      for(let j=0;j<14;j++){
+        const a=.12+Math.PI*.92*j/14,b=.12+Math.PI*.92*(j+1)/14;
+        const P=ring(a,.085,z),Q=ring(b,.085,z),R=ring(b,.073,z),S=ring(a,.073,z);
+        m.quad(P,Q,R,S,scale(bronze,.83+.19*Math.sin(j*.52)**2),[0,0,side]);
+        const q=ring(a,.067,z*.93),r=ring(b,.067,z*.93),center=[0,-.044,z];
+        m.tri(center,q,r,scale(j%3===1?dark:jade,.88+.18*Math.cos(j*.318)**2),[0,0,side]);
+        m.quad(P,[P[0],P[1],-z],[Q[0],Q[1],-z],Q,scale(dark,1.14));
+      }
+      for(let j=0;j<7;j++){
+        const a=.26+(Math.PI-.52)*j/6,b=ring(a,.069,z+side*.003);
+        tube(m,[0,-.044,z+side*.004],b,.0022,.0031,scale(bronze,.82+.13*Math.sin(j*.86)**2),6);
+      }
+      const piv=[0,-.049,z+side*.004];ovoid(m,piv[0],piv[1],piv[2],.014,.011,.006,bronze,9,6,.05);
+    }
+    for(const s of [-1,1]){
+      tube(m,[s*.039,-.062,0],[s*.024,.009,.023],.0076,.0053,fiber,7);
+      for(let i=0;i<4;i++){
+        const x=s*(.019+i*.007);
+        tube(m,[x,-.117,0],[x+s*.010,-.172-.012*Math.cos(i*.87),.008],.0031,.0023,scale(jade,.79+.075*i),6);
+      }
+    }
+    seed=backup;return m.upload();
+  })();
+
   function carriesVisibleCharm(){
-    return ['travelFolioCharm','mistTeaCharm'].includes(adventure.rpg.equipped.charm);
+    return ['travelFolioCharm','mistTeaCharm','danshaCharm'].includes(adventure.rpg.equipped.charm);
   }
 
   function drawTravelFolioOnHip(body){
     if(!carriesVisibleCharm())return;
     const n=player.pace??0,glide=.10*Math.sin(worldTime*3.3+player.stride)*(n+.28);
     const world=multiply(body,model(.156,1.124,-.211,.083,glide,-.17+glide*.45));
-    drawCharacterPrimitive(adventure.rpg.equipped.charm==='mistTeaCharm'?mistTeaPendant:travelFolioPendant,world,legacyCharacterMaterials[14],{legacy:true,surfaceId:7,tint:ivory});
+    drawCharacterPrimitive(adventure.rpg.equipped.charm==='danshaCharm'?danshaPendant:adventure.rpg.equipped.charm==='mistTeaCharm'?mistTeaPendant:travelFolioPendant,world,legacyCharacterMaterials[14],{legacy:true,surfaceId:7,tint:ivory});
   }
 
   function drawImportedHero(body,tint=ivory) {
