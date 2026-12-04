@@ -13552,6 +13552,7 @@ function start(gl) {
   };
   const slots = { weapon: '兵器', armor: '衣甲', charm: '飾物' };
   const itemCatalog = {
+    mistTeaCharm:{name:'雲茶佩',slot:'charm',rarity:1,stats:{qi:9,flow:1.2,def:1},trait:'腰側佩茶葉紋墜 · 回氣同薄護',origin:'雲茶西寨 · 雲茶三席後向洛叔領'},
     travelFolioCharm:{name:'行旅印墜',slot:'charm',rarity:2,stats:{qi:9,flow:2},trait:'佩戴時腰側可見三方旅印',origin:'江湖錄 · 三方旅印全集'},
     tideRainSword:{name:'聽雨青鋒',slot:'weapon',style:'sword',tideWeapon:true,rarity:2,stats:{atk:16,flow:2},lightTempo:.91,trait:'輕攻收勢較快',origin:'蘆灣旗商／染坊貨簍'},
     tideFoamSword:{name:'回瀾劍',slot:'weapon',style:'sword',tideWeapon:true,rarity:2,stats:{atk:17,qi:16},heavyPower:1.14,trait:'重擊傷害提高',origin:'護船／外港水手箱'},
@@ -16562,7 +16563,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -16593,6 +16594,7 @@ function start(gl) {
     state.saltBasinDay=Number.isSafeInteger(raw.saltBasinDay)&&raw.saltBasinDay>=0&&raw.saltBasinDay<=state.day?raw.saltBasinDay:-1;
     state.mistTeaDone=raw.mistTeaDone===true;
     state.mistTeaTasting=state.mistTeaDone&&Number.isInteger(raw.mistTeaTasting)?clamp(raw.mistTeaTasting,0,3):0;
+    state.mistTeaCharmClaimed=state.mistTeaTasting===3&&raw.mistTeaCharmClaimed===true;
     if(['ridge','shade'].includes(raw.mistTeaPath)&&[1,2].includes(raw.mistTeaLeg)){
       state.mistTeaLeg=raw.mistTeaLeg;state.mistTeaPath=raw.mistTeaPath;
       state.mistTeaHeat=Number.isFinite(raw.mistTeaHeat)?clamp(raw.mistTeaHeat,0,100):0;
@@ -18757,6 +18759,15 @@ function start(gl) {
   function teaTastingReady(){
     return plateauUse()&&district().mistTeaDone&&reachable(mistTeaFinish,2.6);
   }
+  function claimMistTeaCharm(){
+    const d=district();
+    if(!teaTastingReady()||d.mistTeaTasting!==3||d.mistTeaCharmClaimed)return false;
+    d.mistTeaCharmClaimed=true;
+    grantGear('mistTeaCharm');saveAdventure();updateHud();
+    announce('取得雲茶佩 · 到江湖錄嘅裝備試配');
+    if(teaTasting&&jobDialog.open)drawTeaTasting('submit');
+    return true;
+  }
   function drawTeaTasting(focus=''){
     const st=teaTasting;if(!st)return;
     const d=district(),q=mistTasters[st.i],ui=byId('jobScaleVisual'),outer=byId('jobChoices');
@@ -18786,7 +18797,11 @@ function start(gl) {
     ui.replaceChildren(header,clue,leaves,process,status);
     const b=st.review||st.won?makeChoice(st.won&&d.mistTeaTasting<3?'下一席':'翻茶帖 · 下一席',()=>openTeaTasting(d.mistTeaTasting<3?undefined:(st.i+1)%3)):
       makeChoice('送上茶席',confirmTeaTasting,st.leaf<0||st.brew<0);
-    b.setAttribute('data-taster','submit');outer.replaceChildren(b);
+    b.setAttribute('data-taster','submit');
+    if(d.mistTeaTasting===3&&!d.mistTeaCharmClaimed){
+      const charm=makeChoice('領雲茶佩',claimMistTeaCharm);
+      charm.setAttribute('data-taster','claim');outer.replaceChildren(charm,b);
+    }else outer.replaceChildren(b);
     if(focus)(focus==='submit'?b:ui.querySelector?.('[data-taster="'+focus+'"]'))?.focus?.({preventScroll:true});
   }
   function confirmTeaTasting(){
@@ -27419,11 +27434,39 @@ function start(gl) {
     }
     return m.upload();
   })();
+  const mistTeaPendant=(()=>{
+    const originalSeed=seed,m=new MeshData(),rim=rgb('997547'),jade=rgb('63836c'),gold=rgb('d5be8a'),cordColor=rgb('704b42');
+    const cx=0,cy=-.076,cz=-.003;
+    ovoid(m,cx,cy,cz,.073,.092,.028,rim,16,8,.06);
+    ovoid(m,cx,cy,-.022,.058,.071,.017,jade,16,8,.05);
+    for(let j=0;j<12;j++){
+      const a=TAU*j/12,b=TAU*(j+1)/12;
+      tube(m,[.059*Math.cos(a),cy+.073*Math.sin(a),-.036],
+        [.059*Math.cos(b),cy+.073*Math.sin(b),-.036],.0039,.0039,scale(gold,.84+.13*(j%2)),5);
+    }
+    const detail=[[0,-.121,-.041],[.003,-.092,-.045],[.021,-.052,-.043],[.018,-.034,-.038]];
+    cord(m,detail,[.005,.005,.004,.002],gold,6);
+    for(const [i,p] of [[0,[-.034,-.074]],[1,[.037,-.086]],[2,[-.021,-.050]]])
+      tube(m,[i===1?.002:.009,-.083+i*.008,-.045],[p[0],p[1],-.039],.0043,.0026,gold,5);
+    for(const side of [-1,1])
+      tube(m,[side*.015,-.005,.007],[side*.013,.042,.029],.008,.005,cordColor,6);
+    ovoid(m,0,-.155,-.006,.022,.023,.016,gold,8,6,.06);
+    for(let j=0;j<7;j++){
+      const x=(j-3)*.007;
+      tube(m,[x,-.168,-.006],[x*1.28,-.229-.012*Math.sin(j*.73)**2,.011],.0051,.0028,scale(cordColor,.88+.035*j),5);
+    }
+    seed=originalSeed;
+    return m.upload();
+  })();
+  function carriesVisibleCharm(){
+    return ['travelFolioCharm','mistTeaCharm'].includes(adventure.rpg.equipped.charm);
+  }
+
   function drawTravelFolioOnHip(body){
-    if(adventure.rpg.equipped.charm!=='travelFolioCharm')return;
+    if(!carriesVisibleCharm())return;
     const n=player.pace??0,glide=.10*Math.sin(worldTime*3.3+player.stride)*(n+.28);
     const world=multiply(body,model(.156,1.124,-.211,.083,glide,-.17+glide*.45));
-    drawCharacterPrimitive(travelFolioPendant,world,legacyCharacterMaterials[14],{legacy:true,surfaceId:7,tint:ivory});
+    drawCharacterPrimitive(adventure.rpg.equipped.charm==='mistTeaCharm'?mistTeaPendant:travelFolioPendant,world,legacyCharacterMaterials[14],{legacy:true,surfaceId:7,tint:ivory});
   }
 
   function drawImportedHero(body,tint=ivory) {
@@ -27440,7 +27483,7 @@ function start(gl) {
       weaponSockets[slot]=socket;
     }
     drawCharacterAsset(asset,root,pose,0,tint);
-    if(actor.builtIn&&actor.fullBody&&adventure.rpg.equipped.charm==='travelFolioCharm'){
+    if(actor.builtIn&&actor.fullBody&&carriesVisibleCharm()){
       const hip=findCharacterNode(asset,'Hips');
       // Basis from rest lets the charm follow movement without touching existing model bytes.
       actor.travelFolioRest??=hip===undefined?identity:characterGLBInverseAffine(buildCharacterPose(asset)[hip]);
