@@ -624,6 +624,7 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .yun-itinerary-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 8px}
 .yun-itinerary-picks button{display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 2px;min-height:39px;font-size:12px;white-space:nowrap}
 .yun-route-emblem{display:inline-grid;place-items:center;flex:none;width:15px;height:18px;border:1px solid #b49462;background:#4e473b;color:#eed19c;font:700 11px/1 'Songti TC',serif}
+.yun-itinerary-picks [data-itinerary="cloudWalk"] .yun-route-emblem{background:#38545f}
 .yun-itinerary-picks [data-itinerary="qinghu"] .yun-route-emblem{background:#385e58}
 .yun-itinerary-picks [data-itinerary="west"] .yun-route-emblem{background:#7d4639}
 .yun-itinerary-picks button[aria-pressed="true"] .yun-route-emblem{border-color:#f2d18c}
@@ -632,6 +633,7 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 .yun-itinerary-panel{margin:8px;padding:6px 7px 8px;border:1px solid #bc9f6669;background:#34463933}
 .yun-itinerary-panel[data-route="snow"]{background:#50606155}
 .yun-itinerary-panel[data-route="blade"]{background:#5b352850}
+.yun-itinerary-panel[data-route="cloudWalk"]{background:#2c4c5b58;border-color:#8babb87d}
 .yun-itinerary-panel[data-route="qinghu"]{background:#315c5759;border-color:#80aea16b}
 .yun-itinerary-panel[data-route="west"]{background:#75493a62;border-color:#c68d69a6}
 .yun-itinerary-title{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px}
@@ -22708,10 +22710,18 @@ function start(gl) {
       tea:()=>[main('teaRoad','驛','聽松驛信','揀北棧或南坡，先留路印再交信。')],
       teaStone:()=>[main('stoneEcho','聲','由霧嶺去石林','沿石路北走，入石林試三聲。')],
       pineRoad:()=>[main('teaRoad','驛','沿東棧去茶驛','過木橋及聽松亭，唔使傳送。')],
-      cloudfall:()=>[row('cloudfall','瀑','白瀑兩途','走白浪木棧或東岸乾石，去上瀑台留路記。',world.cloudfallDone?'可再走另一邊':world.cloudfallLeg?'正在過瀑':'可接探路')],
+      cloudfall:()=>[
+        row('cloudfall','瀑','白瀑兩途','走白浪木棧或東岸乾石，去上瀑台留路記。',world.cloudfallDone?'可再走另一邊':world.cloudfallLeg?'正在過瀑':'可接探路'),
+        row('soundCave','石','瀑側石音窟','沿石門入洞睇雙碑，不用跳過瀑水。',world.soundCaveDone?'已解石匣 · 可重訪':'探索解謎'),
+        row('bambooEastRide','竹','由墨竹返青砂','過雲瀑東肩，沿回山路返青砂南坡。','全程步行')],
+      bambooReturn:()=>[
+        row('bambooReturn','拓','雙窯手札','低窯、高窯任意先後，兩邊路口都可交札。',world.bambooRunDone?'已交窯札':((world.bambooRunMask&1)+((world.bambooRunMask>>1)&1))+'／2 已拓'),
+        player.x<-1416?row('bambooWestRide','瀑','步行返雲瀑','沿墨竹向西過東肩。','實地步行'):
+          row('bambooEastRide','礦','步行返青砂','沿墨竹向東落青砂南坡。','實地步行')],
       mistTea:()=>[row('mistTea','茶','聞葉茶囑','揀走曬台或林棚，沿實路把暖茶送到西寨。',world.mistTeaDone?'可再試':world.mistTeaLeg?'正在送茶':'可接暖茶')],
       redPlateau:()=>[row('redPlateau','風','赤雲風徑','赤土歇棚可揀石脊或背坡。',world.plateauLeg===4?'已交雲向簿':'可步行')],
-      mine:()=>[main('mineCart','礦','找伍掌窯','扳道送青旗礦車去舊窯。'),row('redPlateau','風','沿西界路去赤雲台地','由礦谷舊窯向西找丹霞路牌。','新地方')],
+      mine:()=>[main('mineCart','礦','找伍掌窯','扳道送青旗礦車去舊窯。'),row('redPlateau','風','沿西界路去赤雲台地','由礦谷舊窯向西找丹霞路牌。','新地方'),
+        row('bambooWestRide','竹','走墨竹去雲瀑','從青砂南坡上山，唔使先入赤雲。','回山路')],
       frontier:()=>[main('frontierTorch','火','替紅沙驛送燈','沿遮風處歇低添火，再去赤燈關。')],
       saltroad:()=>[main('mineCart','礦','沿鹽路去礦谷','跟石標由古鹽路走向工棚。')],
       wettrail:()=>[main('canalCargo','埠','沿南澗去外埠','過棧道後到滄瀾外埠驗貨棧。')]
@@ -22865,6 +22875,11 @@ function start(gl) {
         ['清弈茶舍','三局各用一粒黑子提走金圈白棋','lakeGo',d.lakeGoDone===3],
         ['青湖柳岸渡','喺柳岸上船，平安到水月亭島頭','lakeMoon',d.moonVisited],
         ['水月亭','睇鐘譜，順序敲好三折','moonBells',d.moonBellCount===3]
+      ]},
+      {route:'cloudWalk',name:'雲瀑回山',stamp:'瀑',pitch:'由霧茶南口過白瀑，行入石音窟，再沿墨竹返青砂。木棧同乾石都得，三臺跳躍同盾衛係另外嘅挑戰。',places:['cloudfall','bambooReturn'],steps:[
+        ['雲瀑白瀑兩途','揀木棧或東岸乾石，去上瀑台掛路記','cloudfall',d.cloudfallDone],
+        ['瀑側石音窟','步入石門，查兩塊刻碑再試石匣','soundCave',d.soundCaveDone],
+        ['墨竹回山','沿竹坡拓低窯及高窯，返雲瀑口或青砂口交札','bambooReturn',d.bambooRunDone]
       ]},
       {route:'west',name:'西隅風土',stamp:'風',pitch:'過青砂舊窯，再行西口去紅土驛徑；察風可以行石脊，亦可以走背坡。',places:['mine','redPlateau','saltroad','mistTea'],steps:[
         ['青砂舊窯','揀對岔道，將青旗礦車送到舊窯','mineCart',jobStage('mineCart')==='done'],
