@@ -9335,6 +9335,60 @@ function start(gl) {
     bevelBox(cabinet,0,1.76,0,1.64,.22,1.05,rgb('515f58'));
     return {bench:bench.upload(),cabinet:cabinet.upload()};
   })();
+  const springLetterArt=(()=>{
+    const table=new MeshData(),flag=new MeshData(),crate=new MeshData(),ribbon=new MeshData(),canopy=new MeshData();
+    const walnut=rgb('5e473b'),copper=rgb('b49a6b'),linen=rgb('e6d4af'),jade=rgb('3b9b89'),snow=rgb('b6c0b4');
+    for(const a of [-1,1])for(const b of [-1,1]){
+      tube(table,[a*.54,0,b*.32],[a*.54,.83,b*.32],.058,.057,walnut,6);
+      bevelBox(crate,a*.45,.15,b*.27,.22,.68,.21,walnut);
+    }
+    bevelBox(table,0,.84,0,1.45,.115,.98,walnut);
+    bevelBox(table,0,.937,0,.65,.070,.42,linen);
+    bevelBox(table,0,.966,0,.07,.024,.43,rgb('ad5a50'));
+    bevelBox(table,-.47,.95,-.20,.17,.10,.20,copper);
+    tube(flag,[0,0,0],[0,2.88,0],.082,.053,walnut,8);
+    bevelBox(flag,0,-.05,0,.62,.52,.62,snow);
+    tube(flag,[-.11,2.69,0],[.89,2.69,0],.043,.031,copper,7);
+    for(const face of [-1,1]){
+      const y=face*.012;
+      ribbon.quad([.03,2.63,y],[.86,2.63,y],[.64,1.77,y],[.05,1.94,y],jade,[0,0,face]);
+      ribbon.quad([.08,2.46,y+face*.006],[.64,2.45,y+face*.006],[.54,2.39,y+face*.006],[.09,2.41,y+face*.006],linen,[0,0,face]);
+      ribbon.quad([.08,2.22,y+face*.006],[.65,2.17,y+face*.006],[.53,2.11,y+face*.006],[.08,2.17,y+face*.006],copper,[0,0,face]);
+    }
+    bevelBox(crate,0,.55,0,1.22,.77,.83,walnut);
+    for(let i=0;i<4;i++)bevelBox(crate,0,.35+i*.15,.424,1.09,.031,.03,copper);
+    for(const i of [-.43,.43])bevelBox(crate,i,.56,.448,.066,.76,.034,linen);
+    bevelBox(crate,0,1.03,0,1.37,.18,.99,rgb('65796c'));
+    bevelBox(crate,-.11,1.17,-.10,.61,.103,.41,linen);
+    bevelBox(crate,-.11,1.228,-.10,.08,.022,.44,rgb('ad5a50'));
+    for(const dx of [-.99,.99])for(const dz of [-.71,.71])
+      tube(canopy,[dx,0,dz],[dx,2.21+dz*.16,dz],.066,.047,walnut,8);
+    for(let j=0;j<13;j++){
+      const x=(j-6)*.172;
+      tube(canopy,[x,2.05,-.91],[x,2.37,.92],.087,.064,scale(j%2?jade:walnut,.69+(j%5)*.058),8);
+    }
+    for(const z of [-.79,.77])
+      tube(canopy,[-1.16,2.20+z*.16,z],[1.16,2.20+z*.16,z],.072,.069,walnut,8);
+    tube(canopy,[-1.16,2.34,.88],[1.16,2.34,.88],.091,.082,copper,8);
+    return {table:table.upload(),flag:flag.upload(),crate:crate.upload(),ribbon:ribbon.upload(),canopy:canopy.upload()};
+  })();
+  function drawSpringLetter(){
+    const d=district(),leg=d.springLetterLeg;if(!leg)return;
+    for(const [p,dx,dz] of [[springLetterFork,1.34,.63],[springLetterShore,1.62,.36]]){
+      if(!near(p,59))continue;
+      const x=p.x+dx,z=p.z+dz;
+      const transform=model(x,terrainHeight(x,z),z,.13);
+      draw(springLetterArt.table,20,transform);
+      if(p===springLetterShore)draw(springLetterArt.canopy,20,transform);
+    }
+    if(leg<5||!near(springLetterWatch,72))return;
+    const x=springLetterWatch.x+1.81,z=springLetterWatch.z+1.25,y=terrainHeight(x,z);
+    const flag=leg===6&&d.springLetterPath==='bridge';
+    if(flag){
+      draw(springLetterArt.flag,20,model(x,y,z,.14));
+      draw(springLetterArt.ribbon,20,model(x,y,z,.14+Math.sin(worldTime*2.7)*.18));
+    }else draw(springLetterArt.crate,20,model(x,y,z,-.14));
+  }
   function drawCloudSpringSupply(){
     const d=district(),pool=d.cloudSpringChoice==='pool';
     if(!d.cloudSpringChoice)return;
@@ -11694,9 +11748,18 @@ function start(gl) {
     ctx.moveTo(X(cloudSpringSpan.x),Z(cloudSpringSpan.north));
     ctx.lineTo(X(cloudSpringSpan.x),Z(cloudSpringSpan.south));ctx.stroke();
     ctx.textAlign='left';ctx.fillText('疊泉橋',X(cloudSpringSpan.x)+9,Z((cloudSpringSpan.north+cloudSpringSpan.south)*.5));
-    if(target?.cloudSpringLeg)drawLocalAtlasSeal(ctx,target,X,Z);
+    if(target?.springLetterLeg){
+      const t=d.springLetterPath==='bridge'?springLetterBridge:springLetterShore;
+      const pins=[[springLetterFork,'封信桌'],[springLetterBorder,'驗印石']];
+      if(d.springLetterLeg>=3)pins.push([t,d.springLetterPath==='bridge'?'押風印':'押暖印']);
+      for(const [p,label] of pins){
+        const a=X(p.x),b=Z(p.z);ctx.fillStyle='#855648';ctx.fillRect(a-3,b-3,6,6);
+        ctx.textAlign='left';ctx.fillText(label,a+7,b-7);
+      }
+    }
+    if(target?.cloudSpringLeg||target?.springLetterLeg)drawLocalAtlasSeal(ctx,target,X,Z);
     drawAtlasSeal(ctx,X(player.x),Z(player.z));
-    byId('mapNote').textContent=(target?.cloudSpringLeg?target.task+'。':'踏雪道南返白雪古關。')+'可岸上步行，亦可走疊泉橋；其他泉面不通。';
+    byId('mapNote').textContent=(target?.cloudSpringLeg||target?.springLetterLeg?target.task+'。':'踏雪道南返白雪古關。')+'可岸上步行，亦可走疊泉橋；其他泉面不通。';
   }
 
   function drawFrostAtlas(ctx,w,h,target){
@@ -11717,6 +11780,11 @@ function start(gl) {
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),5,0,TAU);ctx.fillStyle='#f8db9c';ctx.fill();
       ctx.strokeStyle='#33433d';ctx.stroke();
       ctx.fillStyle='#243630';ctx.fillText(p.name.split(' · ').at(-1),x(p.x)+8,z(p.z)-9);
+    }
+    if(target?.springLetterLeg){
+      const p=springLetterWatch,a=x(p.x),b=z(p.z);
+      ctx.fillStyle='#875947';ctx.fillRect(a-3,b-3,6,6);ctx.textAlign='right';ctx.fillText('收信木匣',a-9,b-7);ctx.textAlign='left';
+      byId('mapNote').textContent=target.task+'。北面踏雪道可以行返暖谷。';
     }
     drawLocalAtlasSeal(ctx,target,x,z);
     const a=x(player.x),b=z(player.z);
@@ -14917,7 +14985,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -14944,6 +15012,7 @@ function start(gl) {
     state.cloudSpringStarted=raw.cloudSpringStarted===true;
     state.cloudSpringBits=state.cloudSpringStarted?cliffBitmask(raw.cloudSpringBits):0;
     state.cloudSpringChoice=restoreCloudSpringChoice(raw);
+    restoreSpringLetter(raw,state);
     state.cloudSpringUseDay=state.cloudSpringChoice&&Number.isSafeInteger(raw.cloudSpringUseDay)&&raw.cloudSpringUseDay>=0
       ?raw.cloudSpringUseDay:-1;
     state.estuaryNetCode=Number.isSafeInteger(raw.estuaryNetCode)&&raw.estuaryNetCode>=0&&raw.estuaryNetCode<262144?raw.estuaryNetCode:estuaryNetDefault;
@@ -14959,7 +15028,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -15939,6 +16008,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='springLetter')return springLetterObjective();
     if(key==='cloudSpring'||key==='cloudSpringExit')return cloudSpringObjective(key);
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
     if(key==='cliffRubbings')return cliffRubbingObjective();
@@ -16450,7 +16520,11 @@ function start(gl) {
     if(!canTouchSpring()||!reachable(cloudSpringCourt,3.08))return;
     const d=district(),who='暖玉亭 · 護泉阿葵',n=cliffCount(d.cloudSpringBits),met=d.cloudSpringChoice;
     if(met){
-      openJob('暖玉亭 · 泉簿已結',met==='pool'?'熱水沿竹槽入玉磺泉池邊，每日一期暖湯。':'湯櫃用泉水保溫，每日留一粒回氣丸畀路人。',[],who,'hotspring');return;
+      const leg=d.springLetterLeg;
+      openJob('暖玉亭 · 泉簿已結',met==='pool'?'熱水沿竹槽入玉磺泉池邊，每日一期暖湯。':'湯櫃用泉水保溫，每日留一粒回氣丸畀路人。',[
+        ...(!leg?[['暖谷走信 · 幫阿葵送泉簿',startSpringLetter,false,'要實地經玉磺泉同踏雪道，送去白雪古關嘅望旗臺。']]:
+        leg<6?[['繼續追蹤暖谷走信',()=>followPineRoad('springLetter')]]:[])
+      ],who,'hotspring');return;
     }
     if(!d.cloudSpringStarted){
       openJob('暖玉亭 · 暖谷測泉','北面有冷、暖、熱三眼泉。沿岸搵探水石，記低各處，再返亭揀暖水往邊度送。唔使落泉底。',[
@@ -16490,6 +16564,131 @@ function start(gl) {
       ['追蹤北面暖玉亭',()=>followPineRoad('cloudSpring')],
       ...(atEntry?[['南返白雪古關',()=>followPineRoad('cloudSpringExit')]]:[])
     ],'','routes')];
+  }
+
+  const springLetterFork=placeAt('暖谷 · 封信桌',970.8,-644.2);
+  const springLetterBridge={name:'疊泉橋 · 橋脊印',x:cloudSpringSpan.x,z:-618.2,y:cloudSpringSpanY(-618.2)};
+  const springLetterShore=placeAt('玉磺東岸 · 護封竹棚',969,-603.8);
+  const springLetterBorder=placeAt('踏雪道 · 南口驗印',982.9,-501.7);
+  const springLetterWatch=placeAt('望旗臺 · 收信木匣',984.92,-439.92);
+  const springLetterWaymark=Object.freeze({
+    bridge:'橋旗線',shore:'暖紙線'
+  });
+  function restoreSpringLetter(raw,state){
+    if(!state.cloudSpringChoice)return;
+    const leg=raw.springLetterLeg;
+    const path=['bridge','shore'].includes(raw.springLetterPath)?raw.springLetterPath:'';
+    state.springLetterLeg=leg===1?leg:([3,4,5,6].includes(leg)&&path?leg:0);
+    state.springLetterPath=state.springLetterLeg>=3?path:'';
+    state.springLetterDay=state.springLetterLeg===6&&Number.isSafeInteger(raw.springLetterDay)&&
+      raw.springLetterDay>=0&&raw.springLetterDay<=state.day?raw.springLetterDay:-1;
+  }
+  function updateSpringLetter(leg,text){
+    const d=district();d.springLetterLeg=leg;
+    if(leg!==6)d.tracking='springLetter';
+    else if(d.tracking==='springLetter')d.tracking='off';
+    saveAdventure();updateHud();
+    if(text){announce(text);sfx.stoneNote(leg%3);}
+  }
+  function startSpringLetter(){
+    if(!canTouchSpring()||!hasSpringWin()||district().springLetterLeg||!reachable(cloudSpringCourt,3.08))return false;
+    updateSpringLetter(1,'暖谷走信 · 去封信桌睇地勢');return true;
+  }
+  function pickSpringLetter(path){
+    const d=district();
+    if(!canTouchSpring()||!reachable(springLetterFork,2.55)||![1,3,4].includes(d.springLetterLeg)||!['bridge','shore'].includes(path))return false;
+    d.springLetterPath=path;updateSpringLetter(3,'已揀'+springLetterWaymark[path]+' · 取沿路印');return true;
+  }
+  const springLetterMark=()=>district().springLetterPath==='bridge'?springLetterBridge:springLetterShore;
+  function confirmSpringLetter(leg){
+    const d=district(),p=leg===3?springLetterMark():leg===4?springLetterBorder:springLetterWatch;
+    if(!canTouchSpring()||d.springLetterLeg!==leg||![3,4,5].includes(leg)||!reachable(p,2.36)||
+      (leg===3&&d.springLetterPath==='bridge'&&!onCloudSpringSpan(player.x,player.z)))return false;
+    if(leg===3){updateSpringLetter(4,'信封穩妥 · 去踏雪道驗印');return true;}
+    if(leg===4){updateSpringLetter(5,'南口已驗印 · 去望旗臺交信');return true;}
+    townState.silver+=25;earnXp(29);updateSpringLetter(6,'暖谷走信 · 望旗臺已收到');
+    showQuestReceipt('暖谷走信',25,29,d.springLetterPath==='bridge'?'望旗臺升起青色風旗。每日可在旗底攞一粒回氣丸。':
+      '望旗臺開放遮雪補給匣。每日可在匣內攞一卷止血繃帶。');
+    return true;
+  }
+  function collectSpringLetterSupply(){
+    const d=district();
+    if(!canTouchSpring()||d.springLetterLeg!==6||d.springLetterDay===d.day||!reachable(springLetterWatch,2.36))return false;
+    const key=d.springLetterPath==='bridge'?'tonic':'bandage';
+    adventure.bag[key]++;d.springLetterDay=d.day;
+    updateSpringLetter(6,key==='tonic'?'青旗臺 · 回氣丸 ×1':'遮雪補給匣 · 止血繃帶 ×1');
+    return true;
+  }
+  function springLetterPrompts(){
+    const d=district(),leg=d.springLetterLeg;
+    if(!leg||!canTouchSpring())return null;
+    if(leg<=4&&reachable(springLetterFork,2.52))return ['封信桌 · '+(leg>2?'可以改路':'揀路送信'),()=>openJob('暖谷走信 · 封信桌',
+      '關口等緊阿葵嘅泉簿。疊泉橋近，但要企喺橋中將信護好；東岸遠少少，有竹棚可以用暖紙包實。兩條路都要經踏雪道驗印。',[
+      ['行疊泉橋 · 取風印',()=>pickSpringLetter('bridge'),false,'行上橋脊束緊信封。送抵後，望旗臺會掛青旗。'],
+      ['繞玉磺東岸 · 取暖印',()=>pickSpringLetter('shore'),false,'去岸上竹棚換暖紙。送抵後，望旗臺會開遮雪補給匣。']
+      ],'護泉阿葵 · 手書','routes')];
+    if(leg===3&&reachable(springLetterMark(),2.29)&&(d.springLetterPath!=='bridge'||onCloudSpringSpan(player.x,player.z))){
+      const bridge=d.springLetterPath==='bridge';
+      return [bridge?'橋脊 · 束緊信繩':'竹棚 · 換乾暖紙',()=>openJob(bridge?'疊泉橋 · 風印':'玉磺竹棚 · 暖印',
+        bridge?'橋中風大，紙角捲起。用麻繩扎好，信先唔會散。':'竹棚遮住雪。把邊角受潮嘅封紙換走，再印上熱蠟。',
+        [[bridge?'束繩押風印':'換紙押暖印',()=>confirmSpringLetter(3)]],'','shipping')];
+    }
+    if(leg===4&&reachable(springLetterBorder,2.3))return ['踏雪道 · 驗泉簿信封',()=>openJob('踏雪道 · 南口驗印',
+      '南口信石上刻有望旗臺收件印。驗過就沿東壁繞過臺角，唔使穿石牆。',[
+      ['按石驗印',()=>confirmSpringLetter(4)]],'','shipping')];
+    if(leg>=5&&reachable(springLetterWatch,2.3)){
+      if(leg===5)return ['望旗臺 · 交阿葵嘅信',()=>openJob('望旗臺 · 收暖谷泉簿',
+        d.springLetterPath==='bridge'?'麻繩仲繫得實。今晚升青旗，俾後面過橋嘅人認得返路。':'封紙完整乾爽。把多餘暖紙鋪喺補給匣入面，等下個過關嘅人有乾繃帶。',
+        [['交付泉簿',()=>confirmSpringLetter(5)]],'守關人 阿衡','shipping')];
+      const flag=d.springLetterPath==='bridge',used=d.springLetterDay===d.day;
+      return [flag?'望旗臺 · 青旗補給':'望旗臺 · 遮雪補給',()=>openJob(flag?'望旗臺 · 青旗':'望旗臺 · 遮雪匣',
+        used?'今日已拎過。':'守關人每日會留一份畀你。',used?[]:[[flag?'攞一粒回氣丸':'攞一卷繃帶',collectSpringLetterSupply]],'守關人 阿衡','shipping')];
+    }
+    return null;
+  }
+  function springLetterObjective(){
+    const d=district(),leg=d.springLetterLeg,where=outlandRegion(player.x,player.z);
+    const tag=(p,task)=>({...p,springLetterLeg:true,task});
+    if(!leg||leg===6){
+      if(leg===6)return null;
+      if(!hasSpringWin())return cloudSpringObjective('cloudSpring');
+    }
+    if(where!=='cloudSpring'&&where!=='frost'){
+      if(leg===5) return tag(snowStepObjective(where,'frostPass')??storyReturnPoint(where)??frostGateway,'送信往白雪古關 · 望旗臺');
+      const q=cloudSpringObjective('cloudSpring');return tag(q,'去暖玉亭 · 接暖谷走信');
+    }
+    if(where==='frost'){
+      if(leg===5){
+        if(player.x<982.4&&player.z>-445.0)return tag(frostSpringForecourt,'先從望旗臺門前繞到東側');
+        const t=[frostSpringApproaches[1],frostSpringApproaches[0],springLetterWatch].find(q=>q.z>player.z+2.2);
+        if(player.z<=springLetterWatch.z-2.2)return tag(t??springLetterWatch,'沿東壁去望旗臺交信');
+        return tag(springLetterWatch,'到望旗臺收信木匣');
+      }
+      const q=cloudSpringObjective('cloudSpring');return tag(q,leg>=3?'返玄雪暖谷接續送信':'入玄雪暖谷 · 封信桌');
+    }
+    if(leg===5){
+      const q=cloudSpringObjective('cloudSpringExit');return tag(q,'沿踏雪道南返白雪古關');
+    }
+    if(leg===3&&d.springLetterPath==='bridge'){
+      const north={x:cloudSpringSpan.x,z:cloudSpringSpan.north-1.15},edge={x:935.6,z:-646};
+      if(player.z>springLetterBridge.z+3.5){
+        const south={x:cloudSpringSpan.x,z:cloudSpringSpan.south+1.24};
+        return tag(onCloudSpringSpan(player.x,player.z)?springLetterBridge:south,'行上疊泉橋 · 到橋脊押風印');
+      }
+      const target=onCloudSpringSpan(player.x,player.z)||Math.hypot(player.x-north.x,player.z-north.z)<1.1?
+        springLetterBridge:player.x>edge.x+2&&player.z<edge.z+6?edge:north;
+      return tag(target,'到疊泉橋橋脊 · 束緊信繩押風印');
+    }
+    if(leg===4&&onCloudSpringSpan(player.x,player.z)){
+      return tag({x:cloudSpringSpan.x,z:cloudSpringSpan.south+1.3},'由疊泉橋南端落橋');
+    }
+    const p=leg===4?springLetterBorder:leg===3?springLetterShore:leg?springLetterFork:cloudSpringCourt;
+    const msg=leg===4?'跟石徑去踏雪道驗印':leg===3?'到玉磺東岸竹棚 · 換乾暖紙':leg?'到封信桌揀過泉路線':'到暖玉亭同阿葵接信';
+    if(leg===4&&player.x<945&&player.z>-595&&player.z<-571)return tag({x:948,z:-583},msg);
+    if(Math.abs(player.z-p.z)<12.2)return tag(p,msg);
+    const north=player.z>p.z;
+    const road=cloudSpringRoad.filter(q=>north?q.z<player.z-1.9&&q.z>p.z:q.z>player.z+1.9&&q.z<p.z);
+    return tag((north?road[0]:road.at(-1))??p,msg);
   }
 
   const cliffRubbingSpots=cliffRubbingDesign.map(t=>placeAt(t.name+' · 石碑',t.x,stoneGrottoAxis(t.x)+t.z-1.36));
@@ -16826,6 +17025,7 @@ function start(gl) {
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
+    if(key==='springLetter')return springLetterObjective();
     if(key==='cloudSpring'||key==='cloudSpringExit')return cloudSpringObjective(key);
     if(teaStoneWhere==='cloudSpring')return {...cloudSpringObjective('cloudSpringExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:key==='storyHome'};
@@ -19071,7 +19271,7 @@ function start(gl) {
       rice:()=>[main('riceCanal','稻','稻雲水堂','去水堂睇下點解下田冇水。'),row('riceFlow','渠','南徑三眼渠','由梯田南端走到渠簿。','步行可到')],
       rain:()=>[main('rainWalk','榕','沿溪讀葉印','先去聽雨棚，搵苔石同榕根。'),row('riceFlow','渠','北徑三眼渠','沿雨林北口去石渠南徑。','步行可到')],
       frost:()=>[main('frostPass','燈','白雪關燈','岔口揀石脊或背風棚，接一盞關燈。'),row('cloudSpring','泉','由北口入玄雪暖谷','沿望旗臺後嘅踏雪路行，玉磺泉唔使渡水。','步行可到')],
-      cloudSpring:()=>[row('cloudSpring','泉','到暖玉亭量三眼泉','行岸上石徑量冷、暖、熱三個泉口。',world.cloudSpringChoice?'已完成 · 可重訪':'已錄 '+cliffCount(world.cloudSpringBits)+'／3')],
+      cloudSpring:()=>[...(world.cloudSpringChoice&&world.springLetterLeg!==6?[row('springLetter','信','暖谷走信','為阿葵送泉簿到白雪古關。',world.springLetterLeg?'送信途中':'新章')]:[]),row('cloudSpring','泉','到暖玉亭量三眼泉','行岸上石徑量冷、暖、熱三個泉口。',world.cloudSpringChoice?'已完成 · 可重訪':'已錄 '+cliffCount(world.cloudSpringBits)+'／3')],
 
       snowStep:()=>[main('frostPass','雪','步行上白雪關','經暖亭同燈標進入古關。')],
       tea:()=>[main('teaRoad','驛','聽松驛信','揀北棧或南坡，先留路印再交信。')],
@@ -19255,6 +19455,7 @@ function start(gl) {
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
     choices.push(['cloudSpring','玄雪暖谷']);
+    if(world.cloudSpringChoice&&world.springLetterLeg!==6)choices.push(['springLetter','暖谷走信']);
     if(world.tracking==='cloudSpringExit')choices.push(['cloudSpringExit','沿暖谷石路返白雪古關']);
     if(world.tracking==='estuaryView')choices.push(['estuaryView','蘆灣望亭']);
     if(world.tracking==='estuaryExit')choices.push(['estuaryExit','沿南岸返滄瀾外埠']);
@@ -19280,7 +19481,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='springLetter'||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -19608,6 +19809,7 @@ function start(gl) {
     if(objective?.watchLeg)return {chapter:'北堤巡更 · 行燈練習',action:objective.task,reason:'近岸燈照緊時可停；背棚線唔入照燈圈。'};
     if(objective?.harborVowLeg)return {chapter:'滄瀾外埠 · 雨夜雙囑',action:objective.task,reason:'兩件囑託只可完成一件；已揀嘅唔會因離場消失。'};
     if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
+    if(objective?.springLetterLeg)return {chapter:'暖谷走信 · 阿葵嘅泉簿',action:objective.task,reason:'沿羅盤路點步行；唔計時，離開同存檔唔會丟失信件。'};
     if(objective?.cloudSpringLeg)return {chapter:'玄雪暖谷 · 三眼泉',action:objective.task,reason:'循岸上石徑睇路標；泉底唔開放。'};
     if(objective?.estuaryMarketLeg)return {chapter:'竹雨漁墟 · 外埠東岸',action:objective.task,reason:'沿南岸石徑步行。留意岸上路牌，暫未開放乘船入墟。'};
     if(objective?.cliffRubbingLeg)return {chapter:'風磐古卷 · 沿崖採拓',action:objective.task,reason:'三碑任意先後；返風磐亭，把拓印放回正確方位。'};
@@ -20725,7 +20927,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -24935,6 +25137,7 @@ function start(gl) {
       draw(cloudSpringSpanArt.timber,20);draw(cloudSpringSpanArt.stone,20);
       if(!mirrored){draw(cloudSpringArt.water,21,identity,1,low?242:0);drawCloudSpringSupply();}
     }
+    if(!mirrored)drawSpringLetter();
     if(inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)||inCloudSpring(player.x,player.z)&&player.z>-573){
       draw(frostArt.ground,6,identity,1,low?230:0);
       draw(frostArt.ridge,24);
