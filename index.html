@@ -1008,6 +1008,10 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
 #jobDialog[data-kind^='plateauSketch'] .dialog-crest b{background:#8e5b4a;color:#fcdfaa;border-color:#b98864}
 #jobDialog[data-kind^='plateauSketch'] .wuxia-corner{border-color:#b39672}
 #jobDialog[data-kind^='plateauSketch'] #jobChoices button{border-color:#b48965;color:#f4dbb1}
+#jobDialog[data-kind^='grottoShadow'] #jobRouteIllo{background:linear-gradient(115deg,#443b35,#6f5745);border-color:#b89a75}
+#jobDialog[data-kind^='grottoShadow'] .dialog-crest b{background:#68503e;color:#f4d99e;border-color:#b18a58}
+#jobDialog[data-kind^='grottoShadow'] .wuxia-corner{border-color:#b8946d}
+#jobDialog[data-kind^='grottoShadow'] #jobChoices button{border-color:#9a7f59;color:#f0d9ae}
 #jobDialog[data-kind='clayBook'] #jobRouteIllo{background:linear-gradient(118deg,#402d29,#6c4838);border-color:#d3a676}
 #jobDialog[data-kind='clayBook'] .dialog-crest b{background:#753e36;color:#ffdeb2;border-color:#c08863}
 #jobDialog[data-kind='clayBook'] .wuxia-corner{border-color:#d49c70}
@@ -9241,6 +9245,193 @@ function start(gl) {
 
   const openingLandingArt=buildOpeningLanding();
   const bridgeThresholdArt=buildBridgeThreshold();
+
+  const shadowCourtX=1210.75,shadowCourtZ=grottoChannel(shadowCourtX)+7.57;
+  const shadowCourtWalls=Object.freeze([
+    [-3.45,.00,.38,5.28,2.72],[3.45,.00,.38,5.28,2.72],
+    [0,2.49,7.13,.43,2.75],[-2.49,-2.45,2.00,.42,2.50],[2.49,-2.45,2.00,.42,2.50],
+    [0,1.94,3.83,.41,2.60],[-2.75,.90,.68,.57,.66],[2.82,1.23,.61,.60,.70]
+  ]);
+  for(const [a,b,w,d,H] of shadowCourtWalls){
+    const x=shadowCourtX+a,z=shadowCourtZ+b;
+    colliderBox(x,grottoFloor(x,z)-.10,z,w,H+.10,d);
+  }
+  const shadowPlainBox=box;
+  let shadowCourtArt=null;
+  function buildShadowCourtArt(){
+    const x=shadowCourtX,z=shadowCourtZ,y=grottoFloor(x,z),
+      m=new MeshData(),cap=new MeshData(),paper=new MeshData(),glyphs=new MeshData(),
+      slate=rgb('68645b'),dark=rgb('493e36'),tile=rgb('696c60'),stone=rgb('898175'),amber=rgb('eac78f'),
+      wood=rgb('6a4a35'),copper=rgb('af8757'),cloth=rgb('93734e'),rust=rgb('8c5d47');
+    const h=(a,b)=>grottoFloor(x+a,z+b);
+    const box=(a,g,b,w,H,d,c,r=0)=>bevelBox(m,x+a,y+g,z+b,w,H,d,c,r);
+    const brick=(a,g,b,w,H,d,c,chip)=> (chip?bevelBox:shadowPlainBox)(m,x+a,y+g,z+b,w,H,d,c);
+    const tubeAt=(dest,a,b,r,q,c,n=8)=>tube(dest,[x+a[0],y+a[1],z+a[2]],[x+b[0],y+b[1],z+b[2]],r,q,c,n);
+    for(let i=-6;i<=6;i++)for(let j=-6;j<=4;j++){
+      const a=i*.52+(j%2)*.05,b=j*.51,t=h(a,b);
+      (Math.abs(i+j)%3===0?bevelBox:shadowPlainBox)(m,x+a,t-.068,z+b,.50,.110,.491,scale(stone,.78+.17*Math.sin(i*1.63+j*1.23)**2));
+    }
+    for(let j=0;j<5;j++){
+      const b=-3.12-j*.59;
+      for(const a of [-.58,.58]){
+        const f=h(a,b);
+        bevelBox(m,x+a,f-.074,z+b,1.03,.122,.55,scale(slate,.82+.18*Math.cos(j*1.06+a)**2),.053*Math.sin(j));
+      }
+    }
+    // Uneven, deliberately offset courses enclose the room. The middle opening
+    // is free from doors or collision; no new room crosses the central cave path.
+    for(const a of [-3.45,3.45]){
+      for(let i=0;i<10;i++)for(let j=0;j<7;j++){
+        const b=-2.56+i*.535+.09*(j%2),g=h(a,b)-y,
+          tone=scale(j===6?tile:stone,.70+.24*Math.sin(i*.73+j*1.43+a)**2);
+        brick(a,g-.12+j*.395,b,.38,.383,.526,tone,i%3===0||j===6);
+      }
+      for(let i=0;i<8;i++){
+        const b=-2.60+i*.73,f=h(a,b)-y;
+        box(a,f+2.62,b,.53,.15,.70,tile);
+      }
+      // Short forewalls, from the shoulders toward the clear entry.
+      for(let i=0;i<4;i++)for(let j=0;j<6;j++){
+        const a1=Math.sign(a)*(1.50+i*.49+.076*(j%2)),b=-2.45,f=h(a1,b)-y;
+        brick(a1,f-.08+j*.417,b,.47,.408,.43,scale(stone,.76+.19*Math.sin(i*1.76+j*.94)**2),i===0||j===5);
+      }
+      const b=-2.52,u=Math.sign(a)*1.69,f=h(u,b)-y;
+      tubeAt(m,[u,f-.02,b],[u,2.82,b],.108,.093,wood,11);
+      box(u,f+.024,b,.44,.30,.44,slate);
+      box(u,2.46,b,.53,.18,.41,rust);
+      addBlenderMesh(m,'dougong',x+u,y+2.54,z+b,.51,.47,.51);
+    }
+    for(let i=0;i<13;i++)for(let j=0;j<7;j++){
+      const a=-3.51+i*.558+.065*(j%2),b=2.49,f=h(a,b)-y;
+      brick(a,f-.16+j*.423,b,.54,.414,.43,scale(slate,.83+.19*Math.cos(i*.98+j*2.06)**2),i%4===0||j===6);
+    }
+    // Chiselled arch lintel and a hood viewed from the approach; hidden locally
+    // so the third-person camera can clearly show the room and its closed sides.
+    for(let i=0;i<15;i++){
+      const a=-3.70+i*.491,b=a+.479;
+      for(let j=0;j<7;j++){
+        const c=-2.67+j*.755,d=c+.751,g=c=>3.03+.34*Math.cos(c*.58)+.075*Math.sin(a*.69);
+        cap.quad([x+a,y+g(c),z+c],[x+a,y+g(d),z+d],[x+b,y+g(d),z+d],[x+b,y+g(c),z+c],
+          scale(tile,.86+.22*Math.cos(i*.53+j*1.99)**2),[0,1,0]);
+      }
+      tubeAt(cap,[a,3.20,-2.75],[b,3.20,-2.75],.057,.053,dark,8);
+    }
+    box(0,2.52,-2.55,3.72,.24,.29,wood);
+    box(0,2.292,-2.74,1.68,.26,.092,wood);
+    box(0,2.34,-2.799,1.51,.169,.030,rust);
+    for(let i=0;i<4;i++){
+      const a=-.53+i*.345;
+      tubeAt(m,[a-.068,2.462,-2.821],[a+.069,2.462,-2.821],.008,.008,amber,6);
+      tubeAt(m,[a,2.488,-2.821],[a,2.37,-2.821],.009,.009,amber,6);
+    }
+    // Eight-sided timber scrim, tied edges, spindle, pots and tucked chests.
+    const frameZ=1.89;
+    for(const a of [-1.94,1.94]){
+      tubeAt(m,[a,h(a,frameZ)-y,frameZ],[a,2.52,frameZ],.081,.068,wood,10);
+      box(a,.092,frameZ,.41,.26,.43,slate);
+      box(a,2.35,frameZ,.22,.19,.21,copper);
+    }
+    tubeAt(m,[-1.94,2.34,frameZ],[1.94,2.34,frameZ],.063,.061,wood,11);
+    tubeAt(m,[-1.94,.48,frameZ],[1.94,.48,frameZ],.040,.039,wood,10);
+    for(let i=0;i<18;i++){
+      const a=-1.84+i*.205,b=a+.205,o=a=>.019*Math.cos(a*4.8);
+      paper.quad([x+a,y+.52,z+frameZ+o(a)],[x+b,y+.52,z+frameZ+o(b)],
+        [x+b,y+2.275,z+frameZ+o(b)],[x+a,y+2.275,z+frameZ+o(a)],scale(amber,.87+.16*Math.cos(i*.77)**2),[0,0,-1]);
+      tubeAt(m,[a,2.335,frameZ],[a+.023,2.268,frameZ+o(a)],.009,.009,cloth,6);
+    }
+    for(const [i,a,b] of [[0,-2.75,.90],[1,2.82,1.23]]){
+      const f=h(a,b)-y;
+      box(a,f+.031,b,.68,.54,.53,wood);
+      box(a,f+.56,b,.76,.135,.61,dark);
+      for(const u of [-.20,.20])box(a+u,f+.18,b-.288,.06,.36,.035,copper);
+      for(let j=0;j<2;j++){
+        const xx=a-.12+j*.26,d=b+.04*j;
+        tubeAt(m,[xx,f+.67,d],[xx,f+.93+j*.10,d],.093,.118,cloth,11);
+        tubeAt(m,[xx,f+.93+j*.10,d],[xx,f+.95+j*.10,d],.12,.105,copper,11);
+      }
+    }
+    // Three distinct footmarks, all readable in monochrome; animation shifts the
+    // actual screen shadow, so an observer can infer which slot is currently near.
+    const g=(a,v,b)=>[x+a,h(a,b)+v,z+b];
+    for(let i=-1;i<=1;i++){
+      const a=i*1.63,b=.06,c=i===0?copper:tile;
+      for(let k=0;k<16;k++){
+        const t=k*TAU/16,u=(k+1)*TAU/16,P=(r,v)=>g(a+r*.84*Math.cos(v),.044,b+r*.73*Math.sin(v));
+        glyphs.quad(P(.86,t),P(.86,u),P(1,u),P(1,t),c,[0,1,0]);
+      }
+      for(let j=0;j<i+2;j++){
+        const v=a+(j-(i+1)*.5)*.18;
+        tube(glyphs,g(v,.057,b-.24),g(v+.034,.054,b+.25),.013,.013,cloth,6);
+      }
+    }
+    function solidShape(dest,pts,col){
+      const P=(p)=>[p[0],p[1],0];
+      for(let j=1;j<pts.length-1;j++)dest.tri(P(pts[0]),P(pts[j]),P(pts[j+1]),col,[0,0,-1]);
+    }
+    const outlines={
+      boat:[
+        [[-.57,-.22],[.62,-.22],[.40,-.42],[-.35,-.42]],
+        [[-.012,-.21],[.022,-.21],[.022,.48],[-.012,.48]],
+        [[-.04,.46],[-.55,-.11],[-.04,-.082]],
+        [[.055,.31],[.055,-.15],[.46,-.13]]
+      ],
+      egret:[
+        [[-.52,-.07],[-.11,.06],[.23,.11],[.43,-.03],[.27,-.12],[-.10,-.20],[-.48,-.16]],
+        [[.17,.03],[.36,.17],[.38,.34],[.46,.43],[.53,.36],[.47,.18],[.37,.01]],
+        [[.48,.42],[.76,.40],[.54,.35]],
+        [[-.26,.023],[-.58,.37],[-.29,.25],[.14,.055]],
+        [[-.48,-.11],[-.85,-.19],[-.48,-.15]]
+      ],
+      pack:[
+        [[-.38,.21],[.38,.25],[.42,-.33],[-.45,-.37]],
+        [[-.34,-.22],[-.12,-.26],[-.20,-.49],[-.40,-.49]],
+        [[.10,-.22],[.33,-.22],[.35,-.53],[.18,-.53]],
+        [[-.47,.23],[.44,.30],[.46,.36],[-.47,.29]],
+        [[-.42,.33],[-.24,.53],[-.10,.39],[-.17,.27]]
+      ],
+      lamp:[
+        [[-.22,.18],[.22,.18],[.32,.014],[.29,-.32],[-.29,-.32],[-.31,.015]],
+        [[-.28,-.33],[.28,-.33],[.23,-.43],[-.23,-.43]],
+        [[-.13,.18],[-.08,.37],[.08,.37],[.13,.18],[.09,.16],[.057,.31],[-.055,.31],[-.09,.16]]
+      ]
+    };
+    const puppets={}, silhouettes={};
+    for(const [key,parts] of Object.entries(outlines)){
+      const darkCut=new MeshData(),softCut=new MeshData(),edge=rgb('c9a678');
+      for(const p of parts){
+        solidShape(darkCut,p,rgb('493c36'));
+        for(let i=0;i<p.length;i++){
+          const a=p[i],b=p[(i+1)%p.length];tube(softCut,[a[0],a[1],0],[b[0],b[1],0],.012,.012,edge,5);
+        }
+      }
+      puppets[key]=darkCut.upload();silhouettes[key]=softCut.upload();
+    }
+    const litPad=new MeshData();
+    for(let i=0;i<23;i++){
+      const t=i*TAU/23,u=(i+1)*TAU/23,P=(v,r)=>[.76*r*Math.cos(v),.003,.63*r*Math.sin(v)];
+      litPad.quad(P(t,.83),P(u,.83),P(u,1),P(t,1),amber,[0,1,0]);
+    }
+    return {walls:m.upload(),roof:cap.upload(),paper:paper.upload(),marks:glyphs.upload(),
+      puppets,silhouettes,litPad:litPad.upload(),stage:[x,y+1.40,z+frameZ-.045]};
+  }
+  function drawShadowCourt(){
+    if(Math.hypot(player.x-shadowCourtX,player.z-shadowCourtZ)>57)return;
+    const q=shadowCourtArt??(shadowCourtArt=buildShadowCourtArt()),r=shadowCourtRun,d=district();
+    draw(q.walls);draw(q.paper,5);draw(q.marks);
+    if(!insideShadowCourt(player.x,player.z))draw(q.roof);
+    const [x,y,z]=q.stage;
+    if(r){
+      const beat=shadowCourtScenes[r.key].beats[r.at],a=beat.slot*1.015,
+        v=clamp((player.x-shadowCourtX)*.62,-1.32,1.32),p=shadowCourtPad(beat.slot);
+      draw(q.silhouettes[beat.shape],0,model(x+a,y,z));draw(q.puppets[beat.shape],0,model(x+v,y,z-.043,0,0,.073*Math.sin(worldTime*4.2)*(r.hold<.3)));
+      draw(q.litPad,5,model(p.x,p.y+.067,p.z));
+    }else if(d.shadowCourtLast){
+      const q0=shadowCourtScenes[d.shadowCourtLast];
+      draw(q.puppets[q0.beats[0].shape],0,model(x-.84,y,z-.031));
+      draw(q.puppets[q0.beats[1].shape],0,model(x+.81,y,z-.033));
+    }
+  }
+
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
   const pineRoadArt=(()=>{
@@ -16233,7 +16424,7 @@ function start(gl) {
     ctx.strokeStyle='#dbb579';ctx.setLineDash([4,4]);ctx.beginPath();
     for(let i=0;i<=38;i++){const px=grottoRegion.minX+4*i;ctx[i?'lineTo':'moveTo'](x(px),z(grottoChannel(px)));}
     ctx.stroke();ctx.setLineDash([]);
-    const sites=[grottoArrival,grottoTablet,...grottoMirrors,grottoBarrier,grottoBell];
+    const sites=[grottoArrival,grottoTablet,...grottoMirrors,grottoBarrier,grottoBell,shadowCourtDesk];
     ctx.font='700 13px serif';
     for(const [i,p] of sites.entries()){
       ctx.beginPath();ctx.arc(x(p.x),z(p.z),4,0,TAU);ctx.fillStyle='#f9e4ac';ctx.fill();
@@ -20198,6 +20389,97 @@ function start(gl) {
     const approach=placeAt(name+' · 照影鏡',x-.31,z+(i%2===0?1.12:-1.12));
     return {...approach,mx:x,my:y,mz:z};
   });
+
+  const shadowCourtDesk=placeAt('梵影紙幕房',shadowCourtX,shadowCourtZ-1.46);
+  const shadowCourtDoor=placeAt('梵影紙幕房 · 石門',shadowCourtX,shadowCourtZ-2.82);
+  const shadowCourtScenes=Object.freeze({
+    river:{name:'沙渡白鷺',bit:1,beats:[
+      {slot:-1,shape:'boat',hint:'夜渡小舟靠西邊停'},{slot:1,shape:'egret',hint:'白鷺由東邊掠過杉梢'}]},
+    pack:{name:'擔籮引燈',bit:2,beats:[
+      {slot:1,shape:'pack',hint:'挑籮人先由東坡到門口'},{slot:0,shape:'lamp',hint:'提燈入屋，照住正中張凳'}]}
+  });
+  let shadowCourtRun=null;
+  const shadowCourtSide=slot=>slot===-1?'左位（一紋）':slot===0?'中位（兩紋）':'右位（三紋）';
+  const insideShadowCourt=(x,z)=>Math.abs(x-shadowCourtX)<3.17&&z>shadowCourtZ-2.33&&z<shadowCourtZ+2.27;
+  function shadowCourtPad(slot){
+    const x=shadowCourtX+slot*1.63,z=shadowCourtZ+.06;
+    return {x,z,y:grottoFloor(x,z),name:shadowCourtSide(slot)};
+  }
+  function shadowCourtHere(){
+    return insideShadowCourt(player.x,player.z)&&outlandRegion(player.x,player.z)==='grotto'&&plateauUse();
+  }
+  function shadowCourtObjective(){
+    if(shadowCourtRun){
+      const beat=shadowCourtScenes[shadowCourtRun.key].beats[shadowCourtRun.at];
+      return {...shadowCourtPad(beat.slot),task:'行到'+shadowCourtSide(beat.slot)+' · 投影穩定先入場'};
+    }
+    if(outlandRegion(player.x,player.z)!=='grotto')return worldObjective('grottoLight');
+    const main={x:shadowCourtX,z:grottoChannel(shadowCourtX)};
+    if(Math.abs(player.x-shadowCourtX)>66)return {...main,y:grottoFloor(main.x,main.z),name:'初龕石徑',task:'沿梵影石窟主徑到紙幕房'};
+    return insideShadowCourt(player.x,player.z)?{...shadowCourtDesk,task:'睇紙幕房舊事'}:
+      {...shadowCourtDoor,task:'由主徑向南，行入紙幕房石門'};
+  }
+  function beginShadowCourt(key){
+    if(!shadowCourtHere()||!reachable(shadowCourtDesk,1.8)||shadowCourtRun||!Object.hasOwn(shadowCourtScenes,key))return;
+    const d=district(),prior=d.tracking==='shadowCourt'?'main':d.tracking;
+    shadowCourtRun={account:d,key,at:0,hold:0,prior};
+    d.tracking='shadowCourt';camera.yaw=Math.PI;camera.pitch=.15;
+    updateHud();announce('跟地面光圈行位 · 企定就會上影');
+  }
+  function stopShadowCourt(){
+    const r=shadowCourtRun;shadowCourtRun=null;
+    if(r?.account===district()&&district().tracking==='shadowCourt')district().tracking=r.prior;
+  }
+  function showShadowCourt(key,completed=false){
+    const d=district(),q=shadowCourtScenes[key];
+    if(!shadowCourtHere()||!q||!(d.shadowCourtBits&q.bit))return;
+    const text=key==='river'?'舊時埠尾有人扯帆送夜渡。水一靜，白鷺就貼住船邊飛過，唔驚燈。':
+      '天落雨，挑料人借石棚拴擔歇腳。腳夫留低一盞紙燈照住門口，等返轉頭嘅人。';
+    openJob(q.name+' · 紙幕舊事',(completed?'兩幕都合影，已記入遊記。':'')+text+' 出房再返嚟，仍然會見到放映完嘅剪影。',[
+      [reachable(shadowCourtDesk,1.8)?'睇其他舊事':'返石門旁睇其他舊事',()=>{if(reachable(shadowCourtDesk,1.8))openShadowCourt();else announce('行返入門位置就可以揀另一段。');}]
+    ],'','grottoShadow'+(key==='river'?'River':'Pack'));
+  }
+  function finishShadowCourt(r){
+    if(r!==shadowCourtRun||r.account!==district()||r.at!==1||r.hold<.86||!shadowCourtHere())return;
+    const d=district(),q=shadowCourtScenes[r.key];
+    d.shadowCourtBits|=q.bit;d.shadowCourtLast=r.key;
+    stopShadowCourt();saveAdventure();updateHud();sfx.stoneNote(2);showShadowCourt(r.key,true);
+  }
+  function stepShadowCourt(dt){
+    const r=shadowCourtRun;
+    if(!r)return;
+    if(r.account!==district()||!shadowCourtHere()){stopShadowCourt();updateHud();return;}
+    if(!Number.isFinite(dt)||dt<=0)return;
+    const beat=shadowCourtScenes[r.key].beats[r.at],p=shadowCourtPad(beat.slot);
+    if(Math.abs(player.x-p.x)>.48||Math.abs(player.z-p.z)>.52||Math.hypot(player.vx,player.vz)>.47){r.hold=0;return;}
+    r.hold+=Math.min(dt,.1);
+    if(r.hold<.86)return;
+    if(r.at===1){finishShadowCourt(r);return;}
+    r.at++;r.hold=0;updateHud();sfx.stoneNote(0);announce('第一幕啱位 · 去下一個光圈');
+  }
+  function openShadowCourt(){
+    if(!shadowCourtHere()||!reachable(shadowCourtDesk,1.8))return;
+    const d=district(),r=shadowCourtRun;
+    if(r){
+      openJob('梵影紙幕房 · 練影',shadowCourtScenes[r.key].beats[r.at].hint+'。想另揀舊事，可以先收起影偶。',[
+        ['收起影偶',()=>{stopShadowCourt();saveAdventure();updateHud();}]
+      ],'','grottoShadow');return;
+    }
+    openJob('梵影紙幕房 · 聽舊事','走入紙幕前嘅光圈，企定一陣，影偶就會疊上空位。兩幕都疊好就可以睇完整舊事；唔使打鬥或趕時間。',[
+      ...Object.keys(shadowCourtScenes).map(key=>{
+        const q=shadowCourtScenes[key];
+        return ['演 · '+q.name,()=>beginShadowCourt(key),false,d.shadowCourtBits&q.bit?'可以重演':'未合影'];
+      }),
+      ...Object.keys(shadowCourtScenes).filter(key=>d.shadowCourtBits&shadowCourtScenes[key].bit).map(key=>
+        ['換幕 · '+shadowCourtScenes[key].name,()=>{district().shadowCourtLast=key;saveAdventure();showShadowCourt(key);},d.shadowCourtLast===key,'換房內留影，唔使重演。'])
+    ],'','grottoShadow');
+  }
+  function shadowCourtPrompt(){
+    if(!shadowCourtHere())return null;
+    if(reachable(shadowCourtDesk,1.38))return ['梵影紙幕房 · 聽舊事',openShadowCourt];
+    return null;
+  }
+
   const grottoSettings=['直照','偏中壁','回照低壁'],grottoGoal=[2,1,2];
   const mineGateway=placeAt('劍塚南坡 · 青砂路牌',-128.4,62.6);
   const mineArrival=placeAt('青砂寨 · 回谷牌',-930,281);
@@ -20482,7 +20764,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], roadLetters:{route:'',signed:false,bits:0}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       shadowCourtBits:0, shadowCourtLast:'',       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -20520,6 +20802,9 @@ function start(gl) {
     state.plateauSketchBits=Number.isInteger(raw.plateauSketchBits)&&raw.plateauSketchBits>=0&&raw.plateauSketchBits<=3?raw.plateauSketchBits:0;
     state.plateauSketchLast=raw.plateauSketchLast==='ridge'&&(state.plateauSketchBits&1)?'ridge':
       raw.plateauSketchLast==='basin'&&(state.plateauSketchBits&2)?'basin':'';
+    state.shadowCourtBits=Number.isInteger(raw.shadowCourtBits)&&raw.shadowCourtBits>=0&&raw.shadowCourtBits<=3?raw.shadowCourtBits:0;
+    state.shadowCourtLast=raw.shadowCourtLast==='river'&&(state.shadowCourtBits&1)?'river':
+      raw.shadowCourtLast==='pack'&&(state.shadowCourtBits&2)?'pack':'';
     for(const key of Object.keys(duelReplays)){
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
@@ -20646,7 +20931,7 @@ function start(gl) {
     state.southPatrol=restoreSouthPatrol(raw.southPatrol);
     state.patrolLesson=restorePatrolLesson(raw.patrolLesson);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
-    state.tracking = ['plateauSketch','estuaryPilot','roadLetters','glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['shadowCourt','plateauSketch','estuaryPilot','roadLetters','glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -21712,6 +21997,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='shadowCourt')return shadowCourtObjective();
     if(key==='plateauSketch')return plateauSketchObjective();
     if(key==='estuaryPilot')return estuaryPilotObjective();
     if(key==='glazeGarden')return glazeGardenObjective();
@@ -28947,7 +29233,7 @@ function start(gl) {
         row('trySkiff','舟','東水道試舟','划過四個浮標，唔使等渡船。','可重試'),
         row('estuaryMarket','網','去新漁墟','到南岸再向東，沿石徑去收網棚。','實地步行')],
       stoneGrotto:()=>[row('windRope','繩','風磐繩坊','去古道西肩備一條同區用嘅救命繩。',world.windRopeReady?'接應已備':'可備救命繩'),row('cliffRubbings','拓','風磐古卷','採拓三碑，再去亭旁合卷。',world.cliffRubbingDone?'已合卷 · 可重訪':'已拓 '+cliffCount(world.cliffRubbingBits)+'／3')],
-      grotto:()=>[main('grottoLight','鏡','三鏡照壁','對照影碑調三面反光鏡。'),row('cliffRubbings','拓','出崖口採拓','石窟西口有實地崖路，沿路搵三碑。','步行可到')],
+      grotto:()=>[row('shadowCourt','影','梵影紙幕房','走入初龕旁邊石門，行位合出兩幕紙影。',world.shadowCourtBits===3?'兩段已留影':world.shadowCourtBits?'可再演另一段':'可演舊事'),main('grottoLight','鏡','三鏡照壁','對照影碑調三面反光鏡。'),row('cliffRubbings','拓','出崖口採拓','石窟西口有實地崖路，沿路搵三碑。','步行可到')],
       stone:()=>[main('stoneEcho','聲','石林三聲','跟音牒敲清聲、厚聲同遠聲。'),row('cliffRubbings','拓','由石林東口採拓','沿東面崖口行入風磐斷徑。','步行可到')],
       riceRain:()=>[row('ricePress','米','石渠舂米棚','踩六拍石碓，跟金燈或文字踏碓；慢快分別計最佳。',world.ricePressPaidDay===world.day?'領咗工錢 · 可再試':'今日可開工'),row('riceFlow','渠','三眼渠分水','到水尺睇三田要幾多水，再拉三個閘。',world.riceFlowDone?'已分水 · 渠邊三小田返青':'無戰鬥')],
       rice:()=>[main('riceCanal','稻','稻雲水堂','去水堂睇下點解下田冇水。'),row('riceFlow','渠','南徑三眼渠','由梯田南端走到渠簿。','步行可到')],
@@ -29306,6 +29592,8 @@ function start(gl) {
     return '';
   }
   function journeyLocalTraces(area,d){
+    if(area==='grotto'&&d.shadowCourtBits)return Object.keys(shadowCourtScenes).filter(k=>d.shadowCourtBits&shadowCourtScenes[k].bit)
+      .map(k=>'梵影紙幕房曾合影：'+shadowCourtScenes[k].name+(d.shadowCourtLast===k?' · 正留影':'')+'。');
     if(area==='redPlateau'&&d.plateauSketchBits)return Object.keys(plateauSketchViews).filter(k=>d.plateauSketchBits&plateauSketchViews[k].bit)
       .map(k=>'聽風畫屏遊記：'+plateauSketchViews[k].name+(d.plateauSketchLast===k?' · 正掛喺岩邊':' · 已入集')+'。');
     if(area==='reedDelta'){
@@ -29416,6 +29704,7 @@ function start(gl) {
       {area:'clayTerrace',place:'陶嶺雙窯院以西',stamp:'釉',name:'釉影園',key:'glazeGarden',detail:'穿月洞門睇雙釉池，沿池邊歇息調氣。',done:Boolean(world.glazeGardenDay>=0)},
       {area:'estuaryMarket',place:'竹雨漁墟西口',stamp:'燈',name:'竹雨雙徑引燈',key:'estuaryPilot',detail:'跟引燈行蘆邊木徑或者土堤石徑，唔計時。',done:Boolean(world.estuaryPilotBits)},
       {area:'redPlateau',place:'赤雲台地土徑',stamp:'畫',name:'聽風畫屏',key:'plateauSketch',detail:'由近景望到遠坡，企定描兩層，可換掛收藏。',done:Boolean(world.plateauSketchBits)},
+      {area:'grotto',place:'梵影石窟初龕旁',stamp:'影',name:'梵影紙幕房',key:'shadowCourt',detail:'行位合兩幕紙影，之後可重演或換幕。',done:Boolean(world.shadowCourtBits)},
       {area:'riceRain',place:'石渠南徑西岸',stamp:'米',name:'石渠舂米棚',key:'ricePress',detail:'按金燈踏碓六拍，慢快各有紀錄。',done:Boolean(world.ricePressBest?.easy||world.ricePressBest?.quick)}
     ];
   }
@@ -31064,6 +31353,26 @@ function start(gl) {
       <path d="M0 71q47-19 86 0 29-6 76 2 59-12 94-6 27-2 44-8v21H0Z" fill="#626e52"/>
       <path d="M21 70q1-9 7-13m-3 10-8-4m32 14q2-9 8-13m195 9q6-10 14-13m-9 9 14-1" fill="none" stroke="#e3d3a7" stroke-width="1.7"/>
     `},
+    grottoShadow:{stamp:'合影',art:`
+      <path d="M0 33Q73 12 149 19q76-7 151 14v53H0Z" fill="#766150"/>
+      <path d="M36 75V45q10-30 48-30h132q39 0 47 30v29" fill="none" stroke="#ac8a63" stroke-width="4"/>
+      <path d="M87 67V35h123v32m-128 1h133" fill="#ceb183" stroke="#e0c99b" stroke-width="2"/>
+      <path d="M122 57h52l-11 8h-30zm24-1V40m-1 1-14 12h14m2-9 11 8h-11" fill="#4d3d33"/>
+      <path d="M0 75q50-7 100-2t101 0q59-6 99-2v17H0Z" fill="#524d40"/>
+    `},
+    grottoShadowRiver:{stamp:'白鷺',art:`
+      <path d="M0 21h300v51H0Z" fill="#d4b681"/>
+      <path d="M0 61q38 7 94 3 52-3 117 2 47 3 89-6v12H0Z" fill="#80765b"/>
+      <path d="M47 58h69l-16 9H60zm34-2V28m-1 2-23 22h22m4-13 20 12H84" fill="#4e3e34"/>
+      <path d="M191 50q18-8 31 0 12-20 17-20l5 6-7 4-2 10q-7 14-28 4l-18 3 7-5-15-13 17 7 13 4Z" fill="#4e3e34"/>
+    `},
+    grottoShadowPack:{stamp:'引燈',art:`
+      <path d="M0 21h300v51H0Z" fill="#d2af77"/>
+      <path d="M0 65q97-14 147-8t153 3v12H0Z" fill="#81705a"/>
+      <path d="M67 42l36-5 8 19-32 2m-10-4-7 10m38-11 12 8M68 43l34-9m-32 6-12-6" fill="#554334" stroke="#554334" stroke-width="2"/>
+      <path d="M219 37h17l5 5v17h-28V43zM213 61h27m-17-23v-6h9v6" fill="#554334" stroke="#554334" stroke-width="1.5"/>
+      <path d="M224 44h5v12h-5z" fill="#e1c28c"/>
+    `},
     clayBook:{stamp:'兩印',art:`
       <path d="M0 53q37-34 86-25l51 16 44-23 57 11 62-9v57H0Z" fill="#a36952" opacity=".75"/>
       <path d="M0 59q52-12 101-7t102-1q48-14 97-7v36H0Z" fill="#6e5142"/>
@@ -31138,7 +31447,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind.startsWith('plateauSketch')?['畫','聽風畫屏']:kind==='estuaryPilot'?['燈','竹雨雙徑']:kind==='clayGlazeGarden'?['釉','釉影園']:kind==='wangMarket'?['墟','望川南埠墟']:kind==='ricePress'?['米','石渠舂米棚']:kind==='windRope'?['繩','風磐繩坊']:kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind.startsWith('grottoShadow')?['影','梵影紙幕房']:kind.startsWith('plateauSketch')?['畫','聽風畫屏']:kind==='estuaryPilot'?['燈','竹雨雙徑']:kind==='clayGlazeGarden'?['釉','釉影園']:kind==='wangMarket'?['墟','望川南埠墟']:kind==='ricePress'?['米','石渠舂米棚']:kind==='windRope'?['繩','風磐繩坊']:kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -31375,6 +31684,7 @@ function start(gl) {
     const glazeView=glazeGardenPrompt();if(glazeView)return glazeView;
     const pilotStop=estuaryPilotPrompt();if(pilotStop)return pilotStop;
     const canvasScene=plateauSketchPrompt();if(canvasScene)return canvasScene;
+    const paperRoom=shadowCourtPrompt();if(paperRoom)return paperRoom;
     return explorePrompt();
   }
 
@@ -35814,6 +36124,7 @@ function start(gl) {
       draw(grottoArt.ground,6,identity,1,low?105:0);
       draw(grottoArt.shell,24,identity,1,low?120:0);
       draw(grottoArt.carving,20,identity,1,low?105:0);
+      if(!mirrored)drawShadowCourt();
       draw(grottoArt.sockets,0);
       const stage=jobStage('grottoLight'), angles=district().grottoAngles;
       const board=[grottoBarrier.x+.6,grottoBarrier.y+2.45,grottoBarrier.z];
@@ -36708,6 +37019,7 @@ function start(gl) {
     if (!atlas.open && !tpDialog.open && !townDialog.open && !guideDialog.open && !jobDialog.open && !trialDialog.open && !gameOver) {
       stepTideVoyage(dt);
       stepPlayer(dt);
+      stepShadowCourt(dt);
       stepPlateauSketch(dt);
       stepEstuaryPilot(dt);
       stepRicePress(dt);
