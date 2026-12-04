@@ -2924,7 +2924,7 @@ function start(gl) {
   uniform float uHeroShadowStrength;
   uniform vec3 uRobeTint;
   uniform vec2 uViewport;
-  uniform float uScenicMood;
+  uniform float uScenicMood,uReedAxis;
   ${scenicColourGLSL}
   uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy,uRain,uHdr;
   uniform vec4 uOutlandAir;
@@ -3142,6 +3142,24 @@ function start(gl) {
       float thread=.91+.09*sin(weave.x)*sin(weave.y);
       albedo*=mix(1.,thread,1.-smoothstep(10.,37.,dist));
       roughness=.87;
+    }
+    if(uMode==38.){
+      vec2 q=vPos.xz;float stream=q.y-uReedAxis;
+      float center=2049.+6.4*sin(stream*.053)+2.75*sin(stream*.102+.41);
+      float side=q.x-center;vec2 flow=vec2(side,stream-uTime*.87);
+      float frame=noise(flow*vec2(.22,.64));
+      float ribbon=sin(flow.y*3.15+flow.x*.97+frame*2.98);
+      float lateral=sin(flow.x*4.0-flow.y*.72+uTime*.65);
+      float edge=smoothstep(4.15,6.68,abs(side));
+      float crest=smoothstep(.62,.98,ribbon*.76+lateral*.24);
+      float foam=smoothstep(.43,.78,frame)*edge*(.16+.37*crest);
+      float viewSky=pow(1.-max(0.,dot(n,view)),2.55);
+      vec3 deep=mix(vec3(.17,.32,.30),vec3(.31,.47,.44),.37+.16*ribbon+.09*lateral);
+      vec3 reflected=mix(vec3(.49,.67,.63),vec3(.36,.56,.53),.22+.25*frame);
+      vec3 ripples=mix(deep,reflected,clamp(.21+viewSky*.57,0.,1.));
+      ripples=mix(ripples,vec3(.71,.81,.68),foam*.64+crest*.15);
+      ripples*=mix(vec3(1.),vec3(.41,.57,.74),uNight);
+      outColor=sceneOutput(vec4(ripples,uAlpha));return;
     }
     if(uMode==36.||uMode==37.){
       vec2 p=vPos.xz;
@@ -3429,7 +3447,7 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood ReedAxis Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
   const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night ScenicMood OutlandAir LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
@@ -3620,6 +3638,10 @@ function start(gl) {
     const bz=cloudfallBasin.z,bx=cloudfallTrack(bz)-18.6;
     return .68*(1-smooth(12,105,Math.hypot(x-bx,z-bz)));
   }
+  function reedCurrentVolume(x,z,enabled){
+    if(!enabled||!inReedDelta(x,z))return 0;
+    return (1-smooth(4.45,28.2,reedDeltaCut(x,z)))*.42;
+  }
   function updateForestAudio(active){
     const forest=active&&inRainRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
@@ -3628,7 +3650,7 @@ function start(gl) {
     if(forest)updateWeatherRoofs();
     const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
     const falls=cloudfallWashAt(player.x,player.z,active&&!trial&&!adventure.vault.inside)*(insideCloudfallCave(player.x,player.z)?.47:1);
-    sfx.forest(forest?rainAmount*(1-.74*cover):0,Math.max(brook,falls),wash);
+    sfx.forest(forest?rainAmount*(1-.74*cover):0,Math.max(brook,falls,reedCurrentVolume(player.x,player.z,active&&!trial&&!adventure.vault.inside)),wash);
     const frontier=active&&inFrontierRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const salt=active&&outlandRegion(player.x,player.z)==='saltroad'&&!trial&&!adventure.vault.inside;
     if(frontier||salt)updateWeatherRoofs();
@@ -10297,7 +10319,7 @@ function start(gl) {
     gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
-    draw(a.liquid,21,identity,.91,r);
+    draw(a.liquid,38,identity,.95,r);
     draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();
   }
 
@@ -28281,7 +28303,7 @@ function start(gl) {
     viewEye=eye;
     viewPlanes = frustumPlanes(matrix);
     characterView={matrix,eye,mirrored,linear};
-    gl.uniform1i(wu.LinearOutput,Number(linear));gl.uniform1f(wu.ScenicMood,mood);
+    gl.uniform1i(wu.LinearOutput,Number(linear));gl.uniform1f(wu.ScenicMood,mood);gl.uniform1f(wu.ReedAxis,reedDeltaAxis(reedDeltaBounds.cut));
     gl.uniformMatrix4fv(wu.ViewProj, false, matrix);
     gl.uniformMatrix4fv(wu.LightMatrix, false, lighting.matrix);
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection); gl.uniform4fv(wu.OutlandAir,air);
