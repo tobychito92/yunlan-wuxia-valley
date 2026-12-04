@@ -3727,14 +3727,17 @@ function start(gl) {
       view=new DataView(bytes.buffer);
       packedBlenderMeshes.set(key,view);
     }
-    const s=Math.sin(yaw),c=Math.cos(yaw);
+    const s=Math.sin(yaw),c=Math.cos(yaw),out=dest.vertices,uv=dest.textured;
+    // This is the packed MeshData hot path: use the same scalar arithmetic and
+    // write directly, avoiding four short allocations plus norm().map per vertex.
     for(let i=0;i<view.byteLength;i+=13){
       const a=view.getInt16(i,true)*sx/4096,b=view.getInt16(i+2,true)*sy/4096,d=view.getInt16(i+4,true)*sz/4096;
       const nx=view.getInt8(i+6)/sx,ny=view.getInt8(i+7)/sy,nz=view.getInt8(i+8)/sz;
-      const color=[view.getUint8(i+9)/255,view.getUint8(i+10)/255,view.getUint8(i+11)/255];
-      if(tint)for(let j=0;j<3;j++)color[j]=clamp(color[j]*tint[j],0,1);
-      dest.vertex([x+a*c+d*s,y+b,z-a*s+d*c],norm([nx*c+nz*s,ny,-nx*s+nz*c]),
-        color,[view.getUint8(i+12)+1,0]);
+      const rx=nx*c+nz*s,rz=-nx*s+nz*c,n=Math.hypot(rx,ny,rz)||1;
+      let r=view.getUint8(i+9)/255,g=view.getUint8(i+10)/255,h=view.getUint8(i+11)/255;
+      if(tint){r=clamp(r*tint[0],0,1);g=clamp(g*tint[1],0,1);h=clamp(h*tint[2],0,1);}
+      if(uv)out.push(x+a*c+d*s,y+b,z-a*s+d*c,rx/n,ny/n,rz/n,r,g,h,view.getUint8(i+12)+1,0);
+      else out.push(x+a*c+d*s,y+b,z-a*s+d*c,rx/n,ny/n,rz/n,r,g,h);
     }
   }
 
