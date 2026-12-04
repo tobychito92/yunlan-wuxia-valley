@@ -861,6 +861,15 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 .gear-diff-pill[data-tone="down"]{color:#f1ae88}
 .gear-diff-traits{display:grid;gap:2px;margin:4px 0;color:#dbcba5;font-size:11px}
 .gear-diff-note{display:block;margin:5px 0 1px;color:#d0c39b;font-size:10px}
+.gear-budget{margin:6px 0;padding:7px 9px;border-left:2px solid #c2a463;background:#1c2e2a;color:#f2e7cd}
+.gear-budget-current .gear-budget{margin:0}
+.gear-budget h4{margin:0 0 4px;color:#f4d496;font-size:13px;letter-spacing:.065em}
+.gear-budget-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:3px 0;font-size:12px;line-height:1.35}
+.gear-budget-row+.gear-budget-row{border-top:1px dotted #ab9e704c}
+.gear-budget-row strong{font-variant-numeric:tabular-nums}
+.gear-budget-row [data-budget-tone=up]{color:#cee6b5}
+.gear-budget-row [data-budget-tone=down]{color:#ffbda6}
+.gear-budget small{display:block;margin-top:4px;color:#d7c7a7;line-height:1.36}
 @media(max-width:365px){.gear-row-actions button{padding-inline:5px}.gear-diff-header{font-size:10px}}
 #jobDialog #jobScaleVisual[data-scale-state="mist-tasting"]:not([hidden]){display:block;clear:both;margin:8px 8px 10px;padding:8px 9px 4px;color:#ecdba9;border:1px solid #c4a66c99;background:linear-gradient(139deg,#40584c,#2d4237 71%);box-shadow:inset 0 0 0 2px #4e5d424a}
 .taster-course{display:block;color:#fae8b4;text-align:center;font-size:14px;letter-spacing:.16em}
@@ -16302,6 +16311,11 @@ function start(gl) {
     updateHud();
   }
 
+  function normalGuardCost(damage,defense=derived.defense,charm=adventure.rpg.equipped.charm){
+    const base=Math.max(11,Math.round(damage*.9-defense*.42));
+    return Math.round(base*(itemCatalog[charm].guardCost??1));
+  }
+
   function dodgeStaminaCostFor(charm=adventure.rpg.equipped.charm){
     return (15+(itemCatalog[charm].dodgeOffset??0))*(hasManual('step')?.5:1);
   }
@@ -16531,8 +16545,7 @@ function start(gl) {
       return;
     }
     if (guarding) {
-      const baseCost=Math.max(11,Math.round(dmg*.9-derived.defense*.42));
-      const cost=Math.round(baseCost*(itemCatalog[adventure.rpg.equipped.charm].guardCost??1));
+      const cost=normalGuardCost(dmg);
       if (combat.stamina >= cost) {
         const drawBreath=!trial&&adventure.rpg.inner==='breath'&&innerUnlocked('breath')&&
           player.qi<player.maxQi*.5&&combat.stamina>=cost+8;
@@ -18894,6 +18907,38 @@ function start(gl) {
       .map(([id,label])=>({id,label,before:old[id]??0,after:next[id]??0}))
       .filter(line=>line.before!==line.after);
   }
+  function defenseBudget(equipped=adventure.rpg.equipped){
+    const {defense,stamina}=readBuild(adventure.rpg.attributes,equipped);
+    return [
+      {id:'stamina',label:'體力上限',value:stamina,lower:false},
+      {id:'dodge',label:'閃避一次',value:dodgeStaminaCostFor(equipped.charm),lower:true},
+      {id:'light',label:'正面擋例招 · 24 威力',value:normalGuardCost(24,defense,equipped.charm),lower:true},
+      {id:'heavy',label:'正面擋例招 · 42 威力',value:normalGuardCost(42,defense,equipped.charm),lower:true}
+    ];
+  }
+
+  function appendDefenseBudget(parent,nextGear=null){
+    const panel=rpgElement('section','','gear-budget');
+    const title=nextGear?'換裝後體力收支':'現有體力收支';
+    panel.setAttribute('aria-label',title);panel.appendChild(rpgElement('h4',title));
+    const current=defenseBudget(),next=nextGear?defenseBudget(nextGear):null;
+    for(const [i,metric] of current.entries()){
+      const {id,label,value,lower}=metric,to=next?.[i].value??value;
+      const row=rpgElement('div','','gear-budget-row');
+      row.setAttribute('data-defense-budget',id);
+      row.appendChild(rpgElement('span',label));
+      const amount=rpgElement('strong',next&&value!==to?value+' → '+to:String(to));
+      if(to!==value){
+        const better=lower?to<value:to>value;
+        amount.setAttribute('data-budget-tone',better?'up':'down');
+        amount.setAttribute('aria-label','由 '+value+' 變 '+to+' 體力');
+      }
+      row.appendChild(amount);panel.appendChild(row);
+    }
+    panel.appendChild(rpgElement('small','單位：體力。擋招例子唔計完美格擋、抱元息額外換氣；紅招不可擋。閃避已計凌波微步。'));
+    parent.appendChild(panel);
+  }
+
   function equipmentComparisonPanel(key,item,old){
     const compare=rpgElement('section','','gear-diff');compare.id='gearDiff-'+key;
     compare.setAttribute('aria-label','裝備比較 '+item.name);
@@ -18917,6 +18962,7 @@ function start(gl) {
       notes.appendChild(rpgElement('span','試配特性：'+(item.trait||'無')));
       compare.appendChild(notes);
     }
+    if(item.slot!=='weapon')appendDefenseBudget(compare,{...adventure.rpg.equipped,[item.slot]:key});
     compare.appendChild(rpgElement('small','已計衣甲改裁；屬性點、心法同臨時加成不變。','gear-diff-note'));
     return compare;
   }
@@ -19057,7 +19103,9 @@ function start(gl) {
       changeTideLooks('rig',(looks.rig+1)%tideLookOptions.rig.length);
       renderGuide();
     },typeof DecompressionStream==='undefined'));
-    byId('guideEquipment').replaceChildren(renderWarrantPanel(),...list);
+    const budget=rpgElement('div','','rpg-card gear-budget-current');
+    appendDefenseBudget(budget);
+    byId('guideEquipment').replaceChildren(budget,renderWarrantPanel(),...list);
     byId('guideMotions').replaceChildren(motions);
     renderLoadoutOptions();
   }

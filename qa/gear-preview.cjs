@@ -61,7 +61,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
     chapterGuardsCleared, currentObjective, trackedObjective,updateHud,
     tutorialAction, tutorialObjective, advanceTutorial, outlandRegion,canCrossWorld,terrainHeight,waterLevel,getSnow:()=>({stone:snowStepStone,frost:snowStepFrost,board:snowStepBoard,axis:snowStepAxis,fallback:stoneGateway}),
-    renderEquipment,equipmentComparisonRows,changeGuideTab,mistTeaCamp,mistTeaFinish,mistTeaStops,mistTeaGate,mistTeaPlateau,mistTeaWay,stepMistTeaCarry,finishMistTeaCarry,
+    renderEquipment,equipmentComparisonRows,defenseBudget,normalGuardCost,changeGuideTab,mistTeaCamp,mistTeaFinish,mistTeaStops,mistTeaGate,mistTeaPlateau,mistTeaWay,stepMistTeaCarry,finishMistTeaCarry,
     mistTeaRoad,mistTeaLine,inMistTea,mistTeaHeight,plateauSafeRoad,redPlateauHeight,
     getPlateau:()=>({plateauGate,plateauEast,plateauCamp,plateauNorth,plateauSouth,plateauView,plateauRest,plateauMainRoad,mineRoadZ,mineGateway,inRedPlateau,finishPlateau,plateauBenefit}),
     getSpring:()=>({cloudSpringSouth,cloudSpringEntry,cloudSpringCourt,cloudSpringBath,cloudSpringCabinet,cloudSpringReadings,cloudSpringRoad,cloudSpringPools,frostGateway,frostOffice,inCloudSpring,cloudSpringWet,cloudSpringRho,cloudSpringObjective,cloudSpringChoice:finishCloudSpring,chooseCloudSupply}),groundAt,caveRoadAxis:stoneGrottoAxis,caveRoadInside:inStoneGrotto,getCliff:()=>({west:stoneGrottoStone,east:stoneGrottoCave,board:stoneGrottoBoard,westOld:stoneGateway,eastOld:grottoGateway}),getHarborVow:()=>({receipt:canalReceipt,lamps:harborVowLanterns,rack:harborVowRack,medic:harborVowMedic,lights:harborVowLampPole,bridge:canalBridgeNorth,syncHarborVowLights,pickHarborVow,turnHarborLamp,buyHarborVowTonic,giveHarborParcel}),villageActivityObjective,renderShortActivityBoard,getReplay:()=>({active:duelRematch,getRules:duelReplays,useSupply,canTravel,safeToSave,beginDuel,endSparring,stepEnemies}),getNewRoad:()=>({north:riceRainRice,south:riceRainRain,mid:riceRainBoard,axis:riceRainAxis,riceGateway,rainGateway,grainTeaEntry,trailRainEntry}),getGrain:()=>typeof grainRoadRegion==="object"?{bounds:grainRoadRegion,axis:grainRoadAxis,tea:grainTeaEntry,rice:grainRiceEntry,board:grainRoadBoard}:null,
@@ -161,3 +161,22 @@ find(root,'data-gear-equip','bridgeBlade').click();
 assert.equal(g.state.rpg.equipped.weapon,'bridgeBlade');assert.notEqual(JSON.stringify([...g.store]),journal);
 assert.ok(g.loadAdventure());assert.equal(g.state.rpg.equipped.weapon,'bridgeBlade');
 console.log('PASS gear preview shows exact positive and negative deltas with no mutation; explicit equip persists');
+
+const values=gear=>Object.fromEntries(g.defenseBudget(gear).map(({id,value})=>[id,value]));
+const base={...r.equipped,armor:'linen',charm:'reedKnot'};
+assert.deepEqual(values(base),{stamina:100,dodge:15,light:22,heavy:38});
+assert.deepEqual(values({...base,charm:'warrantShield'}),{stamina:100,dodge:19,light:18,heavy:30});
+assert.deepEqual(values({...base,charm:'warrantWind'}),{stamina:100,dodge:11,light:26,heavy:46});
+r.tailoring.padded='plated';const padded=values({...base,armor:'padded'});
+assert.ok(padded.light<22&&padded.heavy<38);
+g.state.martial.passives.push('step');assert.equal(values({...base,charm:'warrantWind'}).dodge,5.5);
+assert.equal(g.normalGuardCost(0,100,'warrantShield'),9);
+g.state.rpg.owned.push('warrantWind');
+g.renderEquipment();btn('warrantWind').click();
+const count=(e,selector)=>Number(selector(e))+((e.children??[]).reduce((sum,c)=>sum+count(c,selector),0));
+assert.equal(count(root,e=>e.attributes?.['aria-label']==='現有體力收支'),1);
+assert.equal(count(root,e=>e.attributes?.['aria-label']==='換裝後體力收支'),1);
+assert.ok(count(root,e=>e.attributes?.['data-budget-tone']==='up'));
+assert.ok(count(root,e=>e.attributes?.['data-budget-tone']==='down'));
+assert.notEqual(g.state.rpg.equipped.charm,'warrantWind');
+console.log('PASS defense budgets share full build stats and runtime cost formulas, distinguish damage examples, show fractional dodge and remain read-only until equip');
