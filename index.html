@@ -19549,6 +19549,58 @@ function start(gl) {
   const cloudfallRing=placeAt('東岸乾石 · 繞水徑',cloudfallTrack(511.2)+26.9,511.2);
   const cloudfallMain=[cloudfallOldGate,cloudfallNewGate,...[333,364,394,421,450,473,491,527,554,576,601,623].map(z=>placeAt('沿石徑去下個路點',cloudfallTrack(z),z))];
   const cloudfallDetour=[477,496,524,539].map((z,i)=>placeAt('東岸乾石 · 繞水標',cloudfallTrack(z)+[12,26.4,27.6,12.8][i],z));
+  // Local side-quest navigation follows the same physical crossings even when
+  // no crossing job is active yet. It never points straight across the pool.
+  const cloudfallDryGuide=Object.freeze([
+    ...[338,359,382,406,430,451,471].map(z=>placeAt('雲瀑 · 石徑',cloudfallTrack(z),z)),
+    ...[[477,12],[489,22],[496,26.4],[511.2,26.9],[524,27.6],[532,20],[539,12.8]].map(([z,dx])=>
+      placeAt('雲瀑 · 東岸乾石',cloudfallTrack(z)+dx,z)),
+    ...[546,560,579,598,618,632].map(z=>placeAt('雲瀑 · 上瀑臺徑',cloudfallTrack(z),z))
+  ]);
+  const cloudfallSpanGuide=Object.freeze([
+    ...cloudfallDryGuide.slice(0,7),
+    ...[479,490,498,503,508,513,518,523,531,540].map(z=>placeAt('雲瀑 · 木棧步線',cloudfallTrack(z),z)),
+    ...cloudfallDryGuide.slice(14)
+  ]);
+  function cloudfallGuideSegment(x,z,p){
+    const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
+    if(d>36)return false;
+    const N=Math.max(2,Math.ceil(d/1.48)),ox=-dz/(d||1)*.28,oz=dx/(d||1)*.28;
+    let prior=null;
+    for(let i=1;i<=N;i++){
+      const a=x+dx*i/N,b=z+dz*i/N;
+      if(!inCloudfall(a,b)||!canCrossWorld(a,b)||!canCrossWorld(a+ox,b+oz)||!canCrossWorld(a-ox,b-oz))return false;
+      const y=cloudfallHeight(a,b);
+      if(prior!==null&&Math.abs(y-prior)>.72)return false;
+      prior=y;
+    }
+    return true;
+  }
+  let cloudfallGuideMemo=null;
+  function cloudfallSideRoute(end,task,x=player.x,z=player.z){
+    const leader=(p,copy)=>({...p,cloudfallLeg:true,task:copy||task});
+    if(!inCloudfall(x,z))return leader(end);
+    const old=district().cloudfallPath,stamp=end.name;
+    if(cloudfallGuideMemo&&cloudfallGuideMemo.stamp===stamp&&cloudfallGuideMemo.path===old&&cloudfallGuideMemo.task===task&&
+      Math.hypot(x-cloudfallGuideMemo.x,z-cloudfallGuideMemo.z)<.67)return cloudfallGuideMemo.point;
+    const remember=(p,copy)=>{const point=leader(p,copy);cloudfallGuideMemo={x,z,stamp,path:old,task,point};return point;};
+    if(cloudfallGuideSegment(x,z,end))return remember(end);
+    const onBridge=cloudfallDeck(x,z)||Math.abs(x-cloudfallTrack(z))<5.9&&z>=487&&z<=531;
+    const eastBank=x-cloudfallTrack(z)>9.4&&z>478&&z<537;
+    const preferSpan=(onBridge&&!eastBank)||(old==='span'&&!eastBank);
+    const list=preferSpan?cloudfallSpanGuide:cloudfallDryGuide,next=end.z>=z?1:-1;
+    const points=list.filter(p=>(p.z-z)*next>.9&&(end.z-p.z)*next>=-1.6)
+      .sort((a,b)=>(b.z-a.z)*next);
+    for(const pt of points){
+      if(cloudfallGuideSegment(x,z,pt))return remember(pt,pt.name.endsWith('木棧步線')?'先沿木棧行，再'+task:pt.name.endsWith('東岸乾石')?'先行東岸乾石，再'+task:task);
+    }
+    // Align to a nearby path marker if the player is off the route, e.g. on
+    // the opposite side of the pool, rather than giving a wet shortcut arrow.
+    const near=[...list].map(p=>[p,Math.hypot(x-p.x,z-p.z)]).filter(q=>q[1]<36).sort((a,b)=>a[1]-b[1]);
+    for(const [pt] of near)if(cloudfallGuideSegment(x,z,pt))return remember(pt,'先返可行石徑，再'+task);
+    return remember({...end,x,z,y:cloudfallHeight(x,z)},'循乾地返石徑，再'+task);
+  }
+
   function cloudfallObjective(key){
     const d=district(),loc=outlandRegion(player.x,player.z),tag=(p,task)=>({...p,cloudfallLeg:true,task});
     const exit=key==='cloudfallExit';
@@ -19698,6 +19750,11 @@ function start(gl) {
       const order=player.x<(bambooKilns[0].x+bambooKilns[1].x)*.5?[0,1]:[1,0];
       end=bambooKilns[order.find(i=>!(d.bambooRunMask&(1<<i)))];note='往'+end.name;
     }
+    if(area==='cloudfall'){
+      if(player.x<bambooWest.x-4||Math.abs(player.z-bambooReturnAxis(player.x))>7.8)
+        return {...cloudfallSideRoute(bambooWest,'去墨竹東肩'),bambooLeg:true};
+      if(end===bambooWest)return tag(end,note);
+    }
     if(Math.abs(end.x-player.x)<17)return tag(end,note);
     const east=end.x>player.x;
     const pts=bambooRoadNodes.filter(p=>east?p.x>player.x+8&&p.x<end.x:p.x<player.x-8&&p.x>end.x);
@@ -19778,7 +19835,14 @@ function start(gl) {
   }
   function soundCaveObjective(){
     if(!inCloudfall(player.x,player.z))return cloudfallObjective('cloudfall');
-    if(!insideCloudfallCave(player.x,player.z))return {...cloudfallCaveMouth,cloudfallLeg:true,task:'到瀑側石音窟洞口'};
+    if(!insideCloudfallCave(player.x,player.z)){
+      const x=player.x,z=player.z,target=cloudfallCaveMouth;
+      if(cloudfallGuideSegment(x,z,target))return cloudfallSideRoute(target,'到瀑側石音窟洞口');
+      const bend=placeAt('石音窟 · 岩肩入口',target.x+18.3,536.45);
+      if(z>532&&cloudfallGuideSegment(x,z,bend))return cloudfallSideRoute(bend,'沿岩肩去石音窟');
+      const crossing=placeAt('石音窟 · 渡瀑後岔口',cloudfallTrack(539),539);
+      return cloudfallSideRoute(crossing,'渡瀑後入岩肩');
+    }
     const d=district(),a=(d.soundCaveSeen&1)?(d.soundCaveSeen&2)?cloudfallCaveSeal:cloudfallCaveSteles[1]:cloudfallCaveSteles[0];
     return {...a,cloudfallLeg:true,task:'去'+a.name};
   }
