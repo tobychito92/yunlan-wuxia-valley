@@ -28905,6 +28905,47 @@ function start(gl) {
     return e.group===1&&e.style==='guard'&&e.poise>0&&!(e.stunTimer>0)&&['idle','chase'].includes(e.state);
   }
 
+  const cloudfallGuardLook=(()=>{
+    const m=new MeshData(),helm=new MeshData(),mantle=new MeshData(),
+      rim=rgb('b09364'),plate=rgb('687d7a'),dark=rgb('3e5351'),cloth=rgb('644b3f'),thread=rgb('d2b881');
+    const oldSeed=seed,cy=-.267,cz=-.102,P=(a,r,z)=>[Math.sin(a)*.226*r,cy+Math.cos(a)*.284*r,z];
+    for(let i=0;i<28;i++){
+      const a=TAU*i/28,b=TAU*(i+1)/28;
+      m.quad(P(a,1,cz+.045),P(b,1,cz+.045),P(b,.91,cz-.042),P(a,.91,cz-.042),scale(rim,.87+.17*Math.sin(i*.97)**2),[0,0,-1]);
+      m.tri([0,cy,cz-.063],P(a,.91,cz-.041),P(b,.91,cz-.041),scale(plate,.81+.20*Math.sin(i*.43)**2),[0,0,-1]);
+      m.tri([0,cy,cz+.058],P(b,1,cz+.045),P(a,1,cz+.045),scale(dark,.83+.16*(i%2)),[0,0,1]);
+      if(i%4===0){
+        const p=P(a,.84,cz-.048);
+        tube(m,p,[p[0],p[1],p[2]-.022],.019,.017,thread,7);
+      }
+    }
+    const cloud=[[[-.14,-.271],[-.10,-.20],[-.061,-.217],[-.033,-.171],[.016,-.205],[.065,-.178],[.105,-.202],[.142,-.194]],
+      [[-.126,-.300],[-.078,-.284],[-.021,-.309],[.013,-.293],[.058,-.318],[.101,-.281],[.136,-.296]]];
+    for(const strip of cloud)for(let i=0;i<strip.length-1;i++)
+      tube(m,[...strip[i],cz-.072],[...strip[i+1],cz-.070],.009,.006,thread,6);
+    tube(m,[-.071,-.30,cz+.077],[.077,-.31,cz+.077],.025,.024,cloth,9);
+    tailored(helm,[[2.041,.15,.142],[2.081,.169,.153],[2.128,.162,.135],[2.173,.141,.119],[2.210,.107,.095],[2.234,.048,.062]],
+      dark,.009,16,22);
+    tailored(mantle,[[1.69,.118,.104],[1.728,.097,.093],[1.792,.086,.085],[1.846,.078,.072],[1.875,.072,.067]],
+      scale(cloth,.88),.004,14,20);
+    tailored(mantle,[[1.77,.091,.089],[1.798,.091,.089],[1.811,.088,.086]],dark,.003,6,21);
+    for(const a of [-1,1]){
+      cord(helm,[[a*.143,2.091,.022],[a*.146,2.033,.026],[a*.13,1.994,.012],[a*.104,1.94,-.022]],
+        [.029,.026,.020,.014],scale(plate,.66),8);
+      cord(helm,[[a*.153,2.054,-.09],[a*.149,2.112,-.122],[a*.117,2.172,-.108],[a*.065,2.218,-.067]], [.010,.011,.009,.006],rim,9);
+      cord(mantle,[[a*.08,1.76,.02],[a*.168,1.67,.078],[a*.214,1.545,.121],[a*.146,1.413,.166]], [.014,.014,.012,.009],thread,9);
+    }
+    const hems=[[1.32,.178,.159],[1.43,.211,.170],[1.56,.242,.152],[1.68,.200,.116],[1.74,.100,.091]];
+    tailored(mantle,hems,scale(cloth,.83),.012,14,23);
+    for(let i=0;i<9;i++){
+      const t=(i-4)*.041;
+      tube(mantle,[t,1.423,-.154],[t-.016,1.374,-.156],.004,.003,thread,5);
+    }
+    seed=oldSeed;
+    return {shield:m.upload(),helm:helm.upload(),mantle:mantle.upload()};
+  })();
+  const isCloudfallWatch=e=>e?.id==='bounty-cloudfallWatch'&&e.style==='guard';
+
   function drawEnemies(dt=1/60) {
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
@@ -28922,15 +28963,16 @@ function start(gl) {
         const calm=e.state==='windup'?-.075:e.state==='strike'?.10:.0;
         drawCharacterPart(dojo.head,13,multiply(body,multiply(model(0,1.74,0,.02*stride,calm),model(0,-1.74,0))));
       }
-      const bridgeGuard=e.group===1&&e.style==='guard',bridgeScout=e.group===1&&e.style==='fast';
-      const brace=bridgeGuard?(e.bridgeBrace=bridgeWatchSettle(e.bridgeBrace,bridgeGuardActive(e),dt)):0;
-      if(!dojo)drawCharacterPart(bridgeGuard?bridgeWatchLooks.helmet:bridgeScout?bridgeWatchLooks.hood:e.boss?buffers.bossCrown:buffers.foeHat,
+      const riverGuard=e.group===1&&e.style==='guard',cloudGuard=isCloudfallWatch(e),bridgeGuard=riverGuard||cloudGuard,bridgeScout=e.group===1&&e.style==='fast';
+      const brace=bridgeGuard?(e.bridgeBrace=bridgeWatchSettle(e.bridgeBrace,bridgeGuardActive(e)||cloudGuard&&e.poise>0&&!(e.stunTimer>0)&&['idle','chase'].includes(e.state),dt)):0;
+      if(!dojo)drawCharacterPart(cloudGuard?cloudfallGuardLook.helm:bridgeGuard?bridgeWatchLooks.helmet:bridgeScout?bridgeWatchLooks.hood:e.boss?buffers.bossCrown:buffers.foeHat,
         bridgeGuard?14:e.boss?14:10,body);
       if(bridgeScout){
         drawCharacterPart(bridgeWatchLooks.collar,10,body);
         if(near(e,touchMode?29:44))drawCharacterPart(bridgeWatchLooks.runnerTail,10,multiply(body,
           model(.033,1.81,.089,.105*Math.sin(worldTime*2.4+e.homeZ),-.12*stride-.16*e.pace,0)));
       }
+      if(cloudGuard&&near(e,46))drawCharacterPart(cloudfallGuardLook.mantle,10,body);
       const detail=e.boss?'boss':Object.hasOwn(enemyRoleGear,e.style)?e.style:'raider';
       if(!dojo&&near(e,touchMode?36:54))drawCharacterPart(enemyRoleGear[detail],bodyMode,body);
       for (const a of [-1, 1]) {
@@ -28941,7 +28983,7 @@ function start(gl) {
         drawCharacterPart(dojo?dojo.arm:buffers.foeArm, bodyMode, arm);
         if(a===-1&&e.style==='guard'){
           const grip=bridgeGuard?model(-.040+.14*brace,-.26+.10*brace,-.175-.07*brace,.064,-armPitch*.68,.045):model(-.03,-.28,-.22);
-          drawCharacterPart(bridgeGuard?bridgeWatchLooks.shield:shield,0,multiply(arm,grip));
+          drawCharacterPart(cloudGuard?cloudfallGuardLook.shield:bridgeGuard?bridgeWatchLooks.shield:shield,0,multiply(arm,grip));
         }
         if (a === 1) {
           const ranged=e.style==='archer', polearm=e.style==='spearman';
