@@ -3416,6 +3416,11 @@ function start(gl) {
     wind=clamp(wind,0,1);cover=clamp(cover,0,1);
     return {low:(.019+.093*wind)*(1-.56*cover),whistle:(.004+.059*wind**1.7)*(1-.86*cover),frequency:236+wind*132-cover*30};
   }
+  function cloudfallWashAt(x,z,active){
+    if(!active||!inCloudfall(x,z))return 0;
+    const bz=cloudfallBasin.z,bx=cloudfallTrack(bz)-18.6;
+    return .68*(1-smooth(12,105,Math.hypot(x-bx,z-bz)));
+  }
   function updateForestAudio(active){
     const forest=active&&inRainRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
@@ -3423,7 +3428,8 @@ function start(gl) {
     const wash=canalWash(harbor,Math.abs(player.z-canalChannel(player.x)),canalFerry.trip?.rider?1:0);
     if(forest)updateWeatherRoofs();
     const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
-    sfx.forest(forest?rainAmount*(1-.74*cover):0,brook,wash);
+    const falls=cloudfallWashAt(player.x,player.z,active&&!trial&&!adventure.vault.inside);
+    sfx.forest(forest?rainAmount*(1-.74*cover):0,Math.max(brook,falls),wash);
     const frontier=active&&inFrontierRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const salt=active&&outlandRegion(player.x,player.z)==='saltroad'&&!trial&&!adventure.vault.inside;
     if(frontier||salt)updateWeatherRoofs();
@@ -10087,6 +10093,29 @@ function start(gl) {
     seed=oldSeed;
     return {staticMesh:m.upload(),sign:sign.upload(),span:spanMark.upload(),shore:shoreMark.upload(),at:[markerBase[0],y+1.77,markerBase[2]]};
   })();
+  const cloudfallTrailLanterns=(()=>{
+    const m=new MeshData(),pl=rgb('635346'),rim=rgb('927861'),gold=rgb('c5a268');
+    const fixtures=[
+      [329,-2.7,.61],[401,3.05,.63],[458,-3.0,.70],
+      [497.2,-2.9,.72],[524.1,2.77,.70],[546,3.15,.63],
+      [498,26.3,.58],[523,28.2,.64],[600,-2.95,.62],[634,2.91,.68]
+    ];
+    const points=[];
+    for(const [i,[z,offset,size]] of fixtures.entries()){
+      const x=cloudfallTrack(z)+offset,y=cloudfallHeight(x,z),s=offset<0?-1:1;
+      if(!inCloudfall(x,z)||cloudfallWet(x,z))continue;
+      const h=1.43+(i%3)*.15,dx=s*.49;
+      bevelBox(m,x,y-.16,z,.39,.26,.39,scale(rim,.83));
+      tube(m,[x,y-.08,z],[x,y+h,z],.058,.043,pl,9);
+      tube(m,[x,y+h-.08,z],[x+dx,y+h+.045,z],.044,.024,pl,8);
+      tube(m,[x+s*.11,y+h-.25,z],[x+dx*.91,y+h+.02,z],.029,.017,rim,7);
+      tube(m,[x+dx,y+h+.045,z],[x+dx,y+h-.17,z],.015,.011,gold,7);
+      lantern(x+dx,y+h-.36,z,size);
+      points.push({x:x+dx,y:y+h-.36+.24*size,z,size});
+    }
+    return {mesh:m.upload(),points};
+  })();
+
   function cloudfallLookoutRouteMark(){
     const d=district();return d.cloudfallDone&&d.cloudfallLast==='span'?'banner':d.cloudfallDone&&d.cloudfallLast==='shore'?'bronze':'';
   }
@@ -28253,6 +28282,7 @@ function start(gl) {
       draw(cloudfallArt.rock,24,identity,1,low?141:0);
       draw(cloudfallArt.leaf,0,identity,1,low?100:147);
       draw(cloudfallArt.deck,0,identity,1,low?110:155);
+      draw(cloudfallTrailLanterns.mesh,0);
       if(!mirrored)drawCloudfallLookout();
       if(!mirrored){
         draw(cloudfallArt.water,36,identity,.79+.08*Math.sin(worldTime*2.1),low?145:225);
