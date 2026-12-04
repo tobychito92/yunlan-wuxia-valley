@@ -22905,10 +22905,35 @@ function start(gl) {
     return true;
   }
 
+  function visibleTileRuns(part,planes,focus,detailDistance){
+    const {tiles,starts,counts}=part;
+    const fx=focus?.[0]??0,fz=focus?.[2]??0,limit=detailDistance*detailDistance;
+    let drawn=0,lastEnd=-1;
+    scan: for(let i=0;i<tiles.length;i++){
+      const t=tiles[i],lo=t.min,hi=t.max;
+      if(detailDistance){
+        const dx=fx<lo[0]?lo[0]-fx:fx>hi[0]?fx-hi[0]:0;
+        const dz=fz<lo[2]?lo[2]-fz:fz>hi[2]?fz-hi[2]:0;
+        if(dx*dx+dz*dz>limit)continue;
+      }
+      if(planes)for(let k=0;k<planes.length;k++){
+        const p=planes[k];
+        if(p[0]*(p[0]>=0?hi[0]:lo[0])+p[1]*(p[1]>=0?hi[1]:lo[1])+p[2]*(p[2]>=0?hi[2]:lo[2])+p[3]<0)continue scan;
+      }
+      // A range may absorb its immediate successor only. Never bridge a rejected tile:
+      // geometry, triangle order, culling and alpha blending all remain identical.
+      if(drawn&&t.first===lastEnd)counts[drawn-1]+=t.count;
+      else{starts[drawn]=t.first;counts[drawn++]=t.count;}
+      lastEnd=t.first+t.count;
+    }
+    return drawn;
+  }
+
   function drawMesh(part, planes, focus, detailDistance = 0) {
     if (part.tiles) {
       let drawn=0;
-      for (const tile of part.tiles) {
+      if(!multiDraw)drawn=visibleTileRuns(part,planes,focus,detailDistance);
+      else for (const tile of part.tiles) {
         if(detailDistance){
           const dx=Math.max(tile.min[0]-focus[0],focus[0]-tile.max[0],0);
           const dz=Math.max(tile.min[2]-focus[2],focus[2]-tile.max[2],0);
