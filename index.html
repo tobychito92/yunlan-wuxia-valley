@@ -866,6 +866,20 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   body.large-controls #hud:has(#interactPrompt.show) #introLesson{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 307px)}
   body.skiff-running #playHint{display:none}
 }
+#jobDialog[data-kind="moonbells"] .dialog-crest b{background:#4e6b5a;color:#ffeac0;border-color:#a1a279}
+#jobDialog[data-kind="moonbells"] #jobScaleVisual{margin:0 9px 9px;padding:7px 9px 1px;border:1px solid #bdab758d;color:#f3e5b3;background:radial-gradient(ellipse at 40% 0,#58736680,#2a4034 70%),#263c34;box-shadow:inset 0 0 0 3px #233d34}
+#jobDialog[data-kind="moonbells"] #jobScaleVisual:not([hidden]){display:block}
+.moon-bell-heading{display:block;text-align:center;letter-spacing:.16em}
+.moon-bell-row{display:flex;justify-content:center;gap:6px;margin:8px 0 10px}
+.moon-bell-seal{display:grid;place-items:center;width:36px;min-height:34px;color:#fff0c2;background:#705a3a;border:1px solid #cfb376;border-radius:48% 48% 2px 2px;font:700 15px/1 'Songti TC',serif}
+.moon-bell-seal[data-filled="false"]{color:#c6b990;background:#2d4437;border-style:dashed}
+.moon-bell-controls,.moon-bell-study{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.moon-bell-controls button{min-height:49px;padding:4px 2px;color:#fff2c2;font-size:14px;background:linear-gradient(#4e6d58,#2d4539);border-color:#ac9366}
+.moon-bell-controls button:disabled{opacity:.65}
+.moon-bell-study{grid-template-columns:3fr 2fr}
+.moon-bell-study button{min-height:40px;padding:4px 2px;font-size:12px}
+#jobDialog .moon-bell-status{min-height:1.72em;margin:5px 0;text-align:center;font-size:13px;color:#e8d5a5}
+@media(max-height:510px) and (orientation:landscape){.moon-bell-row{margin:5px 0}.moon-bell-controls button{min-height:43px}}
 #jobRouteIllo{position:relative;clear:both;display:grid;grid-template-columns:minmax(0,1fr) 57px;align-items:center;min-height:65px;overflow:hidden;margin:7px 11px 13px;padding:1px 5px;border:1px solid #cda66b95;border-radius:2px;color:#edcf99;background:linear-gradient(110deg,#364e46,#3f4938);box-shadow:inset 0 0 0 3px #30271f4d}
 #jobRouteIllo[hidden]{display:none}
 #jobRoutePanorama{width:100%;height:64px;display:block}
@@ -16212,7 +16226,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -16249,6 +16263,7 @@ function start(gl) {
     state.lakeBits=state.lakeStarted?cliffBitmask(raw.lakeBits):0;
     state.lakeDone=state.lakeBits===7&&raw.lakeDone===true;
     state.moonVisited=raw.moonVisited===true;
+    state.moonBellCount=Number.isInteger(raw.moonBellCount)?clamp(raw.moonBellCount,0,3):0;
     state.lakeArchiveBits=state.lakeDone?cliffBitmask(raw.lakeArchiveBits):0;
     state.lakeGoDone=Number.isSafeInteger(raw.lakeGoDone)&&raw.lakeGoDone>=0&&raw.lakeGoDone<=3?raw.lakeGoDone:0;
     state.cloudSpringStarted=raw.cloudSpringStarted===true;
@@ -16270,7 +16285,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -17251,6 +17266,7 @@ function start(gl) {
 
   function worldObjective(key) {
     if(key==='lakeMoon')return moonObjective();
+    if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
     if(key.startsWith('redPlateau'))return redPlateauObjective(key);
@@ -18093,6 +18109,7 @@ function start(gl) {
   function drawMoonFerry(){
     if(!inJadeLake(player.x,player.z)||Math.hypot(player.x-moonPierCenter,player.z-896)>119)return;
     const q=moonBoatPosition(),rot=q.reverse?Math.PI:0;
+    drawMoonBellStand();
     draw(moonIslandArt.channel,36,identity,1);draw(moonIslandArt.planks,0);draw(moonIslandArt.rocks,24);draw(moonIslandArt.scenic,0);
     const b=model(moonPierCenter,q.y,q.z,rot,.015*Math.sin(worldTime*2.17),.012*Math.sin(worldTime*1.65));
     draw(moonIslandArt.boat,0,b);
@@ -18102,6 +18119,129 @@ function start(gl) {
       draw(moonIslandArt.wake,37,m,.47);
     }
   }
+  const moonBellMat=placeAt('水月亭 · 青磬架',moonIsland.x-3.93,moonIsland.z+1.02);
+  const moonBellGlyphs=['低','中','高'];
+  const moonBellPhrases=Object.freeze([
+    {name:'平湖初響',notes:[0,2,1],hint:'按由左到右嘅鐘記，依次敲返。'},
+    {name:'月落重聲',notes:[1,0,1,2],hint:'有一支磬要敲兩次；記得次序。'},
+    {name:'隔岸回聲',notes:[2,0,1,2],hint:'卷上一樣由左至右；望清楚首尾。'}
+  ]);
+  let moonBellRound=null,moonBellShown=null,moonBellPulse=-99,moonBellStrike=0;
+  const moonBellArt=()=>{
+    const m=new MeshData(),wood=rgb('674b3b'),rope=rgb('c4a770'),bronze=rgb('ac9160');
+    const x=moonBellMat.x,y=moonBellMat.y,z=moonBellMat.z-.94;
+    for(const sign of [-1,1]){
+      footing(m,x+sign*.73,y-.15,z,.39,.19,.49,wood);
+      post(m,[x+sign*.73,y,z],[x+sign*.73,y+1.52,z],.058,.045,wood,7);
+    }
+    bevelBox(m,x,y+1.52,z,1.8,.13,.22,wood);
+    for(let i=0;i<3;i++){
+      const xx=x+.44*(i-1),u=1.26+i*.045;
+      tube(m,[xx,y+1.46,z],[xx,y+u+.075,z],.012,.011,rope,5);
+      const st=new MeshData(),rh=.32-i*.052,r=.135-i*.018,metal=scale(bronze,.83+.12*i);
+      for(let j=0;j<14;j++){
+        const a=j*TAU/14,b=(j+1)*TAU/14;
+        const point=(ang,w,h)=>[w*Math.cos(ang),h,w*Math.sin(ang)];
+        const norm=[Math.cos((a+b)/2),.18,Math.sin((a+b)/2)];
+        st.quad(point(a,.54*r,.06),point(b,.54*r,.06),point(b,.73*r,-rh*.56),point(a,.73*r,-rh*.56),metal,norm);
+        st.quad(point(a,.73*r,-rh*.56),point(b,.73*r,-rh*.56),point(b,r,-rh),point(a,r,-rh),scale(metal,.83),norm);
+        tube(st,point(a,r,-rh),point(b,r,-rh),.014,.014,rope,5);
+      }
+      footing(st,0,.055,0,.093,.025,.093,metal);
+      moonBellArtItems.push({mesh:st.upload(),x:xx,y:y+u,z});
+    }
+    return m.upload();
+  };
+  const moonBellArtItems=[];
+  let moonBellStand=null;
+  function drawMoonBellStand(){
+    if(Math.hypot(player.x-moonBellMat.x,player.z-moonBellMat.z)>77)return;
+    moonBellStand??=moonBellArt();
+    draw(moonBellStand,0);
+    for(const [i,p] of moonBellArtItems.entries()){
+      const t=worldTime-moonBellPulse;
+      const swing=i===moonBellStrike&&t>=0&&t<1.3?.20*Math.sin(t*25)*Math.exp(-t*4.9):0;
+      draw(p.mesh,20,model(p.x,p.y,p.z,0,swing,0));
+    }
+  }
+  function canPlayMoonBells(){return moonReady()&&outlandRegion(player.x,player.z)==='jadeLake'&&reachable(moonBellMat,2.24);}
+  function moonBellSound(i,delay=0){sfx.stoneNote(i,delay);if(delay===0){moonBellPulse=worldTime;moonBellStrike=i;}}
+  function currentMoonBell(){return moonBellPhrases[moonBellRound?.index];}
+  function paintMoonBells(){
+    const ui=byId('jobScaleVisual'),q=currentMoonBell(),r=moonBellRound;
+    if(!q||!r)return;
+    ui.hidden=false;ui.setAttribute('aria-hidden','false');ui.setAttribute('data-scale-state','moonbells');
+    const motif=rpgElement('div','','moon-bell-row');motif.setAttribute('role','group');motif.setAttribute('aria-label',r.ready?'所敲次序':'鐘譜次序，由左至右');
+    const heading=rpgElement('strong','第 '+(r.index+1)+' 折 · '+q.name,'moon-bell-heading');
+    const displayed=r.ready?r.enter:q.notes;
+    for(let i=0;i<q.notes.length;i++){
+      const n=displayed[i],tag=rpgElement('span',n===undefined?'·':moonBellGlyphs[n],'moon-bell-seal');tag.setAttribute('data-filled',String(n!==undefined));motif.appendChild(tag);
+    }
+    const controls=rpgElement('div','','moon-bell-controls');
+    for(let i=0;i<3;i++){
+      const item=makeChoice(moonBellGlyphs[i]+'磬',()=>playMoonBellNote(i),!r.ready||r.won);
+      item.setAttribute('data-bell-note',String(i));item.setAttribute('aria-label','敲'+moonBellGlyphs[i]+'磬');
+      controls.appendChild(item);
+    }
+    const watch=makeChoice(r.ready?'重睇鐘譜':'收起鐘譜 · 開始',()=>{
+      if(!canPlayMoonBells()||r.won)return;
+      r.ready=!r.ready;r.enter=[];r.message=r.ready?'按印由左至右敲；唔使鬥快。':q.hint;paintMoonBells();
+      byId('jobScaleVisual').querySelector?.(r.ready?'[data-bell-note="0"]':'[data-bell-study]')?.focus();
+    },r.won);
+    watch.setAttribute('data-bell-study','yes');
+    const listen=makeChoice('聽一次',()=>{if(canPlayMoonBells())q.notes.forEach((i,k)=>moonBellSound(i,.46*k));});
+    listen.setAttribute('data-bell-hear','yes');
+    const study=rpgElement('div','','moon-bell-study');
+    study.appendChild(watch);study.appendChild(listen);
+    const message=rpgElement('p',r.message,'moon-bell-status');message.setAttribute('role','status');
+    ui.replaceChildren(heading,motif,controls,study,message);
+    const out=byId('jobChoices');
+    const next=makeChoice(district().moonBellCount<3?'下一折':'重敲一折 · 不重領',()=>openMoonBells(district().moonBellCount<3?undefined:(r.index+1)%3));
+    next.setAttribute('data-bell-next','yes');
+    if(r.won)out.replaceChildren(next);else out.replaceChildren();
+  }
+  function playMoonBellNote(i){
+    const d=district(),r=moonBellRound,q=currentMoonBell();
+    if(!jobDialog.open||moonBellShown!==r||!r?.ready||r.won||!q||!canPlayMoonBells()||!Number.isInteger(i)||i<0||i>2)return false;
+    moonBellSound(i);
+    const n=r.enter.length;
+    if(i!==q.notes[n]){
+      r.enter=[];r.message='呢下唔啱拍。返第一聲再試；可以重睇，唔扣銀。';
+      paintMoonBells();byId('jobScaleVisual').querySelector?.('[data-bell-note="'+i+'"]')?.focus();return false;
+    }
+    r.enter.push(i);
+    if(r.enter.length<q.notes.length){
+      r.message='對拍 '+r.enter.length+'／'+q.notes.length;
+      paintMoonBells();byId('jobScaleVisual').querySelector?.('[data-bell-note="'+i+'"]')?.focus();return true;
+    }
+    r.won=true;r.message='對到晒！'+(r.index===2?'湖面有清響。':'留低一折鐘聲。');
+    if(d.moonBellCount===r.index){
+      d.moonBellCount++;
+      if(d.moonBellCount===3){
+        townState.silver+=18;earnXp(21);showQuestReceipt('水月聽鐘',18,21,'三折齊；水月亭青磬可隨時重敲。');
+        if(d.tracking==='moonBells')d.tracking='off';
+      }
+      updateHud();saveAdventure();
+    }
+    paintMoonBells();
+    byId('jobChoices').querySelector?.('[data-bell-next]')?.focus();
+    return true;
+  }
+  function openMoonBells(review){
+    if(!canPlayMoonBells())return false;
+    const d=district(),i=d.moonBellCount<3?d.moonBellCount:Number.isInteger(review)?clamp(review,0,2):0;
+    const q=moonBellPhrases[i];
+    moonBellRound={index:i,enter:[],ready:false,won:false,message:q.hint};
+    openJob('水月亭 · 聽鐘三折','先睇低、中、高鐘記。收起鐘譜後，照次序敲返。可以一路唔開聲；錯咗唔扣銀。',[],'','moonbells');
+    moonBellShown=moonBellRound;paintMoonBells();return true;
+  }
+  function moonBellObjective(){
+    if(outlandRegion(player.x,player.z)!=='jadeLake')return jadeLakeObjective('jadeLakeView');
+    const onIsland=moonIslandRho(player.x,player.z)<1.23||player.z<891&&moonPierFoot(player.x,player.z);
+    if(onIsland)return lakeTag(moonBellMat,'水月亭 · 行上青磬架');
+    return moonObjective();
+  }
+
   function moonFerryPrompt(){
     if(moonFerry.trip?.rider)return ['返上船嗰邊 · 取消渡湖',cancelMoonFerry];
     if(!moonReady()||outlandRegion(player.x,player.z)!=='jadeLake')return null;
@@ -18115,7 +18255,7 @@ function start(gl) {
     }
     if(reachable(moonOverlook,2.35))return ['水月亭 · 歇腳睇湖',()=>openJob('水月亭 · 青湖一席',
       '岸上係石街，湖中係水月。返城就去島頭問渡；想留影可以用「近看 → 山水」。',[
-      ['指路去島頭返城',()=>followPineRoad('lakeMoon')]
+      ['試敲水月三折',()=>openMoonBells()],['指路去島頭返城',()=>followPineRoad('lakeMoon')]
       ],'','ferrypass')];
     return null;
   }
@@ -18815,6 +18955,7 @@ function start(gl) {
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
     if(key==='lakeMoon')return moonObjective();
+    if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
     if(key.startsWith('redPlateau'))return redPlateauObjective(key);
@@ -21253,7 +21394,8 @@ function start(gl) {
         ['碑雨庭','摹下葉、水、書三種刻紋，按先後合成印影','jadeLake',d.lakeDone],
         ['青湖藏書樓','行樓梯上二樓，前後節錄三卷','lakeArchive',d.lakeArchiveBits===7],
         ['清弈茶舍','三局各用一粒黑子提走金圈白棋','lakeGo',d.lakeGoDone===3],
-        ['青湖柳岸渡','喺柳岸上船，平安到水月亭島頭','lakeMoon',d.moonVisited]
+        ['青湖柳岸渡','喺柳岸上船，平安到水月亭島頭','lakeMoon',d.moonVisited],
+        ['水月亭','睇鐘譜，順序敲好三折','moonBells',d.moonBellCount===3]
       ]},
       {route:'west',name:'西隅風土',stamp:'風',pitch:'過青砂舊窯，再行西口去紅土驛徑；察風可以行石脊，亦可以走背坡。',places:['mine','redPlateau','saltroad'],steps:[
         ['青砂舊窯','揀對岔道，將青旗礦車送到舊窯','mineCart',jobStage('mineCart')==='done'],
@@ -21359,7 +21501,7 @@ function start(gl) {
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
-    choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城'],['lakeGo','清弈茶舍'],['lakeMoon','青湖柳岸渡'],['redPlateau','赤雲台地']);
+    choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城'],['lakeGo','清弈茶舍'],['lakeMoon','青湖柳岸渡'],['moonBells','水月聽鐘'],['redPlateau','赤雲台地']);
     if(world.lakeDone)choices.push(['lakeArchive','青湖藏書樓']);
     if(world.tracking.startsWith('saltBasin')&&world.tracking!=='saltBasin')choices.push([world.tracking,'盤潮鹽田 · 沿途目標']);
     if(world.cloudSpringChoice&&world.springLetterLeg!==6)choices.push(['springLetter','暖谷走信']);
@@ -22728,10 +22870,10 @@ function start(gl) {
     conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
-    jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);
+    jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
