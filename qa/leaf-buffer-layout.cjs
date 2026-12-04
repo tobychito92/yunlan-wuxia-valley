@@ -1,0 +1,10 @@
+const fs=require('node:fs'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+a.match(s,/foliage: foliage.uploadTiles\(28,false,true\)/);
+a.match(s,/leaves: leafMesh.uploadTiles\(20,false,true\)/);
+a.match(s,/lamps: lamps.uploadTiles\(24,false,true\)/);
+a.match(s,/deferGpu&&canPackStaticVertices\(source,step\)/);
+a.match(s,/f\[k\+5\]=source\[i\+9\];f\[k\+6\]=source\[i\+10\]/);
+a.match(s,/draw\(buffers.leaves,12,identity,1/);
+a.match(s,/water: water.upload\(\)/);
+console.log('PASS three rendered static groups choose compact buffers; UV and water data paths preserved');
