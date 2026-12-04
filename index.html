@@ -11945,6 +11945,7 @@ function start(gl) {
     convoy: { title: '爭道鏢隊', stages: ['open','done'] },
     qingTeaRun:{title:'清風 · 一壺茶',stages:['open','carry','done']},
     qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] },
+    pineCourier:{title:'松亭驛貨',stages:['open','direct','directReady','seal','wrapped','done']},
     teaRoad: { title: '茶馬古道 · 驛信', stages: ['open','ridge','gardens','deliver','done'] },
     riceCanal: { title: '梯田河寨 · 尋水', stages: ['open','learned','east','flow','done'] },
     stoneEcho: { title: '石林裂谷 · 聽音牒', stages: ['open','listening','first','second','return','done'] },
@@ -12632,7 +12633,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, pineCourierEnding:'', freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -12642,6 +12643,7 @@ function start(gl) {
     for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec','firstRoadWalk','followFeiquanHerbs']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
     state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
+    state.pineCourierEnding=raw.jobs?.pineCourier==='done'&&['direct','wrapped'].includes(raw.pineCourierEnding)?raw.pineCourierEnding:'';
     state.grainRelayBits=Number.isInteger(raw.grainRelayBits)?clamp(raw.grainRelayBits,0,3):0;
     const balance=saltScaleRead(raw.saltScaleRound,raw.saltScaleMask);
     state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
@@ -12727,6 +12729,7 @@ function start(gl) {
   }
 
   const worldRewardNext={
+    pineCourier:'茶樣已交。清風同聽松各有紀錄，東棧照樣可行。',
     grainTrade:'米袋同茶箱都交妥，兩頭驛路照樣可以步行。',
     missing:'何伯已收到消息，可再問渡口護運嘅事。',
     freight:'鏢旗已入手，望川渡同南邊驗票處可以通行。',
@@ -13345,6 +13348,80 @@ function start(gl) {
     sfx.scroll();
   }
 
+  const pineCourierDrop=placeAt('茶馬西口 · 驛貨簿',872,pineTrack(872)+2.5);
+  function openPineCourier() {
+    const stage=jobStage('pineCourier');
+    if(stage==='done'){
+      const ending=district().pineCourierEnding;
+      openJob('松亭驛貨 · 已入簿',ending==='wrapped'?'茶樣封妥，聽松驛鄭家收咗貨；茶圃可照常自由探索。':'西口已收直送茶樣，腳錢唔會重發。');
+      return;
+    }
+    if(stage!=='open'){
+      openJob('松亭驛貨 · 手上有茶樣','繼續照羅盤送就得，轉去做其他任務唔會掉失貨。',[
+        ['繼續追蹤茶樣',()=>followPineRoad('pineCourier')]
+      ],'', 'shipping');
+      return;
+    }
+    openJob('松亭驛貨 · 揀一張貨帖','兩張貨帖只可揀一張。直送西口較短，到驛亭加封就再行入聽松驛，領銀之外仲有一份包紮物。兩條線都冇限時。',[
+      ['直送 · 茶馬西口',()=>takePineCourier('direct'),false,'喺聽松亭記路印，再沿東棧到西口，領 22 銀。'],
+      ['加封 · 聽松驛',()=>takePineCourier('seal'),false,'先到聽松亭封貨，再交驛站，領 24 銀同一份包紮物。']
+    ],'清風東口 · 驛簿', 'shipping');
+  }
+  function takePineCourier(stage){
+    if(jobStage('pineCourier')!=='open'||!reachable(teaGateway,3.4)||!['direct','seal'].includes(stage))return;
+    district().tracking='pineCourier';setJob('pineCourier',stage);
+    announce('茶樣已上肩 · 循松木步橋出發');updateHud();
+  }
+  function pineCourierPrompt(){
+    if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
+    const stage=jobStage('pineCourier');
+    if(stage==='seal'&&reachable(pineBoard,3.1))return ['聽松亭 · 加封茶樣',()=>openJob('聽松亭 · 防濕茶封','先壓好防濕紙。另外一邊係舊谷，沿青石東行先係聽松驛。',[
+      ['封妥 · 繼續去聽松驛',()=>{if(jobStage('pineCourier')==='seal'&&reachable(pineBoard,3.25)){district().tracking='pineCourier';setJob('pineCourier','wrapped');updateHud();}}]
+    ],'', 'shipping')];
+    if(stage==='direct'&&reachable(pineBoard,3.1))return ['聽松亭 · 記低貨帖路印',()=>openJob('聽松亭 · 驛路印','照直送貨帖記一筆路印。交收喺茶馬西口，唔使入驛站。',[
+      ['蓋路印 · 前往西口',()=>{if(jobStage('pineCourier')==='direct'&&reachable(pineBoard,3.25)){district().tracking='pineCourier';setJob('pineCourier','directReady');updateHud();}}]
+    ],'', 'shipping')];
+    const target=stage==='directReady'?pineCourierDrop:stage==='wrapped'?teaInn:null;
+    if(target&&reachable(target,2.65))return ['交茶樣 · 點收貨帖',()=>openJob('松亭驛貨 · 交收茶樣',stage==='directReady'?'貨帖註明西口直交，茶樣已經檢妥。':'防濕封紙完整，茶樣可以直接入庫。',[
+      ['確認交貨',()=>{
+        if(jobStage('pineCourier')!==stage||!reachable(target,2.85))return;
+        district().pineCourierEnding=stage==='wrapped'?'wrapped':'direct';
+        if(stage==='wrapped')adventure.bag.bandage++;
+        rewardJob('pineCourier',stage==='wrapped'?24:22);updateHud();
+      }]
+    ],'', 'shipping')];
+    return null;
+  }
+  function drawPineCourierCargo(){
+    const stage=jobStage('pineCourier');
+    if(stage==='open'||trial)return;
+    if(stage==='done'){
+      const at=district().pineCourierEnding==='wrapped'?teaInn:pineCourierDrop;
+      if(near(at,24))draw(grainParcelMeshes.tea,0,model(at.x+.95,at.y+.35,at.z-.79,.22,0,0,.85));
+      return;
+    }
+    if(!player.dead){
+      const a=player.facing,xx=player.x+Math.cos(a)*.37+Math.sin(a)*.125,zz=player.z-Math.sin(a)*.37+Math.cos(a)*.125;
+      draw(grainParcelMeshes.tea,0,model(xx,player.y+.88,zz,a,.09,Math.sin(worldTime*5.15)*.052,.72));
+    }
+  }
+  function pineCourierObjective(){
+    const stage=jobStage('pineCourier');
+    if(stage==='done')return null;
+    const flag=(p,task)=>({...p,pineCourierLeg:true,task});
+    if(stage==='open')return flag(teaGateway,'到清風東口問松亭驛貨');
+    const needsStop=stage==='seal'||stage==='direct';
+    if(needsStop&&outlandRegion(player.x,player.z)==='pineRoad')return flag(pineBoard,stage==='seal'?'茶樣先到聽松亭加防濕封':'先到聽松亭蓋貨帖路印');
+    if(inTeaRegion(player.x,player.z)){
+      return needsStop?flag(pineEast,'返清風東棧 · 先過聽松亭'):
+        flag(stage==='directReady'?pineCourierDrop:teaInn,stage==='directReady'?'茶馬西口 · 直交茶樣':'聽松驛 · 交加封茶樣');
+    }
+    const r=outlandRegion(player.x,player.z),side=excursionsByRegion[r];
+    if(side)return flag(side.exit,'松亭驛貨 · 先返回舊谷');
+    const next=pineRoadObjective('pineWalk');
+    return flag(next,next.task+' · 松亭驛貨');
+  }
+
   function pineRoadObjective(key){
     if(key==='pineWalk'){
       if(player.z>pineFordZ-pineFordHalf+.8&&player.x<390){
@@ -13373,7 +13450,8 @@ function start(gl) {
     if(reachable(teaGateway,3.4))return ['驛路 · 去茶馬古道',()=>openJob('茶馬古道 · 東口',
       '由呢條山口去聽松驛。過咗回谷門，可以揀石棧或茶圃路。呢段係可遊玩嘅古道首區。',[
       ['前往古道',()=>{moveByRoute(teaArrival,'茶馬古道 · 回谷門');if(inTeaRegion(player.x,player.z))camera.yaw=player.facing=-Math.PI*.5;}],
-      ['沿清風東棧步行（較遠）',()=>followPineRoad('pineWalk'),false,'先行東郊山路，再由谷邊穿過聽松亭。羅盤唔會幫你傳送。']
+      ['沿清風東棧步行（較遠）',()=>followPineRoad('pineWalk'),false,'先行東郊山路，再由谷邊穿過聽松亭。羅盤唔會幫你傳送。'],
+      ['問「松亭驛貨」',openPineCourier,false,'直送或加封，兩條貨帖可以揀。']
     ])];
     if(!inTeaRegion(player.x,player.z))return null;
     if(reachable(pineEast,3.25))return ['茶馬西口 · 問步行路',()=>openJob('茶馬西口 · 清風東棧','向西行可經聽松亭返舊谷；想即刻返清風，仲可以用後邊嘅回谷門。',[
@@ -13633,6 +13711,7 @@ function start(gl) {
     const key=district().tracking;
     if(key==='off')return cloudObjective();
     if(key==='grainTrade'||key==='trySkiff')return primary;
+    if(key==='pineCourier')return pineCourierObjective();
     if(key==='pineWalk'||key==='pineReturn')return (key==='pineWalk'&&player.x>=896||key==='pineReturn'&&player.x<768)?primary:pineRoadObjective(key);
     if(key==='main'&&primary?.escortCue)return primary;
     const where=outlandRegion(player.x,player.z);
@@ -13662,6 +13741,7 @@ function start(gl) {
     if (key === 'case') return medicineObjective();
     if (key === 'vault') return vaultObjective() ?? (vaultAvailable()?{...vault.city,task:'到滄瀾西市入口查廢藥庫'}:null);
     if (key === 'main'||key==='storyHome') return currentObjective();
+    if(key==='pineCourier')return pineCourierObjective();
     return worldObjective(key);
   }
 
@@ -15801,6 +15881,7 @@ function start(gl) {
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     choices.push(['trySkiff','滄瀾試舟']);
+    if(jobStage('pineCourier')==='open')choices.push(['pineCourier','松亭驛貨']);
     if(!hasJob('grainTrade')&&(world.tracking==='grainTrade'||world.grainRelayBits&&world.grainRelayBits<3))choices.push(['grainTrade','穗茶互市']);
     if (vaultAvailable()) choices.push(['vault','廢藥庫']);
     if(tideReady()&&(adventure.tide.stage!=='done'||waterJobStop())) choices.push(['tide','潮生十二塢']);
@@ -15820,7 +15901,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -16118,6 +16199,7 @@ function start(gl) {
     if(objective?.firstRoad)return {chapter:'回龍橋失蹤案 · 步行起程',action:objective.task,reason:'跟羅盤同行路牌。到客棧向何掌櫃打聽。'};
     if(options.frontier)return objective?.task?{chapter:'紅沙邊城 · 逆風燈',action:objective.task,reason:'猛風時走入牆龕；風燈熄咗唔使重接任務。'}:null;
     if(options.mine)return objective?.task?{chapter:'西南礦谷 · 青旗礦車',action:objective.task,reason:'青旗去舊窯；白旗落廢砂場，揀錯等礦車返岔口再試。'}:null;
+    if(objective?.pineCourierLeg)return {chapter:'松亭驛貨 · 茶樣',action:objective.task,reason:'冇限時。途中可以存檔，重開唔使重新接貨。'};
     if(objective?.pineLeg)return {chapter:'清風東棧 · 聽松道',action:objective.task,reason:'沿住青石往下一個路點；舊捷徑照樣可用。'};
     if(objective?.grainLeg)return {chapter:'穗茶驛道 · 茶與稻',action:objective.task,reason:'兩頭都行得通；歇腳亭可查路牌同改方向。'};
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
@@ -17190,7 +17272,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -17414,6 +17496,7 @@ function start(gl) {
   })();
   function drawAdventureProps() {
     drawGrainRelayCargo();
+    drawPineCourierCargo();
     drawShoreFishing();
     drawRiverReeds();
     if(adventure.phase==='search'||adventure.phase==='escort'){
