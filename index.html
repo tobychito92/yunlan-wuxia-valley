@@ -1167,6 +1167,8 @@ const terrainLimit = 780;
 const pineRoadBounds=Object.freeze({minX:776,maxX:866,minZ:-66,maxZ:-42});
 function inPineRoad(x,z){return x>=776&&x<866&&z>=-66&&z<=-42;}
 function pineTrack(x){return -53.7+1.42*Math.sin((x-776)*.092);}
+const mistCloudStart=Object.freeze([937.45,-122.85]);
+const mistCloudPads=Object.freeze([[940.6,-126.75,.66],[944,-130.4,1.04],[941.1,-134.9,1.42]]);
 const teaStoneBounds=Object.freeze({minX:912,maxX:952,minZ:-158,maxZ:-106});
 function inTeaStone(x,z){return x>=912&&x<=952&&z> -158&&z< -106;}
 function teaStoneAxis(z){return 930+3.9*Math.sin((z+106)*Math.PI/52)-1.7*Math.sin((z+106)*Math.PI/26);}
@@ -7752,6 +7754,23 @@ function start(gl) {
       signboard(label,x,y+1.68,z+.09,1.38,.40);
       signboard(label,x,y+1.68,z-.09,1.38,.40,-1);
     }
+    for(const [i,p] of mistCloudPads.entries()){
+      const [x,z,rise]=p,y=terrainHeight(x,z),top=y+rise,body=rgb('596b66'),rim=rgb('a3b4a1');
+      footing(dressing,x,y-.24,z,2.79,rise+.16,2.60,scale(body,.90+i*.04));
+      bevelBox(dressing,x,top-.25,z,2.56,.25,2.42,rim,0);
+      colliderBox(x,top-.15,z,2.50,.15,2.36,0,true);
+      for(const dx of [-.78,.78])for(const dz of [-.73,.73]){
+        ovoid(dressing,x+dx,top-.012,z+dz,.17,.050,.15,rgb('768e7c'),8,4);
+      }
+      for(const k of [-1,0,1])bevelBox(dressing,x+k*.17,top+.004,z+.37,.051,.012,.20,rgb('b9ba84'),.01);
+    }
+    const [lx,lz]=mistCloudStart,ly=terrainHeight(lx,lz);
+    for(const dx of [-.58,.58]){
+      tube(dressing,[lx+dx,ly,lz+.71],[lx+dx,ly+1.66,lz+.71],.077,.059,wood,8);
+      bevelBox(dressing,lx+dx,ly+.04,lz+.71,.32,.20,.32,dark,.052);
+    }
+    bevelBox(dressing,lx,ly+1.45,lz+.71,1.53,.43,.14,wood,.050);
+    signboard('霧嶺踏石',lx,ly+1.50,lz+.80,1.37,.39);
     seed=oldSeed;
     return {ground:ground.uploadTiles(14,true),dressing:dressing.uploadTiles(16,true)};
   })();
@@ -9697,7 +9716,7 @@ function start(gl) {
 
   function drawTeaStoneAtlas(ctx,w,h,target){
     const x=v=>90+(v-908)/48*(w-180),z=v=>64+(v+169)/74*(h-128);
-    byId('mapNote').textContent=(target?.teaStoneLeg?'下一站：'+target.name+'。':'')+'北往石林，南返茶馬。此圖不傳送。';
+    byId('mapNote').textContent=(target?.teaStoneLeg?'下一站：'+target.name+'。':'')+'北往石林，南返茶馬。東側三塊石臺可試輕功；此圖不傳送。';
     ctx.fillStyle='#96a39a';ctx.fillRect(0,0,w,h);
     ctx.strokeStyle='#506459';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
     ctx.fillStyle='#293c33';ctx.font='700 24px serif';ctx.fillText('茶石峽徑 · 霧嶺',31,40);
@@ -9714,7 +9733,10 @@ function start(gl) {
       const a=x(p.x),b=z(p.z);ctx.beginPath();ctx.arc(a,b,6,0,TAU);ctx.fillStyle='#f5d795';ctx.fill();
       ctx.strokeStyle='#374239';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#26392d';ctx.fillText(p.name.split(' · ')[0],a+12,b-8);
     }
-    if(target?.teaStoneLeg)drawLocalAtlasSeal(ctx,target,x,z);
+    const [mx,mz]=mistCloudStart;
+    ctx.fillStyle='#344b44';ctx.font='700 17px serif';ctx.fillText('霧嶺踏石',x(mx)+10,z(mz)+24);
+    for(const [gx,gz] of mistCloudPads){ctx.beginPath();ctx.arc(x(gx),z(gz),3,0,TAU);ctx.fill();}
+    if(target?.teaStoneLeg||target?.cloudLanding)drawLocalAtlasSeal(ctx,target,x,z);
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-9);ctx.lineTo(a+7,b);ctx.lineTo(a,b+9);ctx.lineTo(a-7,b);ctx.closePath();
     ctx.fillStyle='#1f564e';ctx.fill();ctx.strokeStyle='#f5e0a9';ctx.stroke();
@@ -14025,6 +14047,7 @@ function start(gl) {
     const courier=teaSprintObjective();
     if(courier)return courier;
     const key=district().tracking;
+    if(cloudRun?.route.id==='mist-cloud')return cloudObjective();
     if(key==='off')return cloudObjective();
     const teaStoneWhere=outlandRegion(player.x,player.z);
     if(teaStoneWhere==='teaStone'&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
@@ -14970,11 +14993,13 @@ function start(gl) {
     ['city-cloud','運河踏月',-14,408,[[-12,411],[-13,416],[-16,421]],27],
     ['reed-cloud','蘆灣越棚',-161,496,[[-157,499],[-151,502],[-145,503]],33],
     ['gorge-cloud','斷潮趕燈',-188,510,[[-196,513],[-206,516],[-216,518]],36],
-    ['tide-cloud','三燈逐影',-279,539,[[-285,543],[-293,538],[-302,536]],35]
+    ['tide-cloud','三燈逐影',-279,539,[[-285,543],[-293,538],[-302,536]],35],
+    ['mist-cloud','霧嶺踏石',...mistCloudStart,mistCloudPads,31]
   ].map(([id,name,x,z,route,time])=>({id,name,...safeSpawn(x,z),time,gates:route.map(([gx,gz])=>{
     const point=safeSpawn(gx,gz);
     const surface=Math.max(waterLevel,point.y);
-    return {...point,y:surface+1.3};
+    const landing=id==='mist-cloud';
+    return {...point,y:surface+(landing?.84:1.3),...(landing?{landing:true}:{})};
   })}));
   const secretChests=[
     ['崖後水簾',-39,-25],['橋底青石',bridgeX-5.3,bridgeZ+5],['竹林舊樁',-33,25],['棲霞斷垣',24,-25],
@@ -15071,10 +15096,18 @@ function start(gl) {
 
   function cloudObjective() {
     if (!cloudRun) return null;
-    return {...cloudRun.route.gates[cloudRun.gate],name:cloudRun.route.name,task:'踏雲 '+cloudRun.gate+'／3 · '+Math.ceil(cloudRun.left)+' 秒'};
+    return {...cloudRun.route.gates[cloudRun.gate],name:cloudRun.route.name,
+      ...(cloudRun.route.id==='mist-cloud'?{cloudLanding:true}:{}),
+      task:(cloudRun.route.id==='mist-cloud'?'踩穩石臺 ':'踏雲 ')+cloudRun.gate+'／3 · '+Math.ceil(cloudRun.left)+' 秒'};
   }
 
   function explorePrompt() {
+    const attempt=cloudRun?.route?.id==='mist-cloud'?cloudRun:null;
+    if(attempt&&reachable(attempt.route,2.8))return ['霧嶺踏石 · 繼續或取消',()=>openJob('霧嶺踏石 · 計時中',
+      '取消今次挑戰唔會清除你嘅最佳紀錄。',[
+        ['繼續挑戰',()=>{}],
+        ['取消今次挑戰',()=>{if(cloudRun===attempt){cloudRun=null;announce('霧嶺踏石 · 已取消');updateHud();}}]
+      ])];
     const seen=adventure.exploration;
     const chest=secretChests.find(item=>!seen.chests.includes(item.id)&&reachable(item,2.65));
     if (chest) return ['開啟玄鐵寶箱 · '+chest.name,()=>revealChest(chest)];
@@ -15083,9 +15116,9 @@ function start(gl) {
     const route=jumpRoutes.find(item=>!cloudRun&&reachable(item,2.8));
     if (route) return ['踏雲試煉 · '+route.name,()=>{
       const limits=cloudMedals(route),best=adventure.exploration.cloudRecords[route.id];
-      const copy='須依序穿過三重青金靈環，途中至少用一次輕功。\n金印 '+cloudSeconds(limits.gold)+'｜銀印 '+cloudSeconds(limits.silver)+
+      const copy=(route.id==='mist-cloud'?'依次跳上三座石臺，腳踏穩先計數。掠過石臺上面唔算，跌落可以跳返上去。':'須依序穿過三重青金靈環，途中至少用一次輕功。')+'\n金印 '+cloudSeconds(limits.gold)+'｜銀印 '+cloudSeconds(limits.silver)+
         (best?'\n個人最佳：'+cloudSeconds(best)+' · '+cloudRank(route,best):'\n成功完成即得首通獎勵。');
-      openJob(route.name,copy,[['開始計時',()=>{cloudRun={route,gate:0,left:route.time,airborne:false};announce('踏雲 · '+route.name);}]]);
+      openJob(route.name,copy,[['開始計時',()=>{cloudRun={route,gate:0,left:route.time,airborne:false};announce('踏雲 · '+route.name);if(route.id==='mist-cloud')updateHud();}]]);
     }];
     return null;
   }
@@ -15097,7 +15130,8 @@ function start(gl) {
       const mark=run.route.gates[run.gate];
       if (!player.grounded) run.airborne=true;
       if (run.left<=0 || !near(run.route,95)) { cloudRun=null; toast('踏雲超時 · 可返回靈碑重試'); }
-      else if (near(mark,2.2)&&Math.abs(player.y+.8-mark.y)<2.2) {
+      else if (mark.landing ? player.grounded&&near(mark,1.18)&&Math.abs(player.y+.84-mark.y)<.18 :
+        near(mark,2.2)&&Math.abs(player.y+.8-mark.y)<2.2) {
         if (run.gate===2&&!run.airborne) return;
         spawnRing(mark.x,mark.y,mark.z,.15,3.2,rgb('bff4dc'),.53,.36,false);
         sfx.parry();
@@ -16538,6 +16572,7 @@ function start(gl) {
     if(objective?.pineCourierLeg)return {chapter:'松亭驛貨 · 茶樣',action:objective.task,reason:'冇限時。途中可以存檔，重開唔使重新接貨。'};
     if(objective?.pineLeg)return {chapter:'清風東棧 · 聽松道',action:objective.task,reason:'沿住青石往下一個路點；舊捷徑照樣可用。'};
     if(objective?.grainLeg)return {chapter:'穗茶驛道 · 茶與稻',action:objective.task,reason:'兩頭都行得通；歇腳亭可查路牌同改方向。'};
+    if(objective?.cloudLanding)return {chapter:'霧嶺踏石 · 輕功',action:objective.task,reason:'一定要企定喺石臺上。'};
     if(objective?.teaStoneLeg)return {chapter:'茶石峽徑 · 霧嶺',action:objective.task,reason:'跟沿路青石；半嶺路牌可揀去向。'};
     if(objective?.trailLeg)return {chapter:'南澗棧道 · 連通雨林同外埠',action:objective.task,reason:'沿石徑步行，唔使傳送；亭外路牌可以轉方向。'};
     if(options.grotto)return objective?.task?{chapter:'梵影石窟 · 三鏡照壁',action:objective.task,reason:'按碑文調鏡；想離開可由回寺門返舊谷。'}:null;
@@ -16589,7 +16624,7 @@ function start(gl) {
     });
     cue.hidden=!value;
     const track=district().tracking;
-    byId('journeyMain').hidden=!value||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
+    byId('journeyMain').hidden=!value||Boolean(objective?.cloudLanding)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
     if(!value){journeyCueKey='';return;}
     const key=value.chapter+'|'+value.action+'|'+value.reason;
     if(key===journeyCueKey)return;

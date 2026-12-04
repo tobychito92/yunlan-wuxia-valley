@@ -185,6 +185,12 @@ let dry=0;
 for(let x=916;x<=948;x+=8)for(let z=-154;z<=-114;z+=8){
   assert.equal(g.outlandRegion(x,z),'teaStone');assert.ok(g.terrainHeight(x,z)>g.waterLevel+.2);
   moveTo(g,{x,y:g.terrainHeight(x,z),z});
-  const mid={x:q.axis(z),z};walk(mid,390);walk({x,z},390);dry++;
+  // The east-bank skill course may break a straight line, but must not isolate land.
+  const route=x>=948&&z>=-138&&z<=-122?
+    [{x,z:-117.7},{x:q.axis(-117.7),z:-117.7},{x:q.axis(z),z}]:
+    [{x:q.axis(z),z}];
+  for(const point of route)walk(point,390);
+  for(const point of [...route.slice(0,-1).reverse(),{x,z}])walk(point,390);
+  dry++;
 }
 console.log('PASS new local atlas, legacy and present save positions, contact from existing journal missions, boundary retained and area proxy',{cells:dry,area:dry*64});
