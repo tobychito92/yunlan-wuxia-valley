@@ -10070,6 +10070,8 @@ function start(gl) {
     gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
     drawMesh(a.land,null,viewEye,near+55);draw(a.stones,24,identity,1,near);
     draw(a.trunks,0,identity,1,near);draw(a.leaves,0,identity,1,near-17);draw(a.props,0,identity,1,near);
+    draw(bambooSignalLamps.frames,0,identity,1,82);
+    draw(bambooSignalLamps.silks,district().bambooNightSignal&&night>.14?4:0,identity,1,82);
   }
 
   let cloudfallArt=null,cloudfallWarmup=null,cloudfallArtSeed=661207;
@@ -17192,7 +17194,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -17225,6 +17227,7 @@ function start(gl) {
     state.cloudfallWatchCleared=state.cloudfallDone&&raw.cloudfallWatchCleared===true;
     state.bambooRunMask=Number.isInteger(raw.bambooRunMask)?clamp(raw.bambooRunMask,0,3):0;
     state.bambooRunDone=state.bambooRunMask===3&&raw.bambooRunDone===true;
+    state.bambooNightSignal=state.bambooRunDone&&raw.bambooNightSignal===true;
     state.soundCaveSeen=Number.isInteger(raw.soundCaveSeen)?clamp(raw.soundCaveSeen,0,3):0;
     if(Array.isArray(raw.soundCaveTurns)&&raw.soundCaveTurns.length===2&&raw.soundCaveTurns.every(v=>[0,1,2,3].includes(v)))
       state.soundCaveTurns=raw.soundCaveTurns.slice();
@@ -19738,6 +19741,35 @@ function start(gl) {
   }
   const bambooRoadNodes=[bambooWest,...[-1711,-1685,-1658,-1628,-1596,-1562,-1529,-1498,-1467,-1437,-1407,-1378,-1348,-1324,-1294,-1267,-1238,-1208,-1179,-1150,-1129,-1109,-1092,-1074]
     .map(x=>placeAt('墨竹古棧 · 沿山回路',x,bambooReturnAxis(x))),bambooEast];
+  const bambooSignalLamps=(()=>{
+    const frames=new MeshData(),silks=new MeshData(),points=[],oak=rgb('6d4d37'),stone=rgb('6e7871'),bind=rgb('bc9b67');
+    for(const [i,x] of [-1712,-1672,-1630,-1588,-1546,-1507,-1465,-1423,-1382,-1340,-1298,-1257,-1216,-1176,-1135,-1095].entries()){
+      const z=bambooReturnAxis(x)+(i%2?4.25:-4.25);
+      if(outlandRegion(x,z)!=='bambooReturn')continue;
+      const y=terrainHeight(x,z),side=i%2?1:-1,px=x+.55,lz=z-side*.43,hy=y+1.96;
+      bevelBox(frames,x,y-.17,z,.49,.53,.49,stone,.17);
+      tube(frames,[x,y+.29,z],[x,y+2.47,z],.073,.058,oak,8);
+      tube(frames,[x,y+2.41,z],[px,y+2.38,lz],.043,.041,oak,7);
+      tube(frames,[x,y+1.94,z],[px-.075,y+2.29,lz],.038,.028,bind,7);
+      addBlenderMesh(frames,'lantern_frame',px,hy,lz,.82,.82,.82,side*.18);
+      addBlenderMesh(silks,'lantern_silk',px,hy,lz,.82,.82,.82,side*.18);
+      const sample=[px,hy+.197,lz,0];lanterns.push(sample);points.push(sample);
+    }
+    return {frames:frames.uploadTiles(27,true),silks:silks.uploadTiles(27,true),points};
+  })();
+  function syncBambooSignalLights(){
+    const d=district(),intensity=d.bambooRunDone&&d.bambooNightSignal?.82:0;
+    for(const sample of bambooSignalLamps.points)sample[3]=intensity;
+  }
+  function chooseBambooSignals(point,on){
+    const d=district();
+    if(!plateauUse()||!d.bambooRunDone||!reachable(point,2.6)||d.bambooNightSignal===on)return false;
+    d.bambooNightSignal=on;syncBambooSignalLights();lampRefreshAt=-Infinity;
+    sfx.stoneNote(on?1:0);
+    announce(on?'墨竹古棧 · 夜路燈已點':'墨竹古棧 · 夜路燈已收');
+    saveAdventure();updateHud();return true;
+  }
+
   function bambooRouteObjective(key){
     const area=outlandRegion(player.x,player.z),d=district(),tag=(p,task)=>({...p,bambooLeg:true,task});
     if(!['cloudfall','bambooReturn','mine'].includes(area))return {...cloudfallObjective('cloudfall'),task:'先到雲瀑，再行墨竹回路'};
@@ -19778,9 +19810,9 @@ function start(gl) {
     if(!plateauUse())return null;
     const d=district();
     for(const [i,p] of [bambooWest,bambooEast].entries())if(reachable(p,2.6))return ['墨竹口 · 睇回路牌',()=>openJob(p.name,
-      d.bambooRunDone?'舊窯手札已交。由霧茶上山、由墨竹落礦谷，或者倒轉行都得。':'呢條路唔經赤雲，穿墨竹就到另一邊；途中低窯同高窯各有一枚舊印，行完可喺任何一邊交札。',
+      d.bambooRunDone?('舊窯手札已交。'+(d.bambooNightSignal?'路燈入夜會照住竹脊；想靜啲可熄燈睇山。':'可替行夜路嘅人點燈，唔改天色。')):'呢條路唔經赤雲，穿墨竹就到另一邊；途中低窯同高窯各有一枚舊印，行完可喺任何一邊交札。',
       [...(d.bambooRunMask===3&&!d.bambooRunDone?[['交舊窯手札',()=>finishBambooReturn(p)]]:[]),
-       ...(d.bambooRunDone?[]:[['追蹤舊窯手札',()=>followPineRoad('bambooReturn')]]),
+       ...(d.bambooRunDone?[[d.bambooNightSignal?'收起夜路燈':'點墨竹夜路燈',()=>chooseBambooSignals(p,!d.bambooNightSignal)]]:[['追蹤舊窯手札',()=>followPineRoad('bambooReturn')]]),
        [i===0?'指路往青砂':'指路往雲瀑',()=>followPineRoad(i===0?'bambooEastRide':'bambooWestRide')]],'','routes')];
     for(const [i,p] of bambooKilns.entries())if(reachable(p,2.5))return [p.name,()=>openJob(p.name,
       i===0?'低窯貼住坡腳，窯口舊磚留有半枚竹紋。風吹過都先俾山壁擋住。':'高窯望到成段竹海。石檐上另一半竹紋同低窯嘅印可以合返埋。',
@@ -29742,7 +29774,7 @@ function start(gl) {
     if (!started) return;
     if (night > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
       lampRefreshAt=worldTime+.22;
-      syncHarborVowLights();
+      syncHarborVowLights();syncBambooSignalLights();
       const nearest=nearestActiveLanterns(lanterns,player.x,player.z,12);
       if(nearest.length<12)lanternLocations.fill(0);
       for(let i=0;i<nearest.length;i++)lanternLocations.set(nearest[i],i*4);
