@@ -10021,6 +10021,85 @@ function start(gl) {
     }finally{cloudfallArtSeed=seed;seed=currentSeed;}
   }
 
+  const cloudfallLookoutArt=(()=>{
+    const oldSeed=seed,m=new MeshData(),spanMark=new MeshData(),shoreMark=new MeshData(),sign=new MeshData(),
+      stone=rgb('8c9c91'),tile=rgb('698682'),dark=rgb('64746c'),copper=rgb('bfa16b'),
+      wood=rgb('6f533f'),paper=rgb('dfbf7e'),cloth=rgb('ae654b');
+    const x=cloudfallTrack(636)+4.28,z=638.87,y=cloudfallHeight(x,z),W=2.72,D=2.18;
+    bevelBox(m,x,y-.19,z,5.7,.22,4.6,stone);
+    for(let i=0;i<8;i++){
+      const xx=x+(i-3.5)*.74;
+      bevelBox(m,xx,y+.014,z-.3, .727,.028,3.42,scale(stone,.77+.12*Math.sin(i*1.76)**2));
+    }
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const xx=x+a*W*.88,zz=z+b*D*.85,yy=cloudfallHeight(xx,zz);
+      bevelBox(m,xx,yy-.17,zz,.49,.31,.49,dark);
+      tube(m,[xx,yy-.15,zz],[xx,y+2.81,zz],.106,.082,wood,12);
+      addBlenderMesh(m,'dougong',xx,y+2.69,zz,.57,.60,.58,b===1?0:Math.PI);
+    }
+    const roofY=y+2.92;
+    const roof=(a,t)=>{
+      const ex=a*W*(1-t*.64),rise=.22*Math.sin(Math.abs(a)*Math.PI*.5);
+      return [x+ex,roofY+1.03*Math.pow(t,1.46)+rise*(1-t),z-D*(1-t*.78)];
+    };
+    for(const side of [-1,1]){
+      const P=(a,t)=>{const p=roof(a,t);p[2]=z+side*(z-p[2]);return p;};
+      for(let i=0;i<26;i++)for(let j=0;j<7;j++){
+        const a=-1+i*2/26,b=-1+(i+1)*2/26,t=j/7,r=(j+1)/7,
+              u=P(a,t),v=P(b,t),w=P(b,r),k=P(a,r);
+        const col=scale(tile,.79+.23*Math.sin(i*.882+j*.29)**2);
+        m.quad(u,v,w,k,col,[0,1,0]);
+        if(i%2===0)tube(m,u,k,.034,.030,scale(col,1.17),5);
+      }
+      for(let i=0;i<26;i++)tube(m,P(-1+i*2/26,0),P(-1+(i+1)*2/26,0),.052,.041,dark,7);
+      for(const k of [-1,1]){
+        const e=P(k,0),q=P(k,.27);
+        tube(m,e,q,.081,.064,scale(tile,1.09),7);
+        tube(m,e,[e[0]+k*.19,e[1]+.28,e[2]+side*.12],.050,.016,scale(tile,1.16),6);
+      }
+    }
+    tube(m,[x-.96,roofY+1.04,z],[x+.96,roofY+1.04,z],.081,.068,dark,11);
+    for(const side of [-1,1]){
+      const zz=z+side*D*.89;
+      tube(m,[x-W*.85,y+.64,zz],[x+W*.85,y+.64,zz],.045,.041,wood,8);
+      for(let j=0;j<11;j++)tube(m,[x+(j-5)*.40,y+.08,zz],[x+(j-5)*.40,y+.64,zz],.025,.021,wood,7);
+    }
+    const xx=x-.73,zz=z-D+.29;
+    bevelBox(sign,xx,y+2.18,zz,1.25,.35,.091,wood);
+    bevelBox(sign,xx,y+2.225,zz-.062,1.07,.25,.029,dark);
+    for(let j=0;j<13;j++){
+      const u=xx+(j-6)*.073;
+      tube(sign,[u,y+2.38,zz-.082],[u+.034,y+2.285,zz-.082],.009,.008,scale(paper,.83+.11*Math.cos(j*.76)**2),5);
+    }
+    const markerBase=[x-1.81,y+.80,z-D*.77];
+    tube(m,[markerBase[0],y+.12,markerBase[2]],[markerBase[0],y+1.82,markerBase[2]],.059,.051,wood,9);
+    tube(spanMark,[0,0,0],[.74,0,0],.023,.020,copper,8);
+    for(let i=0;i<6;i++){
+      const a=i*.117,b=(i+1)*.117,f=Math.pow(i/6,1.4)*.13;
+      spanMark.quad([a,-.012,.11*Math.sin(i*.77)],[b,-.012,.11*Math.sin((i+1)*.77)],
+        [b,-.72+f,.077*Math.cos((i+1)*.91)],[a,-.71+f,.077*Math.cos(i*.91)],scale(cloth,.86+.14*Math.sin(i*.53)**2),[0,0,1]);
+      if(i%2===0)tube(spanMark,[a,-.068,.12*Math.sin(i*.77)],[b,-.49+f,.091*Math.cos((i+1)*.91)],.007,.006,paper,5);
+    }
+    const horn=[[-.478,.115,.099],[-.44,.128,.108],[-.38,.097,.091],[-.29,.067,.061],[-.25,.058,.054]];
+    tailored(shoreMark,horn,copper,.005,8,17);
+    tube(shoreMark,[0,-.25,0],[0,-.014,0],.022,.020,wood,9);
+    tube(shoreMark,[0,-.493,0],[0,-.424,0],.019,.020,dark,8);
+    seed=oldSeed;
+    return {staticMesh:m.upload(),sign:sign.upload(),span:spanMark.upload(),shore:shoreMark.upload(),at:[markerBase[0],y+1.77,markerBase[2]]};
+  })();
+  function cloudfallLookoutRouteMark(){
+    const d=district();return d.cloudfallDone&&d.cloudfallLast==='span'?'banner':d.cloudfallDone&&d.cloudfallLast==='shore'?'bronze':'';
+  }
+  function drawCloudfallLookout(){
+    if(Math.hypot(player.x-cloudfallTrack(636),player.z-638)>112)return;
+    draw(cloudfallLookoutArt.staticMesh,0);
+    draw(cloudfallLookoutArt.sign,20);
+    const mark=cloudfallLookoutRouteMark();if(!mark)return;
+    const sway=Math.sin(worldTime*2.50)*.096;
+    draw(mark==='banner'?cloudfallLookoutArt.span:cloudfallLookoutArt.shore,0,model(...cloudfallLookoutArt.at,-.2+sway,0,sway*.34));
+  }
+
+
   const jadeLakeTownArt=(()=>{
     const ground=new MeshData(),banks=new MeshData(),wood=new MeshData(),pool=new MeshData(),leaves=new MeshData();
     const pave=rgb('a4a194'),dry=rgb('8e866e'),accent=rgb('587565'),grass=rgb('7e9068'),teal=rgb('559691'),
@@ -19168,7 +19247,7 @@ function start(gl) {
     d.cloudfallLeg=0;d.cloudfallDone=true;d.cloudfallLast=d.cloudfallPath;d.cloudfallPath='';
     d.tracking='off';
     if(first){townState.silver+=23;earnXp(28);showQuestReceipt('白瀑兩途',23,28,'已留過瀑路記。兩條路可以再行，首賞領一次。');}
-    else announce('已更新過瀑路記');
+    else announce(d.cloudfallLast==='span'?'路記改掛赤茶旗':'路記改掛銅鈴');
     saveAdventure();updateHud();return true;
   }
   function cloudfallPrompt(){
@@ -28174,6 +28253,7 @@ function start(gl) {
       draw(cloudfallArt.rock,24,identity,1,low?141:0);
       draw(cloudfallArt.leaf,0,identity,1,low?100:147);
       draw(cloudfallArt.deck,0,identity,1,low?110:155);
+      if(!mirrored)drawCloudfallLookout();
       if(!mirrored){
         draw(cloudfallArt.water,36,identity,.79+.08*Math.sin(worldTime*2.1),low?145:225);
         draw(cloudfallArt.foam,37,identity,.44+.15*Math.sin(worldTime*2.9),low?133:201);
