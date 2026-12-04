@@ -1486,6 +1486,11 @@ const saltFlagSites=Object.freeze([
   {z:138,offset:7.1,yaw:-.35,color:'7e826c',height:3.97}
 ]);
 
+function snowPrintGround(x,z){
+  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+  return inFrostRegion(x,z)||(inSnowStep(x,z)&&z< -332&&Math.abs(x-snowStepAxis(z))>1.65);
+}
+
 function dustStepDecision(wasArmed,lift,speed){
   if(!Number.isFinite(lift)||!Number.isFinite(speed)||speed<.28)return {armed:false,landed:false};
   if(lift>=.078)return {armed:true,landed:false};
@@ -2084,6 +2089,7 @@ function start(gl) {
     }
     if(uMode==26.){
       vec3 ink=mix(vec3(.155,.116,.079),vec3(.205,.169,.115),vColor.g);
+      ink=mix(ink,vec3(.178,.235,.258),vColor.b);
       outColor=sceneOutput(vec4(ink*mix(.95,.47,uNight),vColor.r));
       return;
     }
@@ -20629,11 +20635,13 @@ function start(gl) {
     {z:-.114,len:.032,width:.058,alpha:.88}
   ];
   function stepDustSoles(){
-    const region=outlandRegion(player.x,player.z);
-    const dust=region==='frontier'||region==='saltroad';
-    let actor=activeHeroRig();const speed=Math.hypot(player.vx,player.vz);
-    if(region!==lastDustRegion||Math.hypot(player.x-lastDustX,player.z-lastDustZ)>8){
-      dustSoles.length=0;
+    const area=outlandRegion(player.x,player.z);
+    const region=area==='frost'||area==='snowStep'?'snow':area;
+    const dust=region==='frontier'||region==='saltroad'||region==='snow';
+    const actor=activeHeroRig();const speed=Math.hypot(player.vx,player.vz);
+    const warp=Math.hypot(player.x-lastDustX,player.z-lastDustZ)>8;
+    if(warp||region!==lastDustRegion){
+      if(warp)dustSoles.length=0;
       if(actor)actor.dustSoleClip=null;
     }
     lastDustRegion=region;lastDustX=player.x;lastDustZ=player.z;
@@ -20654,8 +20662,9 @@ function start(gl) {
       const foot=pose[shoe.node];if(!foot)continue;
       const x=player.x+c*foot[12]+s*(foot[14]-.033),z=player.z-s*foot[12]+c*(foot[14]-.033);
       const floor=supportAt(x,z,player.y+.29,contactShadowProbe),soil=terrainHeight(x,z);
+      const earth=region==='snow'?snowPrintGround(x,z):outlandRegion(x,z)===region;
       const settled=floor<=waterLevel+.028||Math.abs(floor-soil)>.16||
-        outlandRegion(x,z)!==region?{armed:false,landed:false}:
+        Math.abs(soil-player.y)>.45||!earth?{armed:false,landed:false}:
         dustStepDecision(actor.dustSoleArmed[i],player.y+foot[13]-shoe.sole-floor,speed);
       actor.dustSoleArmed[i]=settled.armed;
       if(!settled.landed||worldTime-actor.dustSoleTime<.104)continue;
@@ -20665,7 +20674,7 @@ function start(gl) {
       const f=player.facing+(i===0?.082:-.082);
       dustSoles.push({x,z,s:Math.sin(f),c:Math.cos(f),stamp:worldTime,side:i,region});
       if(dustSoles.length>24)dustSoles.shift();
-      if(sfx.enabled&&worldTime-(actor.lastDustVoice??-Infinity)>.145){
+      if(region!=='snow'&&sfx.enabled&&worldTime-(actor.lastDustVoice??-Infinity)>.145){
         actor.lastDustVoice=worldTime;
         sfx.footstep('sand',speed>10);
       }
@@ -20674,18 +20683,20 @@ function start(gl) {
 
   function drawDustSoles(){
     const verts=dustBootBatch;let count=0;
-    while(dustSoles.length&&worldTime-dustSoles[0].stamp>=10.5)dustSoles.shift();
+    const life=mark=>mark.region==='snow'?8.5:10.5;
+    while(dustSoles.length&&worldTime-dustSoles[0].stamp>=life(dustSoles[0]))dustSoles.shift();
     for(const mark of dustSoles){
       const dist=Math.hypot(mark.x-player.x,mark.z-player.z);
       if(dist>16)continue;
-      const alpha=dustSoleFade(worldTime-mark.stamp)*.43*(1-smooth(12,16,dist));
+      const snowy=mark.region==='snow';
+      const alpha=dustSoleFade(worldTime-mark.stamp,life(mark))*(snowy?.62:.43)*(1-smooth(12,16,dist));
       if(alpha<.015)continue;
       const put=(wx,wz,opacity)=>{
         const x=mark.x+wx*mark.c+wz*mark.s,z=mark.z-wx*mark.s+wz*mark.c,y=terrainHeight(x,z)+.056;
         const i=count++*9;
         verts[i]=x;verts[i+1]=y;verts[i+2]=z;
         verts[i+3]=0;verts[i+4]=1;verts[i+5]=0;
-        verts[i+6]=opacity;verts[i+7]=mark.region==='saltroad'?1:0;verts[i+8]=0;
+        verts[i+6]=opacity;verts[i+7]=mark.region==='saltroad'?1:0;verts[i+8]=snowy?1:0;
       };
       for(const patch of dustBootPatches)for(let k=0;k<9;k++){
         const a=TAU*k/9,b=TAU*(k+1)/9;
