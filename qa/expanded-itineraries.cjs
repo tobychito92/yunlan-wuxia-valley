@@ -160,6 +160,7 @@ const u=boot(g.store);assert.ok(u.loadAdventure());assert.equal(u.district().moo
 route(u,'qinghu','complete');
 route(u,'west','mineCart');const t=u.district();t.jobs.mineCart='done';
 route(u,'west','redPlateau');t.plateauPath='lee';t.plateauLeg=4;
+route(u,'west','mistTea');t.mistTeaDone=true;
 route(u,'west','complete');
 assert.ok(u.saveAdventure());assert.ok(u.loadAdventure());route(u,'west','complete');
 console.log('PASS five itineraries, genuine completed ferry (not cancel), old records, save/reload, both new routes and no teleport or guide rewards');
