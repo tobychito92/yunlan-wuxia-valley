@@ -175,6 +175,14 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 
 #failure{position:absolute;z-index:6;inset:0;display:grid;place-items:center;text-align:center;padding:30px;background:#203631;color:var(--paper)}
 #failure[hidden]{display:none}
+#graphicsRecovery{box-sizing:border-box;width:min(30rem,92vw);padding:clamp(17px,5vw,31px);text-align:center;background:radial-gradient(ellipse at 30% 0%,#30483c,#142b29 65%);border:1px solid #b19b68;color:var(--paper);box-shadow:inset 0 0 0 5px #21352f,inset 0 0 0 6px #a98b6350,0 20px 52px #0009}
+#graphicsRecovery::backdrop{background:#081715df}
+#graphicsRecovery h2{font-size:clamp(1.25rem,5vw,1.7rem);color:#f8e6bd;margin:.45em 0}
+#graphicsRecovery .recovery-mark{display:inline-grid;place-items:center;width:2.5em;height:2.5em;border:1px solid #d6a77c;color:#ffe8cd;letter-spacing:.06em;background:#542c2a}
+#graphicsRecovery p{line-height:1.6;margin:.8em auto 1em;max-width:31ch;color:#eadcba}
+#graphicsRecovery .recovery-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+#graphicsRecovery button{min-height:44px}
+#recoverLow{background:#46644f;border-color:#cdb888}
 #failure{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(36rem,92vw);padding:2rem;white-space:pre-line;background:#213a34;border:1px solid #a78c57;box-shadow:0 0 0 100vmax #0612119c;z-index:60}
 #stampNotice{position:absolute;right:16px;top:64px;padding:5px 9px;color:#f0b8a0;border:1px solid #b16452;background:#351e1bdc;pointer-events:none;letter-spacing:.13em}
 #newStory,#landingOptions,#landingLight{margin:8px 3px 0}
@@ -1496,6 +1504,12 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 </dialog>
 
 <div id="failure" role="alert" hidden></div>
+<dialog id="graphicsRecovery" aria-labelledby="recoveryTitle" aria-describedby="recoveryStatus">
+  <b class="recovery-mark" aria-hidden="true">續</b>
+  <h2 id="recoveryTitle">山河畫面暫停</h2>
+  <p id="recoveryStatus" role="status"></p>
+  <div class="recovery-actions"><button id="recoverLow" type="button" autofocus>用低畫質重開</button><button id="recoverSame" type="button">保留畫質重開</button></div>
+</dialog>
 
 <script>
 'use strict';
@@ -26928,7 +26942,7 @@ function start(gl) {
   byId('saveGuide').addEventListener('click', () => {
     renderGuide(saveAdventure() ? '已儲存進度。' : '無法儲存進度，請檢查瀏覽器設定。');
   });
-  window.addEventListener('pagehide', () => { if (safeToSave()) saveAdventure(); });
+  window.addEventListener('pagehide', () => { if (!graphicsInterrupted&&safeToSave()) saveAdventure(); });
 
   byId('closeTp').addEventListener('click', toggleTp);
   byId('closeTown').addEventListener('click',()=>townDialog.close());
@@ -26997,6 +27011,7 @@ function start(gl) {
   }
 
   window.addEventListener('keydown', event => {
+    if(graphicsInterrupted)return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Escape' && !event.repeat && !jobDialog.open && !townDialog.open && !trialDialog.open
         && !atlas.open && !tpDialog.open && !inspectView.active && !gameOver) {
@@ -27194,8 +27209,42 @@ function start(gl) {
     });
   }
 
-  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fail('圖像處理器暫時中斷。請重新載入頁面。'); });
-  canvas.addEventListener('webglcontextrestored', () => location.reload());
+  let graphicsInterrupted=false,recoveryRequested=false;
+  const recoveryDialog=byId('graphicsRecovery');
+  function safeGraphicsCheckpoint(){
+    return safeToSave()&&canTravel()&&player.grounded&&!gameOver&&!teaSprint&&!cloudRun&&
+      !practiceRun&&!danshaTrial&&!windDummyRun;
+  }
+  function openGraphicsRecovery(event){
+    event.preventDefault();
+    if(graphicsInterrupted)return;
+    graphicsInterrupted=true;
+    const saved=started&&safeGraphicsCheckpoint()&&saveAdventure();
+    clearControls();
+    sfx.ambient(false,false,targetNight); updateForestAudio(false);
+    byId('hud').inert=true; startButton.disabled=true;
+    byId('recoveryStatus').textContent=saved?
+      '已記低你嘅安全位置同進度。可以試用低畫質重開，或者保留原本設定。':
+      (started?(saveJournal.slots[saveJournal.active]?'保留咗上一個存檔。未存嘅進度會由嗰份紀錄接續。':'未能記低今次進度，冇改動任何存檔。'):
+      '未正式入場，冇改過存檔。可以試用低畫質重新載入。');
+    if(!recoveryDialog.open)recoveryDialog.showModal();
+  }
+  function restartFromGraphicsRecovery(low){
+    if(!graphicsInterrupted||recoveryRequested)return;
+    recoveryRequested=true;
+    if(low){
+      const recoveryOptions={...playOptions,graphics:'low'};
+      try{localStorage.setItem(optionsKey,JSON.stringify(recoveryOptions));}catch{}
+    }
+    location.reload();
+  }
+  recoveryDialog.addEventListener('cancel',event=>event.preventDefault());
+  byId('recoverLow').addEventListener('click',()=>restartFromGraphicsRecovery(true));
+  byId('recoverSame').addEventListener('click',()=>restartFromGraphicsRecovery(false));
+  canvas.addEventListener('webglcontextlost', openGraphicsRecovery);
+  // Textures/programs from a lost WebGL context cannot be reused. Keep the
+  // paused checkpoint and let the player choose how to reopen; never loop.
+  canvas.addEventListener('webglcontextrestored', ()=>{if(graphicsInterrupted&&!recoveryDialog.open)recoveryDialog.showModal();});
 
   function stepPlayer(dt) {
     if (gameOver || stepMoonFerry(dt) || stepSkiffDrill(dt) || stepCanalFerry(dt)) return;
@@ -31448,7 +31497,7 @@ function start(gl) {
   const menuBackgroundClock={layer:'',width:0,height:0,last:-Infinity};
   let lastQuality = '', lastGraphicsPreset='', nextHudFrame = 0, ambientAt=0, lampRefreshAt=0;
   function frame(now) {
-    if (!started) return;
+    if (!started||graphicsInterrupted) return;
     const frameSeconds = (now - last) * .001;
     let dt = clamp(frameSeconds, 0, .043); last = now;
     if (document.hidden) {
