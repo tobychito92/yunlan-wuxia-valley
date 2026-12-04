@@ -27874,13 +27874,39 @@ function start(gl) {
   const shadowSize=Math.min(touchMode?1280:2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   let lighting=bakeShadow([0,7,-9],null);
 
+  // Visible canopy doesn't participate in walk collision. Give the camera
+  // its own, local obstruction test so an orbit never takes it inside a leaf.
+  const moonCameraCanopies=(()=>{
+    const rx=moonIsland.x,rz=moonIsland.z+1.44,shapes=[];
+    for(const [j,p] of [[0,[rx+3.63,rz-.65]],[1,[rx+4.81,rz+2.78]],[2,[rx-4.80,rz+3.11]]]){
+      const [x,z]=p,y=jadeLakeHeight(x,z),h=3.27+.40*Math.sin(j*2.2);
+      for(let k=0;k<9;k++){
+        const a=k*2.73+j*.79,w=1.3+.49*Math.sin(k*.68)**2;
+        shapes.push([x+Math.cos(a)*w,y+h*.88,z+Math.sin(a)*w,w*.62+.19,.71,w*.40+.19]);
+      }
+    }
+    return shapes;
+  })();
+  function moonIslandCameraSolid(x,y,z){
+    if(Math.abs(x-moonIsland.x)>12||Math.abs(z-moonIsland.z)>11)return false;
+    for(const [cx,cy,cz,rx,ry,rz] of moonCameraCanopies){
+      if(((x-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2<1)return true;
+    }
+    const hx=moonIsland.x-3.22,hz=moonIsland.z-.49,hy=jadeLakeHeight(hx,hz);
+    const xx=Math.abs(x-hx),zz=Math.abs(z-hz);
+    if(xx>3.24||zz>2.93||y<hy+3.18||y>hy+4.54)return false;
+    const roofTop=hy+4.44-1.06*Math.max(xx/3.24,zz/2.93);
+    return y>=roofTop-.49&&y<=roofTop+.27;
+  }
+
   function cameraEye(anchor, wanted) {
     const delta = sub(wanted, anchor), count = Math.max(2, Math.ceil(Math.hypot(...delta) / .16));
     const probe = { radius: .20, tall: .26 };
     let beganClear = false;
+    const guardMoon=Math.abs(anchor[0]-moonIsland.x)<18&&Math.abs(anchor[2]-moonIsland.z)<18;
     for (let i = 0; i <= count; i++) {
       const p = anchor.map((v, axis) => v + delta[axis] * i / count);
-      const blocked = blockedAt(p[0], p[1] - .13, p[2], probe);
+      const blocked = blockedAt(p[0], p[1] - .13, p[2], probe)||guardMoon&&moonIslandCameraSolid(p[0],p[1],p[2]);
       if (!blocked) beganClear = true;
       else if (beganClear) return anchor.map((v, axis) => v + delta[axis] * Math.max(.03, (i - 1.5) / count));
     }
