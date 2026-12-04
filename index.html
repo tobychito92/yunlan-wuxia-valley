@@ -866,6 +866,31 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   body.large-controls #hud:has(#interactPrompt.show) #introLesson{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 307px)}
   body.skiff-running #playHint{display:none}
 }
+#jobRouteIllo{position:relative;clear:both;display:grid;grid-template-columns:minmax(0,1fr) 57px;align-items:center;min-height:65px;overflow:hidden;margin:7px 11px 13px;padding:1px 5px;border:1px solid #cda66b95;border-radius:2px;color:#edcf99;background:linear-gradient(110deg,#364e46,#3f4938);box-shadow:inset 0 0 0 3px #30271f4d}
+#jobRouteIllo[hidden]{display:none}
+#jobRoutePanorama{width:100%;height:64px;display:block}
+#jobRouteIllo>span{display:grid;place-items:center;justify-self:center;min-height:38px;width:31px;border:1px solid currentColor;box-shadow:inset 0 0 0 2px #222a25c4;color:#eac48c;font:700 12px/1 'Songti TC',serif;writing-mode:vertical-rl;letter-spacing:.20em}
+#jobDialog[data-kind="windbook"] #jobRouteIllo{background:linear-gradient(120deg,#603f32,#393b2d)}
+#jobDialog[data-kind="ferrypass"] #jobRouteIllo{background:linear-gradient(120deg,#395550,#2c3e3e)}
+#jobDialog[data-kind="windbook"] .dialog-crest b{background:#915443;color:#ffe4af;border-color:#d09b69}
+#jobDialog[data-kind="ferrypass"] .dialog-crest b{background:#456d64;color:#fff0c2;border-color:#adb87e}
+#jobDialog[data-kind="windbook"] .maphead h2{color:#f4d4a0}
+#jobDialog[data-kind="ferrypass"] .maphead h2{color:#e5e3b6}
+#jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:0}
+#jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices button{min-width:0;min-height:64px;padding:10px 9px 10px 37px;position:relative;text-align:left;border-color:#bf995c8c;background:linear-gradient(145deg,#584436,#322d24 84%)}
+#jobDialog[data-kind="ferrypass"] #jobChoices button,#jobDialog[data-kind="windbook"] #jobChoices button+button{background:linear-gradient(145deg,#3f564c,#272f2c 84%)}
+#jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices button::before{content:"徑";position:absolute;left:9px;top:10px;display:grid;place-items:center;width:19px;height:25px;border:1px solid #cea971af;background:#4f3e2e;color:#ffe1a1;font:700 12px/1 'Songti TC',serif}
+#jobDialog[data-kind="windbook"] #jobChoices button+button::before{content:"坡";background:#3e5144}
+#jobDialog[data-kind="ferrypass"] #jobChoices button::before{content:"舟";background:#355b51}
+#jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices:not(:has(button:nth-child(2))){grid-template-columns:1fr}
+#jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices button .job-choice-detail{font-size:11px;font-weight:400;line-height:1.42}
+@media(max-width:520px),(max-height:520px) and (orientation:landscape){
+  #jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices{grid-template-columns:1fr;gap:6px}
+  #jobDialog:is([data-kind="windbook"],[data-kind="ferrypass"]) #jobChoices button{min-height:53px;padding-block:7px}
+  #jobRouteIllo{margin:4px 8px 8px;min-height:51px}
+  #jobRoutePanorama{height:50px}
+}
+@media(forced-colors:active){#jobRouteIllo{border-color:CanvasText}#jobRouteIllo>span{border-color:CanvasText}}
 #jobDialog[data-kind="hearth"] .dialog-crest b{background:#aa6536;color:#fff0ca;border:1px solid #f4c58a}
 #jobDialog[data-kind="hearth"] #jobCopy::before{content:"";display:block;width:min(48%,152px);height:7px;margin:0 0 .72rem;background:linear-gradient(90deg,transparent,#ae7145 48%,transparent);clip-path:polygon(0 50%,47% 34%,50% 0,53% 34%,100% 50%,53% 66%,50% 100%,47% 66%)}
 #jobDialog[data-kind="rubbings"] .dialog-crest b{background:#4b6158;color:#ffe7b1}
@@ -1269,7 +1294,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <svg id="jobCharacterPortrait" viewBox="0 0 104 112" aria-hidden="true" focusable="false"></svg>
     <span id="jobCharacterRole"></span>
   </div>
-  <p id="jobCopy"></p><div id="jobScaleVisual" hidden aria-hidden="true"></div><div id="jobChoices" class="guide-choices"></div>
+  <p id="jobCopy"></p><div id="jobRouteIllo" hidden aria-hidden="true"><svg id="jobRoutePanorama" viewBox="0 0 300 80" preserveAspectRatio="xMidYMid slice" focusable="false"></svg><span id="jobRouteStamp"></span></div><div id="jobScaleVisual" hidden aria-hidden="true"></div><div id="jobChoices" class="guide-choices"></div>
   </div>
 </dialog>
 
@@ -10809,7 +10834,7 @@ function start(gl) {
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
     minister:['57686a','bfa981','scholar'],herbalYouth:['647856','bdb28b','band'],
     frontierKeeper:['3b5666','b39b74','windwrap'],frontierWatch:['775040','c3a06d','windhood'],
-    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band'],estuaryWeaver:['456f68','beaa77','band'],basinKeeper:['93644a','d4c093','wrap'],lakeHost:['496d66','e1c58e','band']
+    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band'],estuaryWeaver:['456f68','beaa77','band'],basinKeeper:['93644a','d4c093','wrap'],lakeHost:['496d66','e1c58e','band'],moonKeeper:['4f776f','c0b178','wrap'],plateauKeeper:['5d7161','b1aa71','windwrap']
   };
 
   const bridgeStones = [
@@ -11294,6 +11319,8 @@ function start(gl) {
   addTownNpc(1329.4,saltBasinAxis(1329.4)+11.55,-.32,'basinKeeper','鹽工 · 姚掌盤','退潮露出沙底先渡。唔要鬥快，睇到對岸先郁。');
   addTownNpc(1706.7,jadeLakeRoad(1706.7)+5.32,.2,'lakeHost','石刻茶棚 · 梁姨','葉、水、書各有來處。沿青湖石街就睇得見。');
   addTownNpc(1724.79,jadeLakeRoad(1724.79)+6.92,.36,'teaSteward','清弈茶舍 · 祁棋師','一手取晒金圈白子。輸咗都唔扣茶錢。');
+  addTownNpc(moonPierCenter+1.28,913.55,.84,'moonKeeper','柳岸渡 · 許伯','坐船唔使操舵，風平浪靜先靠埋岸。');
+  addTownNpc(-1321.08,345.41,2.03,'plateauKeeper','赤土歇棚 · 阿慎','要睇當日風勢，石脊同背坡都可行。');
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -18083,13 +18110,13 @@ function start(gl) {
       const r=moonFerry.trip,here=moonFerry.bank===bank;
       return [moonBanks[bank].name+' · 問渡',()=>openJob(moonBanks[bank].name,
         r?'木船駛緊入嚟。等佢靠岸先上船。':here?'搭住船過湖，唔使自己划；中途可以返原來嗰個渡頭。': '木船泊喺對岸。可以吹一聲哨叫佢過嚟，唔使落水。',r?[]:[
-        [here?'上船 · 去'+moonBanks[1-bank].name:'叫木船過嚟',()=>moonFerryStart(bank,here)]
-      ],'','routes')];
+        [here?'上船 · 去'+moonBanks[1-bank].name:'叫木船過嚟',()=>moonFerryStart(bank,here),false,here?'沿渡線坐船，唔使操舵。':'先讓空船靠岸，唔使落水。']
+      ],bank===0?'柳岸渡 · 許伯':'','ferrypass')];
     }
     if(reachable(moonOverlook,2.35))return ['水月亭 · 歇腳睇湖',()=>openJob('水月亭 · 青湖一席',
       '岸上係石街，湖中係水月。返城就去島頭問渡；想留影可以用「近看 → 山水」。',[
       ['指路去島頭返城',()=>followPineRoad('lakeMoon')]
-      ],'','routes')];
+      ],'','ferrypass')];
     return null;
   }
   function moonObjective(){
@@ -18160,29 +18187,29 @@ function start(gl) {
     if(reachable(plateauGate,2.52)||reachable(plateauEast,2.52))return ['赤雲台地 · 睇丹霞路牌',()=>openJob('丹霞路牌 · 赤雲台地',
       '礦谷西行有赤土歇棚、上脊石柱同丹霞望台。唔使傳送；照舊路向東可返青砂。',[
         ['沿紅土驛徑向西',()=>followPineRoad('redPlateau')],['沿原路返青砂礦谷',()=>followPineRoad('redPlateauExit')]
-      ],'','routes')];
+      ],'','windbook')];
     if(outlandRegion(player.x,player.z)!=='redPlateau')return null;
     if(reachable(plateauCamp,2.75))return ['赤土歇棚 · 問阿慎',()=>openJob('赤土歇棚 · 雲向簿',
       d.plateauLeg===4?'雲向簿已掛入丹霞望台，山路兩邊仍可行。':
        '去望台前幫我望一處風標。北面迎風石柱喺赤脊上，南面草旗喺背坡下。望台會按回報搭一樣遮風嘅嘢。',
       d.plateauLeg===4?[]:[
-        ['行石脊 · 察迎風柱',()=>{if(plateauUse()&&reachable(plateauCamp,2.75)){d.plateauPath='ridge';setPlateauLeg(2);}}],
-        ['落背坡 · 查草埂旗',()=>{if(plateauUse()&&reachable(plateauCamp,2.75)){d.plateauPath='lee';setPlateauLeg(2);}}]
-      ],'赤土歇棚 · 阿慎','routes')];
+        ['行石脊 · 察迎風柱',()=>{if(plateauUse()&&reachable(plateauCamp,2.75)){d.plateauPath='ridge';setPlateauLeg(2);}},false,'行北面赤脊；日後旗旁可攞回氣丸。'],
+        ['落背坡 · 查草埂旗',()=>{if(plateauUse()&&reachable(plateauCamp,2.75)){d.plateauPath='lee';setPlateauLeg(2);}},false,'走南面草埂；日後草簷下可回氣血。']
+      ],'赤土歇棚 · 阿慎','windbook')];
     if(d.plateauLeg===2){
       const mark=d.plateauPath==='ridge'?plateauNorth:plateauSouth;
       if(reachable(mark,2.32))return [mark.name+' · 察風',()=>openJob(mark.name,
         d.plateauPath==='ridge'?'高處風由西北吹起，指向台頂嗰道石牆。正好喺嗰邊掛旗，底下過路嘅人會見到。':'草埂後風力細，塘泥仍有潮氣。喺台後起草簷可以畀過客避風歇腳。',
-        [['記入雲向簿',()=>{if(plateauUse()&&d.plateauLeg===2&&reachable(mark,2.31))setPlateauLeg(3);}]],'','routes')];
+        [['記入雲向簿',()=>{if(plateauUse()&&d.plateauLeg===2&&reachable(mark,2.31))setPlateauLeg(3);}]],'','windbook')];
     }
     if(d.plateauLeg===3&&reachable(plateauView,2.71))return ['丹霞望台 · 交雲向簿',()=>openJob('丹霞望台 · 把風記低',
       d.plateauPath==='ridge'?'你行過石脊，旗已升到西北角。返嚟可以睇風或攞回氣丸。':'你查過草埂，坡後已搭草簷。返嚟可以望山，亦可以歇腳休息。',[
       ['把簿交畀阿慎',finishPlateau]
-      ],'赤土歇棚 · 阿慎','routes')];
+      ],'赤土歇棚 · 阿慎','windbook')];
     if(d.plateauLeg===4&&reachable(plateauRest,2.63))return ['丹霞望台 · '+(d.plateauPath==='ridge'?'睇赤旗':'草簷下歇腳'),()=>openJob('丹霞望台 · 日常補給',
       d.plateauDay===d.day?'今日已用咗。':d.plateauPath==='ridge'?'每日一粒回氣丸。':'每日一次可以返嚟歇腳，回一節氣血。',d.plateauDay===d.day?[]:[
         [d.plateauPath==='ridge'?'取回氣丸':'坐一坐回氣血',plateauBenefit,d.plateauPath==='lee'&&player.hp>=player.maxHp]
-      ],'','routes')];
+      ],'','windbook')];
     return null;
   }
 
@@ -22545,6 +22572,8 @@ function start(gl) {
   }
 
   const illustratedSpeakers={
+    '柳岸渡 · 許伯':{role:'青湖水城 · 渡工',style:'keeper',colors:['304b49','a4a37b','4f776f','#c0b178','#d2aa7e','#5f5145']},
+    '赤土歇棚 · 阿慎':{role:'赤雲台地 · 守風人',style:'windkeeper',colors:['584034','b68c56','5d7161','#b1aa71','#c59975','#573e2e']},
     '清弈茶舍 · 祁棋師':{role:'青湖水城 · 茶舍棋師',style:'teakeeper',colors:['403e34','a49462','485f58','#d0b48b','#c79c73','#60564a']},
     '石刻茶棚 · 梁姨':{role:'青湖水城 · 補碑茶人',style:'lakehost',colors:['3b5b53','b2a57f','496d66','#d9b88d','#d3a184','#60534d']},
     '鹽工 · 姚掌盤':{role:'盤潮鹽田 · 守堤人',style:'riverhand',colors:['50736a','ccb383','93644a','#a2825e','#ca9e79','#514237']},
@@ -22647,7 +22676,7 @@ function start(gl) {
       <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
   }
   function bindIllustratedSpeaker(speaker,kind,title){
-    const painted=speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
+    const painted=kind==='ferrypass'||kind==='windbook'||speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
     const info=painted&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
     const card=byId('jobCharacterCard');
     card.hidden=!info;
@@ -22673,15 +22702,36 @@ function start(gl) {
     player.facing=conversationTurn(player.facing,Math.atan2(dx,dz),dt);
     npc.facing=conversationTurn(npc.facing,Math.atan2(-dx,-dz),dt);
   }
+  const routeDialogPanels={
+    ferrypass:{stamp:'一槳',art:`<path d="M0 50q36-16 71-9 39 8 71 0 41-10 80-6t69-5v49H0Z" fill="#8d9f7b" opacity=".47"/>
+      <path d="M0 65q51-10 98-4t94-5 108-6v30H0Z" fill="#43675c"/>
+      <path d="M3 70q38-5 49-3m-11 7q50-10 90-6m56-17 47-1m-140 22q51-11 106-7t98-5" stroke="#d2c591" opacity=".59" fill="none"/>
+      <circle cx="243" cy="24" r="17" fill="#e9d4a5" opacity=".63"/>
+      <path d="M197 49v-13l15-12 17 12v12m-25-1V36m17 10V36m-30 0h44" fill="none" stroke="#35372f" stroke-width="2"/>
+      <path d="M65 62h75l-12 9H79z" fill="#382e28" stroke="#e2bd84" stroke-width="1.2"/>
+      <path d="m85 61 1-11h38l3 11m-46-11q14-18 48 0m-21 10 17 17" fill="none" stroke="#e2bd84" stroke-width="1.2"/>`},
+    windbook:{stamp:'看風',art:`<path d="M0 62q27-32 43-40 14 12 27 30 22-28 56-36 25 11 44 37 14-9 27-3V80H0Z" fill="#bd885c" opacity=".55"/>
+      <path d="M0 75q39-11 65-4 34-8 55-13 38 20 85 0 32-18 42-34 22 9 53 29v27H0Z" fill="#774a3c"/>
+      <circle cx="212" cy="25" r="18" fill="#edbe7f" opacity=".65"/>
+      <path d="M4 66q22-10 56-11m-32 3q24-16 33-18m33 13q28-21 48-17m-1 24q28-10 41-8m34 11q47-19 74-8" fill="none" stroke="#e7bb89" opacity=".58"/>
+      <path d="M51 71V38m1 1q12 6 23 0v12q-9 7-23 2m151 13V39m0 1q14 6 23-1v11q-12 7-23 3" fill="#a77048" stroke="#efd8a5"/>
+      <path d="M238 63q13-3 17-14m-11 12-4-11m-1 15-12-9m-142 9q18-5 23-17m-16 16-7-8" fill="none" stroke="#9e9e6d" stroke-width="1.4"/>`}
+  };
+  function paintRouteDialogue(kind){
+    const panel=Object.hasOwn(routeDialogPanels,kind)?routeDialogPanels[kind]:null,
+          frame=byId('jobRouteIllo'),svg=byId('jobRoutePanorama');
+    frame.hidden=!panel;svg.innerHTML=panel?.art??'';byId('jobRouteStamp').textContent=panel?.stamp??'';
+  }
+
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     const identity=started&&speaker?conversationName(speaker):'';
-    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go')&&!trial&&!inBattle()
+    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
-    jobDialog.setAttribute('data-kind',kind);
+    jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
