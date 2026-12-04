@@ -9364,7 +9364,8 @@ function start(gl) {
       return;
     }
     if (guarding) {
-      const cost=Math.max(11,Math.round(dmg*.9-derived.defense*.42));
+      const baseCost=Math.max(11,Math.round(dmg*.9-derived.defense*.42));
+      const cost=Math.round(baseCost*(itemCatalog[adventure.rpg.equipped.charm].guardCost??1));
       if (combat.stamina >= cost) {
         spendStamina(cost);
         armHeroReaction('guardcatch');
@@ -10051,6 +10052,7 @@ function start(gl) {
 
     trainingSpear: { name:'紅楓梣木槍', slot:'weapon', style:'spear', rarity:1, stats:{ atk:9, break:6 }, trait:'前兩槍穿線 · 重槍先回撤再刺', origin:'紅楓古道試招木靶' },
     convoySpear: { name:'走川鏢槍', slot:'weapon', style:'spear', rarity:2, stats:{ atk:11, break:8, stamina:5 }, trait:'較快收槍 · 可先退再反攻', heavyTempo:.91, origin:'望川渡 · 方青護運交票' },
+    mapleWrist: { name:'楓節護腕', slot:'charm', rarity:1, stats:{ stamina:6 }, guardCost:.8, trait:'普通正面格擋少耗 20% 體力（四捨五入）', origin:'紅楓木靶 · 同時通過控招六擊與一槍雙靶' },
     clinicSash: { name:'回春藥織腰帶', slot:'charm', rarity:1, stats:{ hp:10, flow:1.3 }, origin:'回春藥鋪 · 捐贈止血散' },
     riverBlade: { name:'渡口鐵劍', slot:'weapon', rarity:0, stats:{}, origin:'起始裝備' },
     linen: { name:'素布行衣', slot:'armor', rarity:0, stats:{}, origin:'起始裝備' },
@@ -14962,20 +14964,33 @@ function start(gl) {
     practiceRun.hits+=key==='doublePierce'?1:hits;
     if(practiceRun.hits<rules.target)return;
     const elapsed=Math.max(1,Math.round((worldTime-started)*1000));
-    const old=district().practiceBests[key],record=!old||elapsed<old;
+    const priorPass=mapleDrillCount(),old=district().practiceBests[key],record=!old||elapsed<old;
     if(record){district().practiceBests[key]=elapsed;saveAdventure();}
     practiceRun=null;
     practiceUntil=0;
     updatePracticeHud();
-    announce(rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'+(record?' · 最佳成績':''));
+    announce(rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'+(priorPass===1&&mapleDrillCount()===2&&!adventure.rpg.owned.includes('mapleWrist')?' · 到木靶牌領護腕':record?' · 最佳成績':''));
   }
-  function openTrainingPost() {
-    openJob('紅楓木靶 · 對列試招','劍嘅橫斬照顧貼身兩側，槍前兩式可以刺穿一直線，按重攻會短退後再出槍。可即場試兩種兵器。',[
+  const mapleDrillCount=()=>Object.keys(practiceChallenges).filter(key=>district().practiceBests[key]).length;
+  function claimMapleWrist(){
+    if(mapleDrillCount()!==2||adventure.rpg.owned.includes('mapleWrist'))return false;
+    grantGear('mapleWrist');
+    saveAdventure();
+    announce('紅楓雙試完成 · 江湖錄可佩戴楓節護腕');
+    return true;
+  }
+  function openTrainingPost(message='') {
+    const finished=mapleDrillCount(),hasWrist=adventure.rpg.owned.includes('mapleWrist'),hasSpear=adventure.rpg.owned.includes('trainingSpear');
+    const prize=hasWrist?'楓節護腕已領。':finished===2?'雙試已成，可以領取楓節護腕。':'雙試 '+finished+'／2：兩項各通過一次，就有一對楓節護腕。';
+    openJob('紅楓木靶 · 對列試招',[message,prize,'劍嘅橫斬照顧貼身兩側；槍前兩式可以刺穿一直線，按重攻會短退後再出槍。'].filter(Boolean).join('｜'),[
+      ...(finished===2&&!hasWrist?[['領取楓節護腕',()=>{if(claimMapleWrist())openTrainingPost('護腕已入行囊，可去江湖錄嘅裝備頁換上。');},false,'飾物 · 體力 +6 · 普通正面格擋少耗 20% 體力']]:[]),
       ['領取練槍 · 給行囊',()=>{
         grantGear('trainingSpear');
         announce('槍已入背包 · 可喺江湖錄裝上');
         saveAdventure();
-      },adventure.rpg.owned.includes('trainingSpear')],
+        openTrainingPost('練槍已入行囊。');
+      },hasSpear],
+      ...(hasSpear&&adventure.rpg.equipped.weapon!=='trainingSpear'?[['即場裝上紅楓練槍',()=>openTrainingPost(changeGear('trainingSpear')),false,'換兵器不會消耗道具；完成後可以在江湖錄換返。']]:[]),
       ['啟動雙木靶',()=>{
         practiceRun=null;practiceUntil=worldTime+120;
         announce('木靶準備妥當 · 試橫斬或穿刺');
@@ -15916,6 +15931,7 @@ function start(gl) {
       const elapsed=world.practiceBests[key];
       if(elapsed)drills.appendChild(rpgElement('li',rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'));
     }
+    if(drills.children.length)drills.appendChild(rpgElement('li',adventure.rpg.owned.includes('mapleWrist')?'楓節護腕已領 · 可在裝備頁換上':mapleDrillCount()===2?'雙試通過 · 回紅楓木靶牌領楓節護腕':'雙試 '+mapleDrillCount()+'／2 · 兩項通過可領楓節護腕'));
     const courierRecords=document.createElement('ul');
     for(const [key,rules] of Object.entries(teaSprintRules)){
       const best=world.teaSprintBests[key];
