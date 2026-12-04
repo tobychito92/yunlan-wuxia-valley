@@ -3670,7 +3670,7 @@ function start(gl) {
     }
     uploadTiles(cellSize,deferGpu=false,compactGpu=false) {
       const cells=new Map(),source=this.vertices,step=this.stride,total=source.length;
-      const compact=compactGpu&&!deferGpu&&canPackStaticVertices(source,step);
+      const compact=compactGpu&&canPackStaticVertices(source,step);
       const wireStride=compact?(this.textured?28:20):step*4;
       // Store one source offset per triangle instead of cloning every vertex
       // field into a second JavaScript array while the world is loading.
@@ -3707,14 +3707,16 @@ function start(gl) {
       };
       const tiles=[];
       if(deferGpu){
-        const data=new Float32Array(total);
+        const data=compact?new Uint8Array(total/step*wireStride):new Float32Array(total);
+        const floats=compact?new Float32Array(data.buffer):data,normals=compact?new Int8Array(data.buffer):null;
         let at=0;
         for(const {offsets,min,max} of cells.values()){
           const count=offsets.length*3;
-          copyFloat(offsets,data,at*step);
+          if(compact)copyPacked(offsets,floats,normals,data,at*wireStride);
+          else copyFloat(offsets,data,at*step);
           tiles.push({first:at,count,min:min.map(v=>v-.25),max:max.map(v=>v+.25)});at+=count;
         }
-        return {tiles,vao:null,buffer:null,pending:data,stride:step,textured:this.textured,
+        return {tiles,vao:null,buffer:null,pending:data,stride:step,wireStride,compact,textured:this.textured,
           starts:new Int32Array(tiles.length),counts:new Int32Array(tiles.length)};
       }
       const vao=gl.createVertexArray(),buffer=gl.createBuffer();
@@ -10026,7 +10028,7 @@ function start(gl) {
         soil.vertex(...A);soil.vertex(...C);soil.vertex(...B);soil.vertex(...C);soil.vertex(...D);soil.vertex(...B);
       }
     }
-    const land=soil.uploadTiles(33,true);yield;
+    const land=soil.uploadTiles(33,true,true);yield;
     // Strips on the canyon shoulders, with irregularly weathered layers.
     for(let i=0;i<99;i++){
       if(i&&i%24===0)yield;
@@ -10041,7 +10043,7 @@ function start(gl) {
           r,high*much*(.23-.045*q),r*.72,scale(color,.88+.18*Math.sin(i*.23+j*.93)**2),10,8,.20);
       }
     }
-    const walls=strata.uploadTiles(31,true);yield;
+    const walls=strata.uploadTiles(31,true,true);yield;
     for(let i=0;i<122;i++){
       const z=-239+i*3.85,sg=i%2?1:-1,x=f(z)+sg*(5.6+16.9*Math.sin(i*.819)**2),y=h(x,z);
       if(!is(x,z))continue;
@@ -10063,7 +10065,7 @@ function start(gl) {
         }
       }
     }
-    const plant=green.uploadTiles(25,true);yield;
+    const plant=green.uploadTiles(25,true,true);yield;
     // Two rounded stone gateways with a visible open approach and real sky above the trail.
     for(const [i,z] of [-80,90].entries()){
       const x=f(z),y=h(x,z),sg=i===0?1:-1;
@@ -10096,7 +10098,7 @@ function start(gl) {
       posts.quad([x+s*.79,y+2.71,z+.109],[x,y+2.73,z+.089],[x,y+1.92,z+.079],[x+s*.68,y+2.04,z+.179],
         scale(cloth,.89+.15*Math.sin(.8*i)**2),[0,0,-1]);
     }
-    return {land,walls,plant,posts:posts.uploadTiles(27,true)};
+    return {land,walls,plant,posts:posts.uploadTiles(27,true,true)};
   }
   function warmDansha(force){
     if(danshaArt)return;
@@ -10137,7 +10139,7 @@ function start(gl) {
         earth.vertex(...A);earth.vertex(...B);earth.vertex(...C);earth.vertex(...B);earth.vertex(...D);earth.vertex(...C);
       }
     }
-    const land=earth.uploadTiles(31,true);yield;
+    const land=earth.uploadTiles(31,true,true);yield;
     for(let i=0;i<109;i++){
       const x=-1703+i*5.45,s=i%2?1:-1,d=(20+21*Math.sin(i*.789)**2),z=f(x)+s*d;
       if(!is(x,z))continue;
@@ -10190,8 +10192,8 @@ function start(gl) {
         crown.tri(q,tip,[m[0]-dz*.045,m[1],m[2]+dx*.045],scale(col,.82),[0,1,0]);
       }
     }
-    const stones=ridge.uploadTiles(30,true),trunks=woods.uploadTiles(23,true);yield;
-    const leaves=crown.uploadTiles(22,true);yield;
+    const stones=ridge.uploadTiles(30,true,true),trunks=woods.uploadTiles(23,true,true);yield;
+    const leaves=crown.uploadTiles(22,true,true);yield;
     const carved=rgb('515244'),oak=rgb('70533b');
     for(const [i,x] of [-1665,-1498,-1324,-1198,-1094].entries()){
       const zz=f(x),z=zz+(i%2?7.2:-6.3),y=h(x,z);
@@ -10218,7 +10220,7 @@ function start(gl) {
         tube(props,[sx,l+.17+(j%3)*.11,pz],[sx+.08,l+.18+(j%3)*.11,pz+1.75],.102,.099,oak,8);
       }
     }
-    return {land,stones,trunks,leaves,props:props.uploadTiles(22,true)};
+    return {land,stones,trunks,leaves,props:props.uploadTiles(22,true,true)};
   }
   function prepareBambooReturn(force){
     if(bambooReturnArt)return;
@@ -10350,8 +10352,8 @@ function start(gl) {
       water.quad(u,t,m,n,color,[1,0,0]);
       if((j+2*k)%5===0)foam.quad([u[0]+.03,u[1],u[2]],t,m,n,scale(light,1.09),[1,0,0]);
     }
-    const ground=terrain.uploadTiles(28,true);yield;
-    const rocks=rock.uploadTiles(28,true);yield;
+    const ground=terrain.uploadTiles(28,true,true);yield;
+    const rocks=rock.uploadTiles(28,true,true);yield;
     const leaves=foliage.uploadTiles(26,true);yield;
     const bridge=deck.uploadTiles(18,true);yield;
     return {ground,rock:rocks,leaf:leaves,deck:bridge,water:water.uploadTiles(25,true),foam:foam.uploadTiles(21,true)};
@@ -26410,13 +26412,13 @@ function start(gl) {
     const vao=gl.createVertexArray(),buffer=gl.createBuffer();
     gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,part.pending,gl.STATIC_DRAW);
-    const stride=part.stride*4;
+    const compact=part.compact===true,stride=part.wireStride??part.stride*4;
     for(let i=0;i<3;i++){
       gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i,3,gl.FLOAT,false,stride,i*12);
+      gl.vertexAttribPointer(i,3,compact&&i===1?gl.BYTE:compact&&i===2?gl.UNSIGNED_BYTE:gl.FLOAT,compact&&i>0,stride,compact?[0,12,16][i]:i*12);
     }
     if(part.textured){
-      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.FLOAT,false,stride,36);
+      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.FLOAT,false,stride,compact?20:36);
     }
     part.pending=null;part.vao=vao;part.buffer=buffer;
     return true;
