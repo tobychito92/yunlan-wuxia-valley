@@ -12867,7 +12867,9 @@ function start(gl) {
   addTownNpc(-1635.85,mistTeaRoad(-1635.85)+7.14,2.02,'mistBrewer','聞葉歇亭 · 素蘭','茶盞散唔散熱，先睇你有冇行到風口。');
   addTownNpc(-1822.75,mistTeaRoad(-1822.75)+5.59,.52,'mistReceiver','雲茶西寨 · 洛叔','寒霧一厚，暖茶先有人情味。');
   addTownNpc(2188.71,reedDeltaAxis(2188.71)+3.67,-1.08,'reedKeeper','白鷺下埠 · 皓姨','木簿淋濕要晾乾先收。高橋快，低棧聽到水聲。');
-  const townAppearances = cityNpcs.map((person,index)=>{
+  function buildTownAppearance(person,index){
+    // All proportions and colors use the resident's fixed index. Building a
+    // resident later cannot consume the world RNG or change their appearance.
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
     const fabric=colorMix(rgb(main),rgb(index%2?'6c7a8a':'a06c4b'),grain(1)*.19);
@@ -13073,6 +13075,14 @@ function start(gl) {
       tradeSleeves={shoulder:shoulder.upload(),sleeve:sleeve.upload()};
     }
     return {head:head.upload(),costume:costume.upload(),arm:arm.upload(),heightScale,build,tradeProp,tradeSleeves};
+  }
+  const townAppearanceCache=new Map();
+  const townAppearances=cityNpcs.map((_,i)=>i);
+  for(const [i,person] of cityNpcs.entries())Object.defineProperty(townAppearances,i,{
+    enumerable:true,get(){
+      if(!townAppearanceCache.has(i))townAppearanceCache.set(i,buildTownAppearance(person,i));
+      return townAppearanceCache.get(i);
+    }
   });
 
   const canalPaddleData=new MeshData();
@@ -13091,11 +13101,12 @@ function start(gl) {
     }
   }
   const canalPaddle=canalPaddleData.upload();
-  const pilotLook=townAppearances[cityNpcs.findIndex(person=>person.role==='portHand')];
+  const pilotAppearanceIndex=cityNpcs.findIndex(person=>person.role==='portHand');
   function drawCanalPilot(){
-    if(!pilotLook||!inCanalRegion(player.x,player.z))return;
+    if(pilotAppearanceIndex<0||!inCanalRegion(player.x,player.z))return;
     const boat=canalFerryPose(),journey=canalFerry.trip;
     if(!near(boat,61))return;
+    const pilotLook=townAppearances[pilotAppearanceIndex];
     const posture=canalPilotPose(journey?.elapsed??0,boat.phase,Boolean(journey?.rider),worldTime);
     const bob=boat.phase>0&&boat.phase<1?.029*Math.sin(worldTime*2.3)*Math.sin(Math.PI*boat.phase):0;
     const ferryRoot=model(boat.x,bob,boat.z,boat.yaw,0,.035*Math.sin(boat.phase*Math.PI)*Math.sin(worldTime*1.92));
@@ -31046,14 +31057,16 @@ function start(gl) {
       }
       costumes[name]=mesh.upload();
     }
-    const faces=[];
-    for(let face=0;face<3;face++) for(let skin=0;skin<3;skin++) {
-      if(!face&&!skin) { faces.push(buffers.face);continue; }
-      const mesh=new MeshData(true);
-      const tint=[[1,1,1],[.88,.75,.65],[.67,.51,.43]][skin];
-      addBlenderMesh(mesh,'hero_head',0,0,0,[1,.94,1.08][face],1,[1,.94,1.04][face],0,tint);
-      faces.push(mesh.upload());
-    }
+    const faces=[buffers.face],faceCache=new Map();
+    for(let index=1;index<9;index++)Object.defineProperty(faces,index,{
+      enumerable:true,get(){
+        if(faceCache.has(index))return faceCache.get(index);
+        const face=Math.floor(index/3),skin=index%3,mesh=new MeshData(true),
+          tint=[[1,1,1],[.88,.75,.65],[.67,.51,.43]][skin];
+        addBlenderMesh(mesh,'hero_head',0,0,0,[1,.94,1.08][face],1,[1,.94,1.04][face],0,tint);
+        const gpu=mesh.upload();faceCache.set(index,gpu);return gpu;
+      }
+    });
     const hair=Array.from({length:2},(_,i)=>{
       const mesh=new MeshData();
       oval(mesh,[0,2.16,.088],[.059,.071,.056],hairBase,10,16);
@@ -31343,7 +31356,7 @@ function start(gl) {
     return {helmet:helmet.upload(),hood:hood.upload(),collar:collar.upload(),runnerTail:runnerTail.upload(),shield:guardShield.upload()};
   }
   const bridgeWatchLooks=buildBridgeWatchLooks();
-  const dojoMasterLook=townAppearances[cityNpcs.indexOf(contacts.dojo)];
+  const dojoAppearanceIndex=cityNpcs.indexOf(contacts.dojo);
 
   function bridgeWatchSettle(now,desired,dt){
     const start=Number.isFinite(now)?clamp(now,0,1):0;
@@ -31398,7 +31411,7 @@ function start(gl) {
     for (const e of enemies) {
       if (!enemyPresent(e)) continue;
       if (Math.hypot(e.x - player.x, e.z - player.z) > 85 || !actorInView(e)) continue;
-      const dojo=e.id===duelId?dojoMasterLook:null;
+      const dojo=e.id===duelId?townAppearances[dojoAppearanceIndex]:null;
       const sc = dojo?dojo.heightScale:e.boss ? 1.22 : 1.02;
       const stride = Math.sin(e.stride) * e.pace;
       const bob = Math.abs(Math.sin(e.stride)) * .05 * e.pace + Math.sin(worldTime * 2.8 + e.homeX*.16 + e.homeZ*.12) * .012;
