@@ -14197,6 +14197,7 @@ function start(gl) {
     return [role,mesh.upload()];
   }));
   const townWardrobe = {
+    marketWeigher:['496653','c0a16b','wrap'],southTally:['685343','b59c71','knot'],
     guard:['533946','7e6555','military'], imperial:['783733','bd925b','helmet'],
     duelMaster:['704239','cba572','knot'],
     citizen:['5a7251','a68d64','knot'],potter:['76513c','bb9976','band'],dockKeeper:['435e5d','968a6c','wovenHat'], merchant:['855748','aa8c63','cap'],
@@ -14549,6 +14550,16 @@ function start(gl) {
   addTownNpc(896.85,155.27,2.78,'riceKeeper','梯田河寨 · 水手阿月','水先到上田，再落下田。聽住水聲就知邊一畦開始有水。');
 
   function portTradePose(role,time,phase,attentive){
+    if(role==='marketWeigher'){
+      const tick=Math.sin(time*.96+phase),settle=attentive?.13:0;
+      return {pitch:.28+tick*.04+settle,bend:.67+tick*.08+settle*.41,roll:-.29,
+        turn:.12+tick*.028,bookTilt:-.44-.073*tick-settle*.56};
+    }
+    if(role==='southTally'){
+      const pulse=Math.sin(time*.75+phase),read=attentive?.15:0;
+      return {pitch:.13+.061*pulse+read,bend:.51+.103*pulse+.07,roll:-.25+.042*pulse,
+        turn:.095-.02*pulse,bookTilt:-.34-.12*pulse-read*.45};
+    }
     if(role==='reedKeeper'){
       const pulse=Math.sin(time*.72+phase),lift=.5+.5*pulse,tilt=attentive?.139:0;
       return {pitch:.147+.093*lift+tilt,bend:.58+.121*lift+tilt*.30,roll:-.278+.062*pulse,turn:.14-.059*lift,bookTilt:-.63-.17*pulse-tilt*.625};
@@ -14597,6 +14608,27 @@ function start(gl) {
   }
 
   function makePortTool(role){
+    if(role==='marketWeigher'||role==='southTally'){
+      const p=new MeshData(),wood=rgb('73553c'),brass=rgb('a7824e'),reed=rgb('cfb47f'),cord=rgb('544436');
+      if(role==='marketWeigher'){
+        tube(p,[-.19,-.67,-.04],[.19,-.67,-.04],.018,.014,wood,10);
+        tube(p,[0,-.67,-.04],[.019,-.52,-.04],.018,.015,brass,8);
+        for(const a of [-1,1]){
+          const x=a*.16;
+          for(const b of [-1,1])tube(p,[x,-.666,-.039],[x+b*.052,-.765,-.043],.006,.004,cord,6);
+          ovoid(p,x,-.781,-.042,.078,.027,.061,brass,12,5);
+        }
+        for(let k=0;k<4;k++)tube(p,[-.139+k*.049,-.648,-.052],[-.139+k*.049,-.648,-.027],.005,.005,brass,6);
+      }else{
+        for(let k=0;k<5;k++){
+          const x=-.072+k*.037;
+          bevelBox(p,x,-.668,-.038,.032,.243-.021*Math.sin(k*.74)**2,.019,scale(reed,.78+.04*k),k*.027);
+          for(let j=0;j<4;j++)tube(p,[x-.008,-.62-j*.026,-.026],[x+.009,-.63-j*.027,-.024],.003,.002,wood,5);
+        }
+        for(const d of [-.075,.051])tube(p,[-.09,-.669+d,-.023],[.095,-.669+d,-.024],.010,.008,cord,7);
+      }
+      return {type:role==='marketWeigher'?'scale':'ledger',vertexCount:p.vertices.length/p.stride,mesh:p.upload(),side:1};
+    }
     if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost','teaSteward','riceKeeper','estuaryWeaver','mistBrewer','reedKeeper'].includes(role))return null;
     if(role==='reedKeeper'){
       const mesh=new MeshData(),wood=rgb('7e6649'),gold=rgb('c2a572'),paper=rgb('d7c69a'),ink=rgb('465f5f'),string=rgb('68524a');
@@ -14753,7 +14785,7 @@ function start(gl) {
     const fabric=colorMix(rgb(main),rgb(index%2?'6c7a8a':'a06c4b'),grain(1)*.19);
     const lining=rgb(trim), ink=rgb('25282a');
     const baseSkin=colorMix(rgb('b48262'),rgb('e0b096'),grain(4)*.78);
-    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper','frontierKeeper','teaSteward'].includes(person.role);
+    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper','frontierKeeper','teaSteward','marketWeigher','southTally'].includes(person.role);
     const gray=['tea','grain','minister','doctor','portStamp','dockKeeper','teaSteward','duelMaster'].includes(person.role);
     const hair=gray ? colorMix(ink,rgb('9b9486'),.32+grain(3)*.32):scale(ink,.75+grain(2)*.45);
     const heightScale=person.role==='riceKeeper'?.86:person.role==='teaSteward'?.94:.83+grain(11)*.17, build=.92+grain(7)*.20;
@@ -14956,6 +14988,8 @@ function start(gl) {
   }
   const townAppearanceCache=new Map();
   addTownNpc(2407.33,clayTerraceAxis(2407.33)+3.09,.03,'potter','陶嶺驛 · 程窯師','朱土同松煙各有用途。睇得明土印，先揀用邊窯。');
+  addTownNpc(wangMarketGeometry.stall[0]+1.55,wangMarketGeometry.stall[1]-.10,Math.PI/2,'marketWeigher','青篷貨主 · 岑掌櫃');
+  addTownNpc(47.60,183.94,2.53,'southTally','南道守臺人 · 鍾叔');
   const townAppearances=cityNpcs.map((_,i)=>i);
   for(const [i,person] of cityNpcs.entries())Object.defineProperty(townAppearances,i,{
     enumerable:true,get(){
@@ -30832,7 +30866,7 @@ function start(gl) {
       <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
   }
   function bindIllustratedSpeaker(speaker,kind,title){
-    const painted=kind==='clayBook'||kind==='reedWild'||kind==='mistTeaTalk'||kind==='ferrypass'||kind==='windbook'||speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
+    const painted=(kind==='wangMarket'&&speaker==='青篷貨主 · 岑掌櫃')||kind==='clayBook'||kind==='reedWild'||kind==='mistTeaTalk'||kind==='ferrypass'||kind==='windbook'||speaker==='石刻茶棚 · 梁姨'||kind==='lake-go'||kind==='talk'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='tea'&&title==='聽松驛 · 茶席';
     const info=painted&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
     const card=byId('jobCharacterCard');
     card.hidden=!info;
@@ -31042,7 +31076,7 @@ function start(gl) {
 
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     const identity=started&&speaker?conversationName(speaker):'';
-    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook'||kind==='mistTeaTalk'||kind==='reedWild'||kind==='clayBook')&&!trial&&!inBattle()
+    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook'||kind==='mistTeaTalk'||kind==='reedWild'||kind==='clayBook'||kind==='wangMarket')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
