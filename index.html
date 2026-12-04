@@ -918,6 +918,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 @media(max-height:510px) and (orientation:landscape){.moon-bell-row{margin:5px 0}.moon-bell-controls button{min-height:43px}}
 #jobRouteIllo{position:relative;clear:both;display:grid;grid-template-columns:minmax(0,1fr) 57px;align-items:center;min-height:65px;overflow:hidden;margin:7px 11px 13px;padding:1px 5px;border:1px solid #cda66b95;border-radius:2px;color:#edcf99;background:linear-gradient(110deg,#364e46,#3f4938);box-shadow:inset 0 0 0 3px #30271f4d}
 #jobRouteIllo[hidden]{display:none}
+#inspectScenicPicker{display:inline-flex;align-items:center;gap:5px;color:#ecd8aa;font-size:12px}
+#inspectScenicPicker[hidden]{display:none}
+#inspectScenicMood{min-height:36px;border:1px solid #aa8d58aa;border-radius:3px;background:#263933;color:#f0dbad;padding:4px 7px;font-size:13px}
+#inspectScenicMood:focus-visible{outline:2px solid #f5d899;outline-offset:2px}
 .yun-start-guide{position:relative;padding:12px 13px 13px;margin:1px 0 13px;border:1px solid #b88d57ba;
   color:#f1dfbb;background:linear-gradient(132deg,#454336,#293c35 76%);box-shadow:inset 0 0 0 3px #191d1678}
 .yun-start-guide::before,.yun-start-guide::after{content:"";width:21px;height:15px;position:absolute;pointer-events:none;border:double #c4a16b80}
@@ -1207,6 +1211,9 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <button type="button" id="inspectGait" data-view="gait" aria-pressed="false">步態</button>
     <label id="inspectGaitPicker" hidden>動作 <select id="inspectGaitChoice" aria-label="步態展示動作">
       <option value="stroll">慢行</option><option value="walk">步行</option><option value="traveljog" selected>輕跑</option><option value="run">疾跑</option>
+    </select></label>
+    <label id="inspectScenicPicker" hidden>天色 <select id="inspectScenicMood" aria-label="山水留影色調">
+      <option value="natural">原光</option><option value="dusk">丹霞暮色</option><option value="mist">青霧山色</option>
     </select></label>
     <button type="button" id="inspectPhoto" title="儲存遊戲畫面 PNG">留影</button>
   </div>
@@ -2836,6 +2843,17 @@ function start(gl) {
     float edge=max(0.,1.-d2*0.049382716);
     return edge*edge*(.14+.86*max(dot(normal,ray*inversesqrt(d2)),0.))/(.62+d2*.49);
   }`;
+  const scenicColourGLSL=`
+  vec3 gradeScenery(vec3 color,float mood){
+    if(mood<.5)return color;
+    float y=dot(max(color,vec3(0.)),vec3(.2126,.7152,.0722));
+    if(mood<1.5){
+      vec3 warm=color*vec3(1.16,.948,.788);
+      return warm+vec3(.060,.031,.008)*smoothstep(.08,.63,y);
+    }
+    vec3 ink=vec3(y*.77,y*.99,y*1.045);
+    return mix(color,ink,.55)*.94+vec3(.009,.033,.039)*smoothstep(.02,.46,y);
+  }`;
   const fragmentSource = `#version 300 es
   precision highp float;
   in vec3 vPos,vNormal,vColor,vLocal;
@@ -2849,12 +2867,15 @@ function start(gl) {
   uniform float uHeroShadowStrength;
   uniform vec3 uRobeTint;
   uniform vec2 uViewport;
+  uniform float uScenicMood;
+  ${scenicColourGLSL}
   uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy,uRain,uHdr;
   uniform vec4 uOutlandAir;
   out vec4 outColor;
   uniform bool uLinearOutput;
   vec4 sceneOutput(vec4 c){
-    return vec4(uLinearOutput?pow(max(c.rgb,vec3(0.)),vec3(2.2)):c.rgb,c.a);
+    vec3 graded=gradeScenery(c.rgb,uScenicMood);
+    return vec4(uLinearOutput?pow(max(graded,vec3(0.)),vec3(2.2)):graded,c.a);
   }
   float hash(vec2 p){
     vec3 q=fract(vec3(p.xyx)*.1031);
@@ -3289,12 +3310,15 @@ function start(gl) {
   in vec2 vUv;
   uniform vec3 uRight,uUp,uForward,uSun;
   uniform vec2 uTangent;
+  uniform float uScenicMood;
+  ${scenicColourGLSL}
   uniform float uTime,uNight;
   uniform vec4 uOutlandAir;
   out vec4 outColor;
   uniform bool uLinearOutput;
   vec4 sceneOutput(vec4 c){
-    return vec4(uLinearOutput?pow(max(c.rgb,vec3(0.)),vec3(2.2)):c.rgb,c.a);
+    vec3 graded=gradeScenery(c.rgb,uScenicMood);
+    return vec4(uLinearOutput?pow(max(graded,vec3(0.)),vec3(2.2)):graded,c.a);
   }
   float h(vec2 p){return fract(sin(dot(p,vec2(123.1,357.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
@@ -3319,6 +3343,12 @@ function start(gl) {
     float cloud=smoothstep(.43,.69,clouds)*smoothstep(.018,.17,elev);
     sky=mix(sky,mix(vec3(.65,.70,.72),vec3(1.,.93,.76),smoothstep(.43,.74,clouds)+.14*exp(-ds*3.)),cloud*.82);
     dark=mix(dark,vec3(.43,.51,.66),cloud*.30);
+    if(uScenicMood>.5&&uScenicMood<1.5){
+      float wash=(1.-smoothstep(.035,.43,elev))*.63;
+      sky=mix(sky,vec3(.92,.64,.42),wash);
+    }else if(uScenicMood>1.5){
+      sky=mix(sky,vec3(.54,.69,.70),(1.-smoothstep(.02,.59,elev))*.47);
+    }
     vec3 horizonTint=uOutlandAir.rgb*mix(.88,.39,uNight)*(1.-smoothstep(.012,.54,elev));
     outColor=sceneOutput(vec4(max(mix(sky,dark,uNight)+horizonTint,0.),1.));
   }`;
@@ -3342,9 +3372,9 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
-  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night OutlandAir LinearOutput');
+  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night ScenicMood OutlandAir LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
 
   // Scene color, reduced-resolution bloom and final color grading.
@@ -13317,10 +13347,15 @@ function start(gl) {
     scenery:{id:'inspectScenery',yaw:-.56,pitch:.40,distance:13.8,height:1.47,side:-1.28}
   };
 
+  function scenicMoodValue(active,mode,key){
+    return !active||mode!=='scenery'?0:key==='dusk'?1:key==='mist'?2:0;
+  }
+  function activeScenicMood(){return inspectView.active&&inspectView.mode==='scenery'?scenicMoodValue(true,'scenery',byId('inspectScenicMood').value):0;}
   function setInspectAngle(mode) {
     if(mode==='gait'&&!gateGaitPreview()){toast('場景安全同角色模型載妥後，先可以睇步態。');return;}
     const angle = inspectAngles[mode];
     byId('inspectGaitPicker').hidden=mode!=='gait';
+    byId('inspectScenicPicker').hidden=mode!=='scenery';
     if(mode==='gait'){player.vx=player.vz=0;clearControls();}
     Object.assign(inspectView,{mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance});
     for(const [key,entry] of Object.entries(inspectAngles)) {
@@ -13340,7 +13375,7 @@ function start(gl) {
       setInspectAngle('portrait');
     }
     byId('inspectModes').hidden=!active;
-    if(!active)byId('inspectGaitPicker').hidden=true;
+    if(!active){byId('inspectGaitPicker').hidden=true;byId('inspectScenicPicker').hidden=true;byId('inspectScenicMood').value='natural';}
     inspectButton.textContent = active ? '返回' : '近看';
     inspectButton.setAttribute('aria-pressed', String(active));
     document.body.classList.toggle('inspecting', active);
@@ -27189,6 +27224,7 @@ function start(gl) {
     gl.uniform3fv(su.Right, right); gl.uniform3fv(su.Up, up); gl.uniform3fv(su.Forward, forward);
     gl.uniform3fv(su.Sun, sunDirection);
     gl.uniform4fv(su.OutlandAir,air);
+    const mood=activeScenicMood();gl.uniform1f(su.ScenicMood,mood);
     gl.uniform2f(su.Tangent, tx, ty); gl.uniform1f(su.Time, worldTime); gl.uniform1f(su.Night, night);
     const linear=Boolean(postFx)&&!mirrored;
     gl.uniform1i(su.LinearOutput,Number(linear));
@@ -27200,7 +27236,7 @@ function start(gl) {
     viewEye=eye;
     viewPlanes = frustumPlanes(matrix);
     characterView={matrix,eye,mirrored,linear};
-    gl.uniform1i(wu.LinearOutput,Number(linear));
+    gl.uniform1i(wu.LinearOutput,Number(linear));gl.uniform1f(wu.ScenicMood,mood);
     gl.uniformMatrix4fv(wu.ViewProj, false, matrix);
     gl.uniformMatrix4fv(wu.LightMatrix, false, lighting.matrix);
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection); gl.uniform4fv(wu.OutlandAir,air);
@@ -27291,6 +27327,8 @@ function start(gl) {
   uniform mat3 uUvTransform[8];
   uniform vec4 uBaseFactor;
   uniform vec3 uEye,uSun,uTint;
+  uniform float uScenicMood;
+  ${scenicColourGLSL}
   uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uRain,uWetResponse,uSkin,uHit,uAlphaCutoff,uWovenTraveler;
   uniform int uAlphaMode;
   uniform float uSurfaceId;
@@ -27482,7 +27520,10 @@ function start(gl) {
     }
     color+=emissive;
     color=mix(color,vec3(1.40,.34,.15),uHit*.32);
-    outColor=vec4(uLinearOutput?color:pow(aces(color),vec3(1./2.2)),uAlphaMode==2?opacity:1.);
+    if(uScenicMood>.5){
+      vec3 gamma=pow(aces(color),vec3(1./2.2)),graded=gradeScenery(gamma,uScenicMood);
+      outColor=vec4(uLinearOutput?pow(max(graded,vec3(0.)),vec3(2.2)):graded,uAlphaMode==2?opacity:1.);
+    }else outColor=vec4(uLinearOutput?color:pow(aces(color),vec3(1./2.2)),uAlphaMode==2?opacity:1.);
   }`;
 
   const characterDepthFragment=`#version 300 es
@@ -28542,7 +28583,7 @@ function start(gl) {
   }
 
   const characterProgram=program(characterVertex,characterFragment);
-  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night Rain WetResponse WovenTraveler LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night ScenicMood Rain WetResponse WovenTraveler LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
   let characterDepthProgram, characterDepthUniforms;
   let characterDepthOnly=false, depthMaterial=null;
   const characterUvTransformUniform=gl.getUniformLocation(characterProgram,'uUvTransform[0]');
@@ -28611,7 +28652,7 @@ function start(gl) {
     gl.uniformMatrix4fv(cu.ViewProj,false,matrix);
     gl.uniform3fv(cu.Eye,eye);
     gl.uniform3fv(cu.Sun,sunDirection);
-    gl.uniform1f(cu.Night,night);
+    gl.uniform1f(cu.Night,night);gl.uniform1f(cu.ScenicMood,activeScenicMood());
     gl.uniform1f(cu.Rain,rainAmount);
     gl.uniform1i(cu.LegacyFinish,4);
     gl.uniform4fv(characterLightsUniform,lanternLocations.subarray(0,16));
