@@ -1551,6 +1551,27 @@ const tideBasinPhase=(i,t,calm=false)=>{
 };
 
 // Provisional layout for the water-city slice; unverified until the complete course.
+const moonIsland=Object.freeze({x:1718.32,z:871.98,rx:13.80,rz:10.67});
+function moonIslandRho(x,z){
+  const a=(x-moonIsland.x)/moonIsland.rx,b=(z-moonIsland.z)/moonIsland.rz,theta=Math.atan2(b,a);
+  return Math.hypot(a,b)/(1+.080*Math.sin(theta*3-.44)+.074*Math.cos(theta*4.9));
+}
+function moonIslandCrown(x,z){return 1-smooth(.50,1.12,moonIslandRho(x,z));}
+const moonPierCenter=1718.36;
+function moonPierFoot(x,z){
+  return Math.abs(x-moonPierCenter)<1.33&&((z>876.7&&z<886.6)||(z>906.6&&z<912.2));
+}
+function moonPierY(z){
+  // Both gangplanks rise into the real banks from the low floating jetty deck.
+  const x=moonPierCenter;
+  const ramp=z>900?2.82+(jadeLakeHeight(x,912.2)-2.82)*smooth(907.78,912.2,z):
+    2.82+(jadeLakeHeight(x,876.8)-2.82)*(1-smooth(876.8,885.1,z));
+  return Math.max(ramp,jadeLakeHeight(x,z)+.079,jadeLakeHeight(x-1.28,z)+.035,jadeLakeHeight(x+1.28,z)+.035);
+}
+function moonChannelFactor(x,z){
+  return (1-smooth(1.7,4.8,Math.abs(x-moonPierCenter)))*smooth(884.0,887.7,z)*(1-smooth(903.86,907.19,z));
+}
+
 const jadeLakeBounds=Object.freeze({start:1565,end:1888,minZ:703,maxZ:1091});
 function jadeLakeAxis(x){
   const t=clamp((x-jadeLakeBounds.start)/(jadeLakeBounds.end-jadeLakeBounds.start),0,1);
@@ -1579,9 +1600,11 @@ function jadeLakeHeight(x,z){
   const street=1-smooth(5.4,17,Math.abs(a-5.4));
   const ground=mix(contour,5.51+.29*Math.sin(d*.074)+.22*Math.sin(a*.111),street);
   const edge=saltBasinHeight(1565,z)+(saltBasinHeight(1565,z)-saltBasinHeight(1564,z))*Math.min(d,12);
-  return mix(edge,mix(ground,.31+shoulder*.14,jadeLakeDepth(x,z)),begin);
+  const basin=mix(edge,mix(ground,.31+shoulder*.14,jadeLakeDepth(x,z)),begin);
+  const ashore=moonIslandCrown(x,z);
+  return mix(mix(basin,.94,moonChannelFactor(x,z)),3.83+Math.cos(x*.41+z*.31)*.227+Math.sin(z*.331-x*.085)*.165,ashore);
 }
-function jadeLakeWet(x,z){return jadeLakeDepth(x,z)>.79&&jadeLakeHeight(x,z)<2.25;}
+function jadeLakeWet(x,z){return (jadeLakeDepth(x,z)>.79||moonChannelFactor(x,z)>.63)&&jadeLakeHeight(x,z)<2.25;}
 function jadeLakeRoad(x){
   const d=x-1565,u=smooth(20,89,d);
   const gradual=jadeLakeAxis(x)+4.1+5.1*Math.sin(d*.039);
@@ -2073,7 +2096,7 @@ function stoneLandHeight(x,z){
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
 }
 function canCrossWorld(x,z) {
-  if(inJadeLake(x,z))return !jadeLakeWet(x,z);
+  if(inJadeLake(x,z))return !jadeLakeWet(x,z)||moonPierFoot(x,z);
   if(inCloudSpring(x,z))return !cloudSpringWet(x,z)||onCloudSpringSpan(x,z);
   if(inGrottoRegion(x,z))return inStoneGrotto(x,z)||inGrottoLane(x,z);
   return Math.hypot(x,z+7)<=terrainLimit || Boolean(outlandRegion(x,z));
@@ -9671,6 +9694,90 @@ function start(gl) {
     return {stone:stone.upload(),wood:wood.upload(),books:books.upload(),floor:floor.upload()};
   })();
 
+  const moonIslandArt=(()=>{
+    const planks=new MeshData(),rocks=new MeshData(),scenic=new MeshData(),boat=new MeshData(),roofWood=new MeshData();
+    const oak=rgb('6d513b'),edge=rgb('513e2f'),rope=rgb('b89a68'),jade=rgb('4c726a'),drift=rgb('879383'),rib=rgb('a98155');
+    const x=moonPierCenter;
+    for(const range of [[876.8,886.6],[906.6,912.2]]){
+      const [a,b]=range,z=(a+b)*.5,len=b-a,platform=colliderBox(x,0,z,2.65,0,len,0,true);
+      platform.section=(_,dz)=>{const y=moonPierY(z+dz);return [y-.23,y];};
+      for(let i=0;i<16;i++){
+        const r=a+i*len/16,s=r+len/16,y=moonPierY(r),yy=moonPierY(s);
+        planks.quad([x-1.34,y,r],[x-1.34,yy,s],[x+1.34,yy,s],[x+1.34,y,r],scale(oak,.76+.22*Math.sin(i*.82)**2),[0,1,0]);
+        if(i%3===0)for(const side of [-1,1]){
+          const q=x+side*1.268;
+          tube(planks,[q,jadeLakeHeight(q,r)-.18,r],[q,y+.73,r],.083,.061,edge,8);
+          if(i%6===0)bevelBox(planks,q,y+.72,r,.21,.083,.22,rib);
+        }
+      }
+      for(const side of [-1,1]){
+        const q=x+side*1.261;
+        const rail=colliderBox(q,0,z,.123,0,len,0,false);
+        rail.section=(_,dz)=>{const y=moonPierY(z+dz);return [y+.12,y+.70];};
+        for(let k=0;k<7;k++){
+          const v=a+k*len/7,w=v+len/7;
+          tube(planks,[q,moonPierY(v)+.58,v],[q,moonPierY(w)+.58,w],.044,.042,edge,8);
+        }
+      }
+    }
+    const rx=moonIsland.x,rz=moonIsland.z+1.44,y=jadeLakeHeight(rx,rz);
+    for(let j=0;j<17;j++){
+      const a=j*TAU/17,x=moonIsland.x+Math.cos(a)*(10.64+.84*Math.sin(j*1.39)),z=moonIsland.z+Math.sin(a)*(8.31+.58*Math.cos(j*1.89));
+      if(Math.abs(x-moonPierCenter)<2.6&&z>moonIsland.z+4.3)continue;
+      const y=jadeLakeHeight(x,z),w=.85+.61*Math.sin(j*.94)**2;
+      ovoid(rocks,x,y+.17,z,w,.37+.19*Math.sin(j*.24)**2,w*.66,scale(drift,.83+.17*Math.sin(j*.77)**2),9,6,.15);
+    }
+    const hx=rx-3.22,hz=rz-1.93,hy=jadeLakeHeight(hx,hz);
+    footing(rocks,hx,hy-.47,hz,5.63,.65,4.99,drift);
+    for(const r of [-1,1])for(const z of [-1,1]){
+      const xx=hx+r*2.23,zz=hz+z*1.95,yy=jadeLakeHeight(xx,zz);
+      post(scenic,[xx,Math.min(hy,yy)-.09,zz],[xx,hy+3.24,zz],.127,.092,oak,9);
+      bevelBox(rocks,xx,hy+.14,zz,.51,.46,.49,drift);
+      if(z===1)addBlenderMesh(scenic,'dougong',xx,hy+2.99,zz,.51,.57,.56,Math.PI);
+    }
+    roof(hx,hy+3.26,hz,3.04,2.69,1.12,jade);
+    signboard('水月亭',hx,hy+2.95,hz+1.77,1.67,.43);
+    lantern(hx+1.76,hy+2.77,hz+1.65,.82);
+    bevelBox(scenic,hx,hy+.43,hz-.48,2.55,.20,.49,oak);
+    for(const [j,p] of [[0,[rx+3.63,rz-.65]],[1,[rx+4.81,rz+2.78]],[2,[rx-4.80,rz+3.11]]]){
+      const [x,z]=p,y=jadeLakeHeight(x,z),h=3.27+.40*Math.sin(j*2.2);
+      post(scenic,[x,y-.13,z],[x+.28,y+h,z-.16],.163,.033,edge,7);
+      for(let k=0;k<9;k++){
+        const a=k*2.73+j*.79,dx=Math.cos(a),dz=Math.sin(a),w=1.3+.49*Math.sin(k+j)**2;
+        const a0=[x,y+h*.67,z],f=[x+dx*w,y+h*.88,z+dz*w];
+        tube(scenic,a0,f,.036,.020,edge,5);
+        ovoid(scenic,f[0],f[1],f[2],w*.62,.51,w*.40,scale(jade,.89+.17*Math.sin(k*.68)**2),7,5,.12);
+      }
+    }
+    // Flat bottom shallow-water boat; lengths and fenders share the ride's actual footing.
+    const width=z=>.78*(1-.80*(Math.abs(z)/2.21)**3.9),lower=-.51;
+    for(let j=0;j<17;j++){
+      const a=-2.25+j*4.50/17,b=a+4.50/17,aw=width(a),bw=width(b);
+      boat.quad([-aw,.011,a],[-bw,.011,b],[bw,.011,b],[aw,.011,a],scale(oak,.81+.21*Math.sin(j*.73)**2),[0,1,0]);
+      for(const side of [-1,1]){
+        boat.quad([side*aw,.11,a],[side*bw,.11,b],[side*bw*.72,lower,b],[side*aw*.72,lower,a],scale(edge,.73+.13*Math.sin(j*.65)**2),[side,0,0]);
+        tube(boat,[side*aw,.127,a],[side*bw,.127,b],.045,.042,rib,7);
+      }
+    }
+    for(const offset of [-1.07,.80])bevelBox(boat,0,.187,offset,1.19,.15,.30,edge);
+    for(const side of [-1,1])for(const z of [-.81,.70])
+      tube(boat,[side*.57,.08,z],[side*.57,2.27,z],.050,.037,edge,6);
+    for(let j=0;j<13;j++){
+      const x=(j-6)*.110,y=2.27+Math.cos((j-6)*.26)*.274;
+      tube(roofWood,[x,y,-1.09],[x,y,1.00],.061,.061,scale(j%3?jade:rib,.86+.11*Math.sin(j*.72)**2),7);
+    }
+    const wake=new MeshData(),channel=new MeshData(),sea=rgb('6b9b95');
+    for(let i=0;i<22;i++){
+      const z=884.55+i*1.04,q=z+1.04;
+      channel.quad([x-3.33,2.26,z],[x-3.33,2.26,q],[x+3.33,2.26,q],[x+3.33,2.26,z],sea,[0,1,0]);
+    }
+    for(const side of [-1,1])for(let j=0;j<5;j++){
+      const a=.55+j*.43,rad=.17+a*.19;
+      wake.quad([side*rad,0,a],[side*(rad+.091),0,a+.11],[side*(rad+.206),0,a+.5],[side*(rad+.06),0,a+.32],scale(rgb('a7c4b7'),1-.09*j),[0,1,0]);
+    }
+    return {planks:planks.upload(),rocks:rocks.upload(),scenic:scenic.upload(),boat:boat.upload(),roof:roofWood.upload(),wake:wake.upload(),channel:channel.upload()};
+  })();
+
   const saltBasinArt=(()=>{
     const floor=new MeshData(),rocks=new MeshData(),crust=new MeshData(),saltFlora=new MeshData(),ridges=new MeshData(),timber=new MeshData(),reeds=new MeshData(),bay=new MeshData();
     const ochre=rgb('b98c71'),dark=rgb('5b6454'),sand=rgb('a39470'),powder=rgb('ddd8bb'),sea=rgb('597d76'),wet=rgb('677d67'),
@@ -12531,6 +12638,9 @@ function start(gl) {
       ctx.textAlign='center';ctx.fillText(label,a,b+15);
     }
     ctx.textAlign='left';
+    ctx.strokeStyle='#d6e5bd';ctx.setLineDash([3,3]);ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(X(moonBanks[0].x),Z(moonBanks[0].z));ctx.lineTo(X(moonBanks[1].x),Z(moonBanks[1].z));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#32645a';ctx.fillText('水月亭',X(moonIsland.x)+7,Z(moonIsland.z)-4);
     if(t?.jadeLakeLeg)drawLocalAtlasSeal(ctx,t,X,Z);
     drawAtlasSeal(ctx,X(player.x),Z(player.z));
     byId('mapNote').textContent=(t?.jadeLakeLeg?t.task+'。':'')+'主街西返盤潮鹽田，東去碑雨庭；湖心唔開放步行。';
@@ -15904,7 +16014,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -16884,6 +16994,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='lakeMoon')return moonObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
     if(key.startsWith('jadeLake'))return jadeLakeObjective(key);
@@ -17666,6 +17777,100 @@ function start(gl) {
     return tag(archiveStairFoot,'由右邊木梯行上二樓');
   }
 
+  const moonBanks=[{name:'青湖柳岸渡',x:moonPierCenter,y:moonPierY(910.73),z:910.73},
+    {name:'水月亭 · 島頭',x:moonPierCenter,y:moonPierY(883.0),z:883.0}];
+  const moonSeats=[908.19,885.78];
+  const moonOverlook=placeAt('水月亭 · 湖欄',moonIsland.x-2.05,moonIsland.z+1.36);
+  const moonFerry={bank:0,trip:null};
+  const moonReady=()=>started&&player.grounded&&!player.dead&&!trial&&canTravel()&&!inBattle()&&!adventure.vault.inside&&!teaSprint&&!cloudRun&&!practiceRun;
+  function moonFerryStart(bank,rider){
+    if(!moonReady()||moonFerry.trip||![0,1].includes(bank)||!reachable(moonBanks[bank],2.34))return false;
+    if(Boolean(rider)!==(bank===moonFerry.bank))return false;
+    const from=moonFerry.bank,to=1-from;
+    if(rider&&!saveAdventure())toast('暫時存唔到檔，仍然可以來回搭船。');
+    moonFerry.trip={from,to,elapsed:0,rider:rider===true};
+    if(rider){
+      Object.assign(player,{x:moonPierCenter,y:2.84,z:moonSeats[from],vx:0,vy:0,vz:0,grounded:true,
+        jumpsLeft:0,attackTimer:0,dodgeTimer:0,facing:to===1?0:Math.PI,meditating:false});
+      clearControls();
+      const el=byId('interactPrompt');el.textContent='返上船嗰邊 · 取消渡湖';el.classList.add('show');activePromptAction=cancelMoonFerry;
+      updateHud();announce(moonBanks[to].name+' · 沿湖慢行，唔使操船');
+    }else announce('木船正駛過嚟 · 喺渡牌旁等一等');
+    return true;
+  }
+  function finishMoonFerry(trip,arrived){
+    const end=arrived?trip.to:trip.from;
+    moonFerry.bank=end;moonFerry.trip=null;
+    if(trip.rider){
+      const p=moonBanks[end],z=p.z,x=p.x;
+      Object.assign(player,{x,y:p.y,z,vx:0,vy:0,vz:0,grounded:true,jumpsLeft:maxJumps(),facing:end?0:Math.PI});
+      // Retain a walkable dry shore, even if a save was previously denied.
+      byId('interactPrompt').classList.remove('show');activePromptAction=null;
+      announce(arrived?'到埗 · '+p.name:'已返到原來嘅渡頭');updateHud();saveAdventure();
+    }else{announce('木船靠埋岸喇');updateHud();}
+    return true;
+  }
+  function cancelMoonFerry(){
+    const r=moonFerry.trip;
+    if(!r?.rider)return false;
+    return finishMoonFerry(r,false);
+  }
+  function moonBoatPosition(){
+    const r=moonFerry.trip;
+    if(!r)return {z:moonSeats[moonFerry.bank],y:2.83+.015*Math.sin(worldTime*2.2),moving:false,reverse:moonFerry.bank===1};
+    const u=smooth(0,6.6,r.elapsed);
+    return {z:mix(moonSeats[r.from],moonSeats[r.to],u),y:2.84+Math.sin(r.elapsed*2.7)*.027,
+      moving:r.elapsed>.11&&r.elapsed<6.5,reverse:r.to===0};
+  }
+  function stepMoonFerry(dt){
+    const r=moonFerry.trip;if(!r)return false;
+    r.elapsed+=dt;
+    if(r.elapsed>=6.6){finishMoonFerry(r,true);return Boolean(r.rider);}
+    if(!r.rider)return false;
+    const at=moonBoatPosition();player.x=moonPierCenter;player.y=at.y;player.z=at.z;
+    const f=1-Math.exp(-dt*7.8);
+    camera.tx=mix(camera.tx,player.x,f);camera.tz=mix(camera.tz,player.z,f);camera.ty=mix(camera.ty,player.y+2.17,f);
+    return true;
+  }
+  function drawMoonFerry(){
+    if(!inJadeLake(player.x,player.z)||Math.hypot(player.x-moonPierCenter,player.z-896)>119)return;
+    const q=moonBoatPosition(),rot=q.reverse?Math.PI:0;
+    draw(moonIslandArt.channel,36,identity,1);draw(moonIslandArt.planks,0);draw(moonIslandArt.rocks,24);draw(moonIslandArt.scenic,0);
+    const b=model(moonPierCenter,q.y,q.z,rot,.015*Math.sin(worldTime*2.17),.012*Math.sin(worldTime*1.65));
+    draw(moonIslandArt.boat,0,b);
+    draw(moonIslandArt.roof,0,b);
+    if(q.moving){
+      const m=model(moonPierCenter,2.267,q.z,rot);
+      draw(moonIslandArt.wake,37,m,.47);
+    }
+  }
+  function moonFerryPrompt(){
+    if(moonFerry.trip?.rider)return ['返上船嗰邊 · 取消渡湖',cancelMoonFerry];
+    if(!moonReady()||outlandRegion(player.x,player.z)!=='jadeLake')return null;
+    const bank=moonBanks.findIndex(q=>reachable(q,2.25));
+    if(bank>=0){
+      const r=moonFerry.trip,here=moonFerry.bank===bank;
+      return [moonBanks[bank].name+' · 問渡',()=>openJob(moonBanks[bank].name,
+        r?'木船駛緊入嚟。等佢靠岸先上船。':here?'搭住船過湖，唔使自己划；中途可以返原來嗰個渡頭。': '木船泊喺對岸。可以吹一聲哨叫佢過嚟，唔使落水。',r?[]:[
+        [here?'上船 · 去'+moonBanks[1-bank].name:'叫木船過嚟',()=>moonFerryStart(bank,here)]
+      ],'','routes')];
+    }
+    if(reachable(moonOverlook,2.35))return ['水月亭 · 歇腳睇湖',()=>openJob('水月亭 · 青湖一席',
+      '岸上係石街，湖中係水月。返城就去島頭問渡；想留影可以用「近看 → 山水」。',[
+      ['指路去島頭返城',()=>followPineRoad('lakeMoon')]
+      ],'','routes')];
+    return null;
+  }
+  function moonObjective(){
+    if(outlandRegion(player.x,player.z)!=='jadeLake')return jadeLakeObjective('jadeLakeView');
+    const away=moonIslandRho(player.x,player.z)<1.23||player.z<891&&moonPierFoot(player.x,player.z);
+    if(away)return lakeTag(moonBanks[1],'返島頭渡口 · 叫船回城');
+    const [dest]=moonBanks;
+    if(Math.abs(dest.x-player.x)<12)return lakeTag(dest,'到青湖柳岸渡 · 問木船');
+    const east=player.x<dest.x,road=lakeRoad.filter(q=>east?q.x>player.x+2&&q.x<dest.x:q.x<player.x-2&&q.x>dest.x);
+    return lakeTag((east?road[0]:road.at(-1))??dest,'沿石水街去柳岸渡');
+  }
+
   const springSpanPosts=[placeAt('疊泉橋 · 南端',cloudSpringSpan.x+2.4,cloudSpringSpan.south+.40),
     placeAt('疊泉橋 · 北端',cloudSpringSpan.x+2.4,cloudSpringSpan.north-.40)];
   function cloudSpringSpanPrompt(){
@@ -18198,7 +18403,7 @@ function start(gl) {
       ],'', 'routes')];
   }
   function storyReturnPoint(where){
-    if(where==='jadeLake')return {...jadeLakeObjective('jadeLakeExit'),returnStory:true};
+    if(where==='jadeLake')return moonIslandRho(player.x,player.z)<1.23||player.z<891&&moonPierFoot(player.x,player.z)?{...moonObjective(),returnStory:true}:{...jadeLakeObjective('jadeLakeExit'),returnStory:true};
     if(where==='saltBasin')return {...basinGoal('saltBasinExit'),returnStory:true};
     if(where==='cloudSpring')return {...cloudSpringObjective('cloudSpringExit'),returnStory:true};
     if(where==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:true};
@@ -18266,6 +18471,7 @@ function start(gl) {
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain'||teaStoneWhere==='stoneGrotto')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     if(key==='cliffRubbings')return cliffRubbingObjective();
     if(key==='estuaryMarket'||key==='estuaryExit'||key==='estuaryView'||key==='estuaryCast')return estuaryMarketObjective(key);
+    if(key==='lakeMoon')return moonObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
     if(key.startsWith('jadeLake'))return jadeLakeObjective(key);
@@ -18273,7 +18479,8 @@ function start(gl) {
     if(key==='springLetter')return springLetterObjective();
     if(key==='cloudSpring'||key==='cloudSpringExit')return cloudSpringObjective(key);
     if(teaStoneWhere==='cloudSpring')return {...cloudSpringObjective('cloudSpringExit'),returnStory:key==='storyHome'};
-    if(teaStoneWhere==='jadeLake')return {...jadeLakeObjective('jadeLakeExit'),returnStory:key==='storyHome'};
+    if(teaStoneWhere==='jadeLake')return moonIslandRho(player.x,player.z)<1.23||player.z<891&&moonPierFoot(player.x,player.z)?
+      {...moonObjective(),returnStory:key==='storyHome'}:{...jadeLakeObjective('jadeLakeExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='saltBasin')return {...basinGoal('saltBasinExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:key==='storyHome'};
     const caveRoad=stoneGrottoObjective(teaStoneWhere,key);if(caveRoad)return caveRoad;
@@ -20524,7 +20731,7 @@ function start(gl) {
     const row=(key,seal,title,copy,badge='可追蹤')=>({key,seal,title,copy,badge});
     const main=(key,seal,title,copy)=>row(key,seal,title,copy,jobStage(key)==='done'?'已完成 · 可重訪':'可行首案');
     const selection={
-      jadeLake:()=>[row('jadeLake','影','青湖印影','到石刻茶棚接摹紙，睇三種石紋。',world.lakeDone?'可以睇展卷':'可接新案'),row('lakeGo','弈','清弈茶舍','用一粒黑棋提走金圈白棋。',world.lakeGoDone===3?'可翻棋譜':world.lakeGoDone+'／3 局'),...(world.lakeDone?[row('lakeArchive','卷','書樓三卷','由前門入書樓，踏木梯上二樓。',world.lakeArchiveBits===7?'已錄三卷':'已錄 '+cliffCount(world.lakeArchiveBits)+'／3')]:[])],
+      jadeLake:()=>[row('jadeLake','影','青湖印影','到石刻茶棚接摹紙，睇三種石紋。',world.lakeDone?'可以睇展卷':'可接新案'),row('lakeGo','弈','清弈茶舍','用一粒黑棋提走金圈白棋。',world.lakeGoDone===3?'可翻棋譜':world.lakeGoDone+'／3 局'),row('lakeMoon','渡','搭木船去水月亭','柳岸走落碼頭，搭船慢慢過湖。','來回渡船'),...(world.lakeDone?[row('lakeArchive','卷','書樓三卷','由前門入書樓，踏木梯上二樓。',world.lakeArchiveBits===7?'已錄三卷':'已錄 '+cliffCount(world.lakeArchiveBits)+'／3')]:[])],
       saltBasin:()=>[row('saltBasin','潮','盤潮三口','西堤聽守堤人講潮，兩段節奏各有紀錄。',world.saltBasinBests.fast||world.saltBasinBests.calm?'可重試':'可下潮'),row('jadeLake','湖','去青湖水城','沿乾堤東端過鹽門，到石水街。','可步行')],
       estuaryMarket:()=>[
         ...(world.estuaryNetDone?[row('estuaryCast','魚','落沙尾埠投網','望魚影揀方位，用五網內收齊三群。',world.estuaryCastBest?'最佳 '+world.estuaryCastBest+' 網':'可試投網')]:[]),
@@ -20794,7 +21001,7 @@ function start(gl) {
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
-    choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城'],['lakeGo','清弈茶舍']);
+    choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城'],['lakeGo','清弈茶舍'],['lakeMoon','青湖柳岸渡']);
     if(world.lakeDone)choices.push(['lakeArchive','青湖藏書樓']);
     if(world.tracking.startsWith('saltBasin')&&world.tracking!=='saltBasin')choices.push([world.tracking,'盤潮鹽田 · 沿途目標']);
     if(world.cloudSpringChoice&&world.springLetterLeg!==6)choices.push(['springLetter','暖谷走信']);
@@ -20909,7 +21116,7 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !basinRun && !estuaryCasting && !harborWatchRun && !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && !duelInProgress() && adventure.palace !== 'active';
+  const canTravel = () => !moonFerry.trip?.rider && !basinRun && !estuaryCasting && !harborWatchRun && !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && !duelInProgress() && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
@@ -20976,9 +21183,11 @@ function start(gl) {
     const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
     const cloudSpringPosition=inCloudSpring(safe.x,safe.z)&&(!cloudSpringWet(safe.x,safe.z)||onCloudSpringSpan(safe.x,safe.z))?[safe.x,safe.z,player.facing]:null;
     const deckY=lakeArchiveUpperY(player.x,player.z);
+    const mY=moonPierFoot(player.x,player.z)?moonPierY(player.z):null;
+    const savedMoonPierY=mY!==null&&Math.abs(player.y-mY)<.20&&!blockedAt(player.x,mY,player.z,playerBody)?mY:null;
     const savedLakeArchiveY=deckY!==null&&deckY>archiveBase+.09&&Math.abs(player.y-deckY)<.22&&
       !blockedAt(player.x,deckY,player.z,playerBody)?deckY:null;
-    const jadeLakePosition=savedLakeArchiveY!==null?[player.x,player.z,player.facing]:
+    const jadeLakePosition=savedLakeArchiveY!==null||savedMoonPierY!==null?[player.x,player.z,player.facing]:
       inJadeLake(safe.x,safe.z)&&!jadeLakeWet(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const saltBasinPosition=inSaltBasin(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const estuaryMarketPosition=estuaryMarketInside(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
@@ -21009,14 +21218,14 @@ function start(gl) {
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
       position: jadeLakePosition?[canalGateway.x,canalGateway.z,player.facing]:saltBasinPosition?[canalGateway.x,canalGateway.z,player.facing]:cloudSpringPosition?[frostGateway.x,frostGateway.z,player.facing]:estuaryMarketPosition?[canalGateway.x,canalGateway.z,player.facing]:stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
+      ...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(savedMoonPierY!==null?{savedMoonPierY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
   }
 
   function saveAdventure() {
-    const saved = started && !basinRun && !trial && !duelRematch && !harborWatchRun && !estuaryCasting && !switchingSlot && !player.dead && !journalDamaged
+    const saved = started && !moonFerry.trip?.rider && !basinRun && !trial && !duelRematch && !harborWatchRun && !estuaryCasting && !switchingSlot && !player.dead && !journalDamaged
       && putSnapshot(saveJournal.active, adventureSnapshot());
     if (saved) { stampUntil = worldTime + 2.3; autosaveDue = worldTime + 60; }
     return saved;
@@ -21105,7 +21314,7 @@ function start(gl) {
       const rr=data.riceRainPosition,rrOkay=Array.isArray(rr)&&rr.length===3&&rr.every(Number.isFinite)&&inRiceRain(rr[0],rr[1]);
       const cr=data.stoneGrottoPosition,crOkay=Array.isArray(cr)&&cr.length===3&&cr.every(Number.isFinite)&&inStoneGrotto(cr[0],cr[1]);
       const em=data.estuaryMarketPosition,emOkay=Array.isArray(em)&&em.length===3&&em.every(Number.isFinite)&&estuaryMarketInside(em[0],em[1]);
-      const jl=data.jadeLakePosition,jlOkay=Array.isArray(jl)&&jl.length===3&&jl.every(Number.isFinite)&&inJadeLake(jl[0],jl[1])&&!jadeLakeWet(jl[0],jl[1]);
+      const jl=data.jadeLakePosition,jlOkay=Array.isArray(jl)&&jl.length===3&&jl.every(Number.isFinite)&&inJadeLake(jl[0],jl[1])&&(!jadeLakeWet(jl[0],jl[1])||moonPierFoot(jl[0],jl[1]));
       const sb=data.saltBasinPosition,sbOkay=Array.isArray(sb)&&sb.length===3&&sb.every(Number.isFinite)&&inSaltBasin(sb[0],sb[1]);
       const cs=data.cloudSpringPosition,csOkay=Array.isArray(cs)&&cs.length===3&&cs.every(Number.isFinite)&&inCloudSpring(cs[0],cs[1])&&(!cloudSpringWet(cs[0],cs[1])||onCloudSpringSpan(cs[0],cs[1]));
       const [x,z,facing] = jlOkay?jl:sbOkay?sb:csOkay?cs:emOkay?em:crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
@@ -21117,7 +21326,10 @@ function start(gl) {
       const archiveY=jlOkay?lakeArchiveUpperY(x,z):null;
       const archiveSave=archiveY!==null&&archiveY>archiveBase+.09&&Number.isFinite(data.savedLakeArchiveY)&&
         Math.abs(data.savedLakeArchiveY-archiveY)<.24&&!blockedAt(x,archiveY,z,playerBody)?{x,y:archiveY,z}:null;
-      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      const pierY=jlOkay&&moonPierFoot(x,z)?moonPierY(z):null;
+      const pierSave=pierY!==null&&Number.isFinite(data.savedMoonPierY)&&Math.abs(data.savedMoonPierY-pierY)<.22&&
+        !blockedAt(x,pierY,z,playerBody)?{x,y:pierY,z}:null;
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       if(adventure.tide.stage==='boat') setTideStorm();
@@ -22288,7 +22500,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -23203,7 +23415,7 @@ function start(gl) {
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   function stepPlayer(dt) {
-    if (gameOver || stepSkiffDrill(dt) || stepCanalFerry(dt)) return;
+    if (gameOver || stepMoonFerry(dt) || stepSkiffDrill(dt) || stepCanalFerry(dt)) return;
     counterTime = Math.max(0, counterTime - dt);
     const wasGrounded = player.grounded;
     if (player.comboReset > 0) player.comboReset -= dt;
@@ -26536,6 +26748,7 @@ function start(gl) {
       }
       if(!mirrored){
         draw(jadeLakeTownArt.pool,36,identity,.96,low?193:0);
+        drawMoonFerry();
         if(near(lakeTurn,78)){
           const art=jadeLakeTownArt;
           draw(district().lakeDone?art.open:art.folded,district().lakeDone?35:0,model(...art.rack));
