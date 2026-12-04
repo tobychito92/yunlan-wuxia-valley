@@ -666,6 +666,10 @@ body.touchmode #skiffLeave{min-height:42px}
 #frontierWindLabel{color:#f1d29a}
 #frontierFuel{width:100%;height:14px;accent-color:#df934a}
 body.touchmode #frontierHud{right:9px;top:89px;width:min(138px,40vw)}
+#strollQuick[aria-pressed="true"]{background:linear-gradient(120deg,#58432e,#3f3428);color:#f8ddb3;border-color:#d3a56a}
+.trial-mode .top #strollQuick,.inspecting .top #strollQuick{display:none}
+body.touchmode .top #strollQuick{letter-spacing:.06em}
+@media(min-width:741px) and (max-width:1160px){body:not(.touchmode) .top{max-width:min(35vw,345px)}}
 body.compact-hud .brand{width:min(198px,44vw);padding:8px 10px;background:#172521ce}
 body.compact-hud .brand h1,body.compact-hud .brand #objectiveText,
 body.compact-hud .brand .scroll-tracker,body.compact-hud .bottom .keys,
@@ -943,6 +947,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <button id="light" aria-pressed="false" title="切換晝夜 (N)">入夜</button>
     <button id="home" title="選擇返主線或返回望川渡">歸途</button>
     <button id="inspect" aria-pressed="false" title="人物近看 (C)">近看</button>
+    <button id="strollQuick" type="button" aria-pressed="false" aria-label="慢行賞景（Y）" title="慢行賞景（Y）">慢行</button>
     <button type="button" id="trialExitBar" hidden>離開試煉</button>
   </nav>
 
@@ -12542,6 +12547,7 @@ function start(gl) {
     document.body.classList.toggle('compact-hud', playOptions.compactHud);
     byId('compactHud').checked=playOptions.compactHud;
     byId('strollMode').checked=playOptions.strollMode;
+    byId('strollQuick').setAttribute('aria-pressed',String(playOptions.strollMode));
     byId('graphicsMode').value = playOptions.graphics;
     const light=byId('landingLight'),note=byId('landingLightNote');
     light.hidden=note.hidden=!landingReady||playOptions.graphics==='low';
@@ -12574,7 +12580,17 @@ function start(gl) {
     byId('optionsPanel').scrollIntoView?.({block:'start'});
   }
 
+  function toggleStrollPreference(){
+    if(inspectView.active||trial||teaSprint||cloudRun||practiceRun||harborWatchRun)return false;
+    playOptions.strollMode=!playOptions.strollMode;
+    byId('strollMode').checked=playOptions.strollMode;
+    byId('strollQuick').setAttribute('aria-pressed',String(playOptions.strollMode));
+    try{localStorage.setItem(optionsKey,JSON.stringify(playOptions));}catch{}
+    toast(playOptions.strollMode?'慢行賞景 · 已開啟':'慢行賞景 · 已關閉');
+    return true;
+  }
   function bindOptions() {
+    byId('strollQuick').addEventListener('click',toggleStrollPreference);
     byId('openOptions').addEventListener('click', openOptions);
 
     byId('difficultyChoice').addEventListener('change',()=>{setDifficulty(byId('difficultyChoice').value); applyOptions();});
@@ -20367,10 +20383,7 @@ function start(gl) {
         return;
       }
       if(event.code==='KeyY'&&!inspectView.active){
-        playOptions.strollMode=!playOptions.strollMode;
-        byId('strollMode').checked=playOptions.strollMode;
-        try{localStorage.setItem(optionsKey,JSON.stringify(playOptions));}catch{}
-        toast(playOptions.strollMode?'慢行賞景 · 已開啟':'慢行賞景 · 已關閉');
+        toggleStrollPreference();
         return;
       }
       if (event.code === 'KeyU') { triggerAttack(true); return; }
@@ -20631,7 +20644,7 @@ function start(gl) {
     const theta = camera.yaw, c = Math.cos(theta), s = Math.sin(theta);
     const nx = (ax * c + az * s) / movement, nz = (-ax * s + az * c) / movement;
     const sprintKey=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    const strolling=playOptions.strollMode&&!sprintKey&&!trial&&!teaSprint&&!cloudRun&&!practiceRun&&!inBattle();
+    const strolling=playOptions.strollMode&&!sprintKey&&!trial&&!teaSprint&&!cloudRun&&!practiceRun&&!harborWatchRun&&!inBattle();
     player.strollStep=strolling;
     const running = sprintKey||touchMode&&!strolling&&input>.93;
     const wading = height(player.x, player.z) < waterLevel - .1 && walkY(player.x, player.z) < waterLevel;
