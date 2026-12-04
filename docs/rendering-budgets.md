@@ -19,3 +19,14 @@ Local checks: `node qa/packed-static.cjs index.html` and `node qa/deferred-mesh.
 The Auto preset now steps down after sustained slow frames and gradually recovers after a stable stretch. Short pauses, switching tabs and manually selecting Low or High do not force the preset to another setting. This changes drawing-buffer resolution, not CSS sizes, touch hit boxes, or world simulation.
 
 In an instrumented Chromium fixture injecting controlled frame durations, the 960×620 layout went from 864×558 to 691×446 and back to 864×558. The 360×800 touch layout similarly went from 324×720 to 259×576 and back. The lowest step uses about 36% fewer drawing-buffer pixels than nominal Auto; **this is not a measured FPS gain** on any physical device. Verify the hysteresis with `node qa/render-budget.cjs index.html`.
+
+## Same art, less cold geometry work
+
+Fixed-width mesh vertices no longer expand three iterables or allocate a default UV pair for each vertex. Ordinary tile keys use collision-free signed integer pairs; very large coordinates keep the exact string fallback. Draw ordering, bytes, texture sampling, culling bounds and collision are unchanged. A native startup fixture issued the same 743 buffer operations, 360,536,472 typed bytes and identical aggregate digest. Exact tests cover all five layouts, including deferred buffers, empty/default UV values and oversized/distant tiles. Command: `node qa/cold-mesh-parity.cjs previous-index.html index.html`.
+
+| Cold to first playable, two serial samples per device preset (seconds) | Baseline | Candidate |
+| --- | ---: | ---: |
+| iPhone 13-size cloud WebKit, offline | 15.41, 16.08 | 13.14, 13.32 |
+| iPhone 13-size cloud Chromium, offline | 9.55, 9.14 | 8.44, 8.46 |
+
+Cloud fixtures use the same scenario without a physical handset. These are not guaranteed loading times or a measured FPS gain. WebGL payload bytes and call counts were unchanged within each engine.

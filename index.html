@@ -3048,8 +3048,12 @@ function start(gl) {
   class MeshData {
     constructor(textured = false) { this.vertices = []; this.textured = textured; this.stride = textured ? 11 : 9; this.material = 0; }
     vertex(p, n, c, uv) {
-      this.vertices.push(...p, ...n, ...c);
-      if (this.textured) this.vertices.push(...(uv ?? [this.material, 0]));
+      const out=this.vertices;
+      out.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2]);
+      if (this.textured) {
+        if(uv==null)out.push(this.material,0);
+        else out.push(uv[0],uv[1]);
+      }
     }
     tri(a, b, c, color, normal) {
       const n = normal || norm(cross(sub(b, a), sub(c, a)));
@@ -3077,7 +3081,10 @@ function start(gl) {
       for(let i=0;i<total;i+=step*3){
         const x=(source[i]+source[i+step]+source[i+step*2])/3;
         const z=(source[i+2]+source[i+step+2]+source[i+step*2+2])/3;
-        const key=Math.floor(x/cellSize)+','+Math.floor(z/cellSize);
+        const ix=Math.floor(x/cellSize),iz=Math.floor(z/cellSize);
+        // Exactly encode the two in-range signed cell indices without creating a string
+        // for each triangle. Keep a distinct string type for unusually large test worlds.
+        const key=ix>=-32768&&ix<32768&&iz>=-32768&&iz<32768?ix*65536+iz+32768:ix+','+iz;
         let cell=cells.get(key);
         if(!cell){cell={offsets:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};cells.set(key,cell);}
         cell.offsets.push(i);
