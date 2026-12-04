@@ -2887,6 +2887,14 @@ function start(gl) {
     if(uMode==1.) p.y+=sin(p.z*1.40+p.x*.61+uTime*1.4)*.025+sin(p.x*.55-uTime)*.016;
     if(uMode==2.) p.x+=sin(uTime*1.75+p.z*.29+p.x*.46)*clamp(aPos.y*.032,0.,.15);
     if(uMode==12.) p.xyz+=vec3(.087,.021,.044)*sin(uTime*1.9+p.z*.36+p.x*.72);
+    if(uMode==39.){
+      float h=clamp(aLeafUV.x,0.,2.5),bend=h*h;
+      float phase=aLeafUV.y;
+      vec2 gust=vec2(.12*sin(uTime*1.45+phase)+.039*sin(uTime*3.10+phase*.72),
+                     .094*sin(uTime*1.20+phase+.83));
+      p.xz+=bend*gust*(.78+.48*uClothGust);
+      localNormal=normalize(localNormal-vec3(0.,2.*h*dot(aNormal.xz,gust),0.));
+    }
     vLeafUV=aLeafUV;
     vLocal=aPos;
     vPos=p.xyz;
@@ -3236,6 +3244,10 @@ function start(gl) {
       relief=.014;
     }
     if(uMode==2.)albedo*=.74+.44*noise(at*9.+vPos.y*.82);
+    if(uMode==39.){
+      float fibers=.89+.11*sin(vLeafUV.x*78.+vLeafUV.y*11.);
+      albedo*=mix(1.,fibers,1.-smoothstep(18.,44.,dist));roughness=.92;
+    }
     if(uMode==28.){
       float veins=.89+.11*sin(vLocal.y*98.+vLocal.z*19.);
       albedo*=mix(1.,veins,1.-smoothstep(17.,40.,dist));
@@ -3268,6 +3280,7 @@ function start(gl) {
     float sunlight=lambert*shadow(n,lambert);
     if(uMode==2.)sunlight+=.19*max(0.,dot(-n,uSun))*shadow(n,.25);
     if(uMode==28.)sunlight=max(sunlight,.32+.25*abs(dot(n,uSun))*shadow(n,.55));
+    if(uMode==39.)sunlight=max(sunlight,.17+.42*abs(dot(n,uSun))*shadow(n,.55));
 
     if(uMode==12.)sunlight=max(sunlight,.19+.31*abs(dot(n,uSun))*shadow(n,.55));
     if(uMode==13.||uMode==16.)sunlight=max(sunlight,.12*max(0.,dot(n,view)));
@@ -10356,6 +10369,67 @@ function start(gl) {
       do{const r=reedDeltaWarm.next();if(r.done){reedDeltaArt=r.value;reedDeltaWarm=null;break;}}while(force);
     }finally{reedDeltaSeed=seed;seed=before;}
   }
+  function reedFoxtailBeds(){
+    const beds=[],p=reedPavilion;
+    // Use the natural bend in the banks rather than planting in a straight
+    // strip or over the two playable bridge approaches.
+    for(let i=0;i<91;i++){
+      const z=832+2.43*i+2.82*Math.sin(i*1.22),side=i%2?-1:1,
+        u=13.8+3.3*Math.sin(i*.61)+2.8*Math.sin(i*1.67),x=reedRunX(z)+side*u;
+      if(!inReedDelta(x,z)||reedDeltaWet(x,z)||reedDeltaCross.some(q=>Math.abs(z-q.z)<6.9)||
+        Math.hypot(x-p.x,z-p.z)<6.5||reedWatchPosts.some(q=>Math.hypot(x-q.x,z-q.z)<3.75))continue;
+      beds.push({x,z,seed:i*.713+side*.58});
+    }
+    for(let i=0;i<8;i++){
+      const an=i*.727+.10,x=p.x+Math.sin(an)*(7.6+i*.32),z=p.z+Math.cos(an)*(6.7+i*.24);
+      if(inReedDelta(x,z)&&!reedDeltaWet(x,z)&&Math.hypot(x-p.x,z-p.z)>6.5&&
+        !reedWatchPosts.some(q=>Math.hypot(x-q.x,z-q.z)<4.2)&&!reedDeltaCross.some(q=>Math.abs(z-q.z)<6.9))
+        beds.push({x,z,seed:11.1+i*2.17});
+    }
+    return beds;
+  }
+  let reedFoxtailMesh=null;
+  function prepareReedFoxtails(){
+    if(reedFoxtailMesh)return reedFoxtailMesh;
+    const m=new MeshData(true),pine=rgb('626e40'),leaf=rgb('96a066'),bronze=rgb('9f784c'),
+      gold=rgb('c1a071'),cream=rgb('dfc297');
+    function tri(a,b,c,base){
+      const n=norm(cross(sub(b.p,a.p),sub(c.p,a.p)));
+      for(const q of [a,b,c])m.vertex(q.p,n,base,q.uv);
+      for(const q of [a,c,b])m.vertex(q.p,n.map(v=>-v),base,q.uv);
+    }
+    for(const bed of reedFoxtailBeds()){
+      for(let j=0;j<8;j++){
+        const q=bed.seed+j*1.163,dir=q*1.731,vx=Math.sin(dir),vz=Math.cos(dir),
+          s=.77+.55*Math.sin(q*1.77)**2,lean=.12+.13*Math.sin(q)**2,span=.50+.20*Math.sin(q*.78)**2;
+        const x=bed.x+vx*(.50+j*.06),z=bed.z+vz*(.50+j*.06),y=reedDeltaHeight(x,z)-.030;
+        const V=(t,h)=>({p:[x+vx*t-vz*h,y+t*.83,z+vz*t+vx*h],uv:[Math.max(0,t*.83),q]});
+        const A=V(0,0),B=V(s*.42,.07),C=V(s*.42,-.07),D=V(s*span+lean,0);
+        tri(A,B,D,colorMix(pine,leaf,.41+.31*Math.sin(q)**2));tri(A,D,C,scale(leaf,.82));
+        if(j>5&&Math.sin(q*.81)<-.18)continue;
+        const H=s*(1.16+.47*Math.sin(q*.56)**2),plant=(t,d=0)=>({p:[x+vx*lean*t*t-vz*d,y+H*t,z+vz*lean*t*t+vx*d],uv:[H*t,q]});
+        for(let i=0;i<6;i++){
+          const a=i*.17,b=Math.min(1.015,(i+1)*.17);
+          const A=plant(a,.016),B=plant(a,-.015),C=plant(b,.014),D=plant(b,-.012);
+          tri(A,B,D,scale(pine,.87+i*.018));tri(A,D,C,scale(leaf,.73+i*.021));
+        }
+        const width=.062+.032*Math.sin(q*.72)**2;
+        for(let k=0;k<6;k++){
+          const a=.78+k*.047,b=a+.13,w=width*Math.sin((k+1)/7*Math.PI);
+          tri(plant(a,-w*.81),plant(a+.055,w),plant(b,-.011),colorMix(bronze,cream,.27+.11*k));
+          tri(plant(a,w*.62),plant(a+.063,-w*.95),plant(b,.011),colorMix(gold,cream,k*.12));
+        }
+      }
+    }
+    return reedFoxtailMesh=m.uploadTiles(22,true,true);
+  }
+  function drawReedFoxtails(){
+    const p=reedPavilion,x=player.x,z=player.z;
+    if(Math.hypot(x-p.x,z-p.z)>158&&reedDeltaCut(x,z)>89)return;
+    const a=prepareReedFoxtails();
+    gl.uniform1f(wu.ClothGust,.35+.48*frontierWind(worldTime+2.7));
+    draw(a,39,identity,1,65);gl.uniform1f(wu.ClothGust,0);
+  }
   function drawReedDelta(quality){
     const a=reedDeltaArt;if(!a)return;
     const r=quality==='low'?108:159;
@@ -10363,7 +10437,7 @@ function start(gl) {
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
     draw(a.liquid,38,identity,.95,r);
-    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();
+    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();drawReedFoxtails();
   }
 
   let danshaArt=null,danshaWarm=null,danshaArtSeed=377109;
