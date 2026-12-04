@@ -175,6 +175,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 
 #failure{position:absolute;z-index:6;inset:0;display:grid;place-items:center;text-align:center;padding:30px;background:#203631;color:var(--paper)}
 #failure[hidden]{display:none}
+.yun-tour-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.yun-tour-actions button{min-height:44px}.yun-tour-actions button[aria-pressed=true]{border-color:#d2ad6b;color:#ffedba}
 #graphicsRecovery{box-sizing:border-box;width:min(30rem,92vw);padding:clamp(17px,5vw,31px);text-align:center;background:radial-gradient(ellipse at 30% 0%,#30483c,#142b29 65%);border:1px solid #b19b68;color:var(--paper);box-shadow:inset 0 0 0 5px #21352f,inset 0 0 0 6px #a98b6350,0 20px 52px #0009}
 #graphicsRecovery::backdrop{background:#081715df}
 #graphicsRecovery h2{font-size:clamp(1.25rem,5vw,1.7rem);color:#f8e6bd;margin:.45em 0}
@@ -18020,6 +18021,7 @@ function start(gl) {
     state.reedCaseMask=state.reedCaseOpened&&Number.isInteger(raw.reedCaseMask)?clamp(raw.reedCaseMask,0,7):0;
     state.reedCaseFound=reedClueCount(state.reedCaseMask)>=2&&raw.reedCaseFound===true;
     state.reedCaseEnd=state.reedCaseFound&&['notice','return'].includes(raw.reedCaseEnd)?raw.reedCaseEnd:'';
+    state.routeFollow=['reedLoop','cloudWalk'].includes(raw.routeFollow)?raw.routeFollow:'';
     state.reedRoofStarted=raw.reedRoofStarted===true;
     state.reedRoofMarks=state.reedRoofStarted&&Number.isInteger(raw.reedRoofMarks)?clamp(raw.reedRoofMarks,0,4):0;
     state.reedRoofDone=state.reedRoofMarks===4&&raw.reedRoofDone===true;
@@ -20453,7 +20455,7 @@ function start(gl) {
     if(!plateauUse()||d.cloudfallLeg!==2||!reachable(cloudfallArrival,2.55))return false;
     const first=!d.cloudfallDone;
     d.cloudfallLeg=0;d.cloudfallDone=true;d.cloudfallLast=d.cloudfallPath;d.cloudfallPath='';
-    d.tracking='off';
+    if(!followTourFinish(d,'cloudfall')&&d.tracking==='cloudfall')d.tracking='off';
     if(first){townState.silver+=23;earnXp(28);showQuestReceipt('白瀑兩途',23,28,'已留過瀑路記。兩條路可以再行，首賞領一次。');}
     else announce(d.cloudfallLast==='span'?'路記改掛赤茶旗':'路記改掛銅鈴');
     saveAdventure();updateHud();return true;
@@ -20842,7 +20844,7 @@ function start(gl) {
     if(!plateauUse()||!reachable(reedDeltaEast,2.6)||d.reedDeltaLeg!==2)return false;
     const first=!d.reedDeltaDone,mode=d.reedDeltaPath;
     d.reedDeltaSeen|=mode==='high'?1:2;d.reedDeltaDone=true;d.reedDeltaLeg=0;
-    if(d.tracking==='reedDelta')d.tracking='off';
+    if(!followTourFinish(d,'reedDelta')&&d.tracking==='reedDelta')d.tracking='off';
     if(first){townState.silver+=30;earnXp(28);}
     showQuestReceipt('白鷺汊 · 下埠木簿',first?30:0,first?28:0,(mode==='high'?'已記高廊橋':'已記低木埠')+'。另一條路可回去再行。');
     saveAdventure();updateHud();return true;
@@ -20906,7 +20908,7 @@ function start(gl) {
     memo.reedWatchBits|=1<<a.i;
     reedWatch=null;
     if(memo.reedWatchBits===3){
-      if(memo.tracking==='reedWatch')memo.tracking='off';
+      if(!followTourFinish(memo,'reedWatch')&&memo.tracking==='reedWatch')memo.tracking='off';
       earnXp(18);showQuestReceipt('白鷺影譜 · 兩景俱全',0,18,'已睇到蘆岸靜棲同下埠掠水。兩台照樣可訪。');
     }else{
       sfx.stoneNote(a.i);
@@ -20996,7 +20998,7 @@ function start(gl) {
     const d=district();
     if(!plateauUse()||!d.reedCaseFound||d.reedCaseEnd||!reachable(reedCaseTable,2.54)||!['notice','return'].includes(choice))return false;
     d.reedCaseEnd=choice;townState.silver+=29;earnXp(29);
-    if(d.tracking==='reedCase')d.tracking='off';
+    if(!followTourFinish(d,'reedCase')&&d.tracking==='reedCase')d.tracking='off';
     showQuestReceipt('白鷺失簿 · 下埠有交代',29,29,choice==='notice'?'新潮公告貼喺收案桌旁。失簿放番乾棚，等兩岸都知。':'木簿交還皓姨。簿已擺返收案桌，鄰里避潮唔使掛名。');
     saveAdventure();updateHud();return true;
   }
@@ -21222,7 +21224,7 @@ function start(gl) {
     d.reedRoofMarks=i+1;
     if(d.reedRoofMarks===4){
       d.reedRoofDone=true;
-      if(d.tracking==='reedRoofs')d.tracking='off';
+      if(!followTourFinish(d,'reedRoofs')&&d.tracking==='reedRoofs')d.tracking='off';
       townState.silver+=21;earnXp(24);
       showQuestReceipt('白鷺飛簷 · 四檐俱見',21,24,'留齊四印。想慢慢落地可以行北邊側梯，唔使跳。');
     }else{sfx.stoneNote(i%3);announce('白鷺飛簷 · '+d.reedRoofMarks+'／4 已踏印');}
@@ -21318,7 +21320,7 @@ function start(gl) {
     const d=district();
     if(!plateauUse()||!reachable(point,2.6)||d.bambooRunDone||d.bambooRunMask!==3)return false;
     d.bambooRunDone=true;townState.silver+=27;earnXp(30);
-    if(d.tracking==='bambooReturn')d.tracking='off';
+    if(!followTourFinish(d,'bambooReturn')&&d.tracking==='bambooReturn')d.tracking='off';
     showQuestReceipt('墨竹古棧 · 舊窯手札',27,30,'兩窯已留印。兩邊路口仍可雙向通行。');
     saveAdventure();updateHud();return true;
   }
@@ -21360,7 +21362,7 @@ function start(gl) {
       return openJob('石音窟 · 回聲唔對','石匣冇開。左碑嘅石箭應該面向洞口；右碑講天光初升。可返兩邊再轉。',[],'','soundstone');
     }
     d.soundCaveDone=true;townState.silver+=18;earnXp(24);
-    if(d.tracking==='soundCave')d.tracking='off';
+    if(!followTourFinish(d,'soundCave')&&d.tracking==='soundCave')d.tracking='off';
     showQuestReceipt('石音窟 · 回音石匣',18,24,'兩碑對聲，石匣已開。只可領一次。');
     saveAdventure();updateHud();return true;
   }
@@ -24373,9 +24375,9 @@ function start(gl) {
       [row('training','式','紅楓練招','先去試招木靶，熟習劍招同步法。','練武')];
     return [];
   }
-  function chooseLocalLead(world,key,title){
+  function chooseLocalLead(world,key,title,routeFollow=''){
     if(!started||basinRun||trial||duelRematch||harborWatchRun||skiffDrill||teaSprint||cloudRun||practiceRun||adventure.vault.inside||isEscorting()||inBattle())return false;
-    world.tracking=key;saveAdventure();
+    world.tracking=key;world.routeFollow=routeFollow;saveAdventure();
     if(guideDialog.open)guideDialog.close();
     updateHud();announce('追蹤 · '+title);return true;
   }
@@ -24517,7 +24519,13 @@ function start(gl) {
         ['水月亭','睇鐘譜，順序敲好三折','moonBells',d.moonBellCount===3],
         ['白鷺汊','沿青湖東街去碼頭；過高橋或低棧到下埠','reedDelta',d.reedDeltaDone]
       ]},
-      {route:'cloudWalk',name:'雲瀑回山',stamp:'瀑',pitch:'由霧茶南口過白瀑，行入石音窟，再沿墨竹返青砂。木棧同乾石都得，三臺跳躍同盾衛係另外嘅挑戰。',places:['cloudfall','bambooReturn'],steps:[
+      {route:'reedLoop',name:'白鷺四景',stamp:'鷺',pitch:'高廊橋同低木棧揀一條。到下埠再查失簿、看白鷺；飛簷可以輕功過，亦可行木梯。四景唔需要打鬥。',places:['reedDelta'],linked:true,steps:[
+        ['白鷺雙橋','由青湖東街去碼頭，挑高橋或低棧過埠交簿','reedDelta',d.reedDeltaDone],
+        ['白鷺失簿','問皓姨，揀兩處查到真相，再決定告示去向','reedCase',Boolean(d.reedCaseEnd)],
+        ['白鷺影譜','去兩個觀鷺台，等白鷺靜棲及掠水','reedWatch',d.reedWatchBits===3],
+        ['白鷺飛簷','用側梯或輕功登四座高臺，逐一留印','reedRoofs',d.reedRoofDone]
+      ]},
+      {route:'cloudWalk',name:'雲瀑回山',stamp:'瀑',linked:true,pitch:'由霧茶南口過白瀑，行入石音窟，再沿墨竹返青砂。木棧同乾石都得，三臺跳躍同盾衛係另外嘅挑戰。',places:['cloudfall','bambooReturn'],steps:[
         ['雲瀑白瀑兩途','揀木棧或東岸乾石，去上瀑台掛路記','cloudfall',d.cloudfallDone],
         ['瀑側石音窟','步入石門，查兩塊刻碑再試石匣','soundCave',d.soundCaveDone],
         ['墨竹回山','沿竹坡拓低窯及高窯，返雲瀑口或青砂口交札','bambooReturn',d.bambooRunDone]
@@ -24533,6 +24541,15 @@ function start(gl) {
         ['霧茶古道','接暖茶，經曬台或林棚驗盞，再送去雲茶寨','mistTea',d.mistTeaDone]
       ]}
     ];
+  }
+  function followTourFinish(world,completed){
+    if(!world.routeFollow)return false;
+    const route=itineraryRows(world).find(q=>q.route===world.routeFollow&&q.linked);
+    if(!route||!route.steps.some(q=>q[2]===completed)||world.tracking!==completed)return false;
+    const next=route.steps.find(q=>!q[3]);
+    world.tracking=next?.[2]??'off';
+    if(!next)world.routeFollow='';
+    return true;
   }
   function renderItinerary(world){
     const list=itineraryRows(world),area=outlandRegion(player.x,player.z);
@@ -24575,7 +24592,18 @@ function start(gl) {
         if(next&&chooseLocalLead(world,next[2],next[1]))itineraryOpen=true;
       },!next);
       button.setAttribute('data-itinerary-go',next?.[2]??'complete');
-      panel.replaceChildren(heading,button,rpgElement('p',q.pitch,'yun-itinerary-copy'),items);
+      const actions=rpgElement('div','','yun-tour-actions');
+      actions.appendChild(button);
+      if(q.linked&&next){
+        const active=world.routeFollow===q.route&&world.tracking===next[2];
+        const chain=makeChoice(active?'停連續指路':'連續指路',()=>{
+          if(active){world.routeFollow='';saveAdventure();drawRoute(q);}
+          else if(chooseLocalLead(world,next[2],q.name,q.route))itineraryOpen=true;
+        });
+        chain.setAttribute('data-tour-chain',q.route);chain.setAttribute('aria-pressed',String(active));
+        actions.appendChild(chain);
+      }
+      panel.replaceChildren(heading,actions,rpgElement('p',q.pitch,'yun-itinerary-copy'),items);
     }
     deck.appendChild(row);deck.appendChild(panel);
     const initial=list.find(q=>q.route===itineraryPick)??list.find(q=>q.places.includes(area))??(near(contacts.dojo,37)?list.find(q=>q.route==='blade'):list[0]);
@@ -24624,7 +24652,7 @@ function start(gl) {
       {key:'storyHome',title:'跟地圖返有委託嘅路口',copy:'先沿步行接駁揀下一站。'});
     const quest=currentObjective();
     const chapter=adventure.phase==='offer'?'聽何掌櫃講回龍橋案':quest?.task||'續返目前主線';
-    const suggested=area==='bambooReturn'||area==='cloudfall'?'cloudWalk':area==='jadeLake'||area==='reedDelta'?'qinghu':
+    const suggested=area==='bambooReturn'||area==='cloudfall'?'cloudWalk':area==='reedDelta'?'reedLoop':area==='jadeLake'?'qinghu':
       area==='dansha'||area==='frontier'?'danshaTour':area==='redPlateau'||area==='mine'||area==='mistTea'?'west':'';
     return {home:area?'storyHome':'main',chapter,local,suggested};
   }
@@ -24642,7 +24670,7 @@ function start(gl) {
     }
     card('story','卷','跟主線',chapter,()=>chooseLocalLead(world,home,chapter));
     card('local','近','做附近一件事',local.title,()=>chooseLocalLead(world,local.key,local.title));
-    card('tour','路','揀一段遊程',suggested==='cloudWalk'?'推薦：雲瀑回山':suggested==='qinghu'?'推薦：青湖半日':
+    card('tour','路','揀一段遊程',suggested==='cloudWalk'?'推薦：雲瀑回山':suggested==='qinghu'?'推薦：青湖半日':suggested==='reedLoop'?'推薦：白鷺四景':
       suggested==='danshaTour'?'推薦：丹沙看風':suggested==='west'?'推薦：西隅風土':'由行腳札揀故事、山水或修練',()=>{
       const deck=byId('worldJournal').querySelector?.('.yun-itinerary');
       if(!deck)return;
@@ -24700,7 +24728,7 @@ function start(gl) {
     }
     select.value=world.tracking;
     select.addEventListener('change',()=>{
-      world.tracking=select.value;
+      world.tracking=select.value;world.routeFollow='';
       saveAdventure();
       renderGuide();
     });
@@ -26828,7 +26856,7 @@ function start(gl) {
     const current=outlandRegion(player.x,player.z);
     byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='cloudSpring'?'玄雪暖谷':current==='estuaryMarket'?'竹雨漁墟':current==='saltBasin'?'盤潮鹽田':current==='jadeLake'?'青湖水城':current==='redPlateau'?'赤雲台地':current==='mistTea'?'霧茶古道':current==='cloudfall'?'雲瀑棧道':current==='bambooReturn'?'墨竹古棧':current==='dansha'?'丹沙風峽':current==='reedDelta'?'白鷺汊':current==='stoneGrotto'?'風磐斷徑':current==='riceRain'?'石渠南徑':current==='snowStep'?'霜脊古道':current==='teaStone'?'茶石峽徑':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
-    const follow=key=>{district().tracking=key;saveAdventure();setActiveRoute();};
+    const follow=key=>{const world=district();world.tracking=key;world.routeFollow='';saveAdventure();setActiveRoute();};
     const pins=drawOverviewPins(current,follow);
     function setActiveRoute(){
       const track=district().tracking==='storyHome'?'main':district().tracking;
