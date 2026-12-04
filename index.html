@@ -12186,7 +12186,7 @@ function start(gl) {
     official:['555186','beb181','scholar'], attendant:['7b5b82','bda286','loops'],
     minister:['57686a','bfa981','scholar'],herbalYouth:['647856','bdb28b','band'],
     frontierKeeper:['3b5666','b39b74','windwrap'],frontierWatch:['775040','c3a06d','windhood'],
-    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band'],estuaryWeaver:['456f68','beaa77','band'],basinKeeper:['93644a','d4c093','wrap'],lakeHost:['496d66','e1c58e','band'],moonKeeper:['4f776f','c0b178','wrap'],plateauKeeper:['5d7161','b1aa71','windwrap'],mistBrewer:['526c58','d4b575','band'],mistReceiver:['7e594b','b19566','wrap']
+    portLedger:['3d6560','cbad77','scholar'],portStamp:['805044','d0ab6e','wrap'],portHand:['657548','a9916b','band'],estuaryWeaver:['456f68','beaa77','band'],basinKeeper:['93644a','d4c093','wrap'],lakeHost:['496d66','e1c58e','band'],moonKeeper:['4f776f','c0b178','wrap'],plateauKeeper:['5d7161','b1aa71','windwrap'],mistBrewer:['526c58','d4b575','band'],mistReceiver:['7e594b','b19566','wrap'],reedKeeper:['4d6c69','d1ad80','band']
   };
 
   const bridgeStones = [
@@ -12385,6 +12385,17 @@ function start(gl) {
       const x=captain?-.145:.159;
       bevelBox(costume,x,1.215,-.152,.13,.19,.057,scale(wool,.69),captain?-.24:.17);
       cord(costume,[[x-.055,1.250,-.181],[x,1.269,-.185],[x+.049,1.254,-.177]],[.008,.009,.007],edge,6);
+    }else if(role==='reedKeeper'){
+      const apron=rgb('3e5d5c'),seam=rgb('a9a27a'),trim=rgb('c9af7f');
+      tailored(costume,[[.73,.173,.146,-.01],[.96,.147,.163,-.02],[1.22,.117,.147,-.023],[1.42,.094,.119,-.016]]
+        .map(([y,x,z,b])=>[y,x*build,z,b]),apron,.012,12,20);
+      for(const side of [-1,1]){
+        cord(costume,[[side*.078,1.67,-.101],[side*.108,1.48,-.125],[side*.127,1.19,-.164],[side*.140,.93,-.168]],
+         [.011,.011,.009,.007],seam,7);
+        for(let j=0;j<6;j++)tube(costume,[side*.134,1.03+j*.042,-.166],[side*.151,1.036+j*.042,-.168],.0038,.0034,trim,5);
+      }
+      bevelBox(costume,.127,1.02,-.182,.139,.124,.037,rgb('796e55'),.16);
+      cord(costume,[[.056,1.15,-.202],[.124,1.147,-.208],[.196,1.131,-.192]],[.008,.010,.008],trim,7);
     }else if(role==='mistBrewer'||role==='mistReceiver'){
       const brewer=role==='mistBrewer',apron=rgb(brewer?'466155':'654f42'),seam=rgb(brewer?'c8ae78':'bf9d70');
       const rows=[[.81,.177,.148,-.01],[1.05,.157,.162,-.02],[1.29,.115,.148,-.018],[1.46,.083,.135,-.01]];
@@ -12515,6 +12526,10 @@ function start(gl) {
   addTownNpc(896.85,155.27,2.78,'riceKeeper','梯田河寨 · 水手阿月','水先到上田，再落下田。聽住水聲就知邊一畦開始有水。');
 
   function portTradePose(role,time,phase,attentive){
+    if(role==='reedKeeper'){
+      const pulse=Math.sin(time*.72+phase),lift=.5+.5*pulse,tilt=attentive?.139:0;
+      return {pitch:.147+.093*lift+tilt,bend:.58+.121*lift+tilt*.30,roll:-.278+.062*pulse,turn:.14-.059*lift,bookTilt:-.63-.17*pulse-tilt*.625};
+    }
     if(role==='mistBrewer'){
       const f=time*.84+phase,lift=.5+.5*Math.sin(f);
       const pitch=.265+.084*lift+(attentive?.12:0),bend=.54+.17*lift+(attentive?.066:0);
@@ -12559,7 +12574,17 @@ function start(gl) {
   }
 
   function makePortTool(role){
-    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost','teaSteward','riceKeeper','estuaryWeaver','mistBrewer'].includes(role))return null;
+    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost','teaSteward','riceKeeper','estuaryWeaver','mistBrewer','reedKeeper'].includes(role))return null;
+    if(role==='reedKeeper'){
+      const mesh=new MeshData(),wood=rgb('7e6649'),gold=rgb('c2a572'),paper=rgb('d7c69a'),ink=rgb('465f5f'),string=rgb('68524a');
+      bevelBox(mesh,.017,-.736,-.072,.218,.245,.044,wood,.116);
+      bevelBox(mesh,.017,-.724,-.102,.196,.218,.024,paper,.116);
+      bevelBox(mesh,.017,-.724,-.121,.212,.237,.020,ink,.115);
+      bevelBox(mesh,.077,-.642,-.134,.064,.086,.011,gold,.14);
+      for(const s of [-1,1])tube(mesh,[.002+s*.071,-.713,-.121],[.009+s*.070,-.702,-.061],.007,.007,string,7);
+      for(let i=0;i<7;i++){const y=-.715+i*.023;tube(mesh,[-.080,y,-.10],[-.046,y-.007,-.095],.0027,.0028,wood,4);}
+      return {type:'ledger',vertexCount:mesh.vertices.length/mesh.stride,mesh:mesh.upload(),side:1};
+    }
     if(role==='estuaryWeaver'){
       const m=new MeshData(),rod=rgb('af8558'),thread=rgb('cfbc92'),shadow=rgb('795b38');
       const Y=-.60,points=[[-.021,-.126],[-.037,-.08],[-.033,.12],[-.019,.146],
@@ -12696,6 +12721,7 @@ function start(gl) {
   addTownNpc(-1321.08,345.41,2.03,'plateauKeeper','赤土歇棚 · 阿慎','要睇當日風勢，石脊同背坡都可行。');
   addTownNpc(-1635.85,mistTeaRoad(-1635.85)+7.14,2.02,'mistBrewer','聞葉歇亭 · 素蘭','茶盞散唔散熱，先睇你有冇行到風口。');
   addTownNpc(-1822.75,mistTeaRoad(-1822.75)+5.59,.52,'mistReceiver','雲茶西寨 · 洛叔','寒霧一厚，暖茶先有人情味。');
+  addTownNpc(2188.71,reedDeltaAxis(2188.71)+3.67,-1.08,'reedKeeper','白鷺下埠 · 皓姨','木簿淋濕要晾乾先收。高橋快，低棧聽到水聲。');
   const townAppearances = cityNpcs.map((person,index)=>{
     const [main,trim,cut]=townWardrobe[person.role]||townWardrobe.citizen;
     const grain=offset=>.5+.5*Math.sin((index+1)*2.79+offset*3.71);
@@ -20704,7 +20730,7 @@ function start(gl) {
       ],'','ferrypass')];
     if(reachable(reedDeltaEast,2.64))return ['白鷺汊 · 睇下埠木簿',()=>openJob(reedDeltaEast.name,
       d.reedDeltaLeg===2?'木牌有印，下埠可以登記。':'沿兩道木板可以返青湖。想留記，由西碼頭牌接一張木牌先過橋。',
-      d.reedDeltaLeg===2?[['交下埠木簿',finishReedDelta]]:[['指路返青湖',()=>followPineRoad('reedDeltaExit')]],'','ferrypass')];
+      d.reedDeltaLeg===2?[['交下埠木簿',finishReedDelta]]:[['指路返青湖',()=>followPineRoad('reedDeltaExit')]],'白鷺下埠 · 皓姨','ferrypass')];
     return null;
   }
 
@@ -25473,6 +25499,7 @@ function start(gl) {
   }
 
   const illustratedSpeakers={
+    '白鷺下埠 · 皓姨':{role:'白鷺下埠 · 管簿人',style:'lakehost',colors:['425752','9b8468','4d6c69','#cab27f','#d1ad80','#483c34']},
     '柳岸渡 · 許伯':{role:'青湖水城 · 渡工',style:'keeper',colors:['304b49','a4a37b','4f776f','#c0b178','#d2aa7e','#5f5145']},
     '聞葉歇亭 · 素蘭':{role:'聞葉歇亭 · 煮茶人',style:'lakehost',colors:['435748','a68b61','526c58','#d4b575','#dbb78b','#453f33']},
     '雲茶西寨 · 洛叔':{role:'雲茶西寨 · 守寨人',style:'kiln',colors:['4e4436','ac895e','7e594b','#b19566','#c79f78','#4f4a39']},
