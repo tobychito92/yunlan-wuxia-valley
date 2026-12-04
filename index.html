@@ -1174,6 +1174,9 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
   .warrant-sample{margin-top:9px;display:grid;gap:3px}
   .warrant-gear button{min-height:44px}
   .warrant-evidence button{flex-shrink:0}
+  #playHint[data-patrol-tone=success]{border-color:#75b9aa;color:#e3fff4}
+  #playHint[data-patrol-tone=warning]{border-color:#e09c77;color:#ffe3d7}
+  #playHint[data-patrol-tone=break]{border-color:#d8b66d;color:#fff1ce}
 </style>
 </head>
 <body>
@@ -9517,7 +9520,72 @@ function start(gl) {
     const level=riceFlowLevel(district().riceFlowMask,i),m=riceFlowMotion[i];
     return m?.to===level?mix(m.from,level,smooth(0,.36,worldTime-m.t)):level;
   }
+  // Three little trial beds share the visible canal; nothing here changes walkY.
+  const riceTrialBeds=[
+    {z:309.8,side:12.46,tiers:3,length:4.4,step:.62,trim:'807761'},
+    {z:326.6,side:13.22,tiers:3,length:4.9,step:.67,trim:'7a8871'},
+    {z:369.2,side:12.30,tiers:4,length:4.0,step:.57,trim:'716b61'}
+  ];
+  let riceTrialMeshes;
+  function buildRiceTrialBeds(){
+    if(riceTrialMeshes)return riceTrialMeshes;
+    const base=new MeshData(),before=new MeshData(),after=new MeshData(),water=new MeshData(),
+      dry=rgb('96764e'),tilled=rgb('716550'),
+      reach=(y,t)=>y+.030+t*.002;
+    for(const [index,bed] of riceTrialBeds.entries()){
+      const stone=rgb(bed.trim),x=riceRainAxis(bed.z)+bed.side,
+        ground=(xx,zz,off=0)=>[xx,riceRainHeight(xx,zz)+off,zz];
+      // Short stone lips and stepped seed rows follow the exact land height.
+      for(let i=0;i<bed.tiers;i++){
+        const xx=x+i*.74,z=bed.z+.38*i,half=bed.length*.5-.22*i;
+        for(let j=0;j<Math.ceil(half*4);j++){
+          const t=z-half+j*.50,q=Math.min(t+.50,z+half+.03),trimx=xx+.38+.025*Math.sin(index+j);
+          if(q<=t)break;
+          const yy=riceRainHeight(trimx,(t+q)*.5);
+          bevelBox(base,trimx,yy+.028,(t+q)*.5,.32,.14,Math.max(.17,q-t+.02),scale(stone,.82+.20*Math.sin(i+j*1.72)**2),Math.sin(j)*.055);
+          base.quad(ground(xx-.30,t,.032),ground(xx-.30,q,.032),ground(xx+.30,q,.032),ground(xx+.30,t,.032),scale(tilled,.91+.10*Math.sin(j*1.5)**2),[0,1,0]);
+        }
+        for(let j=0;till(j,half,bed.step);j++){
+          const zz=z-half+.33+j*bed.step, yy=riceRainHeight(xx,zz),bias=.061*Math.sin(j*2.12+i*.9);
+          const dryLeaf=scale(dry,.82+.12*Math.sin(j*.9)**2);
+          before.tri([xx-.035,yy+.016,zz],[xx+.022,yy+.022,zz+.04],[xx+bias+.055,yy+.14,zz+.047],dryLeaf,[0,1,0]);
+          for(let k=0;k<4;k++){
+            const a=TAU*(k*.25+j*.07),dx=Math.cos(a),dz=Math.sin(a),tu=.21+.038*Math.sin(j*1.16+k)**2;
+            const tip=[xx+dx*.21+bias,yy+tu+.11,zz+dz*.21],root=[xx,yy+.026,zz],
+              edge=[xx+dx*.11-dz*.033,yy+tu*.79,zz+dz*.11+dx*.033];
+            const pigment=scale(rgb(k%2?'789559':'a7af65'),.85+.19*Math.sin(j*1.72+k)**2);
+            after.tri(root,tip,edge,pigment);after.tri(edge,tip,root,scale(pigment,.85));
+          }
+        }
+      }
+      function till(j,half,delta){return .33+j*delta<half*2-.14;}
+      // Narrow wet furrow runs from the existing canal toward the bed mouth.
+      const d=bed.z-.98;
+      for(let j=0;j<9;j++){
+        const a=riceRainAxis(d)+8.26+(bed.side-8.3)*j/9,b=riceRainAxis(d)+8.26+(bed.side-8.3)*(j+1)/9,
+          z=d+.50*j/9,zz=d+.50*(j+1)/9;
+        water.quad(ground(a,z-.11,reach(.018,j)),ground(b,zz-.11,reach(.018,j+1)),
+          ground(b,zz+.11,reach(.018,j+1)),ground(a,z+.11,reach(.018,j)),rgb('759e8e'),[0,1,0]);
+      }
+    }
+    riceTrialMeshes={base:base.uploadTiles(15,true,true),dry:before.uploadTiles(15,true,true),
+      green:after.uploadTiles(15,true,true),flow:water.uploadTiles(15,true,true)};
+    return riceTrialMeshes;
+  }
+  function drawRiceTrialBeds(){
+    if(player.z<269||player.z>403||Math.abs(player.x-riceRainAxis(player.z))>35)return;
+    const parts=buildRiceTrialBeds(),watered=district().riceFlowDone;
+    draw(parts.base,0,identity,1,48);
+    draw(watered?parts.green:parts.dry,0,identity,1,39);
+    if(watered){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      draw(parts.flow,21,identity,.74,40);
+      gl.depthMask(true);gl.disable(gl.BLEND);
+    }
+  }
+
   function drawRiceFlowControls(){
+    drawRiceTrialBeds();
     if(Math.hypot(player.x-riceFlowPostBase.x,player.z-riceFlowPostBase.z)>82)return;
     const mask=district().riceFlowMask, glints=Boolean(mask);
     for(const [i,p] of riceFlowPosts.entries()){
@@ -14631,7 +14699,9 @@ function start(gl) {
     if(skiffDrill)return;
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
         || tpDialog.open || townDialog.open || player.dead) return;
-    if (player.dodgeCd > 0 || combat.broken>.3 || !defenseReady(triggerDodge) || !spendStamina(dodgeStaminaCostFor())) return;
+    const spend=dodgeStaminaCostFor();
+    if (player.dodgeCd > 0 || combat.broken>.3 || !defenseReady(triggerDodge) || !spendStamina(spend)) return;
+    lastPatrolDodgeSpend=spend;
     setGuard(false);
     if(combat.cast?.key==='tideBreak'&&combat.cast.hit===1) {
       player.qi=Math.min(player.maxQi,player.qi+Math.floor(combat.cast.cost*.35));
@@ -14790,6 +14860,7 @@ function start(gl) {
     const guardFaces = attacker && ((attacker.x-player.x)*-Math.sin(player.facing)+(attacker.z-player.z)*-Math.cos(player.facing))>=-.15;
     const guarding=combat.guard&&guardFaces&&!unblockable;
     if (attacker && !unblockable && (player.parryWindow>0 || guarding && combat.window>0)) {
+      const qiBefore=player.qi;
       combat.window=0;
       combat.stamina=Math.min(combat.maxStamina,combat.stamina+12);
       if(reading?.beat===0&&guarding&&attacker.telegraphType==='slash')readingStep(0);
@@ -14815,7 +14886,9 @@ function start(gl) {
       }
       hitPause=Math.max(hitPause,.065);
       slowMo=.18;
-      combatNote(learnt(1) ? '完美格擋 · 立即反斬' : '完美格擋 · 對方失衡');
+      const perfectLine=player.qi>qiBefore?'完美格擋 · 回氣 +'+Number((player.qi-qiBefore).toFixed(1)):'完美格擋 · 內力已滿';
+      if(!patrolCue(attacker,perfectLine+(learnt(1)?' · 接反斬':''),'success'))
+        combatNote(learnt(1) ? '完美格擋 · 立即反斬' : '完美格擋 · 對方失衡');
       screenShake = 0.22;
       const pf = byId('parryFlash');
       pf.style.opacity = '1';
@@ -14853,6 +14926,9 @@ function start(gl) {
           combatNote('抱元息 · 內力 +12 ／ 體力額外 −8');
           updateCombatHud();
         }
+        const charm=itemCatalog[adventure.rpg.equipped.charm], spent=cost+(drawBreath?8:0);
+        patrolCue(attacker,'正面擋住 · 耗 '+spent+' 體力'+(charm.guardCost&&charm.guardCost!==1?'（'+charm.name+'）':'')+
+          (drawBreath?' · 抱元回 12 氣':''),'success');
         armHeroReaction('guardcatch');
         player.invuln=.16;
         spawnFlare(player.x,player.y+1.42,player.z,rgb('ebe0b0'),.85,.18);
@@ -14865,6 +14941,10 @@ function start(gl) {
       combat.broken=1.05;
       setGuard(false);
       toast('體力耗盡 · 架勢崩破');
+      patrolCue(attacker,'守唔住 · 呢下要 '+cost+' 體力','warning');
+    } else if(combat.guard&&attacker){
+      if(unblockable)patrolCue(attacker,'呢招擋唔到 · 下次閃開','warning');
+      else if(!guardFaces)patrolCue(attacker,'側後受襲 · 轉身先擋到','warning');
     }
     if(reading?.beat===2)reading.reply=false;
     const guarded = learnt(3) && player.qi >= player.maxQi * .5;
@@ -16750,6 +16830,7 @@ function start(gl) {
     patrolLessonProof(enemy,'break');
     enemy.stunTimer=2.5;
     combatFloatAt(enemy,'破','broken');
+    patrolCue(enemy,'敵人架勢已破 · 趁未企穩接武技','break',1.45);
     enemy.state='chase';
     enemy.attackCd=Math.max(enemy.attackCd,1.15);
     spawnFlare(enemy.x,enemy.y+1.45,enemy.z,rgb('ffd884'),1.8,.33);
@@ -17795,11 +17876,13 @@ function start(gl) {
     const information = worldTime < timingNoteUntil ? timingNote : questSealUntil>worldTime?'':lesson;
     line.hidden = !information;
     if (line.textContent !== information) line.textContent = information;
+    const tone=worldTime<timingNoteUntil&&timingNote?patrolCueTone:'';
+    if(line.dataset&&line.dataset.patrolTone!==tone)line.dataset.patrolTone=tone;
   }
 
   const duelId = 'duelist';
   let timingNote = '';
-  let timingNoteUntil = 0;
+  let timingNoteUntil = 0, patrolCueTone='', lastPatrolDodgeSpend=0;
   let hitPause = 0;
   let lightLinks = 0;
   let lastLightTarget = null;
@@ -17909,9 +17992,16 @@ function start(gl) {
     spawnFlare(player.x,player.y+1.3,player.z,rgb('e6cf8d'),.82,.19);
   }
 
-  function combatNote(message, seconds = 1.12) {
+  function combatNote(message, seconds = 1.12, tone='') {
     timingNote = message;
     timingNoteUntil = worldTime + seconds;
+    patrolCueTone=tone;
+  }
+
+  function patrolCue(enemy,message,tone,seconds=1.5){
+    if(!enemy?.wild||trial||Math.abs(player.y-enemy.y)>3||!near(enemy,13))return false;
+    combatNote(message,seconds,tone);
+    return true;
   }
 
   function movementDirection() {
@@ -17929,6 +18019,8 @@ function start(gl) {
     lastLightTarget = null;
     evasion = reversalLink = hitPause = 0;
     timingNote = '';
+    patrolCueTone='';
+    lastPatrolDodgeSpend=0;
   }
 
   function openDuel() {
@@ -27342,7 +27434,7 @@ function start(gl) {
       stoneGrotto:()=>[row('windRope','繩','風磐繩坊','去古道西肩備一條同區用嘅救命繩。',world.windRopeReady?'接應已備':'可備救命繩'),row('cliffRubbings','拓','風磐古卷','採拓三碑，再去亭旁合卷。',world.cliffRubbingDone?'已合卷 · 可重訪':'已拓 '+cliffCount(world.cliffRubbingBits)+'／3')],
       grotto:()=>[main('grottoLight','鏡','三鏡照壁','對照影碑調三面反光鏡。'),row('cliffRubbings','拓','出崖口採拓','石窟西口有實地崖路，沿路搵三碑。','步行可到')],
       stone:()=>[main('stoneEcho','聲','石林三聲','跟音牒敲清聲、厚聲同遠聲。'),row('cliffRubbings','拓','由石林東口採拓','沿東面崖口行入風磐斷徑。','步行可到')],
-      riceRain:()=>[row('ricePress','米','石渠舂米棚','踩六拍石碓，跟金燈或文字踏碓；慢快分別計最佳。',world.ricePressPaidDay===world.day?'領咗工錢 · 可再試':'今日可開工'),row('riceFlow','渠','三眼渠分水','到水尺睇三田要幾多水，再拉三個閘。',world.riceFlowDone?'已分水 · 可重訪':'無戰鬥')],
+      riceRain:()=>[row('ricePress','米','石渠舂米棚','踩六拍石碓，跟金燈或文字踏碓；慢快分別計最佳。',world.ricePressPaidDay===world.day?'領咗工錢 · 可再試':'今日可開工'),row('riceFlow','渠','三眼渠分水','到水尺睇三田要幾多水，再拉三個閘。',world.riceFlowDone?'已分水 · 渠邊三小田返青':'無戰鬥')],
       rice:()=>[main('riceCanal','稻','稻雲水堂','去水堂睇下點解下田冇水。'),row('riceFlow','渠','南徑三眼渠','由梯田南端走到渠簿。','步行可到')],
       rain:()=>[main('rainWalk','榕','沿溪讀葉印','先去聽雨棚，搵苔石同榕根。'),row('riceFlow','渠','北徑三眼渠','沿雨林北口去石渠南徑。','步行可到')],
       frost:()=>[main('frostPass','燈','白雪關燈','岔口揀石脊或背風棚，接一盞關燈。'),row('cloudSpring','泉','由北口入玄雪暖谷','沿望旗臺後嘅踏雪路行，玉磺泉唔使渡水。','步行可到')],
@@ -31025,7 +31117,8 @@ function start(gl) {
           if (player.sideDodge && player.dodgeTimer > 0 && dist < strikeRange + 1.4
               && Math.abs(player.y - e.y) < 2.1 && ['thrust','nova','slash'].includes(e.telegraphType)) {
             evasion = .68;
-            combatNote('側閃成功 · 接斬突刺');
+            if(!patrolCue(e,'側閃成功'+(lastPatrolDodgeSpend>0?' · 耗 '+lastPatrolDodgeSpend+' 體力':'')+' · 接斬突刺','success'))
+              combatNote('側閃成功 · 接斬突刺');
           }
           if(e.telegraphType!=='arrow' && dist<=strikeRange && Math.abs(player.y-e.y)<2.2
               && (nova || dist<1.1 || bearing>=angle)
