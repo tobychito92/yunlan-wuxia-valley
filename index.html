@@ -912,6 +912,15 @@ details.landmark-atlas{margin:8px 0 11px;padding:8px 10px;border:1px solid #8e83
 details.patrol-ledger li{grid-template-columns:minmax(0,1fr) minmax(0,98px) auto}
 .patrol-target-info{min-width:0;display:grid;gap:2px}
 .patrol-reward{font-size:11px;overflow-wrap:anywhere}
+.patrol-target-info .patrol-advice{color:#c7dcbb}
+details.patrol-recap{margin:8px 0;padding:6px 10px;border:1px solid #ae945d;background:#28372d;color:#f5dfac}
+.patrol-recap summary{cursor:pointer;min-height:42px;padding:8px 0;font-weight:700}
+.patrol-recap small{color:#ded3b5;font-size:11px}
+.patrol-recap ol{padding:0;margin:5px 0;list-style:none}
+.patrol-recap li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 7px;padding:6px 0;border-top:1px solid #b8a36a55;font-size:12px;line-height:1.36}
+.patrol-recap li b{color:#d7e7ae;font-size:10px}
+.patrol-recap li[data-recap-tone=warning] b{color:#ffcaa0}
+.patrol-recap li span{grid-column:1/-1;color:#f0e3c4}
 .patrol-ledger li button{font-size:11px;min-height:42px;padding:4px}
 details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5c;background:#233a31;color:#f3dcad}
 .patrol-ledger summary{min-height:36px;display:flex;align-items:center;cursor:pointer;letter-spacing:.10em;font-weight:700}
@@ -19791,8 +19800,25 @@ function start(gl) {
     patrolCueTone=tone;
   }
 
+  const patrolRecaps=new WeakMap();
+  let patrolRecapOpen=false;
+  function patrolRecap(){
+    return patrolRecaps.get(adventure)??[];
+  }
+  function notePatrolRecap(enemy,message,tone,now=worldTime){
+    const notes=patrolRecap(),prev=notes[0];
+    if(prev&&prev.id===enemy.id&&prev.message===message&&now-prev.at<.55)return;
+    patrolRecaps.set(adventure,[{id:enemy.id,name:enemy.name,message,tone,at:now},...notes.slice(0,5)]);
+  }
+  const patrolAdvice={
+    raider:{name:'短刀',tip:'留半步，避開起手再反打；唔好連撳輕斬硬碰。'},
+    spearman:{name:'長槍',tip:'側移出直刺線；留意有長有短嘅起手，等槍收返先還招。'},
+    archer:{name:'弓手',tip:'橫移出箭路，趁弓手換位靠近，可隔石堆遮箭。'},
+    guard:{name:'盾衛',tip:'正面輕斬易畀佢擋；繞到側邊，或者重斬破架。'}
+  };
   function patrolCue(enemy,message,tone,seconds=1.5){
     if(!enemy?.wild||trial||Math.abs(player.y-enemy.y)>3||!near(enemy,13))return false;
+    notePatrolRecap(enemy,message,tone);
     combatNote(message,seconds,tone);
     return true;
   }
@@ -31117,7 +31143,7 @@ function start(gl) {
           !st.short&&!st.remaining?'即將返崗':st.wait+' · '+st.gap;
         const repeat=Boolean(entry?.cleared||adventure.defeated.has(e.id)), pay=patrolPay(e,repeat),
           item=!repeat?itemCatalog[e.loot??originalLoot[e.id]]:null;
-        return {key:e.id,title:e.name,phase,label,ready:e.alive,watchable:!e.alive&&entry?.cleared===true,
+        return {key:e.id,title:e.name,style:e.style,phase,label,ready:e.alive,watchable:!e.alive&&entry?.cleared===true,
           reward:(repeat?'重遇':'首勝')+' · '+pay.xp+' 閱歷 + '+pay.silver+' 銀'+
             (item?' · '+item.name:repeat?' · 不重派首勝掉落':'')};
       });
@@ -31132,11 +31158,13 @@ function start(gl) {
     panel.appendChild(rpgElement('summary','巡隊消息 · 附近 '+entries.length+' 處'));
     panel.appendChild(rpgElement('small','睇表時嘅估算。普通巡兵夠鐘同離開安全距離先返崗，劇情敵不列入。'));
     const list=rpgElement('ul');
-    for(const {key,title,phase,label,ready,watchable,reward} of entries){
+    for(const {key,title,style,phase,label,ready,watchable,reward} of entries){
       const row=rpgElement('li');
       row.setAttribute('data-patrol-id',key);row.setAttribute('data-patrol-phase',phase);
       const info=rpgElement('div','','patrol-target-info');
       info.appendChild(rpgElement('strong',title));info.appendChild(rpgElement('small',reward,'patrol-reward'));
+      const advice=patrolAdvice[style];
+      if(advice)info.appendChild(rpgElement('small',advice.name+' · '+advice.tip,'patrol-advice'));
       row.appendChild(info);row.appendChild(rpgElement('b',label));
       if(ready||watchable){
         const verb=ready?'指路':'等返崗';
@@ -31144,6 +31172,26 @@ function start(gl) {
         btn.setAttribute('aria-label',verb+' '+title);row.appendChild(btn);
       }
       list.appendChild(row);
+    }
+    panel.appendChild(list);return panel;
+  }
+  function renderPatrolRecap(){
+    const notes=patrolRecap();
+    if(!notes.length)return null;
+    const panel=rpgElement('details','','patrol-recap');
+    panel.open=patrolRecapOpen;
+    panel.addEventListener('toggle',()=>{patrolRecapOpen=panel.open;});
+    panel.appendChild(rpgElement('summary','最近交手 · '+notes.length+' 則'));
+    panel.appendChild(rpgElement('small','只記今次遊戲內野外交手嘅格擋、閃身同破勢提示；由新至舊，唔會寫入存檔。'));
+    const list=rpgElement('ol');
+    const labels={success:'應對成功',warning:'下一手留意',break:'可追招'};
+    for(const row of notes){
+      const entry=rpgElement('li');
+      entry.setAttribute('data-recap-tone',row.tone);
+      entry.appendChild(rpgElement('b',labels[row.tone]??'交手'));
+      entry.appendChild(rpgElement('strong',row.name));
+      entry.appendChild(rpgElement('span',row.message));
+      list.appendChild(entry);
     }
     panel.appendChild(list);return panel;
   }
@@ -31331,8 +31379,8 @@ function start(gl) {
       ? makeChoice('追蹤滄瀾西市廢藥庫',()=>{district().tracking='vault'; saveAdventure(); renderGuide();})
       : null;
     const nearby=renderNearbyTrailLeads(world);
-    const patrolNews=renderPatrolLedger();
-    section.replaceChildren(renderJourneyQuickStart(world),...(nearby?[nearby]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
+    const patrolNews=renderPatrolLedger(),recap=renderPatrolRecap();
+    section.replaceChildren(renderJourneyQuickStart(world),...(nearby?[nearby]:[]),...(recap?[recap]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),

@@ -19,7 +19,7 @@ class Element {
   }
   appendChild(child) { this.children.push(child); }
   replaceChildren(...children) { this.children = children; }
-  setAttribute() {}
+  setAttribute(k,v) { (this.attributes??={})[k]=String(v); }
   addEventListener(name, fn) { (this.events[name] ??= []).push(fn); }
   click() { if (!this.disabled) for (const fn of this.events.click ?? []) fn({}); }
   showModal() { this.open = true; }
@@ -56,7 +56,7 @@ class Canvas extends Element {
 }
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
-  capture({ get state() { return adventure; }, get enemies() { return enemies; },
+  capture({patrolRecap,renderPatrolRecap,renderPatrolLedger,notePatrolRecap,  get state() { return adventure; }, get enemies() { return enemies; },
     player, scrolls, combat, skillCatalog, renderHint, combatNote, patrolCue, advanceClock:seconds=>{worldTime+=seconds;}, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
     serviceEntrance, townState, clearControls, camera, controls, enemyPresent, regularBody, beginDuel, itemCatalog, bridgeStones, bridgeLanding, bridgeEntrance, contacts, materialNodes, escortPaths, spots,
@@ -156,3 +156,22 @@ g.stepEnemies(.02);
 assert.match(hint(),/側閃成功 · 耗 11 體力 · 接斬突刺/);
 assert.ok(g.evasion()>0);
 console.log('PASS real patrol defense receipts distinguish success and misses, costs/qi with two builds, expiry, stance breaks and actual dodge/stamina');
+
+const xs=g.patrolRecap();assert.ok(xs.length>3&&xs.length<=6);
+assert.ok(xs.some(a=>a.tone==='warning'));
+assert.ok(xs.every(a=>a.name===e.name));
+assert.ok(xs.some(a=>a.message.includes('側閃')));
+const all=n=>[n.textContent,...n.children.map(all)].join(' ');
+const panel=g.renderPatrolRecap();assert.match(all(panel),/最近交手|側閃成功/);
+const pg=[];const hunt=n=>{const t=n.attributes?.['data-recap-tone'];if(t)pg.push(t);n.children.forEach(hunt)};hunt(panel);
+assert.deepEqual(pg,xs.map(x=>x.tone));
+g.notePatrolRecap(e,'測試交互','warning',100);
+g.notePatrolRecap(e,'測試交互','warning',100.2);
+assert.equal(g.patrolRecap().filter(x=>x.message==='測試交互').length,1);
+for(let i=0;i<12;i++)g.notePatrolRecap(e,'對照 '+i,'success',102+i);
+assert.equal(g.patrolRecap().length,6);
+assert.equal(g.patrolRecap()[0].message,'對照 11');
+assert.ok(!JSON.stringify(g.state).includes('對照 11'));
+assert.equal(boot(new Map(),true).patrolRecap().length,0);
+assert.match(all(g.renderPatrolLedger()),/短刀|長槍|弓手|盾衛/);
+console.log('PASS real defense receipts stay in a bounded current-session recap, ordering and duplicate control, nearby style advice without save data changes');
