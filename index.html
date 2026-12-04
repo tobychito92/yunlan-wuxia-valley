@@ -10437,7 +10437,7 @@ function start(gl) {
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
     draw(a.liquid,38,identity,.95,r);
-    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();drawReedFoxtails();
+    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();drawReedFoxtails();drawReedNightRoute();
   }
 
   let danshaArt=null,danshaWarm=null,danshaArtSeed=377109;
@@ -18135,6 +18135,9 @@ function start(gl) {
     state.reedCaseFound=reedClueCount(state.reedCaseMask)>=2&&raw.reedCaseFound===true;
     state.reedCaseEnd=state.reedCaseFound&&['notice','return'].includes(raw.reedCaseEnd)?raw.reedCaseEnd:'';
     state.routeFollow=['reedLoop','cloudWalk'].includes(raw.routeFollow)?raw.routeFollow:'';
+    state.reedWatchRoute=state.reedCaseEnd&&['lamps','ropes'].includes(raw.reedWatchRoute)?raw.reedWatchRoute:'';
+    state.reedWatchMarks=state.reedWatchRoute&&Number.isInteger(raw.reedWatchMarks)&&[0,1,3].includes(raw.reedWatchMarks)?raw.reedWatchMarks:0;
+    state.reedWatchSettled=state.reedWatchMarks===3&&raw.reedWatchSettled===true;
     state.reedRoofStarted=raw.reedRoofStarted===true;
     state.reedRoofMarks=state.reedRoofStarted&&Number.isInteger(raw.reedRoofMarks)?clamp(raw.reedRoofMarks,0,4):0;
     state.reedRoofDone=state.reedRoofMarks===4&&raw.reedRoofDone===true;
@@ -18192,7 +18195,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -19178,6 +19181,7 @@ function start(gl) {
     if(key==='lakeGo')return lakeGoObjective();
     if(key==='reedRoofs')return reedRoofObjective();
     if(key==='reedCase')return reedCaseObjective();
+    if(key==='reedNight')return reedNightObjective();
     if(key==='reedWatch')return reedWatchObjective();
     if(key==='reedDelta'||key==='reedDeltaExit')return reedDeltaObjective(key);
     if(key==='windDummy')return windDummyObjective();
@@ -21241,6 +21245,155 @@ function start(gl) {
     const east=end.x>player.x,arr=(left?reedWayWest:reedWayEast).filter(q=>east?q.x>player.x+8&&q.x<=end.x:q.x<player.x-8&&q.x>=end.x);
     return tag((east?arr[0]:arr.at(-1))??end);
   }
+  const reedNightDesk=placeAt('下埠巡更 · 睇夜簿',2196.9,reedDeltaAxis(2196.9)+9.05);
+  const reedNightBoard=(title,idx,dx)=>{
+    const q=reedDeltaCross[idx],x=reedRunX(q.z)+dx;
+    return placeAt(title,x,q.z);
+  };
+  const reedNightRoute={
+    lamps:[reedNightBoard('高橋東燈 · 銅罩',0,8.0),reedNightBoard('高橋西燈 · 青罩',0,-8.0)],
+    ropes:[reedNightBoard('低棧東樁 · 開步繩',1,8.55),reedNightBoard('低棧西樁 · 靠岸繩',1,-8.55)]
+  };
+  let reedNightHold=null,reedNightMesh=null;
+  function reedNightSwitch(d,mode,force=false){
+    if(!['lamps','ropes'].includes(mode)||!d.reedCaseEnd||d.reedWatchSettled||
+       !plateauUse()||!reachable(reedNightDesk,2.38))return false;
+    if(d.reedWatchRoute===mode)return false;
+    if(d.reedWatchMarks&&!force)return false;
+    d.reedWatchRoute=mode;d.reedWatchMarks=0;d.tracking='reedNight';d.routeFollow='';
+    reedNightHold=null;saveAdventure();updateHud();
+    return true;
+  }
+  function reedNightNext(d){
+    const points=reedNightRoute[d.reedWatchRoute];
+    return !points||d.reedWatchMarks===3?-1:d.reedWatchMarks===1?1:0;
+  }
+  function reedNightSignal(t,i){
+    const u=((t+i*.73)%3.85+3.85)%3.85;
+    return {open:u<1.74,phase:u/3.85};
+  }
+  function showReedNightResult(d,i){
+    d.reedWatchMarks=d.reedWatchMarks===1?3:1;
+    const q=reedNightRoute[d.reedWatchRoute][i];
+    sfx.stoneNote(i+1);spawnFlare(q.x,q.y+.59,q.z,rgb('eace94'),.45,.20);
+    announce(d.reedWatchMarks===3?'兩岸都有記號 · 返下埠交夜簿':'已記東面 · 沿橋去西面');
+    saveAdventure();updateHud();return true;
+  }
+  function attemptReedNight(i){
+    const d=district(),next=reedNightNext(d),q=reedNightRoute[d.reedWatchRoute]?.[i];
+    if(i!==next||!q||!plateauUse()||!reachable(q,2.20))return false;
+    if(d.reedWatchRoute==='lamps'){
+      if(!reedNightSignal(worldTime,i).open){announce('風布仲吹橫，等佢垂低再點燈');return false;}
+      return showReedNightResult(d,i);
+    }
+    if(reedNightHold)return false;
+    reedNightHold={i,seconds:0};
+    announce('企定扶實繩樁 · 行開可以再紮');
+    return true;
+  }
+  function stepReedNight(dt){
+    if(!reedNightHold)return;
+    const d=district(),h=reedNightHold,q=reedNightRoute.ropes[h.i];
+    if(d.reedWatchRoute!=='ropes'||!player.grounded||Math.hypot(player.vx,player.vz)>.50||
+       !plateauUse()||!reachable(q,2.24)){
+      reedNightHold=null;announce('繩樁未紮 · 返去可以再試');return;
+    }
+    h.seconds+=dt;
+    if(h.seconds<.78)return;
+    reedNightHold=null;showReedNightResult(d,h.i);
+  }
+  function finishReedNight(){
+    const d=district();
+    if(d.reedWatchSettled||!d.reedCaseEnd||d.reedWatchMarks!==3||!plateauUse()||!reachable(reedNightDesk,2.38))return false;
+    d.reedWatchSettled=true;
+    if(d.tracking==='reedNight')d.tracking='off';
+    townState.silver+=29;earnXp(32);
+    showQuestReceipt('白鷺夜還 · 夜簿有印',29,32,d.reedWatchRoute==='lamps'?'高橋兩端長留暖燈；低棧原路照行。':'低棧兩側長留護繩同青布；高橋原路照行。');
+    saveAdventure();updateHud();return true;
+  }
+  function reedNightPrompt(){
+    const d=district();
+    if(!d.reedCaseEnd||!plateauUse()||outlandRegion(player.x,player.z)!=='reedDelta')return null;
+    if(reachable(reedNightDesk,2.25)){
+      const status=d.reedWatchSettled?(d.reedWatchRoute==='lamps'?'高橋燈口已記低。':'低棧護繩已記低。'):
+        d.reedWatchMarks===3?'東西兩岸都做好，交夜簿就得。':
+        (d.reedCaseEnd==='notice'?'潮告已貼晒。夜晚仲要有人睇清兩邊路。':'失簿歸咗位，唔使公開人名。但摸黑過河，兩岸仍然要有記號。');
+      const choices=d.reedWatchSettled?[]:d.reedWatchMarks===3?[['交回夜簿',finishReedNight]]:
+        d.reedWatchRoute?[['沿原路繼續',()=>followPineRoad('reedNight')],['放低今次記號，改另一條路',()=>openJob('改走另一條路',
+          '轉路唔會影響原有雙橋同失簿記錄，但要由新路東岸做起。',[
+          ['確認改路',()=>reedNightSwitch(d,d.reedWatchRoute==='lamps'?'ropes':'lamps',true)]
+        ],'白鷺下埠 · 皓姨','reedWild')]]:[
+          ['點高橋兩燈',()=>reedNightSwitch(d,'lamps'),false,'睇實風布，垂低時點燈。'],
+          ['紮低棧兩繩',()=>reedNightSwitch(d,'ropes'),false,'按掣後企定扶樁，等繩扣收緊。']
+        ];
+      return ['白鷺夜還 · 問皓姨',()=>openJob('白鷺夜還 · 下埠夜簿',status,choices,'白鷺下埠 · 皓姨','reedWild')];
+    }
+    const i=reedNightNext(d),q=reedNightRoute[d.reedWatchRoute]?.[i];
+    if(!q||!reachable(q,2.17))return null;
+    if(d.reedWatchRoute==='lamps'){
+      const ready=reedNightSignal(worldTime,i).open;
+      return [ready?'風布垂低 · 點燈':'風布橫吹 · 等風',()=>attemptReedNight(i)];
+    }
+    return [reedNightHold?'扶住繩樁 · 紮實中':'企定 · 紮護繩',()=>attemptReedNight(i)];
+  }
+  function reedNightObjective(){
+    if(outlandRegion(player.x,player.z)!=='reedDelta')return {...reedDeltaObjective('reedDelta'),task:'沿東街去下埠睇夜簿'};
+    const d=district(),i=reedNightNext(d),goal=i<0?reedNightDesk:reedNightRoute[d.reedWatchRoute][i];
+    const task=d.reedWatchSettled?'白鷺夜還已記入夜簿':i<0?(d.reedWatchMarks===3?'返下埠交夜簿':'到下埠睇夜簿'):
+      (i?'西岸 · ':'東岸 · ')+(d.reedWatchRoute==='lamps'?'待風布垂低點燈':'企定紮繩');
+    const same=(player.x-reedRunX(player.z))*(goal.x-reedRunX(goal.z))>=0,tag=q=>({...q,task,reedLeg:true,reedNightLeg:true});
+    if(same)return tag(goal);
+    const west=goal.x<player.x,mode=d.reedWatchRoute==='ropes'?'low':'high';
+    const row=reedDeltaPaths[mode].slice(0,5),ordered=west?[...row].reverse():row;
+    return tag(ordered.find(q=>west?q.x<player.x-2.4:q.x>player.x+2.4)??goal);
+  }
+  const reedRouteLights=reedNightRoute.lamps.map(q=>{
+    const index=lanterns.length;lanterns.push([q.x,q.y+1.42,q.z-1.31,0]);return index;
+  });
+  function prepareReedNightRoute(){
+    if(reedNightMesh)return reedNightMesh;
+    const posts=new MeshData(),lamps=[],ropes=[],status=new MeshData(),
+      bronze=rgb('8e6544'),dark=rgb('685044'),amber=rgb('eab673'),teal=rgb('658781'),strap=rgb('9b7958');
+    for(const [mode,pair] of Object.entries(reedNightRoute)){
+      for(const q of pair){
+        const x=q.x,z=q.z-1.31,y=q.y;
+        tube(posts,[x,y-.07,z],[x,y+1.95,z],mode==='lamps'?.081:.095,.063,dark,9);
+        tube(posts,[x,y+1.78,z],[x,y+1.78,z-.41],.044,.037,bronze,8);
+        if(mode==='lamps'){
+          for(const k of [.99,1.63])bevelBox(posts,x,y+k,z,.35,.08,.32,bronze);
+          for(const a of [-1,1])for(const b of [-1,1])tube(posts,[x+a*.144,y+1.01,z+b*.129],[x+a*.136,y+1.62,z+b*.12],.023,.024,dark,6);
+          const paper=new MeshData();ovoid(paper,x,y+1.29,z,.121,.255,.111,amber,9,6,.09);lamps.push(paper.upload());
+
+        }else{
+          const rope=new MeshData(),d=q.x>2049?-.77:.77;
+          tube(rope,[x,y+.91,z],[x+d*.58,y+.73,z],.046,.041,strap,8);
+          tube(rope,[x+d*.58,y+.73,z],[x+d*1.34,y+.84,z],.041,.040,strap,8);
+          bevelBox(rope,x+d*.29,y+1.16,z-.045,.21,.30,.022,teal,d*.08);
+          for(let j=0;j<4;j++)tube(rope,[x,y+.83+j*.043,z],[x+.064,y+.86+j*.043,z+.086],.028,.027,strap,6);
+          ropes.push(rope.upload());
+        }
+      }
+    }
+    status.quad([-.13,.0,0],[.13,.0,0],[.098,-.41,.035],[-.087,-.39,.035],teal);
+    status.quad([-.087,-.39,.034],[.098,-.41,.034],[.13,.0,-.002],[-.13,.0,-.002],teal);
+    return reedNightMesh={posts:posts.uploadTiles(18,true,true),lamps,ropes,status:status.upload()};
+  }
+  function drawReedNightRoute(){
+    const d=district();
+    for(let i=0;i<2;i++)lanterns[reedRouteLights[i]][3]=d.reedWatchRoute==='lamps'&&(d.reedWatchMarks&(1<<i))?.74:0;
+    if(!d.reedCaseEnd||!d.reedWatchRoute||reedDeltaCut(player.x,player.z)>86)return;
+    const a=prepareReedNightRoute();
+    draw(a.posts,0,identity,1,74);
+    for(let i=0;i<2;i++){
+      const q=reedNightRoute[d.reedWatchRoute][i],done=d.reedWatchMarks&(1<<i);
+      if(Math.hypot(q.x-player.x,q.z-player.z)>73)continue;
+      if(d.reedWatchRoute==='lamps'){
+        draw(a.lamps[i],done?4:0,identity);
+        const u=reedNightSignal(worldTime,i),bend=u.open?.06:.92+.22*Math.sin(worldTime*8+i);
+        draw(a.status,0,model(q.x,q.y+1.775,q.z-1.71,0,bend,0,1));
+      }else if(done)draw(a.ropes[i],0,identity);
+    }
+  }
   const reedCaseScenery=(()=>{
     const base=new MeshData(),stamp=new MeshData(),book=new MeshData(),poster=new MeshData();
     const oak=rgb('6e5946'),frame=rgb('876f50'),teal=rgb('517369'),edging=rgb('c9a678'),
@@ -22233,6 +22386,7 @@ function start(gl) {
     if(key==='lakeGo')return lakeGoObjective();
     if(key==='reedRoofs')return reedRoofObjective();
     if(key==='reedCase')return reedCaseObjective();
+    if(key==='reedNight')return reedNightObjective();
     if(key==='reedWatch')return reedWatchObjective();
     if(key==='reedDelta'||key==='reedDeltaExit')return reedDeltaObjective(key);
     if(key==='windDummy')return windDummyObjective();
@@ -24562,7 +24716,8 @@ function start(gl) {
         row('danshaToSouth','峽','沿丹沙去赤雲','沿紅沙南坡走峽路，唔使先返礦谷。','雙向步行')],
       reedDelta:()=>[row('reedDelta','鷺','白鷺汊雙橋','高廊橋近、低棧見水，想留印先去西碼頭牌。',world.reedDeltaDone?'可再走另一邊':'可過兩岸'),
         row('reedWatch','羽','白鷺影譜','喺兩處台前企定，睇靜棲同掠水。',world.reedWatchBits===3?'兩景俱全':'可觀鷺'),
-        ...(world.reedDeltaDone?[row('reedCase','簿','白鷺失簿','走兩處查證，再揀點交還失簿。',world.reedCaseEnd?'已交代':'可接支線')]:[])],
+        ...(world.reedDeltaDone?[row('reedCase','簿','白鷺失簿','走兩處查證，再揀點交還失簿。',world.reedCaseEnd?'已交代':'可接支線')]:[]),
+        ...(world.reedCaseEnd?[row('reedNight','更','白鷺夜還','揀高橋點燈或低棧紮繩，兩邊留低不同實景。',world.reedWatchSettled?'已交夜簿':'可接後續')]:[])],
       dansha:()=>[row('dansha','風','三風記','望三處風布，再喺任何一邊路口交簿。',world.danshaDone?'已交風記':'可查風'),
         row('danshaTrial','步','丹沙試風亭','迎風線等短風隙；背石線沿偏側走。','分線計時'),
         row('danshaTower','樓','上丹沙望風樓','沿真木梯步上去；可以上樓存檔。',world.danshaTowerSeen?'可返樓留影':'實地登樓')],
@@ -24896,6 +25051,7 @@ function start(gl) {
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座']);
+    if(world.reedCaseEnd)choices.push(['reedNight','白鷺夜還']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
     if(world.estuaryNetDone)choices.push(['estuaryCast','竹雨投網']);
     choices.push(['cloudSpring','玄雪暖谷'],['saltBasin','盤潮鹽田'],['jadeLake','青湖水城'],['lakeGo','清弈茶舍'],['lakeMoon','青湖柳岸渡'],['moonBells','水月聽鐘'],['redPlateau','赤雲台地'],['mistTea','霧茶古道'],['cloudfall','雲瀑棧道']);
@@ -25147,6 +25303,7 @@ function start(gl) {
   }
 
   function loadAdventure() {
+    reedNightHold=null;
     if(shoreFishing)stopShoreFishing();
     if(estuaryCasting)stopEstuaryCast();
     try {
@@ -26510,7 +26667,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??reedRoofPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??reedRoofPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -31762,7 +31919,7 @@ function start(gl) {
       stepTideVoyage(dt);
       stepPlayer(dt);
       stepMistTeaCarry(dt);
-      stepCloudfallRoute();stepDanshaTrial(dt);stepReedDelta();stepReedWatch(dt);stepWindDummy(dt);
+      stepCloudfallRoute();stepDanshaTrial(dt);stepReedDelta();stepReedWatch(dt);stepReedNight(dt);stepWindDummy(dt);
       stepCloudfallLeap(dt);
       stepHarborWatch(dt);
       stepFrontierTorch(dt);
