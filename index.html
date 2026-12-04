@@ -1359,6 +1359,17 @@ function inSnowShelterBounds(x,z){
 }
 function inSnowStep(x,z){return x>=912&&x<=960&&z> -362&&z< -286;}
 function snowStepAxis(z){return 938+5.0*Math.sin((z+286)*Math.PI/76)+1.35*Math.sin((z+286)*Math.PI/38);}
+const cloudSpringSpan=Object.freeze({x:923.5,north:-642.1,south:-594.3,halfWidth:2.31});
+function onCloudSpringSpan(x,z){
+  return Math.abs(x-cloudSpringSpan.x)<cloudSpringSpan.halfWidth-.22&&
+    z>=cloudSpringSpan.north-.025&&z<=cloudSpringSpan.south+.025;
+}
+function cloudSpringSpanY(z) {
+  const p=cloudSpringSpan,t=Math.min(1,Math.max(0,(z-p.north)/(p.south-p.north)));
+  const a=cloudSpringHeight(p.x,p.north),b=cloudSpringHeight(p.x,p.south);
+  return a+(b-a)*t+.88*Math.sin(Math.PI*t)**2+.045;
+}
+
 const cloudSpringBounds=Object.freeze({minX:829,maxX:1129,minZ:-749,maxZ:-490});
 const cloudSpringPools=Object.freeze([
   {x:922.5,z:-618.2,rx:35.7,rz:21.3,y:13.94}, {x:1018.3,z:-658.1,rx:24.1,rz:16.9,y:14.32},
@@ -1866,7 +1877,7 @@ function stoneLandHeight(x,z){
     +.014*(x-867)+1.25*Math.exp(-((x-962)**2+(z+251)**2)/410);
 }
 function canCrossWorld(x,z) {
-  if(inCloudSpring(x,z))return !cloudSpringWet(x,z);
+  if(inCloudSpring(x,z))return !cloudSpringWet(x,z)||onCloudSpringSpan(x,z);
   if(inGrottoRegion(x,z))return inStoneGrotto(x,z)||inGrottoLane(x,z);
   return Math.hypot(x,z+7)<=terrainLimit || Boolean(outlandRegion(x,z));
 }
@@ -9153,6 +9164,7 @@ function start(gl) {
         if(j%3===0){
           const q=shape(a,.89+.08*Math.sin(j)*Math.sin(j),0),x=q[0],z=q[2],y=cloudSpringHeight(x,z);
           const r=.55+1.12*Math.sin(j*.619+i)**2,h=.26+Math.cos(j*.77)**2*.61;
+          if(i===0&&Math.abs(x-cloudSpringSpan.x)<cloudSpringSpan.halfWidth+r+.25&&z>cloudSpringSpan.north-2&&z<cloudSpringSpan.south+2)continue;
           ovoid(stone,x,y+.23,z,r,h,r*.78,scale(basalt,.83+.18*Math.sin(j*.61)**2),9,6,.18);
           ovoid(stone,x,y+.37+h*.61,z,r*.75,h*.205,r*.63,scale(snow,.92+.07*Math.cos(j)),8,5,.15);
         }
@@ -9239,6 +9251,56 @@ function start(gl) {
     seed=saved;
     return {ground:g.uploadTiles(25,true),stone:stone.uploadTiles(26,true),wood:wood.uploadTiles(23,true),trees:trees.uploadTiles(27,true),water:water.uploadTiles(31,true)};
   })();
+  const cloudSpringSpanArt=(()=>{
+    const timber=new MeshData(),rock=new MeshData(),p=cloudSpringSpan,span=p.south-p.north,center=(p.north+p.south)*.5;
+    const wood=rgb('80624a'),edge=rgb('604c40'),ice=rgb('abae98'),stone=rgb('6f7771'),brass=rgb('ae905e');
+    // Same physical arch for boot contact, camera clearance and rail sections.
+    const floor=colliderBox(p.x,0,center,p.halfWidth*2,0,span,0,true);
+    floor.section=(_,d)=>{const y=cloudSpringSpanY(center+d);return [y-.228,y];};
+    for(const side of [-1,1]){
+      const rail=colliderBox(p.x+side*(p.halfWidth-.086),0,center,.17,0,span);
+      rail.section=(_,d)=>{const y=cloudSpringSpanY(center+d);return [y+.013,y+1.08];};
+    }
+    const vertex=(x,z,h)=>[x,cloudSpringSpanY(z)+h,z];
+    const intervals=48;
+    for(let j=0;j<intervals;j++){
+      const z=p.north+span*j/intervals,q=p.north+span*(j+1)/intervals;
+      const planks=scale(wood,.86+.18*Math.sin(j*.71)**2);
+      const left=p.x-p.halfWidth,right=p.x+p.halfWidth;
+      timber.quad(vertex(left,z,0),vertex(left,q,0),vertex(right,q,0),vertex(right,z,0),planks,[0,1,0]);
+      const seam=Math.min(q,z+.031);
+      timber.quad(vertex(left,z,.004),vertex(left,seam,.004),vertex(right,seam,.004),vertex(right,z,.004),scale(edge,.81),[0,1,0]);
+      for(const side of [-1,1]){
+        const x=p.x+side*(p.halfWidth-.085);
+        timber.quad(vertex(x,z,-.200),vertex(x,q,-.200),vertex(x,q,-.018),vertex(x,z,-.018),scale(edge,.86+.13*Math.sin(j*.63)**2),[side,0,0]);
+        for(const h of [.41,.94])tube(timber,vertex(x,z,h),vertex(x,q,h),h>.90?.062:.043,h>.90?.062:.043,
+          h>.9?wood:scale(edge,1.11),6);
+        if(j%3===0||j===intervals-1){
+          tube(timber,vertex(x,z,-.17),vertex(x,z,1.018),.076,.071,edge,8);
+          bevelBox(timber,x,cloudSpringSpanY(z)+1.014,z,.236,.102,.222,scale(ice,.89+.08*Math.sin(j*.31)));
+          if(j===3||j===24||j===45)lantern(x,cloudSpringSpanY(z)+1.042,z,.68);
+        }
+        if(j%6===2){
+          const y=cloudSpringSpanY(z),bottom=cloudSpringHeight(x,z)-.19;
+          tube(timber,[x,bottom,z],[x,y-.11,z],.17,.114,edge,9);
+          bevelBox(rock,x,bottom+.04,z,.50,.46,.43,stone);
+          const a=[x,y-.26,z],b=[p.x-side*.49,Math.max(bottom+.22,y-.92),z+.48];
+          tube(timber,a,b,.071,.068,wood,7);
+          for(const k of [0,.17,.34]){
+            const yy=y-.17-k;
+            tube(timber,[x-.093,yy,z+.107],[x+.09,yy-.02,z+.106],.024,.022,brass,5);
+          }
+        }
+      }
+    }
+    for(const [msg,z,face] of [['疊泉橋',p.south+.91,1],['疊泉橋',p.north-.95,-1]]){
+      const x=p.x+3.11,y=cloudSpringHeight(x,z);
+      tube(timber,[x,y,z],[x,y+1.83,z],.087,.062,edge,8);
+      signboard(msg,x,y+1.57,z,1.26,.35,face);
+    }
+    return {timber:timber.uploadTiles(14,true),stone:rock.uploadTiles(14,true)};
+  })();
+
   const cloudSpringSupplyArt=(()=>{
     const bench=new MeshData(),cabinet=new MeshData(),wood=rgb('735344'),floor=rgb('858a7b'),paper=rgb('dbc597');
     bevelBox(bench,0,-.12,0,2.44,.18,1.14,floor);
@@ -11603,9 +11665,13 @@ function start(gl) {
       ctx.strokeStyle='#395855';ctx.stroke();ctx.fillStyle='#314a44';ctx.font='700 16px serif';
       ctx.textAlign='right';ctx.fillText(txt,a-8,b+3);ctx.textAlign='left';
     }
+    ctx.strokeStyle='#7d5136';ctx.lineWidth=3;ctx.beginPath();
+    ctx.moveTo(X(cloudSpringSpan.x),Z(cloudSpringSpan.north));
+    ctx.lineTo(X(cloudSpringSpan.x),Z(cloudSpringSpan.south));ctx.stroke();
+    ctx.textAlign='left';ctx.fillText('疊泉橋',X(cloudSpringSpan.x)+9,Z((cloudSpringSpan.north+cloudSpringSpan.south)*.5));
     if(target?.cloudSpringLeg)drawLocalAtlasSeal(ctx,target,X,Z);
     drawAtlasSeal(ctx,X(player.x),Z(player.z));
-    byId('mapNote').textContent=(target?.cloudSpringLeg?target.task+'。':'踏雪道南返白雪古關。')+'岸上步行，不用渡泉。';
+    byId('mapNote').textContent=(target?.cloudSpringLeg?target.task+'。':'踏雪道南返白雪古關。')+'可岸上步行，亦可走疊泉橋；其他泉面不通。';
   }
 
   function drawFrostAtlas(ctx,w,h,target){
@@ -16266,6 +16332,13 @@ function start(gl) {
       ],'','routes')];
   }
 
+  const springSpanPosts=[placeAt('疊泉橋 · 南端',cloudSpringSpan.x+2.4,cloudSpringSpan.south+.40),
+    placeAt('疊泉橋 · 北端',cloudSpringSpan.x+2.4,cloudSpringSpan.north-.40)];
+  function cloudSpringSpanPrompt(){
+    if(!canTouchSpring()||!springSpanPosts.some(p=>reachable(p,2.2)))return null;
+    return ['玉磺疊泉橋 · 睇橋牌',()=>openJob('玉磺疊泉橋',
+      '可由木棧走過對岸，亦可以繞泉邊行乾地；兩條路都唔使傳送。木欄以外係泉水，唔可以行入去。',[],'','routes')];
+  }
   const cloudSpringSouth=placeAt('古關北口 · 暖谷路牌',982.05,-487.82),cloudSpringEntry=placeAt('暖谷南口 · 踏雪道',982.6,-498.1);
   const cloudSpringCourt=placeAt('暖玉亭 · 驗泉席',976.1,-688.28);
   const cloudSpringCabinet=placeAt('暖谷 · 松木湯櫃',992.7,-679.44);
@@ -19331,7 +19404,7 @@ function start(gl) {
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
     const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
-    const cloudSpringPosition=inCloudSpring(safe.x,safe.z)&&!cloudSpringWet(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
+    const cloudSpringPosition=inCloudSpring(safe.x,safe.z)&&(!cloudSpringWet(safe.x,safe.z)||onCloudSpringSpan(safe.x,safe.z))?[safe.x,safe.z,player.facing]:null;
     const estuaryMarketPosition=estuaryMarketInside(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const stoneGrottoPosition=inStoneGrotto(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const caveRoadFallback=safe.x<1084?stoneGateway:grottoGateway;
@@ -19456,9 +19529,14 @@ function start(gl) {
       const rr=data.riceRainPosition,rrOkay=Array.isArray(rr)&&rr.length===3&&rr.every(Number.isFinite)&&inRiceRain(rr[0],rr[1]);
       const cr=data.stoneGrottoPosition,crOkay=Array.isArray(cr)&&cr.length===3&&cr.every(Number.isFinite)&&inStoneGrotto(cr[0],cr[1]);
       const em=data.estuaryMarketPosition,emOkay=Array.isArray(em)&&em.length===3&&em.every(Number.isFinite)&&estuaryMarketInside(em[0],em[1]);
-      const cs=data.cloudSpringPosition,csOkay=Array.isArray(cs)&&cs.length===3&&cs.every(Number.isFinite)&&inCloudSpring(cs[0],cs[1])&&!cloudSpringWet(cs[0],cs[1]);
+      const cs=data.cloudSpringPosition,csOkay=Array.isArray(cs)&&cs.length===3&&cs.every(Number.isFinite)&&inCloudSpring(cs[0],cs[1])&&(!cloudSpringWet(cs[0],cs[1])||onCloudSpringSpan(cs[0],cs[1]));
       const [x,z,facing] = csOkay?cs:emOkay?em:crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
-      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      let springSpanSave=null;
+      if(csOkay&&onCloudSpringSpan(x,z)){
+        const y=cloudSpringSpanY(z);
+        springSpanSave={x:blockedAt(x,y,z,playerBody)?cloudSpringSpan.x:x,y,z};
+      }
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       if(adventure.tide.stage==='boat') setTideStorm();
@@ -20621,7 +20699,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -24822,6 +24900,7 @@ function start(gl) {
     if(inCloudSpring(player.x,player.z)||inFrostRegion(player.x,player.z)&&player.z<-452){
       draw(cloudSpringArt.ground,6,identity,1,low?264:0);draw(cloudSpringArt.stone,20,identity,1,low?215:0);
       draw(cloudSpringArt.wood,20,identity,1,low?205:0);draw(cloudSpringArt.trees,22,identity,1,low?180:0);
+      draw(cloudSpringSpanArt.timber,20);draw(cloudSpringSpanArt.stone,20);
       if(!mirrored){draw(cloudSpringArt.water,21,identity,1,low?242:0);drawCloudSpringSupply();}
     }
     if(inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)||inCloudSpring(player.x,player.z)&&player.z>-573){
