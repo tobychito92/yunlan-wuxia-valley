@@ -3434,7 +3434,7 @@ function start(gl) {
     const wash=canalWash(harbor,Math.abs(player.z-canalChannel(player.x)),canalFerry.trip?.rider?1:0);
     if(forest)updateWeatherRoofs();
     const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
-    const falls=cloudfallWashAt(player.x,player.z,active&&!trial&&!adventure.vault.inside);
+    const falls=cloudfallWashAt(player.x,player.z,active&&!trial&&!adventure.vault.inside)*(insideCloudfallCave(player.x,player.z)?.47:1);
     sfx.forest(forest?rainAmount*(1-.74*cover):0,Math.max(brook,falls),wash);
     const frontier=active&&inFrontierRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const salt=active&&outlandRegion(player.x,player.z)==='saltroad'&&!trial&&!adventure.vault.inside;
@@ -9938,6 +9938,9 @@ function start(gl) {
         terrain.vertex(...a);terrain.vertex(...c);terrain.vertex(...b);terrain.vertex(...c);terrain.vertex(...v);terrain.vertex(...b);
       }
     }
+    // Keep decorative cliff rock outside the playable chamber and its north threshold.
+    const room=cloudfallCave;
+    const caveClear=(x,z,rx,rz)=>Math.abs(x-room.x)>room.half+rx+.15||Math.abs(z-room.z+1.2)>room.deep+rz+1.6;
     // Weathered stone faces made from staggered lobes, climbable ground stays separate.
     yield;
     for(let i=0;i<33;i++){
@@ -9947,8 +9950,10 @@ function start(gl) {
       const r=3.37+2.61*Math.sin(i*.51)**2,v=2+4.1*Math.sin(i*.63+.2)**2,rz=r*(.60+.27*Math.sin(i*.138)**2);
       for(let col=0;col<3;col++){
         const shift=.68*Math.cos((i+col)*1.55),hh=v*(1-col*.13),colour=scale(col===2?edge:granite,.75+.22*Math.sin(i*.29+col*.55)**2);
-        ovoid(rock,x-col*2.8+shift,y+col*hh*.48,z+col*1.2,r*(.91+col*.13),hh,rz,colour,12,9,.19);
-        ovoid(rock,x-col*2.5+shift+.64,y+col*hh*.54+hh*.46,z+col*1.11,r*.79,hh*.42,rz*.91,scale(slate,.80+col*.10),10,7,.21);
+        const a=x-col*2.8+shift,b=x-col*2.5+shift+.64,az=z+col*1.2,bz=z+col*1.11;
+        const aa=r*(.91+col*.13),bb=r*.79;
+        if(caveClear(a,az,aa,rz))ovoid(rock,a,y+col*hh*.48,az,aa,hh,rz,colour,12,9,.19);
+        if(caveClear(b,bz,bb,rz*.91))ovoid(rock,b,y+col*hh*.54+hh*.46,bz,bb,hh*.42,rz*.91,scale(slate,.80+col*.10),10,7,.21);
       }
     }
     yield;
@@ -9957,6 +9962,7 @@ function start(gl) {
       const z=336+(i*18.19)%331,side=i%2?1:-1,x=cloudfallTrack(z)+side*(4.86+18.8*Math.sin(i*.974)**2),y=h(x,z);
       if(!inCloudfall(x,z)||cloudfallWet(x,z))continue;
       const r=.41+1.17*Math.sin(i*.631)**2,c=scale(i%3?granite:slate,.76+.34*Math.sin(i*.713)**2);
+      if(!caveClear(x,z,r*1.36,r*1.36))continue;
       ovoid(rock,x,y-.08,z,r*1.27,r*.54,r*.66,c,9,6,.19);
       for(let j=0;j<7;j++){
         const a=j*2.397+i*.63,u=Math.cos(a),v=Math.sin(a),b=.37+.60*Math.sin(i*.41+j*.66)**2,
@@ -10032,6 +10038,77 @@ function start(gl) {
       }while(force);
     }finally{cloudfallArtSeed=seed;seed=currentSeed;}
   }
+
+  const cloudfallCave=(()=>{
+    const base=new MeshData(),pillars=new MeshData(),masonry=rgb('586c69'),edge=rgb('80918b'),slab=rgb('aaa393'),
+      ink=rgb('384e4a'),copper=rgb('c1a66f'),glint=rgb('bfd2bf');
+    const x=cloudfallTrack(538)-30.2,z=544.55,half=4.2,deep=8.64;
+    const moss=rgb('6f8a72'),lamp=rgb('b99866'),y=(x0,z0)=>cloudfallHeight(x0,z0);
+    const y0=y(x,z),roofY=y0+4.21;
+    // Textured floor follows the real walk height; walls physically stop actors.
+    for(let a=-6;a<6;a++)for(let b=-13;b<12;b++){
+      const x0=x+a*.68,z0=z+b*.68,point=(u,v)=>[u,y(u,v)+.067,v];
+      base.quad(point(x0,z0),point(x0,z0+.65),point(x0+.64,z0+.65),point(x0+.64,z0),
+        scale(slab,.86+.17*Math.sin(a*1.3+b*.93)**2),[0,1,0]);
+    }
+    for(const side of [-1,1]){
+      const xx=x+side*half,mid=y(xx,z);
+      colliderBox(xx,mid-1.38,z,.72,roofY-mid+2.08,deep*2.04);
+      for(let i=0;i<24;i++) {
+        const zz=z+(i-11.5)*.70,yy=y(xx,zz)-.37;
+        for(let j=0;j<6;j++){
+          const a=xx+.12*Math.sin(i*2.47+j*1.43),b=zz+.12*Math.sin((j-2)*.94),
+                topY=Math.min(roofY,yy+j*.76);
+          bevelBox(base,a,topY,b,.75+(.16*Math.sin(i*.29+j*.88)**2),.77,.721,scale(masonry,.74+.29*Math.sin(i*.73+j*.42)**2),
+            .04*Math.sin(i*.76+j*.21));
+        }
+      }
+      const pp=x+side*3.23,zz=z-deep-.16,low=y(pp,zz);
+      for(let i=0;i<4;i++){
+        const w=.65-.070*i;
+        bevelBox(pillars,pp,low+i*.73-.21,zz,w,.74,1.18,scale(edge,.79+.09*i));
+      }
+      addBlenderMesh(pillars,'dougong',pp,roofY-.49,zz,.73,.61,.69,Math.PI);
+      lantern(pp+side*.32,low+2.67,zz+.22,.62);
+    }
+    for(const end of [z-deep,z+deep]){
+      for(let j=-6;j<=6;j++){
+        const xx=x+j*half/6,yy=y(xx,end);
+        if(end<z&&Math.abs(j)<4)continue;
+        bevelBox(base,xx,yy-.10,end,.74,roofY-yy+.14,.81,scale(masonry,.84+.19*Math.sin(j*1.66+end)**2));
+      }
+    }
+    colliderBox(x,y0-1.12,z+deep,half*2,roofY-y0+1.2,.80);
+    colliderBox(x,roofY-.11,z,half*2+.18,.77,deep*2+.94,0,true);
+    placeWeatherRoof(weatherRoofMap,x,roofY,z,half,deep,0);
+    for(let i=-6;i<6;i++)for(let j=-12;j<12;j++){
+      const xx=x+i*.71,zz=z+j*.70,h=roofY+.14*Math.sin(i*.73+j*.33);
+      bevelBox(base,xx,h,zz,.732,.16+.09*Math.sin(i*j+.5)**2,.739,scale(ink,.83+.19*Math.cos(j*.73+i*.43)**2));
+    }
+    for(const [i,[dx,dz]] of [[-2.87,-4.4],[2.88,1.4],[-2.65,6.45]].entries()){
+      const sx=x+dx,sz=z+dz,sy=y(sx,sz);
+      bevelBox(pillars,sx,sy-.09,sz,1.05,.18,.92,edge);
+      bevelBox(pillars,sx,sy+.02,sz,.82,1.47,.36,scale(masonry,.85+.10*i));
+      for(let j=0;j<9;j++){
+        const xx=sx+(j-4)*.073,zz=sz-.19;
+        tube(pillars,[xx,sy+1.06+.06*Math.sin(i+j),zz],[xx+.071*Math.sin(j*.95),sy+.71+.13*Math.cos(i+j),zz-.028],
+          .018,.014,scale(i%2?glint:copper,.85+.12*Math.sin(j*.7)**2),7);
+      }
+      lantern(sx+.39,sy+1.79,sz+.14,.47);
+    }
+    signboard('石音窟',x,y0+3.11,z-deep-.51,1.27,.37,-1);
+    return {x,z,half,deep,roofY,base:base.uploadTiles(18,true),pillars:pillars.uploadTiles(18,true)};
+  })();
+  function insideCloudfallCave(x,z){
+    const q=cloudfallCave;
+    return Math.abs(x-q.x)<q.half-.38&&z>q.z-q.deep+.2&&z<q.z+q.deep-.39;
+  }
+  function drawCloudfallCave(){
+    const q=cloudfallCave;
+    if(Math.hypot(player.x-q.x,player.z-q.z)>114)return;
+    draw(q.base,20);draw(q.pillars,0);
+  }
+
 
   const cloudfallLookoutArt=(()=>{
     const oldSeed=seed,m=new MeshData(),spanMark=new MeshData(),shoreMark=new MeshData(),sign=new MeshData(),
@@ -13441,7 +13518,7 @@ function start(gl) {
     line([...cloudfallMain,cloudfallArrival],'#e8dab2',4);
     ctx.setLineDash([5,4]);line(cloudfallDetour,'#805c40',4);ctx.setLineDash([]);
     ctx.font='700 16px serif';
-    for(const [p,label,dx,dz] of [[cloudfallNewGate,'霧茶南口',12,2],[cloudfallStart,'望瀑口',-74,0],[cloudfallSpan,'木棧',-60,5],[cloudfallRing,'東岸乾石',13,5],[cloudfallArrival,'上瀑台',13,9]]){
+    for(const [p,label,dx,dz] of [[cloudfallNewGate,'霧茶南口',12,2],[cloudfallStart,'望瀑口',-74,0],[cloudfallSpan,'木棧',-60,5],[cloudfallRing,'東岸乾石',13,5],[cloudfallCaveMouth,'石音窟',-57,19],[cloudfallArrival,'上瀑台',13,9]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#4c6050';ctx.fillRect(x-3.5,z-3.5,7,7);ctx.lineWidth=4;ctx.strokeStyle='#ded8b7';
       ctx.strokeText(label,x+dx,z+dz);ctx.fillStyle='#40533e';ctx.fillText(label,x+dx,z+dz);
     }
@@ -16923,7 +17000,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -16954,6 +17031,10 @@ function start(gl) {
     state.saltBasinDay=Number.isSafeInteger(raw.saltBasinDay)&&raw.saltBasinDay>=0&&raw.saltBasinDay<=state.day?raw.saltBasinDay:-1;
     state.cloudfallDone=raw.cloudfallDone===true;
     state.cloudfallWatchCleared=state.cloudfallDone&&raw.cloudfallWatchCleared===true;
+    state.soundCaveSeen=Number.isInteger(raw.soundCaveSeen)?clamp(raw.soundCaveSeen,0,3):0;
+    if(Array.isArray(raw.soundCaveTurns)&&raw.soundCaveTurns.length===2&&raw.soundCaveTurns.every(v=>[0,1,2,3].includes(v)))
+      state.soundCaveTurns=raw.soundCaveTurns.slice();
+    state.soundCaveDone=state.soundCaveSeen===3&&state.soundCaveTurns[0]===0&&state.soundCaveTurns[1]===1&&raw.soundCaveDone===true;
     state.cloudfallLeapBest=state.cloudfallDone&&Number.isInteger(raw.cloudfallLeapBest)?clamp(raw.cloudfallLeapBest,0,4000000):0;
     if(state.cloudfallDone&&['span','shore'].includes(raw.cloudfallLast))state.cloudfallLast=raw.cloudfallLast;
     if(['span','shore'].includes(raw.cloudfallPath)&&[1,2].includes(raw.cloudfallLeg)){
@@ -17000,7 +17081,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -17984,6 +18065,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='soundCave')return soundCaveObjective();
     if(key==='cloudfallBounty')return cloudfallBountyObjective();
     if(key==='cloudfallPads'&&inCloudfall(player.x,player.z))return cloudfallPadsObjective();
     if(key.startsWith('cloudfall'))return cloudfallObjective(key);
@@ -19397,6 +19479,59 @@ function start(gl) {
   }
 
 
+  const cloudfallCaveMouth=placeAt('瀑側石音窟 · 洞口',cloudfallCave.x,cloudfallCave.z-cloudfallCave.deep-.33);
+  const cloudfallCaveSteles=[
+    placeAt('石音窟 · 左邊聽水碑',cloudfallCave.x-2.64,cloudfallCave.z-3.88),
+    placeAt('石音窟 · 右邊見日碑',cloudfallCave.x+2.61,cloudfallCave.z+1.51)
+  ];
+  const cloudfallCaveSeal=placeAt('石音窟 · 回音石匣',cloudfallCave.x-.7,cloudfallCave.z+6.55);
+  const soundCaveCompass=['北','東','南','西'];
+  function caveUse(){
+    return plateauUse()&&inCloudfall(player.x,player.z)&&!cloudfallLeap;
+  }
+  function turnSoundCave(i,dir){
+    const d=district(),p=cloudfallCaveSteles[i];
+    if(!caveUse()||d.soundCaveDone||!p||!reachable(p,2.38)||![0,1,2,3].includes(dir))return false;
+    d.soundCaveSeen|=1<<i;
+    d.soundCaveTurns[i]=dir;
+    saveAdventure();updateHud();announce(p.name+' · 向'+soundCaveCompass[dir]);return true;
+  }
+  function finishSoundCave(){
+    const d=district();
+    if(!caveUse()||!reachable(cloudfallCaveSeal,2.48)||d.soundCaveDone||d.soundCaveSeen!==3)return false;
+    if(d.soundCaveTurns[0]!==0||d.soundCaveTurns[1]!==1){
+      return openJob('石音窟 · 回聲唔對','石匣冇開。左碑嘅石箭應該面向洞口；右碑講天光初升。可返兩邊再轉。',[],'','routes');
+    }
+    d.soundCaveDone=true;townState.silver+=18;earnXp(24);
+    if(d.tracking==='soundCave')d.tracking='off';
+    showQuestReceipt('石音窟 · 回音石匣',18,24,'兩碑對聲，石匣已開。只可領一次。');
+    saveAdventure();updateHud();return true;
+  }
+  function soundCavePrompt(){
+    if(!caveUse())return null;
+    const d=district();
+    if(reachable(cloudfallCaveMouth,2.35))return ['石音窟 · 睇洞口刻記',()=>openJob('瀑側石音窟 · 水聲入石',
+      '唔使跳過瀑水。沿石門步入，左右各有舊碑，石匣喺最入。洞口向北，出入都係原路。',[
+        ['追蹤石音窟',()=>followPineRoad('soundCave')]
+      ],'','routes')];
+    for(const [i,p] of cloudfallCaveSteles.entries())if(reachable(p,2.38)){
+      const clue=i===0?'碑上刻「面向洞口，先聽得返水聲」。洞口喺北。':'碑上刻「迎日初昇，照亮石面」。日頭由東邊出。';
+      return [p.name,()=>openJob(p.name,clue+' 目前向'+soundCaveCompass[d.soundCaveTurns[i]]+'。',d.soundCaveDone?[]:
+        soundCaveCompass.map((v,k)=>['轉向'+v,()=>turnSoundCave(i,k)]),'','routes')];
+    }
+    if(reachable(cloudfallCaveSeal,2.48))return ['石音窟 · 睇回音石匣',()=>openJob(cloudfallCaveSeal.name,
+      d.soundCaveDone?'兩道回聲已對上，石匣留開；舊題可以再睇碑。':d.soundCaveSeen===3?'雙碑有記。試按石匣聽回音。':'左右兩碑仲未齊。先查兩塊碑嘅刻句同方向。',
+      d.soundCaveSeen===3&&!d.soundCaveDone?[['試聽石匣',finishSoundCave]]:[],'','routes')];
+    return null;
+  }
+  function soundCaveObjective(){
+    if(!inCloudfall(player.x,player.z))return cloudfallObjective('cloudfall');
+    if(!insideCloudfallCave(player.x,player.z))return {...cloudfallCaveMouth,cloudfallLeg:true,task:'到瀑側石音窟洞口'};
+    const d=district(),a=(d.soundCaveSeen&1)?(d.soundCaveSeen&2)?cloudfallCaveSeal:cloudfallCaveSteles[1]:cloudfallCaveSteles[0];
+    return {...a,cloudfallLeg:true,task:'去'+a.name};
+  }
+
+
   function cloudfallPrompt(){
     if(!plateauUse())return null;
     if(reachable(cloudfallOldGate,2.5)||reachable(cloudfallNewGate,2.5))return ['雲瀑南口 · 睇路牌',()=>openJob('茶坡南口 · 雲瀑棧道','霧茶南面接白水崖。前面有木棧同乾石路兩條，可步行去望瀑口。',[
@@ -20021,6 +20156,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='soundCave')return soundCaveObjective();
     if(key==='cloudfallBounty')return cloudfallBountyObjective();
     if(key==='cloudfallPads'&&inCloudfall(player.x,player.z))return cloudfallPadsObjective();
     if(key.startsWith('cloudfall'))return cloudfallObjective(key);
@@ -24131,7 +24267,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -28427,7 +28563,7 @@ function start(gl) {
       draw(cloudfallTrailLanterns.mesh,0);
       if(Math.abs(player.z-609)<123)draw(cloudfallBountyBoardMesh,20);
       if(Math.abs(player.z-586)<106)draw(cloudfallPadGeometry.mesh,20);
-      if(!mirrored)drawCloudfallLookout();
+      if(!mirrored){drawCloudfallLookout();drawCloudfallCave();}
       if(!mirrored){
         draw(cloudfallArt.water,36,identity,.79+.08*Math.sin(worldTime*2.1),low?145:225);
         draw(cloudfallArt.foam,37,identity,.44+.15*Math.sin(worldTime*2.9),low?133:201);
@@ -29338,7 +29474,8 @@ function start(gl) {
     const dir = [Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp];
     const archiveMargin=Math.min(lakeArchive.w*.50-Math.abs(player.x-lakeArchive.x),lakeArchive.d*.50-Math.abs(player.z-lakeArchive.z));
     const archiveZoom=clamp(archiveMargin/1.2,0,1);
-    const normalDistance=mix(camera.distance,Math.min(camera.distance,3.18),archiveZoom);
+    const caveDistance=insideCloudfallCave(player.x,player.z)?Math.min(4.28,camera.distance):camera.distance;
+    const normalDistance=mix(caveDistance,Math.min(caveDistance,3.18),archiveZoom);
     const eye = cameraEye(target, target.map((v, i) => v + dir[i] * mix(normalDistance * (slowMo>.12?.92:1), inspectView.distance, t)));
     eye[1] = Math.max(eye[1], terrainHeight(eye[0], eye[2]) + .24, waterLevel + .55);
     cameraEyePos = eye;
