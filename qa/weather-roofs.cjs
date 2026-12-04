@@ -17,5 +17,7 @@ assert.equal(weatherRoofCover(near,15,1.4,20),0);
 assert.equal(weatherRoofCover(near,10,4.45,20),0,'being on the roof does not count as sheltered');
 assert.equal(weatherRoofCover(near,10,-10,20),0,'roofs do not suppress a different vertical layer');
 assert.match(page,/if\(uKind==1\.\)[\s\S]{0,150}roofRainMask/);
+assert.match(page,/if\(uKind==2\.\)vFade\*=roofRainMask\(center\)/);
+assert.match(page,/weatherKind===1\|\|weatherKind===2\|\|weatherKind===4/);
 assert.match(page,/placeWeatherRoof\(weatherRoofMap,x,y,z,w,d,h\);/);
-console.log('PASS rain roof lookup, finite capped shader input, edge/eaves bounds and no snow interception');
+console.log('PASS rain and snow roof lookup, finite capped shader input and edge/eaves bounds');
