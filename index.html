@@ -2598,6 +2598,22 @@ function start(gl) {
       albedo*=mix(1.,thread,1.-smoothstep(10.,37.,dist));
       roughness=.87;
     }
+    if(uMode==36.||uMode==37.){
+      vec2 p=vPos.xz;
+      // Fine advection sits on the same plane as the gameplay tide band.
+      float twist=noise(p*.171+vec2(uTime*.15,-uTime*.095));
+      float a=sin(p.y*4.1+p.x*.89+3.8*twist+uTime*2.25);
+      float b=sin(p.x*2.92-p.y*.92+uTime*3.4+twist*5.2);
+      float crest=smoothstep(.81,.986,a*.74+b*.26);
+      float streak=smoothstep(.54,.88,noise(p*vec2(.38,1.78)-vec2(.2,uTime*.29))+crest*.14);
+      float atNight=mix(1.,.48,uNight);
+      float fresnel=pow(1.-max(0.,dot(n,view)),2.4);
+      vec3 pool=mix(vec3(.31,.48,.47),vec3(.5,.67,.66),clamp(.35+.18*a+.11*b+.26*fresnel,0.,1.));
+      pool=mix(pool,vec3(.72,.85,.77),crest*.20+streak*.22);
+      if(uMode==37.)pool=mix(pool,vec3(.83,.91,.81),.45+.41*streak);
+      outColor=sceneOutput(vec4(pool*atNight,uAlpha*(uMode==37.?(.32+.61*streak):(.87+.13*streak))));
+      return;
+    }
     if(uMode==35.){
       vec2 q=at*1.31;
       float r=fbm(q*.47),grain=fbm(q*1.9+vec2(r*2.1,r*.7));
@@ -9275,7 +9291,7 @@ function start(gl) {
       const get=(xx,zz,n=.024)=>[xx,high(xx,zz)+n,zz];
       for(let ix=-5;ix<=4;ix++)for(let iz=-4;iz<=3;iz++){
         const a=x+ix*ww*.20,b=z+iz*dd*.20,c=a+ww*.20,d=b+dd*.20;
-        const y=.025+.017*Math.sin(ix*2.714+iz*1.853+i)**2;
+        const y=.066; // shared rim plane leaves no overlapping polygon edges
         const c0=colorMix(powder,salt,.21+.30*Math.sin(ix*.33+iz*.49+i*2.1)**2);
         const edge=Math.max(Math.abs(ix+.5)/5,Math.abs(iz+.5)/4);
         const color=i%2===0?colorMix(rgb('83aca0'),c0,smooth(.30,.88,edge)):colorMix(rgb('c79e7f'),c0,smooth(.29,.92,edge));
@@ -9331,18 +9347,24 @@ function start(gl) {
     }
     for(const [n,x,z,h] of [[0,1533,923,25],[1,1573,885,27],[2,1581,832,23],[3,1596,906,33],
       [4,1432,972,22],[5,1487,975,29],[6,1505,735,22],[7,1412,710,18],[8,1536,726,42],[9,1574,790,31]]){
-      const layers=16,rings=17,dim=25+11*Math.sin(n*2.819)**2;
+      const layers=17,rings=24,dim=23+14*Math.sin(n*2.819)**2;
       const p=(i,j)=>{
         const a=i*TAU/rings,u=j/layers;
-        const r=Math.sin(Math.PI*(u*.76+.24))*(1-u*.35)*(1+.16*Math.sin(a*4.0+n)+.09*Math.sin(a*7.0+n-u))*(1-u)**.62;
+        const r=Math.sin(Math.PI*(u*.59+.24))*(1-u*.18)*(1+.17*Math.sin(a*4.0+n)+.078*Math.sin(a*7.0+n-u))*(1-u)**.49;
         return [x+Math.cos(a)*r*dim+u*dim*Math.sin(n+2.64)*.59,-2+h*(u+.041*Math.sin(Math.PI*u)*Math.cos(a*4.4+n)),
           z+Math.sin(a)*r*dim*.78+u*6*Math.sin(n)];
       };
+      const verts=Array.from({length:layers+1},(_,j)=>Array.from({length:rings},(_,i)=>{
+        const x=p(i,j),a=sub(p(i+1,j),p(i-1,j)),b=sub(p(i,Math.min(j+1,layers)),p(i,Math.max(j-1,0)));
+        const norm0=j===layers?[0,1,0]:norm(cross(b,a));
+        const gray=colorMix(stone,tea,smooth(.71,.18,j/layers)*(.49+.43*Math.sin(n+i*.62)**2));
+        const frost=colorMix(gray,ochre,.12+.16*Math.cos(j*.44+i*.71+n)**2);
+        return [x,norm0,frost];
+      }));
       for(let j=0;j<layers;j++)for(let i=0;i<rings;i++){
-        const a=p(i,j),b=p(i,j+1),c=p(i+1,j+1),d=p(i+1,j);
-        const gray=colorMix(stone,tea,smooth(.64,.09,j/layers)*(.45+.43*Math.sin(n+i*.77)**2));
-        const frost=colorMix(gray,ochre,.12+.20*Math.cos(j*.63+i*.71+n)**2);
-        ridges.tri(a,b,c,frost);ridges.tri(a,c,d,frost);
+        const k=(i+1)%rings;
+        const a=verts[j][i],b=verts[j+1][i],c=verts[j+1][k],d=verts[j][k];
+        ridges.vertex(...a);ridges.vertex(...b);ridges.vertex(...c);ridges.vertex(...a);ridges.vertex(...c);ridges.vertex(...d);
       }
     }
     // Watch houses use their cedar posts and lintels rather than cantilevered floors.
@@ -9428,7 +9450,7 @@ function start(gl) {
       const strength=phase.step==='wet'?.99:clamp(.29+(phase.phase-.54)*3.8,.28,.92);
       // Switching back to the opaque depth pass is essential before actors draw.
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-      draw(basinSurges[i].wet,31,identity,strength);draw(basinSurges[i].foam,4,identity,strength*.68);
+      draw(basinSurges[i].wet,36,identity,strength);draw(basinSurges[i].foam,37,identity,strength*.72);
       gl.depthMask(true);gl.disable(gl.BLEND);
     }
   }
