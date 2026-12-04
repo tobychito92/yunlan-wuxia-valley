@@ -7612,7 +7612,7 @@ function start(gl) {
         ovoid(stones,x,yy-.08,az,.42+.29*a*a,.27+.17*b*b,.33,scale(rock,.65+.21*b*b),6,4);
       }
     }
-    for(const [x,z] of [[773,-59.6],[815,-59.6],[862,-59.6]]){
+    for(const [x,z] of [[773,-59.6],[862,-59.6]]){
       const y=terrainHeight(x,z);
       for(const dx of [-.84,.84]){
         tube(timber,[x+dx,y,z],[x+dx,y+2.45,z],.105,.085,wood,8);
@@ -7620,7 +7620,7 @@ function start(gl) {
       }
       bevelBox(timber,x,y+1.89,z,1.88,.48,.14,dark,.043);
       bevelBox(timber,x,y+2.51,z,2.38,.20,.67,wood,.07);
-      signboard(x===773?'清風東棧':x===815?'聽松歇腳亭':'茶馬西口',x,y+1.92,z+.085,1.64,.43);
+      signboard(x===773?'清風東棧':'茶馬西口',x,y+1.92,z+.085,1.64,.43);
     }
     const bx=258,bz=river(bx),south=bz+channelWidth(bx)+10,north=bz-channelWidth(bx)-10,rail=new MeshData();
     const a=terrainHeight(bx,north),b=terrainHeight(bx,south),len=south-north;
@@ -7635,15 +7635,51 @@ function start(gl) {
       tube(rail,[x,y-.25,z],[x,y+.82,z],.079,.075,dark,7);
       tube(rail,[x,y+.66,z],[x,dy(Math.min(south,z+2.16))+.66,Math.min(south,z+2.16)],.051,.047,wood,7);
     }
-    const px=815,pz=-62.55,y=terrainHeight(px,pz);
-    for(const dx of [-2.35,2.35])for(const dz of [-.92,.92])
-      tube(timber,[px+dx,terrainHeight(px+dx,pz+dz),pz+dz],[px+dx,y+2.56,pz+dz],.104,.084,wood,8);
-    for(const side of [-1,1]){
-      const ridgeA=[px-2.92,y+3.58,pz],ridgeB=[px+2.92,y+3.58,pz],lipA=[px-2.92,y+2.57,pz+side*1.55],lipB=[px+2.92,y+2.57,pz+side*1.55];
-      timber.quad(ridgeA,ridgeB,lipB,lipA,rgb('405749'),[0,.83,.55*side]);
-      for(let col=0;col<15;col++){const x=px-2.82+col*.40; tube(timber,[x,y+3.61,pz],[x,y+2.61,pz+side*1.56],.047,.052,rgb('354b3e'),6);}
+    // The actual stop is north of the route, with daylight entrance and a proper rain canopy.
+    const px=815,pz=-62,y=terrainHeight(px,pz), deck=y+.10;
+    const auburn=rgb('734738'),timberShade=rgb('493528'),iron=rgb('ad8c61'),granite=rgb('98947c');
+    footing(stones,px,deck-.46,pz,6.7,.33,5.20,rgb('777b68'));
+    footing(stones,px,deck-.16,pz,6.35,.18,4.83,granite);
+    colliderBox(px,deck-.17,pz,6.38,.18,4.85,0,true);
+    for(let i=0;i<6;i++){
+      const sx=px+(i-2.5)*.80;
+      for(let j=0;j<3;j++){
+        const sz=pz+(j-1)*.78+.045*Math.sin(i*2.04);
+        bevelBox(stones,sx,deck,sz,.77,.046,.75,scale(granite,.94+.13*Math.sin(i*1.8+j)**2),.032);
+      }
     }
-    bevelBox(timber,px,y+.32,pz-.65,3.62,.21,.44,wood,.041);
+    for(const x of [-2.43,2.43]) for(const z of [-1.76,1.76]){
+      const kx=px+x,kz=pz+z;
+      footing(stones,kx,deck-.08,kz,.67,.25,.67,rgb('859084'));
+      tube(timber,[kx,deck+.13,kz],[kx,deck+3.21,kz],.146,.124,auburn,11);
+      colliderBox(kx,deck+.07,kz,.31,3.12,.31);
+      for(const a of [.24,2.87,3.05]) tube(timber,[kx,deck+a,kz],[kx,deck+a+.068,kz],.158,.158,iron,11);
+      const sideX=Math.sign(x), sideZ=Math.sign(z);
+      addBlenderMesh(timber,'dougong',kx,deck+3.07,kz,.49,.56,.51,sideZ>0?0:Math.PI);
+      bevelBox(timber,kx-sideX*.29,deck+2.93,kz,.71,.14,.18,timberShade,.04);
+    }
+    for(const z of [-1.76,1.76])bevelBox(timber,px,deck+3.075,pz+z,5.41,.23,.25,timberShade,.037);
+    for(const x of [-2.43,2.43])bevelBox(timber,px+x,deck+3.075,pz,.24,.23,3.97,timberShade,.037);
+    roof(px,deck+3.18,pz,3.66,2.76,1.24);
+    signboard('聽松歇腳亭',px,deck+2.77,pz+1.91,2.33,.54);
+    for(const x of [-1.83,1.83]){
+      lantern(px+x,deck+2.46,pz+1.83,.58);
+      tube(timber,[px+x,deck+2.77,pz+1.83],[px+x,deck+3.07,pz+1.83],.023,.021,iron,7);
+    }
+    for(const x of [-1.31,1.31]){
+      const u=px+x;
+      addBlenderMesh(timber,'lattice',u,deck+1.45,pz-1.78,1.46,.86,.74,0);
+      bevelBox(timber,u,deck+.60,pz-1.67,1.89,.15,.47,auburn,.05);
+      for(const a of [-.71,.71])tube(timber,[u+a,deck+.04,pz-1.67],[u+a,deck+.60,pz-1.67],.10,.085,timberShade,8);
+      colliderBox(u,deck-.06,pz-1.68,1.85,.65,.42,0,true);
+    }
+    for(const [dx,dz,h] of [[-7.5,-1.8,6.7],[7.1,-2.0,5.4],[-10.9,14.8,5.9],[10.9,15.4,5.4],[-3.9,-2.9,4.5]])pine(px+dx,pz+dz,h);
+    for(const [dx,dz,rx] of [[-4.4,-1.8,.85],[3.9,-.3,.81],[-6,5.1,.55],[7.9,5.2,.64]]){
+      const x=px+dx,z=pz+dz,yy=terrainHeight(x,z);
+      ovoid(stones,x,yy-.08,z,rx,.52,rx*.72,scale(granite,.88),9,5);
+      ovoid(stones,x-.18,yy+.28,z-.05,rx*.60,.14,rx*.47,rgb('637453'),8,3);
+      for(let j=0;j<4;j++)grass(x+Math.cos(j*2.3)*.71,z+Math.sin(j*2.3)*.53,.49);
+    }
     seed=seedBefore;
     return {ground:ground.uploadTiles(20,true),stones:stones.uploadTiles(24,true),timber:timber.uploadTiles(24,true),bridge:rail.uploadTiles(16,true)};
   })();
