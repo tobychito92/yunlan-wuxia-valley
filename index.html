@@ -725,6 +725,10 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 @media(max-width:560px){#guideBag{grid-template-columns:1fr}}
 #practiceHud{position:absolute;right:max(18px,env(safe-area-inset-right));top:150px;display:grid;grid-template-columns:24px auto auto;align-items:center;gap:5px 8px;min-width:190px;padding:8px 10px;background:linear-gradient(138deg,#352e21f0,#18271fe8);border:1px solid #bc9a63;box-shadow:inset 0 0 0 2px #1d2017;color:#ffedc3;pointer-events:none}
 #practiceHud[hidden],.inspecting #practiceHud{display:none}
+#practiceHud[data-beat='strike']{border-color:#b9ddaa;box-shadow:inset 0 0 0 1px #a2d09b7a}
+#practiceHud[data-beat='strike'] #practiceCount{color:#d5f4c8}
+#practiceHud[data-beat='used'] #practiceCount{color:#c0d9a9}
+#practiceHud[data-beat] #practiceCount{max-width:7.3ch;line-height:1.12;text-align:right}
 #practiceHud progress{width:100%;height:8px;grid-column:1/3;accent-color:#caa96e}
 #practiceTime,#practiceCount{justify-self:end;color:#f2d395;font-size:12px;font-variant-numeric:tabular-nums}
 .practice-seal{display:grid;place-items:center;width:22px;height:22px;background:#773d2f;border:1px solid #c08a6c;color:#ffdabb;font:700 13px/1 serif}
@@ -13022,7 +13026,7 @@ function start(gl) {
     if(state.jobs.qingfeng==='inspect'&&state.qingfengClues===7)state.jobs.qingfeng='return';
     if(state.jobs.qingfeng==='return'&&state.qingfengClues!==7)state.jobs.qingfeng='inspect';
     if(state.jobs.qingfeng==='done')state.qingfengClues=7;
-    for(const key of ['cleanSix','doublePierce']){
+    for(const key of ['cleanSix','doublePierce','drumBeat']){
       const time=raw.practiceBests?.[key];
       if(Number.isSafeInteger(time)&&time>0&&time<=25000)state.practiceBests[key]=time;
     }
@@ -15356,13 +15360,23 @@ function start(gl) {
   let practiceUntil=0,practiceRun=null;
   const practiceChallenges=Object.freeze({
     cleanSix:{name:'控招六擊',limit:25,target:6,copy:'限時命中木靶六次，劍槍均可。留意用得準比亂斬快。'},
-    doublePierce:{name:'一槍雙靶',limit:20,target:1,copy:'裝練槍企正兩靶一線，在同一出槍命中雙靶。'}
+    doublePierce:{name:'一槍雙靶',limit:20,target:1,copy:'裝練槍企正兩靶一線，在同一出槍命中雙靶。'},
+    drumBeat:{name:'聞拍換靶',limit:25,target:3,copy:'跟字樣或鈴聲，輪流打亮起嘅近靶、遠靶；同一拍只計一下。首通有兩件赤銅。'}
   });
+  function mapleBeat(start,now,used=-1){
+    const seconds=Math.max(0,now-start),cycle=Math.floor(seconds/3.10),within=seconds-cycle*3.10;
+    const target=cycle%2,active=within>=.78&&within<2.42,phase=used===cycle?'used':active?'strike':'hold';
+    return {cycle,target,phase,label:phase==='strike'?(target===0?'擊近靶':'擊遠靶'):phase==='used'?'已中 · 等下一拍':target===0?'等近靶':'等遠靶'};
+  }
+  function activeMapleBeat(){
+    return practiceRun?.key==='drumBeat'&&worldTime<practiceRun.ends
+      ?mapleBeat(practiceRun.started,worldTime,practiceRun.usedBeat):null;
+  }
   function startPracticeChallenge(key){
     const rules=practiceChallenges[key];
     if(!rules)return false;
     practiceUntil=worldTime+rules.limit;
-    practiceRun={key,started:worldTime,ends:practiceUntil,hits:0};
+    practiceRun={key,started:worldTime,ends:practiceUntil,hits:0,usedBeat:-1,chimedBeat:-1};
     updatePracticeHud();
     announce('紅楓木靶 · '+rules.name);
     return true;
@@ -15370,10 +15384,11 @@ function start(gl) {
   function practiceObjective(){
     if(!practiceRun||worldTime>=practiceRun.ends||!near(trainingPost,20))return null;
     const rules=practiceChallenges[practiceRun.key];
-    return {...trainingPost,task:rules.name+' · '+practiceRun.hits+'／'+rules.target+' · '+Math.ceil(practiceRun.ends-worldTime)+'秒'};
+    return {...trainingPost,task:(activeMapleBeat()?.label??rules.name)+' · '+practiceRun.hits+'／'+rules.target+' · '+Math.ceil(practiceRun.ends-worldTime)+'秒'};
   }
   function updatePracticeHud(){
     const view=byId('practiceHud');
+    view.removeAttribute?.('data-beat');
     if(teaSprint){
       const rules=teaSprintRules[teaSprint.key],progress=byId('practiceProgress');
       view.hidden=false;
@@ -15395,24 +15410,40 @@ function start(gl) {
     const progress=byId('practiceProgress');
     progress.setAttribute('aria-label','命中進度');
     progress.max=rules.target;progress.value=practiceRun.hits;
-    byId('practiceCount').textContent=practiceRun.hits+'／'+rules.target;
+    const beat=activeMapleBeat();
+    if(beat){
+      view.setAttribute('data-beat',beat.phase);
+      if(beat.phase==='strike'&&practiceRun.chimedBeat!==beat.cycle){
+        practiceRun.chimedBeat=beat.cycle;sfx.stoneNote(beat.target);
+      }
+    }
+    byId('practiceCount').textContent=beat?.label??(practiceRun.hits+'／'+rules.target);
   }
-  function scorePractice(hits,polearm){
+  function scorePractice(hits,polearm,targetBits=0){
     if(!practiceRun)return;
     if(worldTime>practiceRun.ends){practiceRun=null;return;}
     const {key,started}=practiceRun,rules=practiceChallenges[key];
     if(key==='doublePierce'&&(!polearm||hits<2))return;
-    practiceRun.hits+=key==='doublePierce'?1:hits;
+    if(key==='drumBeat'){
+      const beat=activeMapleBeat();
+      if(beat?.phase!=='strike'||!(targetBits&(1<<beat.target))){
+        if(beat?.phase==='strike')combatNote(beat.target===0?'呢拍打近靶':'呢拍打遠靶');
+        return;
+      }
+      practiceRun.usedBeat=beat.cycle;
+      practiceRun.hits++;
+      updatePracticeHud();
+    }else practiceRun.hits+=key==='doublePierce'?1:hits;
     if(practiceRun.hits<rules.target)return;
     const elapsed=Math.max(1,Math.round((worldTime-started)*1000));
     const priorPass=mapleDrillCount(),old=district().practiceBests[key],record=!old||elapsed<old;
-    if(record){district().practiceBests[key]=elapsed;saveAdventure();}
+    if(record){district().practiceBests[key]=elapsed;if(key==='drumBeat'&&!old)rewardMaterial('copper',2);saveAdventure();}
     practiceRun=null;
     practiceUntil=0;
     updatePracticeHud();
-    announce(rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'+(priorPass===1&&mapleDrillCount()===2&&!adventure.rpg.owned.includes('mapleWrist')?' · 到木靶牌領護腕':record?' · 最佳成績':''));
+    announce(rules.name+' · '+(elapsed/1000).toFixed(2)+' 秒'+(priorPass===1&&mapleDrillCount()===2&&!adventure.rpg.owned.includes('mapleWrist')?' · 到木靶牌領護腕':key==='drumBeat'&&!old?' · 赤銅 ×2':record?' · 最佳成績':''));
   }
-  const mapleDrillCount=()=>Object.keys(practiceChallenges).filter(key=>district().practiceBests[key]).length;
+  const mapleDrillCount=()=>['cleanSix','doublePierce'].filter(key=>district().practiceBests[key]).length;
   function claimMapleWrist(){
     if(mapleDrillCount()!==2||adventure.rpg.owned.includes('mapleWrist'))return false;
     grantGear('mapleWrist');
@@ -15445,18 +15476,17 @@ function start(gl) {
 
   function practiceStrike(reach,fx,fz,polearm) {
     if (practiceUntil < worldTime || !near(trainingPost,12)) return;
-    let hits=0;
-    for (const offset of [0,2.1]) {
-      const p=trainingTargets[offset===0?0:1];
+    let hits=0,targetBits=0;
+    for (const [index,p] of trainingTargets.entries()) {
       const x=p.x-player.x,z=p.z-player.z,d=Math.hypot(x,z);
       if (d<=reach && (x*fx+z*fz)/(d||1)>(polearm?.82:.15) && Math.abs(player.y-p.y)<1.6) {
-        hits++;
+        hits++;targetBits|=1<<index;
         spawnFlare(p.x,p.y+1,p.z,rgb('ffda8b'),.7,.2);
       }
     }
     if(hits){
       combatNote('木靶命中 '+hits+'／2');
-      scorePractice(hits,polearm);
+      scorePractice(hits,polearm,targetBits);
     }
   }
 
@@ -17998,6 +18028,11 @@ function start(gl) {
       draw(fieldKit,0,model(trainingPost.x,trainingPost.y,trainingPost.z,.3));
       if (practiceUntil>worldTime) {
         for (const target of trainingTargets) draw(trainingMesh,0,model(target.x,target.y,target.z,Math.PI));
+        const beat=activeMapleBeat();
+        if(beat?.phase==='strike'){
+          const p=trainingTargets[beat.target];
+          draw(cloudGateModel,4,model(p.x,p.y+1.02,p.z+.19,0,0,0,.44),.79);
+        }
       }
     }
     if(near(fieldBench,38))draw(feiquanKit,0,model(fieldBench.x,fieldBench.y,fieldBench.z,.25));
