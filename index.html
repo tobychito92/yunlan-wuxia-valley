@@ -10169,7 +10169,7 @@ function start(gl) {
     gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
     drawMesh(art.land,null,viewEye,range+38);
     draw(art.walls,24,identity,1,range);draw(art.plant,0,identity,1,range*.72);
-    draw(art.posts,20,identity,1,range);draw(danshaFlagBase,20,identity,1,range);drawDanshaFlags();drawDanshaTrial();
+    draw(art.posts,20,identity,1,range);draw(danshaFlagBase,20,identity,1,range);drawDanshaFlags();drawDanshaTrial();drawDanshaTower();
   }
 
   let bambooReturnArt=null,bambooReturnWarm=null,bambooReturnArtSeed=719634;
@@ -10422,6 +10422,100 @@ function start(gl) {
         if(task.done){cloudfallArt=task.value;cloudfallWarmup=null;break;}
       }while(force);
     }finally{cloudfallArtSeed=seed;seed=currentSeed;}
+  }
+
+  const danshaTower=(()=>{
+    const x=danshaSpine(23.5)+11.8,a=15.8,b=28.7,front=28.64,back=35.25,half=3.6,z=(front+back)/2;
+    const y0=terrainHeight(x,a)+.042,
+      y1=Math.max(y0+3.53,terrainHeight(x-2.5,z)+2.45,terrainHeight(x+2.5,z)+2.44),
+      rise=y1-y0,foot={x,y:y0,z:a-.44},top={x,y:y1,z:front+3.15};
+    const stairY=z=>y0+rise*clamp((z-a)/(b-a),0,1),roofY=y1+3.04;
+    const arch=new MeshData(),boards=new MeshData(),roof=new MeshData();
+    const timber=rgb('705749'),day=rgb('a08162'),edge=rgb('563e37'),loft=rgb('885e46'),
+      stone=rgb('92776a'),green=rgb('536462'),bronze=rgb('c0a472'),silk=rgb('a45b47');
+    const m=(a+b)/2, ramp=colliderBox(x,0,m,1.80,0,b-a,0,true);
+    ramp.section=(_,dz)=>{const y=stairY(m+dz);return [y-.18,y];};
+    colliderBox(x,y1-.22,z,half*2-.22,.22,back-front,0,true);
+    for(const s of [-1,1]){
+      const xx=x+s*3.34;
+      for(const zz of [front+.43,back-.43]){
+        const y=terrainHeight(xx,zz);
+        bevelBox(arch,xx,y-.115,zz,.68,.67,.68,stone,.15);
+        bevelBox(arch,xx,y+.44,zz,.36,roofY-y-.47,.36,timber,.035*s);
+        colliderBox(xx,y-.13,zz,.59,roofY-y+.12,.59);
+        addBlenderMesh(arch,'dougong',xx,roofY-.35,zz,.70,.67,.73,s*Math.PI/2);
+      }
+      const zz=(front+back)*.5;
+      tube(arch,[xx,y1+.85,front+.10],[xx,y1+.85,back-.14],.071,.079,day,8);
+      tube(arch,[xx,y1+.32,front+.10],[xx,y1+.32,back-.14],.055,.057,loft,7);
+      colliderBox(xx,y1-.03,zz,.16,.95,back-front-.14);
+      for(let j=0;j<6;j++){
+        const q=mix(front+.19,back-.21,j/5);
+        tube(arch,[xx,y1+.20,q],[xx,y1+.89,q],.047,.039,loft,7);
+      }
+    }
+    const rear=back-.24;
+    colliderBox(x,y1-.03,rear,half*2-.66,.96,.15);
+    tube(arch,[x-3.32,y1+.87,rear],[x+3.32,y1+.87,rear],.076,.080,day,9);
+    for(const s of [-1,1]){
+      const q=x+s*2.36;
+      colliderBox(q,y1-.024,front+.11,1.85,.94,.15);
+      tube(arch,[x+s*1.03,y1+.85,front+.11],[x+s*3.34,y1+.85,front+.11],.063,.071,day,8);
+    }
+    for(let i=0;i<22;i++){
+      const u=i/22,v=(i+1)/22,s=a+(b-a)*u,t=a+(b-a)*v,
+        y=stairY(s),y2=stairY(t),color=scale(day,.78+.20*Math.sin(i*.77)**2);
+      boards.quad([x-.90,y,s],[x-.90,y2,t],[x+.90,y2,t],[x+.90,y,s],color,[0,1,0]);
+      tube(boards,[x-.91,y2+.012,t-.033],[x+.91,y2+.012,t-.033],.028,.026,edge,6);
+      for(const d of [-1,1]){
+        const xx=x+d*.94;
+        tube(arch,[xx,y+.91,s],[xx,y2+.91,t],.055,.052,timber,7);
+        if(i%4===0)tube(arch,[xx,y-.04,s],[xx,y+.93,s],.057,.047,loft,8);
+      }
+    }
+    for(let i=0;i<15;i++){
+      const xx=x-half+.47+i*.445;
+      bevelBox(boards,xx,y1-.169,z,.433,.169,back-front,scale(loft,.84+.20*Math.sin(i*.72)**2));
+      for(let j=0;j<4;j++){
+        const zz=front+.49+j*1.71+.10*Math.sin(i+j);
+        bevelBox(boards,xx,y1+.007,zz,.418,.017,.020,edge);
+      }
+    }
+    const rX=half+.77,rZ=(back-front)*.53+.46,originZ=z;
+    for(let j=0;j<18;j++){
+      const v=-rZ+j*2*rZ/18,w=-rZ+(j+1)*2*rZ/18;
+      for(const s of [-1,1])for(let i=0;i<9;i++){
+        const g=i/9,f=(i+1)/9;
+        const point=(q,d)=>[x+s*(.078+q*rX),roofY+.96*(1-q)**1.69+
+          .22*q*q*Math.abs(d/rZ)**5+.17*(d/rZ)**2,d+originZ];
+        const A=point(g,v),B=point(f,v),C=point(f,w),D=point(g,w),c=scale(green,.85+.17*Math.sin(j*.57+i*.51)**2);
+        roof.quad(A,B,C,D,c);roof.quad(A,D,C,B,scale(c,.67));
+        if(i===8)tube(roof,B,C,.059,.063,stone,8);
+        if(i===0)tube(roof,A,D,.061,.062,bronze,7);
+      }
+    }
+    const lanternRow=z-.96;
+    for(const s of [-1,1]){
+      const xx=x+s*2.37,yy=y1+2.39;
+      addBlenderMesh(arch,'lantern_frame',xx,yy,lanternRow,.76,.76,.76,.09*s);
+      addBlenderMesh(arch,'lantern_silk',xx,yy,lanternRow,.76,.76,.76,.09*s);
+      tube(arch,[xx,yy+.40,lanternRow],[xx,roofY+.05,lanternRow],.018,.020,edge,7);
+      const zs=back-.50,xx2=x+s*2.48;
+      arch.quad([xx2-.16,y1+2.62,zs],[xx2+.15,y1+2.60,zs],[xx2+.17,y1+1.73,zs-.12],[xx2-.16,y1+1.74,zs-.10],silk,[0,0,-1]);
+    }
+    placeWeatherRoof(weatherRoofMap,x,roofY,z,half+.58,rZ,0);
+    return {x,a,b,front,back,half,z,y0,y1,roofY,foot,top,stairY,mesh:arch.uploadTiles(20,true,true),
+      boards:boards.uploadTiles(16,true,true),tiles:roof.uploadTiles(18,true,true)};
+  })();
+  function danshaTowerSurface(x,z){
+    const q=danshaTower,u=Math.abs(x-q.x);
+    if(u<.88&&z>=q.a-.013&&z<=q.b+.02)return q.stairY(z);
+    return u<q.half-.24&&z>=q.front&&z<=q.back-.17?q.y1:null;
+  }
+  function drawDanshaTower(){
+    const q=danshaTower;
+    if(Math.hypot(player.x-q.x,player.z-q.z)>119)return;
+    draw(q.mesh,0);draw(q.boards,20);draw(q.tiles,0);
   }
 
   const cloudfallCave=(()=>{
@@ -13357,7 +13451,10 @@ function start(gl) {
     byId('inspectGaitPicker').hidden=mode!=='gait';
     byId('inspectScenicPicker').hidden=mode!=='scenery';
     if(mode==='gait'){player.vx=player.vz=0;clearControls();}
-    Object.assign(inspectView,{mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance});
+    const towerView=mode==='scenery'&&outlandRegion(player.x,player.z)==='dansha'&&
+      Math.abs(player.y-danshaTower.y1)<.19&&Math.abs(player.x-danshaTower.x)<3.30&&player.z>danshaTower.front;
+    Object.assign(inspectView,towerView?{mode,yaw:.065,pitch:.082,distance:5.8,towerView:true}:
+      {mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance,towerView:false});
     for(const [key,entry] of Object.entries(inspectAngles)) {
       byId(entry.id).setAttribute('aria-pressed',String(key===mode));
     }
@@ -13899,7 +13996,7 @@ function start(gl) {
     ctx.strokeStyle='#715039';ctx.lineWidth=8;ctx.stroke();
     ctx.strokeStyle='#edd29e';ctx.lineWidth=4;ctx.stroke();ctx.font='700 15px serif';
     for(const [p,label,dx,dz] of [[danshaNorth,'紅沙南坡',13,4],[danshaKnots[0],'西脊 · 鳴布',-99,4],
-      [danshaKnots[1],'峽心 · 藏風',14,5],[danshaKnots[2],'東脊 · 望旗',-102,3],[danshaSouth,'赤雲北坡',13,7]]){
+      [danshaKnots[1],'峽心 · 藏風',14,5],[danshaTowerSign,'望風樓',-82,5],[danshaKnots[2],'東脊 · 望旗',-102,3],[danshaSouth,'赤雲北坡',13,7]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#e5c184';ctx.fillRect(x-3.5,z-3.5,7,7);
       ctx.strokeStyle='#dec6a8';ctx.lineWidth=4;ctx.strokeText(label,x+dx,z+dz);ctx.fillStyle='#513c32';ctx.fillText(label,x+dx,z+dz);
     }
@@ -17456,7 +17553,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -17493,6 +17590,7 @@ function start(gl) {
     state.danshaMask=Number.isInteger(raw.danshaMask)?clamp(raw.danshaMask,0,7):0;
     state.danshaDone=state.danshaMask===7&&raw.danshaDone===true;
     state.danshaCharmClaimed=state.danshaDone&&raw.danshaCharmClaimed===true;
+    state.danshaTowerSeen=raw.danshaTowerSeen===true;
     for(const key of ['ridge','shade']){
       const v=raw.danshaTrials?.[key];if(Number.isInteger(v)&&v>=3600&&v<=4500000)state.danshaTrials[key]=v;
     }
@@ -17546,7 +17644,7 @@ function start(gl) {
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
-    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['main','storyHome','case','vault','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -18530,6 +18628,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='danshaTower')return danshaTowerObjective();
     if(key==='danshaTrial')return danshaTrialObjective();
     if(key==='dansha'||key==='danshaToNorth'||key==='danshaToSouth')return danshaObjective(key);
     if(key==='bambooReturn'||key==='bambooWestRide'||key==='bambooEastRide')return bambooRouteObjective(key);
@@ -20222,6 +20321,34 @@ function start(gl) {
     storeEffects(windTrialStakes,m);draw(windTrialStakes,4);
   }
 
+  const danshaTowerSign=placeAt('丹沙望風樓 · 梯腳',danshaTower.x-1.37,danshaTower.a-.92);
+  const danshaTowerDeck={name:'丹沙望風樓 · 觀景臺',...danshaTower.top};
+  function finishDanshaTower(){
+    if(!plateauUse()||!reachable(danshaTowerDeck,2.42)||Math.abs(player.y-danshaTower.y1)>.18||district().danshaTowerSeen)return false;
+    const d=district();d.danshaTowerSeen=true;
+    if(d.tracking==='danshaTower')d.tracking='off';
+    earnXp(12);showQuestReceipt('丹沙望風樓 · 存一景',0,12,'望到丹沙兩座風門，同南邊赤雲北坡。想留相可打開近看 → 山水。');
+    saveAdventure();updateHud();return true;
+  }
+  function danshaTowerPrompt(){
+    if(!plateauUse())return null;
+    if(reachable(danshaTowerDeck,2.42)&&Math.abs(player.y-danshaTower.y1)<.18)return ['望風樓 · 睇風門',()=>openJob(
+      danshaTowerDeck.name,'北面石拱通紅沙，南面返赤雲。上樓向南；落樓走返北面原本木梯。',district().danshaTowerSeen?[]:[
+        ['留低第一筆山景',finishDanshaTower]
+      ],'','cloudroute')];
+    if(reachable(danshaTowerSign,2.32)&&player.y<danshaTower.y0+1)return ['望風樓 · 睇登樓牌',()=>openJob(
+      '丹沙望風樓 · 木梯入口','沿木板一路行上去。觀景臺可以原地存檔，離開時行返北面木梯，唔使跳樓。',[
+        ['指路上觀景臺',()=>followPineRoad('danshaTower')]
+      ],'','cloudroute')];
+    return null;
+  }
+  function danshaTowerObjective(){
+    if(outlandRegion(player.x,player.z)!=='dansha')return {...danshaObjective('dansha'),task:'入丹沙，去望風樓'};
+    const q=danshaTower,ck=danshaTowerSurface(player.x,player.z),on=ck!==null&&Math.abs(ck-player.y)<.21;
+    return {...(on?danshaTowerDeck:{name:'望風樓 · 木梯入口',...q.foot}),danshaLeg:true,
+      task:on?'沿木梯上望風臺':'先行到望風樓木梯腳'};
+  }
+
   const bambooWest=placeAt('雲瀑東肩 · 墨竹口',-1740,bambooReturnAxis(-1740));
   const bambooEast=placeAt('青砂南坡 · 墨竹口',-1057,bambooReturnAxis(-1057));
   const bambooKilns=[
@@ -21003,6 +21130,7 @@ function start(gl) {
     if(key==='moonBells')return moonBellObjective();
     if(key==='lakeArchive')return archiveObjective();
     if(key==='lakeGo')return lakeGoObjective();
+    if(key==='danshaTower')return danshaTowerObjective();
     if(key==='danshaTrial')return danshaTrialObjective();
     if(key==='dansha'||key==='danshaToNorth'||key==='danshaToSouth')return danshaObjective(key);
     if(key==='bambooReturn'||key==='bambooWestRide'||key==='bambooEastRide')return bambooRouteObjective(key);
@@ -23318,7 +23446,8 @@ function start(gl) {
       frontier:()=>[main('frontierTorch','火','替紅沙驛送燈','沿遮風處歇低添火，再去赤燈關。'),
         row('danshaToSouth','峽','沿丹沙去赤雲','沿紅沙南坡走峽路，唔使先返礦谷。','雙向步行')],
       dansha:()=>[row('dansha','風','三風記','望三處風布，再喺任何一邊路口交簿。',world.danshaDone?'已交風記':'可查風'),
-        row('danshaTrial','步','丹沙試風亭','迎風線等短風隙；背石線沿偏側走。','分線計時')],
+        row('danshaTrial','步','丹沙試風亭','迎風線等短風隙；背石線沿偏側走。','分線計時'),
+        row('danshaTower','樓','上丹沙望風樓','沿真木梯步上去；可以上樓存檔。',world.danshaTowerSeen?'可返樓留影':'實地登樓')],
 
       saltroad:()=>[main('mineCart','礦','沿鹽路去礦谷','跟石標由古鹽路走向工棚。')],
       wettrail:()=>[main('canalCargo','埠','沿南澗去外埠','過棧道後到滄瀾外埠驗貨棧。')]
@@ -23641,7 +23770,7 @@ function start(gl) {
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
     for(const {key,name} of excursionRoutes)if(!hasJob(key))choices.push([key,worldJobs[key]?.title??name]);
-    const newTrackLabel={danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
+    const newTrackLabel={danshaTower:'丹沙望風樓 · 觀景臺',danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
       soundCave:'瀑側石音窟',bambooReturn:'墨竹古棧 · 舊窯手札',bambooEastRide:'由墨竹往青砂',bambooWestRide:'由墨竹往雲瀑',
       cloudfallPads:'雲瀑三臺',cloudfallBounty:'繞鷹臺盾衛',mistTeaTasting:'雲茶三席'};
     if (!choices.some(([id])=>id===world.tracking)){
@@ -23821,6 +23950,8 @@ function start(gl) {
     const cloudPad=cloudfallPadAt(safe.x,safe.z);
     const cloudfallPadHeight=cloudPad&&Math.abs(player.y-cloudPad.y)<.2&&player.grounded?cloudPad.y:null;
     const danshaPosition=outlandRegion(safe.x,safe.z)==='dansha'?[safe.x,safe.z,player.facing]:null;
+    const nowTower=danshaPosition?danshaTowerSurface(safe.x,safe.z):null,
+      danshaTowerY=nowTower!==null&&Math.abs(player.y-nowTower)<.19&&player.grounded?nowTower:null;
     const bambooReturnPosition=outlandRegion(safe.x,safe.z)==='bambooReturn'?[safe.x,safe.z,player.facing]:null;
     const cloudfallPosition=inCloudfall(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
     const mistTeaPosition=inMistTea(safe.x,safe.z)?[safe.x,safe.z,player.facing]:null;
@@ -23854,7 +23985,7 @@ function start(gl) {
       adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
       position: danshaPosition?[mineGateway.x,mineGateway.z,player.facing]:bambooReturnPosition?[mineGateway.x,mineGateway.z,player.facing]:cloudfallPosition?[mineGateway.x,mineGateway.z,player.facing]:mistTeaPosition?[mineGateway.x,mineGateway.z,player.facing]:redPlateauPosition?[mineGateway.x,mineGateway.z,player.facing]:jadeLakePosition?[canalGateway.x,canalGateway.z,player.facing]:saltBasinPosition?[canalGateway.x,canalGateway.z,player.facing]:cloudSpringPosition?[frostGateway.x,frostGateway.z,player.facing]:estuaryMarketPosition?[canalGateway.x,canalGateway.z,player.facing]:stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
-      ...(danshaPosition?{danshaPosition}:{}),...(bambooReturnPosition?{bambooReturnPosition}:{}),...(cloudfallPosition?{cloudfallPosition}:{}),...(cloudfallPadHeight!==null?{cloudfallPadHeight}:{}),...(mistTeaPosition?{mistTeaPosition}:{}),...(redPlateauPosition?{redPlateauPosition}:{}),...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(savedMoonPierY!==null?{savedMoonPierY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
+      ...(danshaPosition?{danshaPosition}:{}),...(danshaTowerY!==null?{danshaTowerY}:{}),...(bambooReturnPosition?{bambooReturnPosition}:{}),...(cloudfallPosition?{cloudfallPosition}:{}),...(cloudfallPadHeight!==null?{cloudfallPadHeight}:{}),...(mistTeaPosition?{mistTeaPosition}:{}),...(redPlateauPosition?{redPlateauPosition}:{}),...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(savedMoonPierY!==null?{savedMoonPierY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
       visited: [...visited], pages: scrolls.map(({ collected, unlocked, x, y, z }) => ({ collected, unlocked, x, y, z })),
       wallet: { ...townState }, bladeTempered, night: targetNight
     }));
@@ -23969,13 +24100,16 @@ function start(gl) {
       if(jlOkay&&(moonIslandRho(x,z)<1.12||z<890&&moonPierFoot(x,z)))district().moonVisited=true;
       const archiveSave=archiveY!==null&&archiveY>archiveBase+.09&&Number.isFinite(data.savedLakeArchiveY)&&
         Math.abs(data.savedLakeArchiveY-archiveY)<.24&&!blockedAt(x,archiveY,z,playerBody)?{x,y:archiveY,z}:null;
+      const towerY=dsOkay?danshaTowerSurface(x,z):null;
+      const towerSave=towerY!==null&&Number.isFinite(data.danshaTowerY)&&Math.abs(data.danshaTowerY-towerY)<.24&&!blockedAt(x,towerY,z,playerBody)?
+        {x,y:towerY,z}:null;
       const cloudPad=cfOkay?cloudfallPadAt(x,z):null;
       const cloudPadSave=cloudPad&&Number.isFinite(data.cloudfallPadHeight)&&Math.abs(data.cloudfallPadHeight-cloudPad.y)<.2&&
         !blockedAt(x,cloudPad.y,z,playerBody)?{x,y:cloudPad.y,z}:null;
       const pierY=jlOkay&&moonPierFoot(x,z)?moonPierY(z):null;
       const pierSave=pierY!==null&&Number.isFinite(data.savedMoonPierY)&&Math.abs(data.savedMoonPierY-pierY)<.22&&
         !blockedAt(x,pierY,z,playerBody)?{x,y:pierY,z}:null;
-      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??cloudPadSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??cloudPadSave??towerSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       if(adventure.tide.stage==='boat') setTideStorm();
@@ -25215,7 +25349,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -27914,11 +28048,14 @@ function start(gl) {
       Boolean(actor.playing&&(actor.playing===walk||actor.playing===run||actor.playing===jog||actor.playing===slope||actor.playing===downhill)),actor.time,actor.playing?.duration??0);
     if(brakeFrame&&actions.has(brakeFrame.key)){clip=actions.get(brakeFrame.key);phase=brakeFrame.phase;}
     const braking=clip&&(clip===actions.get('brakeleft')||clip===actions.get('brakeright'));
+    const q=danshaTower,x=player.x,z=player.z;
+    const onTowerStair=outlandRegion(x,z)==='dansha'&&Math.abs(x-q.x)<.80&&z>q.a+.1&&z<q.b+.08&&Math.abs(player.y-q.stairY(z))<.20;
+    const currentStair=(onLakeArchiveStair(x,z)&&Math.abs(player.y-archiveStairY(z))<.20)||onTowerStair;
     const goingUp=actor.fullBody&&stair&&!lockedEnemy&&player.grounded&&!inspectView.active&&!heroWeaponDrawn()&&
-      player.vz>.55&&Math.cos(player.facing)<-.59&&onLakeArchiveStair(player.x,player.z)&&Math.abs(player.y-archiveStairY(player.z))<.20;
+      player.vz>.55&&Math.cos(player.facing)<-.59&&currentStair;
     if(!clip&&goingUp)clip=stair;
     const goingDown=actor.fullBody&&down&&!lockedEnemy&&player.grounded&&!inspectView.active&&!heroWeaponDrawn()&&
-      player.vz<-.55&&Math.cos(player.facing)>.59&&onLakeArchiveStair(player.x,player.z)&&Math.abs(player.y-archiveStairY(player.z))<.20;
+      player.vz<-.55&&Math.cos(player.facing)>.59&&currentStair;
     if(!clip&&goingDown)clip=down;
     if(!clip&&(slope||downhill)&&actor.fullBody&&player.grounded&&player.heroMoveWish&&speed>1.3&&speed<9.05&&
       !inspectView.active&&!heroWeaponDrawn()&&!lockedEnemy&&!player.strollStep){
@@ -30483,7 +30620,7 @@ function start(gl) {
     const pitch = mix(camera.pitch, inspectView.pitch, t), cp = Math.cos(pitch);
     const shakeX = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
     const shakeY = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
-    const inspection=inspectAngles[inspectView.mode]??inspectAngles.portrait;
+    const inspection=inspectView.active&&inspectView.towerView?{height:1.47,side:.09}:inspectAngles[inspectView.mode]??inspectAngles.portrait;
     const castFrame=estuaryCasting?.61:0;
     const target = [mix(camera.tx,player.x+Math.cos(player.facing)*inspection.side,t)+shakeX,
       mix(mix(camera.ty,waterLevel+1.24,castFrame),player.y+inspection.height,t)+shakeY,
