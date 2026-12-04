@@ -816,6 +816,12 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 #jobDialog[data-kind="hearth"] .dialog-crest b{background:#aa6536;color:#fff0ca;border:1px solid #f4c58a}
 #jobDialog[data-kind="hearth"] #jobCopy::before{content:"";display:block;width:min(48%,152px);height:7px;margin:0 0 .72rem;background:linear-gradient(90deg,transparent,#ae7145 48%,transparent);clip-path:polygon(0 50%,47% 34%,50% 0,53% 34%,100% 50%,53% 66%,50% 100%,47% 66%)}
 #jobDialog[data-kind="rubbings"] .dialog-crest b{background:#4b6158;color:#ffe7b1}
+#jobDialog[data-kind="travelstamp"] .dialog-crest b{background:#694630;color:#ffe6b0}
+.outer-stamp-panel{padding:7px 8px;margin:0 0 13px;border:1px solid #99764d;background:linear-gradient(130deg,#373a2e,#222a24)}
+.outer-stamp-panel h3{margin:0 0 4px;color:#ffe4ad;font:700 17px/1.2 "Songti TC","PMingLiU",serif}
+.outer-stamp-panel p{margin:0 0 7px;color:#e0cba2;font-size:12px;line-height:1.35}
+.outer-stamp-panel .tp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,127px),1fr))}
+.outer-stamp-panel button{min-height:49px}
 #jobDialog[data-kind="estuary-net"] .dialog-crest b{background:#38605a;color:#ffe5b2}
 #jobScaleVisual[data-scale-state="estuary-net"]{display:block;box-sizing:border-box;width:calc(100% - 22px);padding:5px 7px;margin-block:2px 7px}
 .estuary-net-grid{display:grid;width:min(100%,248px);min-width:min(100%,218px);grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(37px,6.5vh,54px);box-sizing:border-box;margin:1px auto;border:1px solid #796046;background:#332f29}
@@ -1166,6 +1172,11 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 <dialog id="tpDialog" aria-labelledby="tpTitle">
   <div class="maphead"><h2 id="tpTitle">千里傳送陣</h2><button id="closeTp">關閉</button></div>
   <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">選擇已啟用之傳送石陣，立即縮地成寸前往。</p>
+  <section class="outer-stamp-panel" aria-labelledby="outerStampHeading">
+    <h3 id="outerStampHeading">驛亭行印</h3>
+    <p>新路先走一次。喺印石蓋印之後，可以揀行印返去。</p>
+    <div id="outerStampList" class="tp-grid"></div>
+  </section>
   <div id="tpList" class="tp-grid"></div>
 </dialog>
 
@@ -8849,6 +8860,34 @@ function start(gl) {
   })();
 
   const frontierArt=buildFrontierWindroad();
+  // Side-of-trail stone marks are distinct from the old valley's waypoint effects.
+  const outerStampArt=(()=>{
+    const m=new MeshData(),facing=.14,stone=rgb('535e59'),trim=rgb('a58c61'),wood=rgb('655337');
+    tube(m,[0,.005,0],[0,.155,0],.53,.45,stone,12);
+    tube(m,[0,.145,0],[0,.35,0],.439,.330,scale(stone,1.14),10);
+    bevelBox(m,0,.335,0,.62,.58,.50,stone,facing);
+    bevelBox(m,0,.43,.241,.42,.375,.05,trim,facing);
+    for(const side of [-1,1]){
+      bevelBox(m,side*.169,.47,.288,.037,.30,.046,wood);
+      tube(m,[side*.31,.19,.16],[side*.263,.704,.12],.030,.026,trim,6);
+    }
+    tube(m,[0,.904,0],[0,.975,0],.389,.272,scale(stone,.93),10);
+    tube(m,[0,.965,.0],[0,1.02,0],.279,.172,trim,10);
+    const ink=new MeshData();
+    ovoid(ink,0,.65,.268,.167,.164,.061,rgb('d2a75f'),12,7,.10);
+    tube(ink,[0,.996,0],[0,1.054,0],.183,.123,rgb('e6c680'),11);
+    return {base:m.upload(),ink:ink.upload()};
+  })();
+  function drawOuterStampArt(depth=false){
+    const unlocked=district().outerStampBits;
+    for(const p of outerStamps){
+      if(!near(p,95))continue;
+      const m=model(p.pillar[0],p.pillar[1]-.02,p.pillar[2],0);
+      draw(outerStampArt.base,20,m);
+      if(!depth&&(unlocked&(1<<p.i)))draw(outerStampArt.ink,14,m);
+    }
+  }
+
   const frontierLampGlow=(()=>{
     const m=new MeshData();
     oval(m,[0,.03,0],[.054,.081,.054],rgb('dd9e50'),8,10);
@@ -14329,7 +14368,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, outerStampBits:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -14349,6 +14388,7 @@ function start(gl) {
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
     }
+    state.outerStampBits=cliffBitmask(raw.outerStampBits);
     state.estuaryNetCode=Number.isSafeInteger(raw.estuaryNetCode)&&raw.estuaryNetCode>=0&&raw.estuaryNetCode<262144?raw.estuaryNetCode:estuaryNetDefault;
     state.estuaryNetDone=raw.estuaryNetDone===true&&estuaryNetReadout(state.estuaryNetCode).sealed;
     state.cliffRubbingBits=cliffBitmask(raw.cliffRubbingBits);
@@ -19609,7 +19649,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -19763,7 +19803,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??outerStampPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -19991,6 +20031,7 @@ function start(gl) {
     drawPineCourierCargo();
     drawPineTeaTray();
     drawShoreFishing();
+    drawOuterStampArt();
     drawRiverReeds();
     if(adventure.phase==='search'||adventure.phase==='escort'){
       const n=contacts.apprentice;
@@ -20130,6 +20171,73 @@ function start(gl) {
     return nearest;
   }
 
+  const outerStampRows=[
+    {id:'pine',name:'聽松驛 · 行印',label:'茶馬古道',mark:'松',x:967.1,z:-69.45,face:2.25},
+    {id:'wind',name:'風磐亭 · 行印',label:'風磐斷徑',mark:'風',x:1088.6,z:stoneGrottoAxis(1088.6)+4.8,face:1.7},
+    {id:'reed',name:'蘆灣望亭 · 行印',label:'竹雨漁墟',mark:'蘆',x:1259.3,z:estuaryCenter(1259.3)-2.68,face:-1.80}
+  ];
+  const outerStamps=outerStampRows.map(({name,x,z,...r},i)=>{
+    const px=x-1.14,pz=z-.51,py=walkY(px,pz);
+    colliderBox(px,py,pz,.72,1.01,.68);
+    return {...r,...placeAt(name,x,z),i,pillar:[px,py,pz]};
+  });
+  function canUseOuterStamp(){
+    return started&&!player.dead&&player.grounded&&player.attackTimer<=0&&player.dodgeTimer<=0&&!inspectView.active&&canTravel()&&!inBattle()&&
+      !teaSprint&&!cloudRun&&!practiceRun&&!duelRematch&&!shoreFishing;
+  }
+  function unlockOuterStamp(place){
+    if(!place||!canUseOuterStamp()||!reachable(place,1.84))return false;
+    const d=district(),bit=1<<place.i;
+    if(d.outerStampBits&bit)return false;
+    d.outerStampBits|=bit;
+    saveAdventure();updateHud();announce('已蓋'+place.mark+'印 · 可喺傳送欄返'+place.label);
+    sfx.stoneNote(place.i);
+    return true;
+  }
+  function outerStampPrompt(){
+    if(!canUseOuterStamp())return null;
+    const p=outerStamps.find(v=>reachable(v,1.84));
+    if(!p)return null;
+    const open=Boolean(district().outerStampBits&(1<<p.i));
+    return [p.name+' · '+(open?'睇印':'蓋印'),()=>openJob(p.name,
+      open?'呢度嘅行印已經留低。之後可喺「傳送 → 驛亭行印」明確揀返嚟；行路同傳送互不影響。':
+        '第一次來到呢塊石，可以喺江湖錄留低「'+p.mark+'」印。下次用傳送欄揀返呢度，唔會推進委託或者領獎。',
+      open?[['打開傳送欄',toggleTp]]:[['蓋低'+p.mark+'印',()=>unlockOuterStamp(p)]],'','travelstamp')];
+  }
+  function useOuterStamp(place){
+    if(!place||!canUseOuterStamp()||!(district().outerStampBits&(1<<place.i)))return false;
+    const arrival=safeSpawn(place.x+.03,place.z+.01);
+    const area=outlandRegion(place.x,place.z);
+    if(!area||outlandRegion(arrival.x,arrival.z)!==area||
+      Math.hypot(arrival.x-place.x,arrival.z-place.z)>1.60||arrival.y<=waterLevel+.08||
+      blockedAt(arrival.x,arrival.y,arrival.z,playerBody))return false;
+    player.facing=camera.yaw=place.face;
+    lockedEnemy=null;combat.cast=null;combat.arrows.length=0;combat.fx.length=0;combat.queued=false;
+    moveByRoute(arrival,'驛亭行印 · '+place.label);
+    spawnRing(player.x,player.y+.13,player.z,.35,3.06,rgb('e3c585'),.54,.69);
+    sfx.parry();return true;
+  }
+  function showOuterStampTravel(place){
+    if(!canUseOuterStamp()){toast('先完成當前挑戰、護送或交戰。');return;}
+    if(tpDialog.open)tpDialog.close();
+    const open=Boolean(district().outerStampBits&(1<<place.i));
+    openJob(place.name,open?'行印已留。撳確認就到'+place.label+'；委託、裝備同銀兩會照舊。':'呢個行印未開。先用雙腳去'+place.label+'，喺印石蓋一次。',
+      [...(open?[['確認前往'+place.label,()=>useOuterStamp(place)]]:[]),['返傳送欄',toggleTp]],'','travelstamp');
+  }
+  function renderOuterStampTravel(){
+    const box=byId('outerStampList');
+    box.replaceChildren();
+    for(const p of outerStamps){
+      const open=Boolean(district().outerStampBits&(1<<p.i));
+      const b=makeChoice('',()=>showOuterStampTravel(p));b.className='tp-item'+(open?'':' locked');
+      b.setAttribute('data-outer-stamp',p.id);
+      b.setAttribute('aria-label',p.label+'行印 · '+(open?'可前往':'未蓋印'));
+      b.appendChild(rpgElement('strong',p.label+' · '+p.mark));
+      b.appendChild(rpgElement('span',open?'已蓋印 · 選擇前往':'未蓋印 · 先步行到印石'));
+      box.appendChild(b);
+    }
+  }
+
   const tpDialog = byId('tpDialog');
   function teleportToSpot(idx) {
     if (!canTravel()) { toast('完成護送或對決後先可以傳送'); return; }
@@ -20156,6 +20264,7 @@ function start(gl) {
     saveAdventure();
   }
   function renderTpList() {
+    renderOuterStampTravel();
     const boxEl = byId('tpList');
     boxEl.innerHTML = '';
     spots.forEach((s, idx) => {
