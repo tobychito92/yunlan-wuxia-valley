@@ -815,6 +815,8 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 }
 #jobDialog[data-kind="dojo"] .dialog-crest b{background:#7d4f3c;color:#ffe1a8}
 #jobDialog[data-kind="dojo"] #jobChoices button{border-left:3px solid #ae7955}
+#jobDialog[data-kind="harborvow"] .dialog-crest b{background:#425b5b;color:#f7d8a6}
+#jobDialog[data-kind="harborvow"] .guide-choices button{border-left:3px solid #a99868}
 </style>
 </head>
 <body>
@@ -8349,6 +8351,46 @@ function start(gl) {
   const saltTradeFlags=makeSaltFlags();
   const saltScaleArt=buildSaltScaleArt();
   const mineArt=buildMineBasin();
+  const harborVowArt=(()=>{
+    const stand=new MeshData(),body=new MeshData(),ember=new MeshData(),supply=new MeshData();
+    const wood=rgb('604836'),ochre=rgb('b08750'),stone=rgb('737d72'),red=rgb('8d5345'),silk=rgb('ceb889');
+    bevelBox(stand,0,-.032,0,.49,.27,.43,stone);
+    tube(stand,[0,.16,0],[0,2.27,0],.073,.053,wood,9);
+    tube(stand,[0,2.18,0],[.29,2.18,0],.044,.038,wood,7);
+    tube(stand,[.28,2.19,0],[.28,2.02,0],.018,.014,ochre,6);
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6,x=.28+.162*Math.cos(a),z=.162*Math.sin(a);
+      tube(body,[x,1.72,z],[x,2.01,z],.014,.014,ochre,6);
+    }
+    tube(body,[.28,2.01,0],[.28,2.063,0],.187,.111,red,9);
+    tube(body,[.28,1.67,0],[.28,1.726,0],.092,.184,red,9);
+    oval(body,[.28,1.864,0],[.146,.139,.145],silk,9,11);
+    oval(ember,[.28,1.864,0],[.151,.142,.149],rgb('f4b666'),10,12);
+    for(let side=-1;side<=1;side+=2)for(let j=0;j<2;j++){
+      const x=side*.63,z=(j-.5)*.66;
+      tube(supply,[x,0,z],[x,.58,z],.047,.037,wood,7);
+    }
+    bevelBox(supply,0,.53,0,1.57,.132,1.03,wood);
+    bevelBox(supply,0,.672,0,1.20,.045,.73,rgb('99704d'));
+    for(const [x,z,h] of [[-.48,-.27,.31],[.15,.16,.28],[.46,-.18,.25]]){
+      tube(supply,[x,.74,z],[x,.74+h,z],.103,.124,rgb('526d65'),8);
+      tube(supply,[x,.742+h,z],[x,.784+h,z],.139,.085,rgb('c2946a'),8);
+      tube(supply,[x,.80+h,z],[x+.02,.81+h,z],.041,.037,red,7);
+    }
+    return {stand:stand.upload(),body:body.upload(),ember:ember.upload(),supply:supply.upload()};
+  })();
+  function drawHarborVowArt(){
+    for(const [i,p] of harborVowLanterns.entries()){
+      if(!near(p,86))continue;
+      const m=model(p.x,p.fixtureY,p.fixtureZ,Math.PI);
+      draw(harborVowArt.stand,20,m);draw(harborVowArt.body,10,m);
+      if(harborVowLampPole[i][3]>0&&night>.03)draw(harborVowArt.ember,4,m);
+    }
+    if(jobStage('canalVow')==='done'&&district().harborVowEnding==='clinic'&&near(harborVowMedic,82)){
+      const p=harborVowMedic,x=p.x+1.49,z=p.z-.24;
+      draw(harborVowArt.supply,20,model(x,canalHeight(x,z),z,-.14));
+    }
+  }
   const skiffDrillArt=buildSkiffDrillArt();
   const eastEstuary=buildEastEstuary();
   const frontierArt=buildFrontierWindroad();
@@ -8988,6 +9030,7 @@ function start(gl) {
     return {facing,pace,glance,stride,breath,bob:.024*Math.abs(stride)+.008*(1-pace)*breath};
   }
   addTownNpc(948.08,canalChannel(945)+52.48,-.51,'portLedger','驗貨棧 · 章實','封紙冇乾透就唔可以入庫。攞唔準，返嚟睇貨簿。');
+  addTownNpc(1008.9,canalChannel(1035)-48.7,.36,'doctor','望潮藥師 · 阿蓮');
   addTownNpc(1033.42,canalChannel(1035)-50.31,2.79,'portStamp','福順行棧 · 洪師傅','橋腳部級已經修好。落雨時行石路穩陣過行草坡。');
   addTownNpc(958.08,canalChannel(958)+40.8,-1.21,'portHand','滄瀾外埠 · 搬運腳夫', '',1);
   addTownNpc(-972.5,283.7,-.42,'smith','煤火棚 · 伍掌窯');
@@ -10510,6 +10553,19 @@ function start(gl) {
       ctx.strokeStyle='#65503d';ctx.stroke();
       ctx.fillStyle='#412b24';ctx.fillText(p===trailCanalEntry?'棧道往雨林':p.name.split(' · ')[0],x(p.x)+8,z(p.z)-8);
     }
+    const vow=jobStage('canalVow');
+    const lamps=vow==='lamps'||vow==='done'&&district().harborVowEnding==='lamps';
+    if(lamps)for(const [i,p] of harborVowLanterns.entries()){
+      ctx.beginPath();ctx.arc(x(p.x),z(p.z),4.5,0,TAU);
+      ctx.fillStyle=district().harborVowMask&(1<<i)?'#ffcf71':'#806047';ctx.fill();
+      ctx.strokeStyle='#473b2a';ctx.stroke();
+    }
+    if(vow==='clinic'||vow==='clinicPack'||vow==='done'&&district().harborVowEnding==='clinic'){
+      const p=vow==='clinic'?harborVowRack:harborVowMedic;
+      ctx.fillStyle='#315a56';ctx.fillRect(x(p.x)-4,z(p.z)-4,8,8);
+      ctx.fillStyle='#423025';ctx.fillText(vow==='clinic'?'封簿':'望潮藥桌',x(p.x)+8,z(p.z)-7);
+    }
+    if(target?.harborVowLeg)byId('mapNote').textContent=target.task+'。只指路，唔傳送。';
     drawLocalAtlasSeal(ctx,target,x,z);
     const a=x(player.x),b=z(player.z);
     ctx.beginPath();ctx.moveTo(a,b-8);ctx.lineTo(a+6,b);ctx.lineTo(a,b+8);ctx.lineTo(a-6,b);ctx.closePath();
@@ -12821,6 +12877,7 @@ function start(gl) {
     rainCanopy: { title:'雨林苔谷 · 雨棧三印',stages:['open','first','second','third','return','done'] },
     frostPass:{title:'白雪古關 · 關燈路簿',stages:['open','ridge','sheltered','office','done']},
     canalCargo:{title:'滄瀾外埠 · 貨簿辨封',stages:['open','inspect','deliver','done']},
+    canalVow:{title:'滄瀾外埠 · 雨夜雙囑',stages:['open','lamps','clinic','clinicPack','done']},
     grottoLight:{title:'梵影石窟 · 三鏡照壁',stages:['open','reflect','lit','done']},
     mineCart:{title:'西南礦谷 · 青旗礦車',stages:['open','track','unload','done']},
     frontierTorch:{title:'紅沙邊城 · 逆風燈',stages:['open','lamp','alcove','wall','done']}
@@ -13228,6 +13285,95 @@ function start(gl) {
     {...placeAt('庚號箱 · 金鳥封',953,canalChannel(945)+51.1),mark:'金鳥',dock:'船料三號',condition:'封紙完整，角木乾身。'},
     {...placeAt('丙號箱 · 荷花封',955.5,canalChannel(945)+51.3),mark:'荷花',dock:'福順行棧',condition:'兩條封紙完整，無水痕。'}
   ];
+  const canalVowPrice=9;
+  const harborVowLanterns=[[998.7,-36.7],[1010.9,-42.3],[1022.6,-47.1]].map(([x,off],i)=>{
+    const z=canalChannel(x)+off,y=canalHeight(x,z),fixtureZ=z-1.35,fixtureY=canalHeight(x,fixtureZ);
+    colliderBox(x,fixtureY-.04,fixtureZ,.38,2.31,.34);
+    return {x,y,z,fixtureZ,fixtureY,name:['北橋腳 · 第一燈','石堤拐彎 · 第二燈','福順外徑 · 第三燈'][i]};
+  });
+  const harborVowRack=placeAt('北埠棚 · 藥材封簿',1024.2,canalChannel(1035)-49.2);
+  const harborVowMedic=placeAt('望潮藥桌 · 交封包',1006.7,canalChannel(1035)-47.5);
+  const harborVowLampPole=harborVowLanterns.map(p=>[p.x-.28,p.fixtureY+1.864,p.fixtureZ,0]);
+  lanterns.push(...harborVowLampPole);
+  const harborVowCheck=()=>jobStage('canalCargo')==='done'&&!trial&&!gameOver&&!player.dead&&!isEscorting()
+    &&!adventure.vault.inside&&!inBattle()&&inCanalRegion(player.x,player.z)&&player.grounded&&!canalFerry.trip?.rider&&!skiffDrill;
+  function syncHarborVowLights(){
+    const segments=jobStage('canalVow')==='lamps'||jobStage('canalVow')==='done'&&district().harborVowEnding==='lamps';
+    for(const [i,r] of harborVowLampPole.entries())r[3]=segments&&(district().harborVowMask&(1<<i))?.82:0;
+  }
+  function pickHarborVow(route){
+    if(!harborVowCheck()||!reachable(canalReceipt,2.95)||jobStage('canalVow')!=='open'||!['lamps','clinic'].includes(route))return false;
+    district().harborVowMask=0;
+    district().tracking='canalVow';
+    setJob('canalVow',route);updateHud();return true;
+  }
+  function openHarborVow(){
+    if(!harborVowCheck()||!reachable(canalReceipt,2.95))return;
+    const d=district(),stage=jobStage('canalVow');
+    if(stage==='done'){
+      openJob('福順行棧 · 外埠雙囑',
+        d.harborVowEnding==='lamps'?'三盞燈已補好。入夜之後，沿北橋腳步行去石堤會有燈照住。':'望潮藥桌已接到藥包。每日留一粒九兩嘅回氣丸同旅人交換。',[],'福順行棧 · 洪師傅','harborvow');
+      return;
+    }
+    if(stage==='open'){
+      openJob('福順行棧 · 外埠雙囑',
+        '得一筆落貨分紅，可以補北岸三盞燈，或者補望潮藥桌嘅貨。揀咗會留低唔同好處，另一單就唔會再接。冇限時。',
+        [['修燈 · 照亮北堤',()=>pickHarborVow('lamps'),false,'沿北橋腳走過三盞燈。完事後入夜有燈光落喺石堤。'],
+         ['補藥 · 開望潮藥桌',()=>pickHarborVow('clinic'),false,'由北埠棚取封包再交件。之後每日可用九兩換一粒回氣丸。']],
+        '福順行棧 · 洪師傅','harborvow');
+      return;
+    }
+    openJob('福順行棧 · 外埠雙囑',
+      stage==='lamps'?'北堤三盞燈依次由橋腳點起。點完一盞，羅盤就會指下一盞。':'藥包喺北埠棚，交去望潮藥桌。唔使搭渡船，兩處都喺北岸。',
+      [['沿路追蹤',()=>{d.tracking='canalVow';updateHud();saveAdventure();}]],'福順行棧 · 洪師傅','harborvow');
+  }
+  function turnHarborLamp(i){
+    if(!harborVowCheck()||jobStage('canalVow')!=='lamps'||!reachable(harborVowLanterns[i],2.34))return false;
+    const d=district(),need=[0,1,2].find(k=>!(d.harborVowMask&(1<<k)));
+    if(i!==need)return false;
+    d.harborVowMask|=1<<i;
+    sfx.stoneNote(i);syncHarborVowLights();
+    if(d.harborVowMask===7){
+      d.harborVowEnding='lamps';setJob('canalVow','done');announce('北堤三燈已修好 · 入夜會照亮路面');
+    }else{saveAdventure();announce('修好一盞 · 跟羅盤去下一盞');}
+    updateHud();return true;
+  }
+  function takeHarborParcel(){
+    if(!harborVowCheck()||jobStage('canalVow')!=='clinic'||!reachable(harborVowRack,2.5))return false;
+    setJob('canalVow','clinicPack');announce('領到藥包 · 送往北岸望潮藥桌');updateHud();return true;
+  }
+  function giveHarborParcel(){
+    if(!harborVowCheck()||jobStage('canalVow')!=='clinicPack'||!reachable(harborVowMedic,2.55))return false;
+    district().harborVowEnding='clinic';setJob('canalVow','done');announce('望潮藥桌開張 · 每日留一粒回氣丸');updateHud();return true;
+  }
+  function buyHarborVowTonic(){
+    if(!harborVowCheck()||jobStage('canalVow')!=='done'||district().harborVowEnding!=='clinic'||
+      !reachable(harborVowMedic,2.55)||district().harborVowDay===district().day||townState.silver<canalVowPrice)return false;
+    townState.silver-=canalVowPrice;adventure.bag.tonic++;
+    district().harborVowDay=district().day;saveAdventure();updateHud();
+    announce('望潮藥桌 · 回氣丸 ×1');return true;
+  }
+  function openHarborVowMedicine(){
+    const d=district();
+    const sold=d.harborVowDay===d.day;
+    openJob('望潮藥桌 · 補給','行棧每日留一粒回氣丸，呢個遊戲日換過要等下日。'+(sold?' 今日嘅一粒已售。':' 錢袋 '+townState.silver+' 兩。'),
+      [['九兩換回氣丸',buyHarborVowTonic,sold||townState.silver<canalVowPrice]],'望潮藥師 · 阿蓮','harborvow');
+  }
+  function harborVowPrompt(){
+    if(!harborVowCheck())return null;
+    const stage=jobStage('canalVow'),d=district();
+    if(stage==='lamps'){
+      const i=[0,1,2].find(k=>!(d.harborVowMask&(1<<k)));
+      if(i!==undefined&&reachable(harborVowLanterns[i],2.34))
+        return [harborVowLanterns[i].name,()=>turnHarborLamp(i)];
+    }
+    if(stage==='clinic'&&reachable(harborVowRack,2.5))return ['北埠棚 · 領封好藥包',takeHarborParcel];
+    if(stage==='clinicPack'&&reachable(harborVowMedic,2.55))return ['望潮藥桌 · 交封包',giveHarborParcel];
+    if(stage==='done'&&d.harborVowEnding==='clinic'&&reachable(harborVowMedic,2.55))
+      return ['望潮藥桌 · 睇補給',openHarborVowMedicine];
+    if(reachable(canalReceipt,2.95))return ['福順行棧 · 外埠雙囑',openHarborVow];
+    return null;
+  }
   const grottoGateway=placeAt('雲隱禪寺東麓 · 梵影石窟',149.4,-92.3);
   const grottoArrival=placeAt('梵影石窟 · 回寺門',1177.4,grottoChannel(1177.4));
   const grottoTablet=placeAt('初龕 · 照影碑',1204.1,grottoChannel(1204.1)+1.51);
@@ -13522,7 +13668,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -13572,6 +13718,15 @@ function start(gl) {
     }
     state.qingTeaTo=['shed','dock'].includes(raw.qingTeaTo)?raw.qingTeaTo:'';
     if(state.jobs.qingTeaRun==='carry'&&!state.qingTeaTo)state.jobs.qingTeaRun='open';
+    if(state.jobs.canalCargo!=='done')delete state.jobs.canalVow;
+    const stageVow=state.jobs.canalVow;
+    if(stageVow==='done'&&['lamps','clinic'].includes(raw.harborVowEnding))state.harborVowEnding=raw.harborVowEnding;
+    else if(stageVow==='done')delete state.jobs.canalVow;
+    if(stageVow==='lamps'){
+      state.harborVowMask=[0,1,3].includes(raw.harborVowMask)?raw.harborVowMask:0;
+    }else if(state.harborVowEnding==='lamps')state.harborVowMask=7;
+    if(state.harborVowEnding==='clinic'&&Number.isSafeInteger(raw.harborVowDay)&&raw.harborVowDay>=0&&raw.harborVowDay<=state.day)state.harborVowDay=raw.harborVowDay;
+    if(state.tracking==='canalVow'&&state.jobs.canalCargo!=='done')state.tracking='main';
     if(!['deliver','done'].includes(state.jobs.canalCargo))state.canalDelivery='';
     else state.canalDelivery ||= 'bridge';
     if(['ridge','sheltered'].includes(state.jobs.frostPass))state.frostRoute=state.jobs.frostPass;
@@ -13647,7 +13802,7 @@ function start(gl) {
     rainWalk:'聽雨棚多咗「雨棧三印」，想試輕功可再查問。',
     rainCanopy:'三印已齊，沿溪邊回谷門可以返南道。',
     frostPass:'關燈已亮，可以由回谷門返回玄雪山麓。',
-    canalCargo:'貨箱已入庫。行橋或搭船返南岸，再經回城門。',
+    canalCargo:'貨箱已入庫。可喺入庫亭問外埠雙囑，或者行橋同搭渡返南岸。',
     grottoLight:'光門已開，可留低睇石壁，或者沿原路返回寺門。',
     mineCart:'礦車已送入舊窯；可沿車軌欣賞山谷，回寨後再由回谷牌離開。',
     frontierTorch:'赤燈關已亮；沿風障石龕同逆風驛返回回山牌。'
@@ -14565,6 +14720,20 @@ function start(gl) {
       }
       return {...grottoTablet,task:'三鏡照壁 · 到初龕讀照影碑'};
     }
+    if(key==='canalVow'){
+      if(jobStage('canalCargo')!=='done')return null;
+      if(!inCanalRegion(player.x,player.z))return {...canalGateway,harborVowLeg:true,task:'外埠雙囑 · 由水門出城'};
+      if(player.z>=canalChannel(player.x)-20.15){
+        const atBridge=player.z<=canalBridgeZ+25||Math.abs(player.x-canalBridgeX)<3.2;
+        const cross=atBridge?canalBridgeNorth:canalBridgeSouth;
+        return {...cross,harborVowLeg:true,task:'外埠雙囑 · 行雙潮橋到北岸'};
+      }
+      const state=district(),stage=jobStage('canalVow');
+      const i=stage==='lamps'?[0,1,2].find(k=>!(state.harborVowMask&(1<<k))):undefined;
+      const point=i!==undefined?harborVowLanterns[i]:stage==='clinic'?harborVowRack:stage==='clinicPack'||
+        stage==='done'&&state.harborVowEnding==='clinic'?harborVowMedic:canalReceipt;
+      return {...point,harborVowLeg:true,task:'外埠雙囑 · '+point.name};
+    }
     if(key==='canalCargo'){
       if(!inCanalRegion(player.x,player.z))return {...canalGateway,task:'滄瀾東關 · 從外埠水門出城'};
       const stage=jobStage('canalCargo');
@@ -14912,6 +15081,13 @@ function start(gl) {
     if(cloudRun?.route.id==='mist-cloud')return cloudObjective();
     if(key==='off')return cloudObjective();
     const teaStoneWhere=outlandRegion(player.x,player.z);
+    if(key==='canalVow'&&jobStage('canalCargo')==='done'){
+      if(teaStoneWhere==='canal'||!teaStoneWhere)return primary;
+      const link=riceRainObjective(teaStoneWhere,'canalCargo')??grainRouteObjective(teaStoneWhere,'canalCargo')??trailRouteObjective(teaStoneWhere,'canalCargo');
+      if(link)return link;
+      const route=storyReturnPoint(teaStoneWhere);
+      if(route){const {returnStory,...move}=route;return {...move,harborVowLeg:true,task:'外埠雙囑 · 先去 '+route.name};}
+    }
     const sideActivity=villageActivityObjective(key,teaStoneWhere);if(sideActivity)return sideActivity;
     if((teaStoneWhere==='teaStone'||teaStoneWhere==='snowStep'||teaStoneWhere==='riceRain')&&key==='storyHome')return storyReturnPoint(teaStoneWhere);
     const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
@@ -17498,6 +17674,7 @@ function start(gl) {
     if(objective?.grainLeg)return {chapter:'穗茶驛道 · 茶與稻',action:objective.task,reason:'兩頭都行得通；歇腳亭可查路牌同改方向。'};
     if(objective?.cloudLanding)return {chapter:'霧嶺踏石 · 輕功',action:objective.task,reason:'一定要企定喺石臺上。'};
     if(objective?.riceFlowLeg)return {chapter:'三眼渠 · 分水簿',action:objective.task,reason:'到三眼渠路牌可以接續，羅盤唔會傳送。'};
+    if(objective?.harborVowLeg)return {chapter:'滄瀾外埠 · 雨夜雙囑',action:objective.task,reason:'兩件囑託只可完成一件；已揀嘅唔會因離場消失。'};
     if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
     if(objective?.riceRainLeg)return {chapter:'石渠南徑 · 三眼渠',action:objective.task,reason:'跟沿路石板同行水，喺三眼渠路牌可改方向。'};
     if(objective?.snowStepLeg)return {chapter:'霜脊古道 · 迎雪坡',action:objective.task,reason:'沿雪線行；在迎雪坡路牌可轉方向。'};
@@ -18438,7 +18615,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='dojo'?['式','紅楓重試']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -18642,7 +18819,7 @@ function start(gl) {
     if(phase==='done'&&canReplayDuel())return ['紅楓演武 · 重試陸衡',openDuelReplay];
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = bridgeExplorePrompt() ?? grottoLightPrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = harborVowPrompt() ?? bridgeExplorePrompt() ?? grottoLightPrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && !duelInProgress()) return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
@@ -22669,6 +22846,7 @@ function start(gl) {
       const bob=boat.phase>0&&boat.phase<1?.029*Math.sin(worldTime*2.3)*Math.sin(Math.PI*boat.phase):0;
       draw(canalArt.ferry,0,model(boat.x,bob,boat.z,boat.yaw,0,.035*Math.sin(boat.phase*Math.PI)*Math.sin(worldTime*1.92)));
       if(boat.phase>.08&&boat.phase<.94&&!mirrored)draw(canalArt.ferryWake,21,model(boat.x,0,boat.z,boat.heading+boat.yaw),.65);
+      drawHarborVowArt();
       const freight=jobStage('canalCargo');
       const crates=freight==='done'?[...canalSeals.slice(0,2),{...canalReceipt,x:canalReceipt.x+1.82}]:freight==='deliver'?canalSeals.slice(0,2):canalSeals;
       for(const [i,p] of crates.entries()){
@@ -23149,6 +23327,7 @@ function start(gl) {
     if (night < .02) return;
     const data = new MeshData(), normal = [0, 1, 0];
     for (const [x, y, z, size] of lanterns) {
+      if(size<=0)continue;
       const distance = Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z);
       if (distance > 46) continue;
       const center = [x, y, z].map((v, i) => v + (eye[i] - v) * .28 / Math.max(1, distance));
@@ -23297,7 +23476,9 @@ function start(gl) {
     if (!started) return;
     if (night > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
       lampRefreshAt=worldTime+.22;
+      syncHarborVowLights();
       const nearest = lanterns
+        .filter(l=>l[3]>0)
         .map(l => ({ l, d: (l[0] - player.x) ** 2 + (l[2] - player.z) ** 2 }))
         .sort((a, b) => a.d - b.d)
         .slice(0, 12);
@@ -23464,6 +23645,7 @@ function start(gl) {
     }
     beginCharacterPass();
     for (const [i,n] of cityNpcs.entries()) {
+      if(n.name==='望潮藥師 · 阿蓮'&&!(jobStage('canalVow')==='clinicPack'||jobStage('canalVow')==='done'&&district().harborVowEnding==='clinic'))continue;
       if (n.name==='黑市 · 邢三' && (!targetNight || adventure.jianghu.alignment>-20)) continue;
       if (n === contacts.dojo && duelInProgress() || n === porter && !adventure.medicine.accepted) continue;
       if (Math.hypot(n.x - player.x, n.z - player.z) > 86 || !actorInView(n)) continue;
