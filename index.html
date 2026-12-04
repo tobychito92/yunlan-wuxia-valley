@@ -872,7 +872,7 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
     <button id="mapBtn" title="江湖地圖 (M)">地圖</button>
     <button id="soundBtn" aria-pressed="true" title="開關音效">音效</button>
     <button id="light" aria-pressed="false" title="切換晝夜 (N)">入夜</button>
-    <button id="home" title="回到望川渡 (R)">歸途</button>
+    <button id="home" title="選擇返主線或返回望川渡">歸途</button>
     <button id="inspect" aria-pressed="false" title="人物近看 (C)">近看</button>
     <button type="button" id="trialExitBar" hidden>離開試煉</button>
   </nav>
@@ -9712,10 +9712,30 @@ function start(gl) {
     },'image/png');
   }
 
+  function openJourneyHome(){
+    if(!started||gameOver||player.dead)return;
+    if(!canTravel()||inBattle()){
+      toast('而家未可以離開。先完成當前行程，或者離開戰鬥。');return;
+    }
+    const running=[cloudRun?.route?.name,
+      teaSprint?'茶馬急腳':null,practiceRun?'紅楓試招':null,shoreFishing?'望川垂釣':null].filter(Boolean);
+    const nearbyPlace=outlandTitles[outlandRegion(player.x,player.z)]??byId('place').textContent;
+    const keep=running.length?'返回望川渡會停止今次「'+running.join('、')+'」；已存紀錄保留。':'兩種做法都會保留已接委託同人物進度。';
+    openJob('歸途 · 兩條路',[nearbyPlace?'身在：'+nearbyPlace+'。':'',keep].filter(Boolean).join(' '),[
+      ['用羅盤返主線',()=>{
+        if(!canTravel()||inBattle()||teaSprint||cloudRun)return;
+        followStoryHome();announce('羅盤已指向主線 · 你仍喺原地');
+      },Boolean(teaSprint||cloudRun),teaSprint||cloudRun?'計時途中暫不轉羅盤。':'只改方向，唔傳送，支線照留。'],
+      [running.length?'停止今次活動，回望川渡':'立即返回望川渡',()=>resetGame(false),false,
+        '直接回到最初渡頭。留喺原地可以按「關閉」。']
+    ],'', 'routes');
+  }
   function resetGame(respawn = false) {
+    if(!respawn&&(!canTravel()||inBattle())){
+      toast('而家未可以離開。先完成當前行程，或者離開戰鬥。');return;
+    }
     if(shoreFishing)stopShoreFishing();
     practiceUntil=0;practiceRun=null;teaSprint=null;
-    if (!respawn && !canTravel()) { toast('完成正在進行嘅護送、搭船或對決先可以離開'); return; }
     canalFerry.trip=null;canalFerry.bank=0;skiffDrill=null;skiffDockedX=skiffDrillEntryX;skiffDrillHud();heroReaction=null;
     setInspect(false);
     cloudRun=null;
@@ -18332,7 +18352,7 @@ function start(gl) {
     b.setAttribute('aria-pressed', String(on));
   });
   byId('light').addEventListener('click', () => changePeriod(!targetNight));
-  byId('home').addEventListener('click', () => resetGame(false));
+  byId('home').addEventListener('click',openJourneyHome);
   inspectButton.addEventListener('click', () => setInspect(!inspectView.active));
   inspectPhoto.addEventListener('click',()=>{
     if(!inspectView.active||photoRequested) return;
