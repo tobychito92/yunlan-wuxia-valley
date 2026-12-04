@@ -55,7 +55,7 @@ class Canvas extends Element {
 }
 const compiled = fs.readFileSync(process.argv[2] || 'index.html', 'utf8').split('<script>', 2)[1].split('</script>', 1)[0];
 const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  startButton.disabled = false;
-  capture({ renderLandmarkAtlas,landmarkAtlasEntries,reedCargoDepot,ricePressDesk, normalPatrolWindup,startBowReposition,isReturningPatrol,patrolCanReturn,patrolStrikeDamage,stepPatrolReturns,patrolRestMs,restorePatrolLog,setPatrolClock:t=>worldTime=t,clayTerraceAxis,clayTerraceHeight,clayTrail,clayOldPath,clayGate,clayClues,clayKilnCourt,clayCourtyardColliders,
+  capture({ renderLandmarkAtlas,landmarkAtlasEntries,landmarkMatches,reedCargoDepot,ricePressDesk, normalPatrolWindup,startBowReposition,isReturningPatrol,patrolCanReturn,patrolStrikeDamage,stepPatrolReturns,patrolRestMs,restorePatrolLog,setPatrolClock:t=>worldTime=t,clayTerraceAxis,clayTerraceHeight,clayTrail,clayOldPath,clayGate,clayClues,clayKilnCourt,clayCourtyardColliders,
     clayTerraceObjective,clayTerracePrompt,beginClayBook,noteClayClue,fireClayVerdict,warmClayTerrace,getClay:()=>clayTerraceArt,get state() { return adventure; }, get enemies() { return enemies; },
     player, scrolls, combat, skillCatalog, teaHouse, pharmacy, tailRoute, porter, clinicStock, ferries, herbBasket, cargoDesk,
     stepMedicine, settings: () => playOptions, timing: () => timingNote, evasion: () => evasion, snapshot: adventureSnapshot,
@@ -138,7 +138,7 @@ function interact(g, label) {
 
 
 const g=boot(),w=g.district(),e=g.landmarkAtlasEntries(w);
-const expectedCount=Number(process.argv[3]??14);assert.equal(e.length,expectedCount);assert.equal(new Set(e.map(r=>r.name)).size,expectedCount);
+const expectedCount=Number(process.argv[3]??22);assert.equal(e.length,expectedCount);assert.equal(new Set(e.map(r=>r.name)).size,expectedCount);
 const text=el=>[el.textContent,...el.children.map(text)].join(' ');
 const btns=el=>[...el.children.flatMap(btns),...(el.attributes?.['aria-label']?.startsWith('指路 ')?[el]:[])];
 let d=g.renderLandmarkAtlas(w);
@@ -159,3 +159,23 @@ moveTo(g,g.ricePressDesk);d=g.renderLandmarkAtlas(w);
 assert.equal(btns(d)[0].attributes['aria-label'],'指路 石渠舂米棚');
 assert.equal(btns(d).length,1);
 console.log('PASS full discovery list, own-region tracking, restrained prerequisite and no teleport or progression writes');
+
+const query=(scope,needle)=>g.landmarkMatches(e,'',needle,scope).map(r=>r.name);
+assert.deepEqual(query(false,'　赤雲　礦色台　'),['赤雲礦色臺']);
+assert.deepEqual(query(true,'赤雲'),[]);
+assert.deepEqual(query(false,'雙窯 燒成'),[]);
+assert.deepEqual(query(false,'水輪 磨盤'),['飛瀑水輪坊']);
+assert.ok(query(false,'西南礦谷').includes('青砂回爐場'));
+const desc=(el,fn)=>fn(el)?el:el.children.map(c=>desc(c,fn)).find(Boolean);
+const ui={x:g.player.x,z:g.player.z,tracking:w.tracking,save:JSON.stringify([...g.store])};
+d=g.renderLandmarkAtlas(w);
+const search=desc(d,x=>x.attributes?.['aria-label']==='搜各地新設施');
+search.value='赤雲礦色台';search.fire('input');
+assert.ok(text(d).includes('顯示 1／'+expectedCount+' 處'));assert.match(text(d),/採|赭砂/);
+assert.equal(btns(d).length,0);
+desc(d,x=>x.textContent==='只睇同區').click();assert.match(text(d),/同區冇符合據點/);
+assert.equal(desc(g.renderLandmarkAtlas(w),x=>x.attributes?.['aria-label']==='搜各地新設施').value,'赤雲礦色台');
+desc(d,x=>x.attributes?.['aria-label']==='清除據點搜尋').click();
+assert.equal(search.value,'');assert.equal(btns(d).length,1);
+assert.deepEqual({x:g.player.x,z:g.player.z,tracking:w.tracking,save:JSON.stringify([...g.store])},ui);
+console.log('PASS atlas normalized multi-word search, region filter, focus-safe clearing, and no progression/location mutation');

@@ -893,6 +893,17 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 details.landmark-atlas{margin:8px 0 11px;padding:8px 10px;border:1px solid #8e835f;color:#f6e1ad;background:#24362d}
 .landmark-atlas summary{cursor:pointer;min-height:40px;padding:9px 0;font-weight:700;font-size:14px}
 .landmark-atlas small{font-size:12px;color:#e2d2aa;line-height:1.38}
+.atlas-filters{display:grid;gap:7px;margin:8px 0}
+.atlas-searchline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.atlas-searchline input{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:44px;color:#fff0cf;background:#1a2822;border:1px solid #a18b62;border-radius:4px;padding:6px 8px}
+.atlas-searchline input{min-width:0;width:100%;font:inherit;font-size:14px;min-height:44px;color:#fff0c8;background:#182721;border:1px solid #b3a477;border-radius:3px;padding:7px 9px}
+.atlas-searchline input::placeholder{color:#cabd98}
+.atlas-scopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.atlas-filters button{min-height:44px}
+.atlas-scopes button[aria-pressed=true]{background:#55452d;color:#ffedb6;border-color:#dbbc76}
+.atlas-filters :focus-visible{outline:2px solid #f6d68b;outline-offset:2px}
+.atlas-result{min-height:18px;margin:0 0 4px;color:#e7d8ae;font-size:12px}
+.atlas-empty{margin:5px 0 3px;color:#efd9ad;font-size:13px}
 .landmark-entry{display:flex;align-items:center;gap:7px;min-height:43px;padding:5px 0;border-top:1px solid #9d8c5c56}
 .landmark-chip{flex:none;width:24px;height:24px;display:grid;place-items:center;border:1px solid #adc1a0;color:#d5e9c8;font-size:13px}
 .landmark-info{display:grid;gap:2px;min-width:0;flex:1;font-size:13px}
@@ -31119,26 +31130,70 @@ function start(gl) {
       {area:'riceRain',place:'石渠南徑西岸',stamp:'米',name:'石渠舂米棚',key:'ricePress',detail:'按金燈踏碓六拍，慢快各有紀錄。',done:Boolean(world.ricePressBest?.easy||world.ricePressBest?.quick)}
     ];
   }
+  let landmarkAtlasSearch='',landmarkAtlasLocal=false;
+  function landmarkMatches(rows,area,query,local){
+    const norm=value=>String(value).normalize('NFKC').toLowerCase().replace(/臺/g,'台').replace(/裏/g,'裡');
+    const words=norm(query).trim().split(/\s+/u).filter(Boolean);
+    return rows.filter(r=>{
+      if(local&&r.area!==area)return false;
+      const haystack=norm([r.name,r.place,r.detail,outlandTitles[r.area]??'舊谷 雲嵐谷'].join(' '));
+      return words.every(term=>haystack.includes(term));
+    }).sort((a,b)=>Number(b.area===area)-Number(a.area===area));
+  }
   function renderLandmarkAtlas(world){
-    const current=outlandRegion(player.x,player.z)||'',all=landmarkAtlasEntries(world),same=all.filter(r=>r.area===current),
-      panel=rpgElement('details','','landmark-atlas');
+    const current=outlandRegion(player.x,player.z)||'',all=landmarkAtlasEntries(world);
+    const panel=rpgElement('details','','landmark-atlas');
     panel.open=localAtlasOpen;
     panel.addEventListener('toggle',()=>{localAtlasOpen=panel.open;});
     panel.appendChild(rpgElement('summary','各地新設施 · '+all.length+' 處'));
-    panel.appendChild(rpgElement('small','顯示去邊區搵到。身處同一區先可以喺列表指路，唔會傳送。'));
-    for(const r of [...same,...all.filter(r=>r.area!==current)]){
-      const line=rpgElement('div','','landmark-entry'), info=rpgElement('span','','landmark-info');
-      const badge=rpgElement('b',r.stamp,'landmark-chip');badge.setAttribute('aria-hidden','true');line.appendChild(badge);
-      info.appendChild(rpgElement('strong',r.name));
-      info.appendChild(rpgElement('small',r.place+' · '+r.detail+(r.done?' · 有紀錄':'')));
-      line.appendChild(info);
-      if(r.area===current&&!r.locked){
-        const btn=makeChoice('指路',()=>chooseLocalLead(world,r.key,r.name));
-        btn.setAttribute('aria-label','指路 '+r.name);line.appendChild(btn);
-      }else if(r.locked&&r.area===current)line.appendChild(rpgElement('small','先做前置','landmark-locked'));
-      panel.appendChild(line);
+    panel.appendChild(rpgElement('small','身處同一區先可以喺列表指路，唔會傳送。'));
+    const filters=rpgElement('div','','atlas-filters'),searchrow=rpgElement('div','','atlas-searchline');
+    const search=rpgElement('input');search.type='search';search.maxLength=48;
+    search.placeholder='搜據點、地區或玩法';
+    search.setAttribute('aria-label','搜各地新設施');
+    search.value=landmarkAtlasSearch;
+    // Let keyboard and composition events stay local while typing, including G (journal shortcut).
+    search.addEventListener('keydown',ev=>{if(ev.isComposing||ev.key!=='Escape')ev.stopPropagation();});
+    const clear=makeChoice('清除',()=>{search.value='';landmarkAtlasSearch='';refresh();search.focus?.({preventScroll:true});});
+    clear.setAttribute('aria-label','清除據點搜尋');
+    searchrow.appendChild(search);searchrow.appendChild(clear);filters.appendChild(searchrow);
+    const scopes=rpgElement('div','','atlas-scopes');
+    scopes.setAttribute('role','group');scopes.setAttribute('aria-label','搜尋範圍');
+    const allBtn=makeChoice('全部地區',()=>{landmarkAtlasLocal=false;refresh();});
+    const localBtn=makeChoice('只睇同區',()=>{landmarkAtlasLocal=true;refresh();});
+    scopes.appendChild(allBtn);scopes.appendChild(localBtn);filters.appendChild(scopes);
+    panel.appendChild(filters);
+    const status=rpgElement('p','','atlas-result');status.setAttribute('role','status');
+    const listings=rpgElement('div','','atlas-listings');panel.appendChild(status);panel.appendChild(listings);
+    function refresh(){
+      allBtn.setAttribute('aria-pressed',String(!landmarkAtlasLocal));
+      localBtn.setAttribute('aria-pressed',String(landmarkAtlasLocal));
+      const rows=landmarkMatches(all,current,landmarkAtlasSearch,landmarkAtlasLocal);
+      status.textContent='顯示 '+rows.length+'／'+all.length+' 處'+(landmarkAtlasLocal?' · 同區':'');
+      if(!rows.length){
+        const copy=landmarkAtlasLocal?'同區冇符合據點，試改關鍵字或者揀「全部地區」。':'冇符合據點，試搜地名或者清除搜尋。';
+        listings.replaceChildren(rpgElement('p',copy,'atlas-empty'));return;
+      }
+      listings.replaceChildren(...rows.map(r=>{
+        const line=rpgElement('div','','landmark-entry'),info=rpgElement('span','','landmark-info');
+        line.setAttribute('data-landmark-key',r.key);
+        const badge=rpgElement('b',r.stamp,'landmark-chip');badge.setAttribute('aria-hidden','true');line.appendChild(badge);
+        info.appendChild(rpgElement('strong',r.name));
+        info.appendChild(rpgElement('small',r.place+' · '+r.detail+(r.done?' · 有紀錄':'')));
+        line.appendChild(info);
+        if(r.area===current&&!r.locked){
+          const btn=makeChoice('指路',()=>chooseLocalLead(world,r.key,r.name));
+          btn.setAttribute('aria-label','指路 '+r.name);line.appendChild(btn);
+        }else if(r.locked&&r.area===current)line.appendChild(rpgElement('small','先做前置','landmark-locked'));
+        return line;
+      }));
     }
-    return panel;
+    search.addEventListener('input',ev=>{
+      if(ev.isComposing)return;
+      landmarkAtlasSearch=search.value;refresh();
+    });
+    search.addEventListener('compositionend',()=>{landmarkAtlasSearch=search.value;refresh();});
+    refresh();return panel;
   }
 
   function renderWorldGuide() {
