@@ -813,6 +813,8 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   .landing-content #startBtn{min-height:43px;padding-inline:12px;gap:11px}
   #landingLightNote{margin:5px 0 0;max-width:fit-content;font-size:11px}
 }
+#jobDialog[data-kind="dojo"] .dialog-crest b{background:#7d4f3c;color:#ffe1a8}
+#jobDialog[data-kind="dojo"] #jobChoices button{border-left:3px solid #ae7955}
 </style>
 </head>
 <body>
@@ -9868,6 +9870,7 @@ function start(gl) {
     if (enemy.hp <= 0) {
       enemy.alive = false;
       enemy.hp = 0;
+      if(duelRematch&&enemy.id===duelId){finishDuelReplay('win');return;}
       creditBoss(enemy);
       if (enemy.kind==='trial'||enemy.kind==='tide') { updateHud(); return; }
       if (enemy.kind==='jianghu') { resolveQuestEnemy(enemy); updateHud(); return; }
@@ -10011,7 +10014,7 @@ function start(gl) {
     if (player.hp <= 0) {
       if (trial) { endTrial(false,'defeated'); return; }
       if (adventure.vault.inside) { failVault(); return; }
-      if (adventure.duel === 'active') { endSparring(); return; }
+      if (duelInProgress()) { endSparring(); return; }
       player.dead = true;
       gameOver = true;
       clearControls();
@@ -11974,7 +11977,7 @@ function start(gl) {
     }
     sfx.configure(playOptions);
     byId('difficultyChoice').value=trial?.rules.difficulty??adventure.difficulty;
-    byId('difficultyChoice').disabled=Boolean(trial);
+    byId('difficultyChoice').disabled=Boolean(trial||duelRematch);
   }
 
   function closeSettingsPanel() {
@@ -12176,9 +12179,62 @@ function start(gl) {
     });
   }
 
-  function beginDuel() {
-    if (adventure.duel !== 'waiting') return;
+  const duelReplays={classic:{name:'溫故',speed:1},swift:{name:'快式',speed:.84}};
+  let duelRematch=null;
+  const duelInProgress=()=>adventure.duel==='active'||Boolean(duelRematch);
+  function canReplayDuel(){
+    return started&&adventure.duel==='done'&&!duelRematch&&!gameOver&&!trial&&!adventure.vault.inside
+      &&!isEscorting()&&!inBattle()&&reachable(contacts.dojo,3.6);
+  }
+  function openDuelReplay(){
+    if(!canReplayDuel())return;
+    openJob('紅楓重試 · 陸衡',
+      '切磋有兩個節奏。溫故照原本招式；快式起手短一截。入場用臨時氣血同內力。離場還原，唔會再派劍譜或腳錢。',[
+        ...Object.entries(duelReplays).map(([key,rule])=>{
+          const record=district().duelReplayBests[key];
+          return [rule.name+(record?' · 最快 '+(record/1000).toFixed(2)+' 秒':''),()=>beginDuel(key),false,
+            key==='classic'?'照原本節奏，重練格擋同閃避。':'縮短起手；格擋時機同出招選擇更重要。'];
+        })
+      ],'','dojo');
+  }
+  function finishDuelReplay(outcome){
+    const match=duelRematch;if(!match)return false;
+    duelRematch=null;
+    const rival=enemies.find(e=>e.id===duelId);
+    if(rival){resetDuelEnemy(rival);rival.alive=false;}
+    const runtime=Math.max(1,Math.round((worldTime-match.started)*1000));
+    const old=district().duelReplayBests[match.key],record=outcome==='win'&&(!old||runtime<old);
+    if(record)district().duelReplayBests[match.key]=runtime;
+    resetCombat();
+    combat.stamina=Math.min(combat.maxStamina,match.stamina);
+    Object.assign(combat.cooldowns,match.cooldowns);
+    swordIntent=match.intent;
+    player.hp=Math.max(1,Math.min(player.maxHp,match.hp));player.qi=Math.min(player.maxQi,match.qi);
+    player.hitCount=player.hitComboTimer=player.invuln=0;
+    player.attackTimer=player.dodgeTimer=player.dodgeCd=player.comboReset=player.parryWindow=0;
+    counterTime=0;lockedEnemy=null;projectiles.length=0;clearControls();
+    updateHud();
+    if(record)saveAdventure();
+    if(outcome==='leave'){announce('已退出紅楓重試 · 原有進度同氣血已還原');return true;}
+    const format=(runtime/1000).toFixed(2),show=outcome==='win';
+    announce(show?'紅楓重試 · '+format+' 秒'+(record?' · 個人紀錄':''):'切磋收手 · 原有進度不變');
+    openJob('紅楓重試 · '+(show?'勝出':'收手'),
+      show?'用時 '+format+' 秒。'+(record?'呢次係你嘅最快紀錄。':'未改最快紀錄。'):'陸衡收劍停手。氣血同內力已還原，原有戰績不變。',
+      reachable(contacts.dojo,3.6)?[['揀節奏再試',openDuelReplay]]:[],'','dojo');
+    return true;
+  }
+  function beginDuel(key=null) {
+    const replay=Object.hasOwn(duelReplays,key)&&canReplayDuel();
+    if(key!==null&&!replay||key===null&&adventure.duel!=='waiting')return false;
     const enemy = enemies.find(e => e.id === duelId);
+    if(!enemy)return false;
+    if(replay){
+      duelRematch={key,started:worldTime,hp:player.hp,qi:player.qi,
+        stamina:combat.stamina,intent:swordIntent,difficulty:adventure.difficulty,cooldowns:{...combat.cooldowns}};
+      enemy.alive=true;
+      practiceRun=null;practiceUntil=0;
+      for(const k of Object.keys(combat.cooldowns))combat.cooldowns[k]=0;
+    }
     resetDuelEnemy(enemy);
     const start = safeSpawn(enemy.homeX + 4.6, enemy.homeZ - 1.5);
     Object.assign(player, start, { grounded: true, vx: 0, vy: 0, vz: 0, attackTimer: 0, dodgeCd: 0,
@@ -12188,12 +12244,14 @@ function start(gl) {
     projectiles.length = 0;
     resetCombat();
     recalculateStats(true);
-    adventure.duel = 'active';
-    announce('紅楓切磋 · 第一式「試劍」');
-    saveAdventure();
+    if(!replay)adventure.duel='active';
+    announce(replay?'紅楓重試 · '+duelReplays[key].name:'紅楓切磋 · 第一式「試劍」');
+    if(!replay)saveAdventure();
+    return true;
   }
 
   function endSparring() {
+    if(duelRematch)return finishDuelReplay('loss');
     adventure.duel = 'waiting';
     resetDuelEnemy(enemies.find(e => e.id === duelId));
     player.hp = player.maxHp;
@@ -13433,7 +13491,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -13449,6 +13507,10 @@ function start(gl) {
     state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
+    for(const key of Object.keys(duelReplays)){
+      const t=raw.duelReplayBests?.[key];
+      if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
+    }
     state.riceFlowStarted=raw.riceFlowStarted===true;
     const flow=state.riceFlowStarted&&Number.isSafeInteger(raw.riceFlowMask)&&raw.riceFlowMask>=0&&raw.riceFlowMask<=63?raw.riceFlowMask:0;
     state.riceFlowMask=riceFlowUsed(flow)<=riceFlowBudget?flow:0;
@@ -16030,6 +16092,16 @@ function start(gl) {
   function updatePracticeHud(){
     const view=byId('practiceHud');
     view.removeAttribute?.('data-beat');
+    if(duelRematch){
+      const rival=enemies.find(e=>e.id===duelId),stage=rival?.duelStage===2?2:1;
+      const progress=byId('practiceProgress');
+      view.hidden=false;view.setAttribute('aria-label','紅楓重試');
+      byId('practiceLabel').textContent='紅楓重試 · '+duelReplays[duelRematch.key].name;
+      byId('practiceTime').textContent=Math.floor(Math.max(0,worldTime-duelRematch.started))+' 秒';
+      progress.setAttribute('aria-label','切磋招式進度');progress.max=2;progress.value=stage;
+      byId('practiceCount').textContent=stage===2?'第二式 · 斷楓':'第一式 · 試劍';
+      return;
+    }
     if(teaSprint){
       const rules=teaSprintRules[teaSprint.key],progress=byId('practiceProgress');
       view.hidden=false;
@@ -16135,11 +16207,12 @@ function start(gl) {
     standard: { title:'標準', wind:1, guard:.20, turnLock:.23, attacks:3 },
     gentle: { title:'寬容', wind:1.34, guard:.33, turnLock:.37, attacks:1 }
   };
-  const chosenDifficulty = () => combatDifficulties[trial?.rules.difficulty ?? adventure.difficulty] ?? combatDifficulties.standard;
+  const chosenDifficulty = () => combatDifficulties[trial?.rules.difficulty ?? duelRematch?.difficulty ?? adventure.difficulty] ?? combatDifficulties.standard;
 
   function setDifficulty(mode) {
     if (!Object.hasOwn(combatDifficulties,mode)) return;
     if (trial) return announce('呢場試煉沿用挑戰碼嘅難度。');
+    if(duelRematch)return announce('完成切磋先可以改難度。');
     adventure.difficulty=mode;
     saveAdventure();
   }
@@ -17136,7 +17209,7 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && adventure.duel !== 'active' && adventure.palace !== 'active';
+  const canTravel = () => !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && !duelInProgress() && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
@@ -17148,8 +17221,8 @@ function start(gl) {
     if (enemy.kind==='tide') return !adventure.vault.inside;
     if (enemy.kind==='vault'||adventure.vault.inside) return adventure.vault.inside&&enemy.kind==='vault';
     if (enemy.id === 'roadCaptain') return adventure.phase === 'escort' && !adventure.treated;
-    if (enemy.id === 'duelist') return adventure.duel === 'active';
-    if (adventure.duel === 'active' && Math.hypot(enemy.homeX-117, enemy.homeZ-32)<34) return false;
+    if (enemy.id === 'duelist') return duelInProgress();
+    if (duelInProgress() && Math.hypot(enemy.homeX-117, enemy.homeZ-32)<34) return false;
     if (enemy.id === 'palaceBoss') return adventure.palace === 'active';
     return true;
   }
@@ -17196,7 +17269,7 @@ function start(gl) {
     }
   }
 
-  const safeToSave = () => started && !skiffDrill && !canalFerry.trip?.rider && !trial && !player.dead && !switchingSlot && adventure.duel !== 'active' && !inBattle();
+  const safeToSave = () => started && !skiffDrill && !canalFerry.trip?.rider && !trial && !player.dead && !switchingSlot && !duelInProgress() && !inBattle();
 
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
@@ -17233,7 +17306,7 @@ function start(gl) {
   }
 
   function saveAdventure() {
-    const saved = started && !trial && !switchingSlot && !player.dead && !journalDamaged
+    const saved = started && !trial && !duelRematch && !switchingSlot && !player.dead && !journalDamaged
       && putSnapshot(saveJournal.active, adventureSnapshot());
     if (saved) { stampUntil = worldTime + 2.3; autosaveDue = worldTime + 60; }
     return saved;
@@ -17451,7 +17524,7 @@ function start(gl) {
     if(phase==='search')return feiquanHerbObjective()??{...contacts.apprentice,name:'飛泉崖 · 藥童阿禾',task:'到飛泉崖找受傷的阿禾'};
     if (phase === 'escort') return apprenticeEscortObjective();
     if (phase === 'return') return { ...contacts.inn, name: '清風客棧 · 何掌櫃', task: '返清風客棧交代案情' };
-    if (adventure.duel === 'active') return { ...contacts.dojo, task: '紅楓演武場 · 完成切磋' };
+    if (duelInProgress()) return { ...contacts.dojo, task:duelRematch?'紅楓重試 · '+duelReplays[duelRematch.key].name:'紅楓演武場 · 完成切磋' };
     const medicine = medicineObjective();
     if (medicine) return medicine;
     if (adventure.palace === 'active') return { ...palaceArena, task: '承天宮 · 擊敗玄煞門主' };
@@ -18301,7 +18374,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='dojo'?['式','紅楓重試']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -18423,6 +18496,7 @@ function start(gl) {
   }
 
   function useSupply(key) {
+    if(duelRematch){toast('重試用臨時氣血同內力，唔會用行囊藥物。');return;}
     if (!adventure.bag[key]) return '行囊內冇' + supplies[key] + '。';
     const { stat, restore } = recipes[key];
     const limit = stat === 'hp' ? player.maxHp : player.maxQi;
@@ -18501,11 +18575,12 @@ function start(gl) {
     if (phase === 'done' && adventure.duel === 'waiting' && !isEscorting() && reachable(contacts.dojo, 3.4)) {
       return ['紅楓演武 · 陸劍師', openDuel];
     }
+    if(phase==='done'&&canReplayDuel())return ['紅楓演武 · 重試陸衡',openDuelReplay];
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
     const regional = bridgeExplorePrompt() ?? grottoLightPrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
-    if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && adventure.duel !== 'active') return ['紅楓 · 試招木靶',openTrainingPost];
+    if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && !duelInProgress()) return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
     if (daily) return daily;
 
@@ -19568,8 +19643,8 @@ function start(gl) {
 
   function stepEnemies(dt) {
     if (!started || gameOver) return;
-    if (adventure.duel === 'active' && !near(contacts.dojo, 24)) {
-      endSparring();
+    if (duelInProgress() && !near(contacts.dojo, 24)) {
+      if(duelRematch)finishDuelReplay('leave');else endSparring();
       return;
     }
     for (const n of cityNpcs) {
@@ -19640,7 +19715,7 @@ function start(gl) {
             e.state = 'windup';
             attackSlots++;
             e.telegraphType=e.tideDrill??bossMove(e)??(adventure.cycle&&e.kind!=='tutorial'&&e.style!=='archer'&&(e.cycleTurn=(e.cycleTurn??0)+1)%4===0?'nova':e.id===duelId?sparringMove(e):e.style==='archer'?'arrow':e.style==='spearman'?'thrust':e.boss&&(e.kind?(e.strikeNumber+++(e.attackPattern??0))%3===1:Math.random()<.44)?'nova':'slash');
-            e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind*(e.bossStage===2?.84:1)*(adventure.cycle?.88:1);
+            e.stateTimer=({nova:.93,arrow:.85,thrust:.79}[e.telegraphType]??(e.id===duelId?.57:e.style==='fast'?.43:e.style==='guard'?.77:.62))*difficulty.wind*(duelRematch&&e.id===duelId?duelReplays[duelRematch.key].speed:1)*(e.bossStage===2?.84:1)*(adventure.cycle?.88:1);
             e.windupDuration=e.stateTimer;
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
@@ -23320,7 +23395,7 @@ function start(gl) {
     beginCharacterPass();
     for (const [i,n] of cityNpcs.entries()) {
       if (n.name==='黑市 · 邢三' && (!targetNight || adventure.jianghu.alignment>-20)) continue;
-      if (n === contacts.dojo && adventure.duel === 'active' || n === porter && !adventure.medicine.accepted) continue;
+      if (n === contacts.dojo && duelInProgress() || n === porter && !adventure.medicine.accepted) continue;
       if (Math.hypot(n.x - player.x, n.z - player.z) > 86 || !actorInView(n)) continue;
       const look=townAppearances[i];
       const pose=crowdMotion(n,worldTime,dt,player);
