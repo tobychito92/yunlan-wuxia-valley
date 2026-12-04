@@ -10335,7 +10335,7 @@ function start(gl) {
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
     draw(a.liquid,38,identity,.95,r);
-    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();
+    draw(reedWatchBenches,0,identity,1,r);drawReedEgrets();drawReedCaseScenery();drawReedRoofTrail();drawReedPavilion();
   }
 
   let danshaArt=null,danshaWarm=null,danshaArtSeed=377109;
@@ -14382,7 +14382,7 @@ function start(gl) {
     ctx.setLineDash([4,3]);path([reedDeltaDispatch,...reedDeltaPaths.low],'#f3eaca',3.2);ctx.setLineDash([]);ctx.restore();
     ctx.font='700 15px serif';
     for(const [p,name,px,pz] of [[reedDeltaWest,'青湖東街',6,20],[reedDeltaDispatch,'西碼頭',-56,-12],
-      [reedDeltaProofs.high,'高廊橋',-27,-14],[reedDeltaProofs.low,'低木棧',-21,18],[reedDeltaEast,'下埠',-19,-14],[reedRoofBoard,'飛簷梯牌',-11,14]]){
+      [reedDeltaProofs.high,'高廊橋',-27,-14],[reedDeltaProofs.low,'低木棧',-21,18],[reedDeltaEast,'下埠',-19,-14],[reedRoofBoard,'飛簷梯牌',-11,14],[reedWatchPosts[0],'蘆影亭',-28,-15]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#e3c590';ctx.fillRect(x-3.3,z-3.3,6.6,6.6);
       ctx.lineWidth=4;ctx.strokeStyle='#d4cbaa';ctx.strokeText(name,x+px,z+pz);ctx.fillStyle='#425a52';ctx.fillText(name,x+px,z+pz);
     }
@@ -20867,9 +20867,98 @@ function start(gl) {
   }
 
   const reedWatchPosts=[
-    {...placeAt('蘆岸觀鷺台 · 靜棲',reedEgretPerches[0].x-6.35,reedEgretPerches[0].z+.85),bird:0,kind:'roost'},
+    {...placeAt('蘆影亭 · 看白鷺靜棲',reedEgretPerches[0].x-6.35,reedEgretPerches[0].z+.85),bird:0,kind:'roost'},
     {...placeAt('下埠觀鷺台 · 掠水',reedEgretPerches[1].x+5.55,reedEgretPerches[1].z+2.56),bird:1,kind:'flight'}
   ];
+  const reedPavilion=(()=>{
+    const {x,y,z}=reedWatchPosts[0],width=3.95,depth=2.56,eave=y+3.11;
+    const columns=[];
+    for(const u of [-1,1])for(const v of [-1,1]){
+      const px=x+u*3.08,pz=z+v*1.89,py=terrainHeight(px,pz);
+      columns.push({x:px,y:py,z:pz});
+      colliderBox(px,py-.21,pz,.48,eave-py+.29,.48,.08);
+    }
+    const cover=placeWeatherRoof(weatherRoofMap,x,eave-.19,z,width-.34,depth-.28,1.18);
+    return {x,y,z,width,depth,eave,columns,cover};
+  })();
+  let reedPavilionMesh=null;
+  function prepareReedPavilion(){
+    if(reedPavilionMesh)return reedPavilionMesh;
+    const m=new MeshData(),paint=new MeshData(),paper=new MeshData(),
+      {x,y,z,width:w,depth:d,eave:r,columns}=reedPavilion;
+    const oak=rgb('623c32'),warm=rgb('985f47'),seal=rgb('823f33'),green=rgb('3c6560'),light=rgb('577f73'),
+      ridge=rgb('284743'),edge=rgb('aa8965'),stone=rgb('8c9c9a'),chalk=rgb('d1be8b');
+    const roofAt=(u,v)=>r+1.18*(1-(Math.abs(v)/d)**.65)+.49*(Math.abs(u)/w)**6+.17*(Math.abs(v)/d)**9;
+    for(const column of columns){
+      const {x:px,y:py,z:pz}=column;
+      bevelBox(m,px,py+.045,pz,.69,.29,.69,stone,.08);
+      tube(m,[px,py+.16,pz],[px,r+.06,pz],.19,.154,oak,12);
+      for(const yy of [py+.29,r-.27,r-.05])tube(m,[px,yy,pz],[px,yy+.08,pz],.223,.216,warm,12);
+      for(const sg of [-1,1]){
+        const h=px<x?1:-1;
+        tube(m,[px, r-.52, pz],[px+h*.64,r+.035,pz+sg*.18],.110,.086,warm,8);
+      }
+    }
+    for(const v of [-1,1]){
+      bevelBox(m,x,r-.19,z+v*1.89,6.43,.23,.24,warm);
+      bevelBox(m,x,r-.043,z+v*2.25,7.4,.16,.16,oak);
+      for(let i=-5;i<=5;i++){
+        const xx=x+i*.61;
+        bevelBox(m,xx,r-.31,z+v*2.07,.12,.33,.19,oak);
+        bevelBox(m,xx,r-.12,z+v*2.12,.29,.12,.22,edge);
+      }
+    }
+    for(const u of [-1,1]){
+      bevelBox(m,x+u*3.08,r-.19,z,.25,.24,3.93,warm);
+      for(const v of [-1,1])tube(m,[x+u*3.08,r-.71,z+v*1.89],[x+u*3.08,r-.19,z+v*1.29],.107,.082,oak,8);
+    }
+    // Hand-staggered glazed barrel tiles, overlaid on the actual curved eaves.
+    for(let i=0;i<33;i++){
+      const a=-w+2*w*i/33,b=-w+2*w*(i+1)/33,k=(a+b)*.5;
+      for(const sg of [-1,1])for(let j=0;j<9;j++){
+        const f=d*j/9,g=d*(j+1)/9,va=sg*f,vb=sg*g;
+        const A=[x+a,roofAt(a,va),z+va],B=[x+b,roofAt(b,va),z+va],
+          C=[x+b,roofAt(b,vb),z+vb],D=[x+a,roofAt(a,vb),z+vb];
+        const c=scale(colorMix(green,light,.37+.24*Math.sin(2.73*i+1.44*j)),.91+.09*Math.cos(i*.619+j*1.38)**2),under=v=>[v[0],v[1]-.083,v[2]];
+        if(sg>0){m.quad(A,D,C,B,c);m.quad(under(B),under(C),under(D),under(A),ridge);}
+        else{m.quad(A,B,C,D,c);m.quad(under(D),under(C),under(B),under(A),ridge);}
+        tube(m,[x+k,roofAt(k,va)+.033,z+va],[x+k,roofAt(k,vb)+.033,z+vb],.037,.043,j%3===0?colorMix(green,edge,.28):ridge,5);
+      }
+    }
+    for(let i=0;i<20;i++){
+      const a=-w+.397*i,b=a+.397;
+      tube(m,[x+a,roofAt(a,0)+.11,z],[x+b,roofAt(b,0)+.11,z],.119,.121,i%4?ridge:edge,8);
+    }
+    for(const a of [-1,1])for(const b of [-1,1]){
+      const u=w*a,v=d*b;
+      tube(m,[x+u*.90,roofAt(u*.90,v*.86),z+v*.86],[x+u*1.045,roofAt(u,v)+.25,z+v*1.038],.082,.034,edge,7);
+    }
+    for(const u of [-1,1]){
+      const L=x+u*2.60,Z=z+2.16,Y=r-.63;
+      tube(m,[L,Y+.37,Z],[L,Y+.73,Z],.025,.018,oak,6);
+      ovoid(paper,L,Y,Z,.217,.295,.209,rgb('edbc76'),9,6,.14);
+      for(const h of [-.26,.257])tube(paint,[L,Y+h-.025,Z],[L,Y+h+.026,Z],.151,.151,seal,9);
+      tube(paint,[L,Y-.275,Z],[L,Y-.54,Z],.034,.018,seal,8);
+    }
+    // Painted plaque: gold framing, cloud strokes and three relief characters.
+    bevelBox(m,x,r-.402,z+2.38,1.62,.43,.096,oak,.005);
+    bevelBox(paint,x,r-.398,z+2.444,1.51,.342,.036,green);
+    const sealInk=[
+      [[0,2,4,2],[1,1,1,2],[3,1,3,2],[1,3,3,3],[1,4,3,4],[1,3,1,6],[3,3,3,6],[1,6,3,6],[0,7,4,7]],
+      [[0,1,3,1],[0,2,3,2],[0,3,3,3],[0,1,0,3],[3,1,3,3],[1,4,2,4],[0,5,3,5],[1,5,1,7],[2,5,2,7],[4,2,4.8,1],[4,4,5,3],[4,6,5,5]],
+      [[2,0,2,1],[0,2,4,2],[1,3,3,3],[1,4,3,4],[0,5,4,5],[0,5,0,6],[4,5,4,6],[1,6,3,6],[2,6,2,8]]
+    ];
+    for(const [i,strokes] of sealInk.entries())for(const [a,b,c,d0] of strokes){
+      const start=x+(i-1)*.43-.115;
+      tube(paint,[start+.051*a,r-.273-.033*b,z+2.47],[start+.051*c,r-.273-.033*d0,z+2.47],.0105,.0105,chalk,5);
+    }
+    return reedPavilionMesh={wood:m.upload(),detail:paint.upload(),paper:paper.upload()};
+  }
+  function drawReedPavilion(){
+    const p=reedPavilion;if(Math.hypot(player.x-p.x,player.z-p.z)>126)return;
+    const a=prepareReedPavilion();
+    draw(a.wood,0,identity);draw(a.detail,0,identity);draw(a.paper,4,identity);
+  }
   let reedWatch=null;
   function reedSightingMatches(kind,pose,distance){
     if(!Number.isFinite(pose?.spread)||!Number.isFinite(distance)||distance>39)return false;
@@ -20938,7 +21027,7 @@ function start(gl) {
     for(const [i,p] of reedWatchPosts.entries())if(reachable(p,2.58)){
       return [p.name,()=>openJob(p.name,
         d.reedWatchBits&(1<<i)?'呢格已入白鷺影譜。坐低慢慢睇水，離開唔會掉記。':
-          (i?'企定等白鷺展翼飛過水面。飛掠時唔好跑。':'企定等白鷺喺蘆邊收翼。等到對時會自動留一筆。'),
+          (i?'企定等白鷺展翼飛過水面。飛掠時唔好跑。':'亭檐有瓦可以避雨。企定等蘆邊白鷺收翼，等到對時會自動留一筆。'),
         d.reedWatchBits&(1<<i)?[]:[
           [reedWatch?.i===i?'停止觀鷺':'開始觀鷺',()=>reedWatch?.i===i?stopReedWatch('已停觀鷺'):beginReedWatch(i)]
         ],'','reedWild')];
