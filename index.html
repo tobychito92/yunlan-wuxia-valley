@@ -8374,6 +8374,7 @@ function start(gl) {
     citizen:['5a7251','a68d64','knot'],dockKeeper:['435e5d','968a6c','wovenHat'], merchant:['855748','aa8c63','cap'],
     host:['66455b','b997a0','loops'], smith:['5d4434','68554a','band'],
     banker:['42594a','d0ad69','cap'], qingHost:['81484d','bb9a79','qingLoops'], innkeeper:['914f53','c4a382','loops'],
+    teaSteward:['375c52','baa379','scholar'],riceKeeper:['5f703d','b9ac75','windwrap'],
     tea:['6d7049','887966','band'], doctor:['526a63','baae8a','scholar'],
     grain:['855d43','b39b79','wrap'], tailor:['704c79','be8e9f','loops'],
     stable:['576e50','9e8569','band'], courier:['3e6078','ba9c66','cap'],
@@ -8644,7 +8645,20 @@ function start(gl) {
   addTownNpc(-1098.0,257.7,.15,'grain','舊窯臺 · 馮窯工');
   addTownNpc(1019.1,canalChannel(1019)-43.8,1.15,'portHand','滄瀾外埠 · 倉前理貨', '',1);
 
+  addTownNpc(975.45,-75.00,2.96,'teaSteward','聽松驛 · 驛丞');
+  addTownNpc(896.85,155.27,2.78,'riceKeeper','梯田河寨 · 水手阿月','水先到上田，再落下田。聽住水聲就知邊一畦開始有水。');
+
   function portTradePose(role,time,phase,attentive){
+    if(role==='teaSteward'){
+      const lift=.5+.5*Math.sin(time*.82+phase),respond=attentive?.115:0;
+      const pitch=.29+lift*.077+respond,bend=.59+lift*.100+respond;
+      return {pitch,bend,roll:-.27,turn:.15-.038*lift,bookTilt:-pitch-bend+.16};
+    }
+    if(role==='riceKeeper'){
+      const pulse=.5+.5*Math.sin(time*1.02+phase),point=attentive?.13:0;
+      const pitch=.11+pulse*.078+point,bend=.41+(1-pulse)*.132+point;
+      return {pitch,bend,roll:.23,turn:-.14+.058*pulse,bookTilt:-.16-pitch*.46};
+    }
     if(role==='qingHost'){
       const breath=Math.sin(time*.91+phase),tip=attentive?.10:0,pitch=.32+.043*breath+tip,bend=.69+.066*breath+tip*.6;
       return {pitch,bend,roll:-.35,turn:.114-.034*breath,bookTilt:-pitch-bend+.16+tip*.42+.023*breath};
@@ -8668,9 +8682,22 @@ function start(gl) {
   }
 
   function makePortTool(role){
-    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost'].includes(role))return null;
-    if(role==='qingHost'){
-      const m=new MeshData(),celadon=rgb('779b88'),glaze=rgb('a1b8a0'),brown=rgb('5b493b');
+    if(!['portLedger','portStamp','dockKeeper','frontierKeeper','frontierWatch','qingHost','teaSteward','riceKeeper'].includes(role))return null;
+    if(role==='riceKeeper'){
+      const m=new MeshData(),wood=rgb('827849'),ink=rgb('4b5137'),metal=rgb('bba06e');
+      const x=-.016,z=-.058;
+      tube(m,[x,-.86,z],[x,-.275,z],.021,.018,wood,10);
+      for(let j=0;j<6;j++){
+        const y=-.83+j*.081,col=j%2?scale(ink,.84):metal;
+        tube(m,[x,y,z],[x,y+.019,z],.024,.023,col,10);
+      }
+      bevelBox(m,x,-.497,z,.073,.105,.050,ink);
+      bevelBox(m,x,-.478,z-.031,.048,.045,.020,metal);
+      tube(m,[x,-.86,z],[x,-.88,z],.030,.019,metal,10);
+      return {type:'gauge',vertexCount:m.vertices.length/m.stride,mesh:m.upload(),side:-1};
+    }
+    if(role==='qingHost'||role==='teaSteward'){
+      const m=new MeshData(),celadon=rgb(role==='teaSteward'?'55796d':'779b88'),glaze=rgb('a1b8a0'),brown=rgb('5b493b');
       const x=.019,z=-.143,y=-.525;
       const belly=[[-.10,.068,.074],[-.082,.094,.092],[-.051,.113,.102],[-.014,.116,.106],[.036,.099,.093],[.064,.071,.068]]
         .map(([h,w,d])=>[y+h,w,d]);
@@ -8773,10 +8800,10 @@ function start(gl) {
     const fabric=colorMix(rgb(main),rgb(index%2?'6c7a8a':'a06c4b'),grain(1)*.19);
     const lining=rgb(trim), ink=rgb('25282a');
     const baseSkin=colorMix(rgb('b48262'),rgb('e0b096'),grain(4)*.78);
-    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper','frontierKeeper'].includes(person.role);
-    const gray=['tea','grain','minister','doctor','portStamp','dockKeeper'].includes(person.role);
+    const whiskers=['banker','tea','doctor','official','minister','portStamp','dockKeeper','frontierKeeper','teaSteward'].includes(person.role);
+    const gray=['tea','grain','minister','doctor','portStamp','dockKeeper','teaSteward'].includes(person.role);
     const hair=gray ? colorMix(ink,rgb('9b9486'),.32+grain(3)*.32):scale(ink,.75+grain(2)*.45);
-    const heightScale=.83+grain(11)*.17, build=.92+grain(7)*.20;
+    const heightScale=person.role==='riceKeeper'?.86:person.role==='teaSteward'?.94:.83+grain(11)*.17, build=.92+grain(7)*.20;
     const jaw=.81+grain(1)*.41, brow=.88+grain(2)*.25, length=.91+grain(3)*.22, depth=.86+grain(8)*.26;
     const bridge=.79+grain(6)*.42, cheek=.87+grain(10)*.29, eyeSize=.80+grain(5)*.24;
     const head=new MeshData(), costume=new MeshData(true), arm=new MeshData();
@@ -17564,6 +17591,8 @@ function start(gl) {
   }
 
   const illustratedSpeakers={
+    '聽松驛 · 驛丞':{role:'聽松驛 · 煎茶與驛信',style:'teakeeper',colors:['223b36','6a8364','46655c','#b8a879','#ceaa7e','#483d37']},
+    '梯田河寨 · 水手阿月':{role:'梯田河寨 · 引水守堰',style:'riverhand',colors:['30463d','a9a46e','556a39','#cbb082','#d3a37b','#44372f']},
     '渡頭 · 何伯':{role:'望川渡 · 渡口',style:'keeper',colors:['263b35','9a7752','43666b','#9f8f68','#d3ac76','#6e7771']},
     '何掌櫃 · 清風客棧':{role:'清風客棧 · 掌櫃',style:'inn',colors:['423431','ba8a59','874d49','#c3947a','#e2ac81','#58434a']},
     '逆風驛 · 盧掌驛':{role:'逆風驛 · 掌驛',style:'windkeeper',colors:['393c34','b08458','35566b','#8eaaac','#c6a17a','#675546']},
@@ -17574,6 +17603,14 @@ function start(gl) {
   function engravedDialoguePortrait({style,colors}){
     const [dark,shade,cloth,lapel,skin,hair]=colors;
     const scenes={
+      teakeeper:`<path d="M2 66Q24 45 39 58q18 15 31-9 13-18 34-7v34H2Z" fill="#203f36" opacity=".76"/>
+        <path d="M0 66q14-13 29-11m-26 18q16-13 31-12m-5 17q-10 2-23 9M76 70q13-16 27-16m-26 24q14-15 26-17m-23 21 24-11" fill="none" stroke="#c6bb8e" opacity=".64"/>
+        <path d="M76 87h24v13H76z" fill="#745337" stroke="#cba670"/><path d="M80 82h17l-3 9H84z" fill="#c8d1a7" stroke="#664827"/>
+        <path d="M83 79q-4-4 2-7t0-6m7 13q-3-4 1-6" fill="none" stroke="#f0d4a2" opacity=".85"/>`,
+      riverhand:`<path d="M0 62 17 37l18 23 16-13 10 20 13-26 30 29v23H0Z" fill="#4e6450" opacity=".78"/>
+        <path d="M0 67h31l-5 7H6l-5 9h37m40-19h26m-29 7h29l-8 7H73m1 8h30" fill="none" stroke="#d9be77" opacity=".68"/>
+        <path d="M0 80q18-3 28 4t54 2 22-1v8q-22 3-39 2T0 91z" fill="#6fb3a3" opacity=".71"/>
+        <path d="M83 95l10-27 3 1-10 28m2-9h-10m13-8h-10" stroke="#edcf9b" fill="none"/>`,
       apprentice:`<path d="M0 72 13 46l9 16 8-26 19 38m15-11 11-25 11 16 7-18 11 22" stroke="#c6be8a" fill="none" opacity=".42"/><path d="M8 83q0-7 13-14m-6 6q9-3 12 1m-16 4q-3-4-3-9m79 10q-.6-8 6-13m-3 6 8-1m-7 0q-4-3-2-6" stroke="#d8c69a" fill="none"/>`,
       windkeeper:`<path d="M0 68q15-14 36-14t36 14 37-10M0 78q26-13 52-5t56-8M0 85q26-12 60-6t58-9" fill="none" stroke="#d4ae76" opacity=".72"/>
         <path d="M4 49 22 36l8 9 11 2-18 3H11v21H7V51z" fill="#856344" stroke="#c29560" stroke-width=".6"/><path d="M6 65h20m-4-14v18M80 64q11-7 21-4m-13 10 13-5" stroke="#dcc48d" fill="none"/>`,
@@ -17586,6 +17623,14 @@ function start(gl) {
         <path d="M8 81h21v-9q-10-11-21 0z" fill="#664d3c" stroke="#b6936f"/><path d="M17 78q-5-5 3-9-2 4 3 6" fill="none" stroke="#d7a462"/>`
     };
     const hats={
+      teakeeper:`<path d="M28 38q0-14 10-25 12-8 29-5 12 3 14 16l-1 12-9 7-4-10q-11-6-28 2l-1 11z" fill="#455d54" stroke="#b99c73"/>
+        <path d="M29 33q21-8 49-4l1 6q-28-4-48 5z" fill="#a58c63" stroke="#e0c491" stroke-width=".85"/>
+        <path d="M41 21q8-5 17-5m7 2 5 2" stroke="#c7d5a5" fill="none"/>
+        <path d="M76 27h11v5H76z" fill="#c98f5c" stroke="#ebc888"/><path d="M80 32v10" stroke="#bd956b"/>`,
+      riverhand:`<path d="M29 39q-3-10 5-23 12-13 27-10 16 2 19 19l-1 13-9 6-4-10q-12 2-20-4-6 2-9 13z" fill="#493e34" stroke="#ab8c69"/>
+        <path d="M26 29q20-9 52-6l2 10q-29-8-50 4z" fill="#abb47b" stroke="#e7ca8a"/>
+        <path d="M77 29q12-3 17 7l-11-2 7 10-11-4-4-7" fill="#959e69" stroke="#d6ba80"/>
+        <path d="M41 33q3 12 0 23m30-21q3 10 1 19" stroke="#a78365" fill="none"/>`,
       apprentice:`<path d="M31 35q-5-15 6-21 13-14 33 1l6 12-4 11-6-4q-10-6-25 1l-5 11z" fill="#424339" stroke="#a7a981"/><path d="M31 29q24-9 45-3l-1 5q-23-4-44 4z" fill="#b9b08c"/><path d="M72 32q6 1 9 6m-11-4q2 5 7 9" stroke="#ccc29b" fill="none"/>`,
       windkeeper:`<path d="M27 39q-5-19 10-26 16-9 35 3l7 16-5 8-7-7q-16-4-27 2l-5 11z" fill="#41616e" stroke="#bb9b71"/>
         <path d="M29 31q22-13 47-4m-45-3q16-14 39-3m-44 18q28-15 51-9m-12 4q4 9 10 11l8-1-4-7" fill="none" stroke="#9daaa5" stroke-width="1.35"/>
@@ -17604,7 +17649,7 @@ function start(gl) {
       kiln:`<path d="M30 34q5-14 10-18 14-8 26 1 8 7 12 19l-6 7-5-9q-10-5-19-4-7 3-11 12z" fill="#5c4944" stroke="#947456"/>
         <path d="M31 31q26-14 45 1l-1 6q-23-10-43 1z" fill="#85704c"/><path d="M36 34q17-8 32-2" fill="none" stroke="#c6a47c"/>`
     };
-    const beard=['inn','windwatch','apprentice'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
+    const beard=['inn','windwatch','apprentice','riverhand'].includes(style)?'':`<path d="M43 58q12-5 21 .5l-7 3-4-1-4 1zm4 7q7 1 13-2l-2 10-6 4-3-4z" fill="${hair}"/>
       <path d="M46 66l2 6m5-5v6m3-7-1 5" stroke="#d1b18b" stroke-width=".65"/>`;
     return `<defs><linearGradient id="dialogPaintSky" x2="0" y2="1"><stop stop-color="#${dark}"/><stop offset="1" stop-color="#${shade}"/></linearGradient></defs>
       <rect x="0" y="0" width="104" height="112" fill="url(#dialogPaintSky)"/><rect x="4" y="4" width="96" height="104" fill="none" stroke="#be9b67"/>
@@ -17622,8 +17667,9 @@ function start(gl) {
       <path d="M17 103q9-7 23-8m23 4q16-4 29 2" fill="none" stroke="#dfbc87" opacity=".60"/>
       <path d="M12 10h7v9h-7z" fill="#b15f4c"/><path d="M14 12h3m-3 2h3m-3 2h3" stroke="#f1cc92" stroke-width=".6"/>`;
   }
-  function bindIllustratedSpeaker(speaker,kind){
-    const info=kind==='talk'&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
+  function bindIllustratedSpeaker(speaker,kind,title){
+    const painted=kind==='talk'||kind==='tea'&&title==='聽松驛 · 茶席';
+    const info=painted&&Object.hasOwn(illustratedSpeakers,speaker)?illustratedSpeakers[speaker]:null;
     const card=byId('jobCharacterCard');
     card.hidden=!info;
     byId('jobCharacterRole').textContent=info?.role??'';
@@ -17650,7 +17696,7 @@ function start(gl) {
   }
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
     const identity=started&&speaker?conversationName(speaker):'';
-    conversationFacingTarget=identity&&kind==='talk'&&!trial&&!inBattle()
+    conversationFacingTarget=identity&&(kind==='talk'||kind==='tea')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
@@ -17670,7 +17716,7 @@ function start(gl) {
     portrait.classList.remove('portrait-tide');
     portrait.style.setProperty('--portrait-bg','');
     portrait.style.setProperty('--portrait-robe','');
-    bindIllustratedSpeaker(speaker,kind);
+    bindIllustratedSpeaker(speaker,kind,title);
     byId('jobChoices').replaceChildren(...options.map(([label, action, disabled, detail]) => {
       const choice=makeChoice(label,()=>{jobDialog.close();action();},disabled);
       if(detail)choice.appendChild(rpgElement('span',detail,'job-choice-detail'));
