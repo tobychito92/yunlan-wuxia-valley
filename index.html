@@ -961,6 +961,10 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
 #jobDialog[data-kind='mineFoundry'] .dialog-crest b{background:#834e32;color:#f3d6a2;border-color:#b48658}
 #jobDialog[data-kind='mineFoundry'] .wuxia-corner{border-color:#c39465}
 #jobDialog[data-kind='mineFoundry'] #jobChoices button{border-color:#a46e48;color:#f0d8a4}
+#jobDialog[data-kind='cloudWatermill'] #jobRouteIllo{background:linear-gradient(116deg,#233b37,#4d6666);border-color:#a99a76}
+#jobDialog[data-kind='cloudWatermill'] .dialog-crest b{background:#376767;color:#f2deae;border-color:#b0a077}
+#jobDialog[data-kind='cloudWatermill'] .wuxia-corner{border-color:#9db3ae}
+#jobDialog[data-kind='cloudWatermill'] #jobChoices button{border-color:#8ba79f;color:#e8dfb9}
 #jobDialog[data-kind='clayBook'] #jobRouteIllo{background:linear-gradient(118deg,#402d29,#6c4838);border-color:#d3a676}
 #jobDialog[data-kind='clayBook'] .dialog-crest b{background:#753e36;color:#ffdeb2;border-color:#c08863}
 #jobDialog[data-kind='clayBook'] .wuxia-corner{border-color:#d49c70}
@@ -11611,6 +11615,118 @@ function start(gl) {
     if(Math.hypot(player.x-springPavilionXZ[0],player.z-springPavilionXZ[1])<96)draw(springPavilionArt);
   }
 
+
+  const cloudWatermillZ=527.0,cloudWatermillX=cloudfallTrack(cloudWatermillZ)+13.6;
+  const cloudWatermillArt=(()=>{
+    const x=cloudWatermillX,z=cloudWatermillZ,y=cloudfallHeight(x,z),
+      stone=rgb('83978e'),moss=rgb('607a66'),shadow=rgb('475a55'),tile=rgb('4e6d6a'),
+      timber=rgb('81644a'),dark=rgb('533d35'),brass=rgb('ac885b'),water=rgb('91c0c0'),
+      art=new MeshData(),wheel=new MeshData(),mill=new MeshData(),banner=new MeshData(),
+      intake=new MeshData(),spill=new MeshData();
+    const h=(a,b)=>cloudfallHeight(x+a,z+b), box=(a,d,b,w,H,D,c,r=0)=>bevelBox(art,x+a,y+d,z+b,w,H,D,c,r);
+    const tubeAt=(a,b,r,q,c,n=8)=>tube(art,[x+a[0],y+a[1],z+a[2]],[x+b[0],y+b[1],z+b[2]],r,q,c,n);
+    const wall=(a,b,w,d,H)=>colliderBox(x+a,h(a,b)-.13,z+b,w,H+.13,d);
+    // Paving follows this existing dry bank, with an open approach at the north side.
+    for(let i=-9;i<=9;i++)for(let j=-3;j<=6;j++){
+      const a=i*.53+(j%2)*.10,b=j*.53,base=h(a,b);
+      bevelBox(art,x+a,base-.094,z+b,.508,.134,.502,scale(stone,.84+.20*Math.sin(i*.81+j*1.76)**2));
+    }
+    for(const a of [.22,3.92])for(const b of [-1.2,1.64]){
+      const p=h(a,b)-y;
+      box(a,p-.12,b,.60,.31,.56,stone);
+      tubeAt([a,p+.15,b],[a,2.84,b],.129,.107,timber,12);
+      addBlenderMesh(art,'dougong',x+a,y+2.71,z+b,.63,.45,.53,b===1.64?0:Math.PI);
+      wall(a,b,.33,.33,2.59);
+    }
+    for(const side of [-1,1]){
+      const b=.23+side*1.48;
+      box(2.05,2.65,b,4.0,.21,.24,dark);
+      for(let row=0;row<7;row++)for(let j=0;j<15;j++){
+        const a=-.15+j*.30,d=a+.29,t=row/7,u=(row+1)/7,
+          p=(a,t)=>[x+a,y+2.94+.83*t**1.48+.10*Math.abs(a-2.05)**2*(1-t),z+.23+side*1.78*(1-t)],
+          A=p(a,t),B=p(d,t),C=p(d,u),D=p(a,u),color=scale(tile,.81+.23*Math.sin(j*1.19+row*.82)**2);
+        if(side>0)art.quad(A,B,C,D,color,[0,1,0]);else art.quad(D,C,B,A,color,[0,1,0]);
+        if(!row)tube(art,A,B,.037,.037,shadow,7);
+      }
+    }
+    tubeAt([-.33,3.80,.23],[4.36,3.80,.23],.072,.067,shadow,12);
+    // Wet works sit toward the pool; all drive shafts and wheel mounts are solid.
+    const wx=-2.88,wz=-2.07,wy=1.48;
+    for(const b of [-2.69,-1.47]){
+      box(wx,-.15,b,2.48,.59,.33,moss);
+      box(wx,.37,b,2.28,.41,.30,stone);
+      tubeAt([wx,.70,b],[wx,wy+.13,b],.138,.129,timber,10);
+    }
+    tubeAt([wx,wy,-2.82],[wx,wy,-1.32],.127,.125,dark,11);
+    wall(wx,wz,2.60,.61,2.50);
+    for(let j=0;j<2;j++)for(let i=0;i<24;i++){
+      const a=i*TAU/24,b=(i+1)*TAU/24,c=j*.36-.18,R=1.27,
+        A=[R*Math.cos(a),R*Math.sin(a),c],B=[R*Math.cos(b),R*Math.sin(b),c];
+      tube(wheel,A,B,.069,.066,i%3===0?dark:timber,7);
+      if(i%3===0){
+        tube(wheel,[.08*Math.cos(a),.08*Math.sin(a),c],A,.058,.044,timber,8);
+        tube(wheel,[A[0],A[1],-.20],[A[0],A[1],.20],.084,.079,brass,8);
+      }
+    }
+    for(let i=0;i<12;i++){
+      const a=i*TAU/12;
+      bevelBox(wheel,1.16*Math.cos(a),1.16*Math.sin(a)-.038,0,.36,.087,.56,scale(timber,.85+.20*Math.cos(i*1.74)**2),0);
+    }
+    tube(wheel,[0,0,-.31],[0,0,.31],.18,.154,brass,14);
+    // Dug-out flume carries the overflow; slatted trestles divide it from the path.
+    for(let i=0;i<12;i++){
+      const a=-2.77+i*.53,r=1.96+.052*i,b=-2.92-.07*Math.cos(i*.69);
+      box(a,r,b,.52,.095,.56,timber);
+      for(const k of [-1,1])box(a,r+.10,b+k*.273,.53,.151,.10,shadow);
+      intake.quad([x+a-.266,y+r+.108,z+b-.212],[x+a-.266,y+r+.108,z+b+.212],
+        [x+a+.265,y+r+.108,z+b+.212],[x+a+.265,y+r+.108,z+b-.212],water,[0,1,0]);
+      if(i%3===0)tubeAt([a,h(a,b)-y,b],[a,r,b],.08,.073,timber,9);
+    }
+    spill.quad([x+1.06,y+1.49,z-1.91],[x+1.32,y+1.49,z-1.91],[x+1.28,y+.11,z-2.21],[x+1.09,y+.11,z-2.21],water,[0,0,1]);
+    spill.quad([x+1.46,y+.08,z-2.52],[x+1.46,y+.08,z-2.14],[x+.84,y+.08,z-2.14],[x+.84,y+.08,z-2.52],water,[0,1,0]);
+    box(1.16,-.05,-2.28,.92,.21,.73,stone);
+    box(1.17,1.42,-1.79,.54,.12,.65,timber);
+    for(let i=0;i<3;i++)box(1.08+i*.11,.69,-1.43,.021,.51,.031,brass);
+    // Millstone only turns in milling configuration; sign displays a real teal/rust vane.
+    box(3.05,.025,.65,1.36,.38,1.20,shadow);
+    wall(3.05,.65,1.34,1.19,.51);
+    tube(mill,[0,0,0],[0,.22,0],.53,.50,stone,24);
+    for(let i=0;i<9;i++){
+      const a=i*TAU/9;
+      tube(mill,[.15*Math.cos(a),.22,.15*Math.sin(a)],[.49*Math.cos(a),.22,.49*Math.sin(a)],.014,.012,shadow,6);
+    }
+    tube(mill,[.22,.18,.17],[.22,.46,.17],.045,.035,timber,8);
+    tubeAt([2.08,2.67,1.66],[2.08,2.15,1.66],.026,.024,brass,6);
+    box(2.08,2.11,1.66,1.42,.32,.095,timber);
+    art.quad([x+1.43,y+2.17,z+1.72],[x+2.73,y+2.17,z+1.72],[x+2.73,y+2.37,z+1.72],[x+1.43,y+2.37,z+1.72],shadow,[0,0,1]);
+    for(let i=0;i<4;i++){
+      const a=1.61+i*.29;
+      tubeAt([a-.066,2.326,1.73],[a+.065,2.326,1.73],.011,.010,brass,6);
+      tubeAt([a,2.35,1.73],[a,2.20,1.73],.010,.010,brass,6);
+    }
+    const flag=(col)=>{
+      const m=new MeshData();
+      m.quad([0,0,0],[.42,0,.032],[.36,-.43,.045],[0,-.39,0],col,[0,0,-1]);
+      m.quad([0,-.39,0],[.36,-.43,.045],[.42,0,.032],[0,0,0],scale(col,.93),[0,0,1]);
+      return m.upload();
+    };
+    placeWeatherRoof(weatherRoofMap,x+2.06,y+2.95,z+.23,2.20,1.52,.72);
+    return {base:art.upload(),wheel:wheel.upload(),mill:mill.upload(),intake:intake.upload(),spill:spill.upload(),
+      flags:{pump:flag(rgb('629b9c')),grind:flag(rgb('bd895b'))},y,wx,wz,wy};
+  })();
+  function drawCloudWatermill(){
+    if(Math.hypot(player.x-cloudWatermillX,player.z-cloudWatermillZ)>102)return;
+    const q=cloudWatermillArt,x=cloudWatermillX,z=cloudWatermillZ,mode=district().cloudMillMode;
+    const angle=mode?worldTime*(mode==='pump'?1.68:2.66):.17;
+    draw(q.base);
+    draw(q.wheel,0,model(x+q.wx,q.y+q.wy,z+q.wz,0,0,angle));
+    draw(q.mill,0,model(x+3.05,q.y+.40,z+.65,mode==='grind'?worldTime*3.15:.16));
+    if(mode){
+      draw(q.flags[mode],0,model(x+2.70,q.y+2.26,z+1.77,.14*Math.sin(worldTime*3.2)));
+      draw(q.intake,21);if(mode==='pump')draw(q.spill,21);
+    }
+  }
+
   const cloudfallLookoutArt=(()=>{
     const oldSeed=seed,m=new MeshData(),spanMark=new MeshData(),shoreMark=new MeshData(),sign=new MeshData(),
       stone=rgb('8c9c91'),tile=rgb('698682'),dark=rgb('64746c'),copper=rgb('bfa16b'),
@@ -14417,7 +14533,7 @@ function start(gl) {
         return;
       }
       const repeatPatrol=notePatrolVictory(enemy);
-      if(isReturningPatrol(enemy))creditSouthPatrol(enemy);
+      if(isReturningPatrol(enemy)){creditSouthPatrol(enemy);patrolLessonVictory(enemy);}
       if(!repeatPatrol)recordDrop(enemy);
       totalDefeated++;
       townState.silver += repeatPatrol?3:enemy.boss?18:8;
@@ -14472,6 +14588,7 @@ function start(gl) {
       player.qi = Math.min(player.maxQi, player.qi + 35);
       swordIntent=Math.min(100,swordIntent+18);
       noteQuestParry(attacker);
+      patrolLessonProof(attacker,'parry');
       if (attacker.kind==='tutorial') tutorialAction('parry');
       if (adventure.martial.school==='circle') {
         player.hp=Math.min(player.maxHp,player.hp+player.maxHp*.12);
@@ -14516,7 +14633,14 @@ function start(gl) {
       const baseCost=Math.max(11,Math.round(dmg*.9-derived.defense*.42));
       const cost=Math.round(baseCost*(itemCatalog[adventure.rpg.equipped.charm].guardCost??1));
       if (combat.stamina >= cost) {
-        spendStamina(cost);
+        const drawBreath=!trial&&adventure.rpg.inner==='breath'&&innerUnlocked('breath')&&
+          player.qi<player.maxQi*.5&&combat.stamina>=cost+8;
+        spendStamina(cost+(drawBreath?8:0));
+        if(drawBreath){
+          player.qi=Math.min(player.maxQi,player.qi+12);
+          combatNote('抱元息 · 內力 +12 ／ 體力額外 −8');
+          updateCombatHud();
+        }
         armHeroReaction('guardcatch');
         player.invuln=.16;
         spawnFlare(player.x,player.y+1.42,player.z,rgb('ebe0b0'),.85,.18);
@@ -15315,7 +15439,7 @@ function start(gl) {
     line([...cloudfallMain,cloudfallArrival],'#e8dab2',4);
     ctx.setLineDash([5,4]);line(cloudfallDetour,'#805c40',4);ctx.setLineDash([]);
     ctx.font='700 16px serif';
-    for(const [p,label,dx,dz] of [[cloudfallNewGate,'霧茶南口',12,2],[cloudfallStart,'望瀑口',-74,0],[cloudfallSpan,'木棧',-60,5],[cloudfallRing,'東岸乾石',13,5],[cloudfallCaveMouth,'石音窟',-57,19],[cloudfallArrival,'上瀑台',13,9]]){
+    for(const [p,label,dx,dz] of [[cloudfallNewGate,'霧茶南口',12,2],[cloudfallStart,'望瀑口',-74,0],[cloudfallSpan,'木棧',-60,5],[cloudfallRing,'東岸乾石',13,5],[cloudWatermillDesk,'水輪坊',13,17],[cloudfallCaveMouth,'石音窟',-57,19],[cloudfallArrival,'上瀑台',13,9]]){
       const x=X(p.x),z=Z(p.z);ctx.fillStyle='#4c6050';ctx.fillRect(x-3.5,z-3.5,7,7);ctx.lineWidth=4;ctx.strokeStyle='#ded8b7';
       ctx.strokeText(label,x+dx,z+dz);ctx.fillStyle='#40533e';ctx.fillText(label,x+dx,z+dz);
     }
@@ -15920,6 +16044,7 @@ function start(gl) {
     return repeat;
   }
   function reviveOrdinaryPatrol(enemy){
+    delete enemy.patrolLessonMark;
     adventure.defeated.delete(enemy.id);
     if(adventure.rpg.patrolLog[enemy.id])adventure.rpg.patrolLog[enemy.id].readyAt=0;
     Object.assign(enemy,safeSpawn(enemy.homeX,enemy.homeZ,regularBody),{
@@ -16277,7 +16402,7 @@ function start(gl) {
     logged.push(key);
     practiceWindows.delete(enemy);
     saveAdventure();
-    if(logged.length===practiceGoal)toast('破綻追招完成 · 獲得 1 點武學點');
+    if(logged.length===practiceGoal)toast('破綻追招完成 · 獲 1 點武學點，同埋習得抱元息');
     else combatNote('破綻追招 1／2 · 下次用另一招武技');
   }
 
@@ -16375,6 +16500,7 @@ function start(gl) {
     enemy.poise=Math.max(0,enemy.poise-amount);
     enemy.poisedAfter=2.4;
     if (enemy.poise > 0) return;
+    patrolLessonProof(enemy,'break');
     enemy.stunTimer=2.5;
     combatFloatAt(enemy,'破','broken');
     enemy.state='chase';
@@ -16941,7 +17067,7 @@ function start(gl) {
     const box=byId('stancePractice'), keys=adventure.rpg.practice;
     const done=keys.length>=practiceGoal;
     const status=rpgElement('strong','破綻追招　'+keys.length+'／'+practiceGoal);
-    const tip=rpgElement('small',done?'研習完成 · 已入帳 1 點武學點。':'用兵器攻擊打到野外敵人露出「破」，趁佢未回架用武技打中。用兩款唔同武技完成，獲 1 點武學點（一次）。');
+    const tip=rpgElement('small',done?'研習完成 · 已入帳 1 點武學點；抱元息可喺內功選用。':'用兵器攻擊打到野外敵人露出「破」，趁佢未回架用武技打中。用兩款唔同武技完成，獲 1 點武學點（一次）。');
     const examples=rpgElement('small',keys.length?'已記錄：'+keys.map(key=>skillCatalog[key].name).join('、'):'可用隨身兩招。出手太遲或未打中唔計。');
     box.setAttribute('data-complete',String(done));
     box.replaceChildren(status,tip,examples);
@@ -16961,8 +17087,12 @@ function start(gl) {
     }
     martial.replaceChildren(rpgElement('h3',currentSchool().name+' · 劍意 '+swordIntent+'%'),schoolOptions,
       rpgElement('p','心法 '+adventure.martial.passives.length+'／2'),passiveOptions);
-    byId('innerStyles').replaceChildren(...Object.entries(innerStyles).map(([key,[name,description]])=>
-      makeChoice(name+' · '+description,()=>renderGuide(pickInner(key)),adventure.rpg.inner===key)));
+    byId('innerStyles').replaceChildren(...Object.entries(innerStyles).map(([key,[name,description]])=>{
+      const unlocked=innerUnlocked(key), active=adventure.rpg.inner===key;
+      const option=makeChoice(name+' · '+(unlocked?description:'完成破綻追招 2／2 解鎖'),()=>renderGuide(pickInner(key)),active||!unlocked);
+      option.setAttribute('aria-pressed',String(active));
+      return option;
+    }));
 
     const slotLabel=index=>touchMode?(index===0?'觸控一':'觸控二'):(index===0?'Z':'X');
     byId('skillBookPoints').textContent='可用武學點 '+masteryPoints();
@@ -19084,7 +19214,7 @@ function start(gl) {
   function freshWorld() {
     return { jobs: {}, notes: [], springPostBests:{}, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      danGardenPlot:null,       mineFoundryPlan:'',       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       mineFoundryPlan:'',       cloudMillMode:'', cloudMillBits:0,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -19121,6 +19251,9 @@ function start(gl) {
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.saltBasinBests[key]=t;
     }
     state.saltBasinDay=Number.isSafeInteger(raw.saltBasinDay)&&raw.saltBasinDay>=0&&raw.saltBasinDay<=state.day?raw.saltBasinDay:-1;
+    state.cloudMillBits=Number.isInteger(raw.cloudMillBits)?clamp(raw.cloudMillBits,0,3):0;
+    state.cloudMillMode=raw.cloudMillMode==='pump'&&(state.cloudMillBits&1)?'pump':
+      raw.cloudMillMode==='grind'&&(state.cloudMillBits&2)?'grind':'';
     state.cloudfallDone=raw.cloudfallDone===true;
     state.cloudfallWatchCleared=state.cloudfallDone&&raw.cloudfallWatchCleared===true;
     state.bambooRunMask=Number.isInteger(raw.bambooRunMask)?clamp(raw.bambooRunMask,0,3):0;
@@ -19213,8 +19346,9 @@ function start(gl) {
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
     state.nightCargo = Number.isSafeInteger(raw.nightCargo) ? clamp(raw.nightCargo,-1,state.day) : -1;
     state.southPatrol=restoreSouthPatrol(raw.southPatrol);
+    state.patrolLesson=restorePatrolLesson(raw.patrolLesson);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
-    state.tracking = ['mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -20280,6 +20414,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='cloudWatermill')return cloudWatermillObjective();
     if(key==='mineFoundry')return mineFoundryObjective();
     if(key==='danshaGarden')return danGardenObjective();
     if(key==='saltBasinCargo')return saltCargoObjective();
@@ -21809,6 +21944,83 @@ function start(gl) {
     const near=[...list].map(p=>[p,Math.hypot(x-p.x,z-p.z)]).filter(q=>q[1]<36).sort((a,b)=>a[1]-b[1]);
     for(const [pt] of near)if(cloudfallGuideSegment(x,z,pt))return remember(pt,'先返可行石徑，再'+task);
     return remember({...end,x,z,y:cloudfallHeight(x,z)},'循乾地返石徑，再'+task);
+  }
+
+
+  const cloudWatermillDesk=placeAt('飛瀑水輪坊',cloudWatermillX+1.73,cloudWatermillZ+1.06);
+  const cloudMillTargets=Object.freeze({
+    pump:{name:'抽水',force:4,speed:3,bit:1,text:'水槽出水，青旗升起。'},
+    grind:{name:'磨盤',force:1,speed:4,bit:2,text:'磨石開始轉動，赭旗升起。'}
+  });
+  let cloudMillDraft=null;
+  const cloudWatermillHere=()=>Math.abs(player.x-cloudWatermillX)<7&&Math.abs(player.z-cloudWatermillZ)<5&&
+    plateauUse()&&inCloudfall(player.x,player.z)&&reachable(cloudWatermillDesk,2.62);
+  function cloudWatermillObjective(){
+    return inCloudfall(player.x,player.z)?cloudfallSideRoute(cloudWatermillDesk,'去飛瀑水輪坊睇試輪板')
+      :cloudfallObjective('cloudfall');
+  }
+  function readCloudMill(d){
+    return {force:d.gate*(d.fast?1:2)-1-(d.spill?1:0),speed:d.gate*(d.fast?2:1)};
+  }
+  function activeCloudMillDraft(){
+    if(cloudMillDraft&&cloudMillDraft.account!==district())cloudMillDraft=null;
+    return cloudMillDraft;
+  }
+  function startCloudMill(key){
+    if(!cloudWatermillHere()||!Object.hasOwn(cloudMillTargets,key))return;
+    cloudMillDraft={account:district(),key,gate:1,fast:false,spill:false};
+    openCloudWatermill();
+  }
+  function adjustCloudMill(control){
+    const d=activeCloudMillDraft();
+    if(!cloudWatermillHere()||!d)return;
+    if(control==='gate')d.gate=d.gate%3+1;
+    else if(control==='gear')d.fast=!d.fast;
+    else if(control==='spill')d.spill=!d.spill;
+    else return;
+    openCloudWatermill();
+  }
+  function testCloudMill(){
+    const draft=activeCloudMillDraft();
+    if(!cloudWatermillHere()||!draft)return;
+    const q=cloudMillTargets[draft.key],calc=readCloudMill(draft);
+    if(calc.force!==q.force||calc.speed!==q.speed){
+      const difference=(label,current,wanted)=>current===wanted?label+'啱啱好':label+(current>wanted?'太高':'未夠');
+      openCloudWatermill('試輪未合格：'+difference('水勁',calc.force,q.force)+'，'+difference('轉速',calc.speed,q.speed)+'。原先輸出未改。');
+      return;
+    }
+    const d=district();
+    d.cloudMillMode=draft.key;d.cloudMillBits|=q.bit;cloudMillDraft=null;
+    sfx.stoneNote(q.bit-1);saveAdventure();updateHud();
+    openJob('飛瀑水輪坊 · '+q.name+'已接通','試輪啱數，木輪已轉。'+q.text+'企喺棚前就睇到。另一組傳動可以隨時再試。',[
+      ['睇返試輪板',()=>openCloudWatermill()]
+    ],'','cloudWatermill');
+  }
+  function openCloudWatermill(feedback=''){
+    if(!cloudWatermillHere())return;
+    const draft=activeCloudMillDraft();
+    if(draft){
+      const {gate,fast,spill,key}=draft,q=cloudMillTargets[key],calc=readCloudMill(draft);
+      openJob('飛瀑水輪坊 · 試'+q.name,[feedback,'要水勁 '+q.force+'／轉速 '+q.speed+'。','而家水勁 '+Math.max(0,calc.force)+'／轉速 '+calc.speed+'。'].filter(Boolean).join(' '),[
+        ['水閘 '+gate+' 格 · 拍一下轉下一格',()=>adjustCloudMill('gate'),false,'入水每加一格，兩條讀數都會升。'],
+        [fast?'轉速齒 · 換慢齒':'水勁齒 · 換快齒',()=>adjustCloudMill('gear'),false,'慢齒：水勁係入水 ×2，快齒：轉速係入水 ×2。接上傳動會食一格水勁。'],
+        [spill?'旁閘已開 · 關閘':'旁閘已關 · 開閘',()=>adjustCloudMill('spill'),false,'開旁閘再放走一格水勁，轉速不變。'],
+        ['試輪接上傳動',testCloudMill,false,'兩條讀數都啱先接通；未啱唔會改安全狀態。'],
+        ['收起試輪板',()=>{cloudMillDraft=null;openCloudWatermill();},false,'唔會改而家運作緊嘅傳動。']
+      ],'','cloudWatermill');
+      return;
+    }
+    const d=district(),active=cloudMillTargets[d.cloudMillMode];
+    openJob('飛瀑水輪坊 · 兩路傳動',active?'木輪運作中：'+active.name+'。試另一條傳動未成功之前，原本嗰條照常行。'
+      :'木輪停咗。兩路傳動要唔同水勁同轉速。揀一路，扳水閘、齒輪同旁閘令兩條讀數啱位。',[
+      ...Object.keys(cloudMillTargets).map(key=>{
+        const q=cloudMillTargets[key];
+        return ['試'+q.name,()=>startCloudMill(key),d.cloudMillMode===key,(d.cloudMillBits&q.bit?'已接通過 · ':'')+'水勁 '+q.force+'／轉速 '+q.speed];
+      })
+    ],'','cloudWatermill');
+  }
+  function cloudWatermillPrompt(){
+    return cloudWatermillHere()?['飛瀑水輪坊 · 試輪板',()=>openCloudWatermill()]:null;
   }
 
   function cloudfallObjective(key){
@@ -24071,15 +24283,98 @@ function start(gl) {
     showQuestReceipt('南道巡防 · 歸簿',cash,xp,first?'青旗換咗朱旗，巡防臺記住首次路程。':'巡隊日後會返崗，可以再接。');
     saveAdventure();updateHud();return true;
   }
+  function patrolLessonDay(now=Date.now()){return Math.floor((now+28800000)/86400000);}
+  function patrolLessonTerms(index){
+    return [
+      {id:'road-scout',rule:'parry',title:'借力開鋒',hint:'刀落一刻先撳格擋，成功完美格擋之後，再擊退官道劫匪。'},
+      {id:'bamboo-south',rule:'break',title:'折鋒破陣',hint:'用兩輕接重或重斬削空架勢，再擊退竹林哨槍。'},
+      {id:'road-bow',rule:'parry',title:'簷前截羽',hint:'面向官道游弓，等箭快到先格擋，再逼近擊退佢。'}
+    ][index];
+  }
+  function restorePatrolLesson(raw){
+    const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000;
+    const last=valid(raw?.last)?raw.last:-1;
+    const active=valid(raw?.day)&&raw.day>last;
+    return {last,day:active?raw.day:-1,finished:active&&raw?.finished===true};
+  }
+  function patrolLessonState(){return district().patrolLesson??=(restorePatrolLesson());}
+  function patrolLessonIndex(day){return ((day%3)+3)%3;}
+  function patrolLessonEnemy(terms){return enemies.find(e=>e.id===terms.id);}
+  function patrolLessonHere(){return plateauUse()&&reachable(southPatrolBoard,2.50);}
+  function beginPatrolLesson(){
+    const s=patrolLessonState(),now=patrolLessonDay();
+    if(!patrolLessonHere()||!southPatrolState().visits||s.day>=0||now<=s.last)return false;
+    s.day=now;s.finished=false;
+    for(const e of enemies)delete e.patrolLessonMark;
+    Object.assign(district(),{tracking:'patrolLesson',routeFollow:''});
+    saveAdventure();updateHud();openPatrolLesson();return true;
+  }
+  function abandonPatrolLesson(){
+    const s=patrolLessonState();
+    if(!patrolLessonHere()||s.day<0||s.finished)return;
+    s.day=-1;s.finished=false;
+    for(const e of enemies)delete e.patrolLessonMark;
+    if(district().tracking==='patrolLesson')district().tracking='off';
+    saveAdventure();updateHud();openPatrolLesson();
+  }
+  function patrolLessonProof(enemy,rule){
+    const s=patrolLessonState();
+    if(s.day<0||s.finished||!enemyPresent(enemy)||!isReturningPatrol(enemy))return false;
+    const task=patrolLessonTerms(patrolLessonIndex(s.day));
+    if(enemy.id!==task.id||rule!==task.rule||enemy.patrolLessonMark===s.day)return false;
+    enemy.patrolLessonMark=s.day;
+    announce('巡防課 · 動作合格，今場擊退'+enemy.name);return true;
+  }
+  function patrolLessonVictory(enemy){
+    const s=patrolLessonState();
+    if(s.day<0||s.finished||enemy.id!==patrolLessonTerms(patrolLessonIndex(s.day)).id)return false;
+    if(enemy.patrolLessonMark!==s.day){
+      announce('巡防課 · 呢場未做指定動作。對手會返崗，可以再試。');return false;
+    }
+    delete enemy.patrolLessonMark;s.finished=true;
+    announce('巡防課完成 · 返南道巡防臺交課');return true;
+  }
+  function finishPatrolLesson(){
+    const s=patrolLessonState();
+    if(!patrolLessonHere()||!s.finished||s.day<=s.last)return false;
+    s.last=s.day;s.day=-1;s.finished=false;
+    if(district().tracking==='patrolLesson')district().tracking='off';
+    townState.silver+=12;earnXp(16);
+    showQuestReceipt('巡防課 · 交課',12,16,'每課只派一次賞。原有雙哨路簿可照接。');
+    saveAdventure();updateHud();openPatrolLesson();return true;
+  }
+  function patrolLessonObjective(){
+    const s=patrolLessonState(),zone=outlandRegion(player.x,player.z),out=zone?storyReturnPoint(zone):null;
+    if(out)return {...out,task:'返舊谷 · 繼續巡防課'};
+    if(s.day<0||s.finished)return {...southPatrolBoard,task:s.finished?'返南道巡防臺交課':'到南道巡防臺睇輪值課'};
+    const t=patrolLessonTerms(patrolLessonIndex(s.day)),e=patrolLessonEnemy(t);
+    return e?{...(e.alive?e:{x:e.homeX,z:e.homeZ,y:walkY(e.homeX,e.homeZ)}),
+      task:e.alive?(e.patrolLessonMark===s.day?'動作合格 · 擊退'+e.name:t.title+' · '+e.name):e.name+'未返崗 · 行遠啲再返'}:
+      {...southPatrolBoard,task:'返南道巡防臺'};
+  }
+  function openPatrolLesson(){
+    if(!patrolLessonHere()||!southPatrolState().visits)return;
+    const d=district(),s=patrolLessonState(),now=patrolLessonDay(),active=s.day>=0,
+      t=patrolLessonTerms(patrolLessonIndex(active?s.day:now)),e=patrolLessonEnemy(t);
+    const unavailable=!active&&s.last>=now;
+    const text=s.finished?'指定招式同擊退都完成，交課領 12 銀同 16 閱歷。':
+      unavailable?'今日已交過課。跨日換下一款；雙哨路簿照常。':
+      t.hint+(!e?.alive?' 呢位未返崗，先行遠做其他嘢再返。':'')+' 已接嘅課跨日仍可繼續。';
+    const options=s.finished?[['交課領賞',finishPatrolLesson]]:
+      active?[['續追蹤 · '+t.title,()=>{d.tracking='patrolLesson';d.routeFollow='';saveAdventure();updateHud();}],['放下今課',abandonPatrolLesson,false,'唔扣錢，可再接當日課目。']]:
+      unavailable?[]:[['接巡防課 · '+t.title,beginPatrolLesson]];
+    openJob('南道巡防臺 · 巡防課',text,[...options,['返雙哨路簿',()=>southPatrolPrompt()?.[1]()]],'','windbook');
+  }
+
   function southPatrolPrompt(){
     if(!plateauUse()||!reachable(southPatrolBoard,2.50))return null;
     const w=southPatrolState(),on=southPatrolIds.every(id=>southPatrolTarget(id)?.alive);
     return ['南道巡防臺 · 睇路簿',()=>openJob('南道巡防臺 · 雙哨路簿',w.active?
       (w.bits===3?'兩處已清，交簿就可以領腳錢。':'前面有巡刀同弓手；先逼近弓手，或者等刀客收招再反擊。'):
       on?'沿小徑行去官道兩處，次序由你揀。交返路簿先算完成；可以中途離開。':
-      '有一處巡隊仲未返崗。沿官道行遠啲，等路簿記到兩邊都有人先返嚟。',w.active?
+      '有一處巡隊仲未返崗。沿官道行遠啲，等路簿記到兩邊都有人先返嚟。',[...(w.active?
       (w.bits===3?[['交雙哨路簿',finishSouthPatrol]]:[['續追蹤雙哨',()=>followPineRoad('southPatrol')]]):
-      (on?[['接雙哨路簿',startSouthPatrol]]:[]),'','windbook')];
+      (on?[['接雙哨路簿',startSouthPatrol]]:[])),...(w.visits?[['睇輪值巡防課',openPatrolLesson]]:[])],'','windbook')];
   }
   function southPatrolObjective(){
     const w=southPatrolState(),zone=outlandRegion(player.x,player.z),tag=(p,task)=>({...p,task,southPatrolLeg:true});
@@ -24235,6 +24530,7 @@ function start(gl) {
     if (trial||adventure.vault.inside) return trialObjective()??vaultObjective();
     const key = district().tracking;
     if (key === 'outerPatrol') return outerPatrolObjective();
+    if(key==='patrolLesson')return patrolLessonObjective();
     if (key === 'southPatrol') return southPatrolObjective();
     if (key === 'off') return null;
     if(key==='springPavilion')return springPavilionObjective();
@@ -24601,14 +24897,19 @@ function start(gl) {
   const innerStyles = {
     none: ['平息','維持原本用招方式。'],
     pursuit: ['踏浪訣','側閃成功後接輕攻突刺，命中即回 8 內力，武技收招可提早接輕攻。'],
-    reversal: ['守心訣','精準格擋後反斬接武技，該次武技減耗 8 內力。']
+    reversal: ['守心訣','精準格擋後反斬接武技，該次武技減耗 8 內力。'],
+    breath: ['抱元息','內力低過一半時，普通正面格擋多耗 8 體力，回 12 內力。體力唔夠加付就照常擋；完美格擋不變，試煉唔生效。']
   };
+  function innerUnlocked(key,rpg=adventure.rpg){
+    return Object.hasOwn(innerStyles,key)&&(key!=='breath'||rpg.practice.length>=practiceGoal);
+  }
+
   const equippedWeaponStyle = () => itemCatalog[adventure.rpg.equipped.weapon].style??'sword';
   const spearEquipped = () => equippedWeaponStyle()==='spear';
   const sabreEquipped = () => equippedWeaponStyle()==='sabre';
 
   function restoreBuilds(source,result) {
-    result.inner = Object.hasOwn(innerStyles,source?.inner) ? source.inner : 'none';
+    result.inner = innerUnlocked(source?.inner,result) ? source.inner : 'none';
     result.outfit = ['gear','sword','spear'].includes(source?.outfit) ? source.outfit : 'gear';
     result.loadouts = [0,1].map(index=>{
       const preset = source?.loadouts?.[index];
@@ -24622,7 +24923,7 @@ function start(gl) {
       const skills = preset.skills;
       if (!Array.isArray(skills) || skills.length !== 2 || skills[0] === skills[1]
           || !skills.every(key=>Object.hasOwn(skillCatalog,key))) return null;
-      return {equipped,skills:[...skills],inner:Object.hasOwn(innerStyles,preset.inner)?preset.inner:'none',
+      return {equipped,skills:[...skills],inner:innerUnlocked(preset.inner,result)?preset.inner:'none',
         tideOutfit:Object.hasOwn(tideOutfits,preset.tideOutfit)?preset.tideOutfit:'',
         lining:canTailor(equipped.armor)&&Object.hasOwn(armorLinings,preset.lining)?preset.lining:null,
         forms:preset.forms&&typeof preset.forms==='object'?readTechniqueForms(preset.forms,result.mastery,skills,true):null};
@@ -24644,6 +24945,7 @@ function start(gl) {
     const missing = Object.values(preset.equipped).find(key=>!rpg.owned.includes(key));
     if (missing) return '配裝缺少 '+itemCatalog[missing].name+'。';
     if (!preset.skills.every(skillUnlocked)) return '配裝包含未研習招式。';
+    if (!innerUnlocked(preset.inner)) return '先完成破綻追招，再用呢個配裝。';
     rpg.equipped = {...preset.equipped};
     if(preset.lining==='original')delete rpg.tailoring[rpg.equipped.armor];
     else if(canTailor(rpg.equipped.armor)&&Object.hasOwn(armorLinings,preset.lining))rpg.tailoring[rpg.equipped.armor]=preset.lining;
@@ -24697,6 +24999,7 @@ function start(gl) {
   function pickInner(key) {
     if (inBattle()) return '離開戰鬥後先可以換心法。';
     if (!Object.hasOwn(innerStyles,key)) return '';
+    if (!innerUnlocked(key)) return '完成破綻追招 2／2，即可習得抱元息。';
     adventure.rpg.inner = key;
     saveAdventure();
     return '已運行'+innerStyles[key][0]+'。';
@@ -26506,6 +26809,7 @@ function start(gl) {
       teaStone:()=>[main('stoneEcho','聲','由霧嶺去石林','沿石路北走，入石林試三聲。')],
       pineRoad:()=>[main('teaRoad','驛','沿東棧去茶驛','過木橋及聽松亭，唔使傳送。')],
       cloudfall:()=>[
+        row('cloudWatermill','輪','飛瀑水輪坊','用水閘、齒輪同旁閘接通抽水或者磨盤。',world.cloudMillBits===3?'兩路俱通':world.cloudMillMode?'已通一路':'可修木輪'),
         row('cloudfall','瀑','白瀑兩途','走白浪木棧或東岸乾石，去上瀑台留路記。',world.cloudfallDone?'可再走另一邊':world.cloudfallLeg?'正在過瀑':'可接探路'),
         row('soundCave','石','瀑側石音窟','沿石門入洞睇雙碑，不用跳過瀑水。',world.soundCaveDone?'已解石匣 · 可重訪':'探索解謎'),
         row('bambooEastRide','竹','由墨竹返青砂','過雲瀑東肩，沿回山路返青砂南坡。','全程步行')],
@@ -26926,6 +27230,7 @@ function start(gl) {
     if(world.tracking==='pineWalk'||world.tracking==='pineReturn')choices.push([world.tracking,'清風東棧 · 步行']);
     if(jobStage('qingfeng')==='open')choices.push(['qingfeng','清風告示']);
     choices.push(['shoreFishing','望川渡 · 淺灣釣座'],['southPatrol','南道巡防臺 · 雙哨路簿']);
+    if(southPatrolState().visits)choices.push(['patrolLesson','南道巡防臺 · 輪值課']);
     if(world.reedCaseEnd)choices.push(['reedNight','白鷺夜還'],['reedCargoLink','白鷺行棧 · 窯器走埠']);
     choices.push(['clayTerrace','陶嶺驛 · 兩印窯札']);
     choices.push(['trySkiff','滄瀾試舟'],['riceFlow','三眼渠分水'],['cliffRubbings','風磐古卷'],['estuaryMarket','竹雨漁墟']);
@@ -27031,7 +27336,7 @@ function start(gl) {
       const issue=!skillUnlocked(key)?'未研習':skill.weapon&&skill.weapon!==style?'兵器唔相容':'';
       return {name:skill.name,form:techniqueForms[form].label,qi:stats.qi,cooldown:stats.cooldown,issue};
     });
-    return {...totals,recovery:4.8+totals.flow,arts,inner:innerStyles[inner][0],
+    return {...totals,recovery:4.8+totals.flow,arts,inner:innerStyles[inner][0], innerUtility:inner==='breath'?'低內力時格擋：8 體力換 12 內力':'',
       lining:(canTailor(equipped.armor)&&Object.hasOwn(armorLinings,preset.lining)?armorLinings[preset.lining]:armorLining(equipped.armor)).name,missing};
   }
 
@@ -27078,7 +27383,7 @@ function start(gl) {
       });
     }
     row('衣甲',(td,b)=>{td.textContent=b.lining;});
-    row('內功',(td,b)=>{td.textContent=b.inner;});
+    row('內功',(td,b)=>{td.textContent=b.inner;if(b.innerUtility)td.appendChild(rpgElement('small',b.innerUtility));});
     for(const slot of [0,1]){
       row('武技 '+(slot+1),(td,b)=>{
         const art=b.arts[slot];td.textContent=art.name;
@@ -28450,6 +28755,15 @@ function start(gl) {
       <path d="M136 50q31-11 41-21 25 12 77 20l-6 7H141Zm12 8v15m94-15v15m-73-14v14m53-14v14" fill="#86694f" stroke="#d2a276" stroke-width="2"/>
       <path d="M170 63h49m-25-1v-8m-18-1h35m-33 2-5 11h11zm29 0-5 11h11z" fill="none" stroke="#e8be83"/>
     `},
+    cloudWatermill:{stamp:'分流',art:`
+      <path d="M0 56 31 33 48 36 68 19 103 42 125 28 159 31 181 18 219 29 256 18 300 34v59H0Z" fill="#789084"/>
+      <path d="M0 70q58-24 87-10 27 9 61 4 41-5 77-1 41 3 75-10v40H0Z" fill="#527b73"/>
+      <path d="M0 74q49-10 74-5m122 4q57-7 104-17M0 81q41-7 86-5m84 5q44 1 130-15" fill="none" stroke="#b9c7af" opacity=".65"/>
+      <circle cx="106" cy="56" r="20" fill="#6f6d55" stroke="#d3b782" stroke-width="2"/>
+      <path d="M106 35v42m-21-21h42M92 42l29 29m0-29-29 29" stroke="#dfc793" fill="none"/>
+      <path d="M130 45h45m-41 0v28m32-28v28m-28-25h24m-34-11 11-14h20l13 14 8 1-5 5h-46l-5-5Z" fill="#5a786d" stroke="#e1be8b" stroke-width="2"/>
+      <path d="M126 41H106m17 4h-22m61 8v15m0-15 4 15" stroke="#95b8ab" fill="none" stroke-width="2"/>
+    `},
     clayBook:{stamp:'兩印',art:`
       <path d="M0 53q37-34 86-25l51 16 44-23 57 11 62-9v57H0Z" fill="#a36952" opacity=".75"/>
       <path d="M0 59q52-12 101-7t102-1q48-14 97-7v36H0Z" fill="#6e5142"/>
@@ -28524,7 +28838,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -28684,6 +28998,7 @@ function start(gl) {
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
     if (intro) return intro;
+    const watermill=cloudWatermillPrompt();if(watermill)return watermill;
     const garden=danGardenPrompt();if(garden)return garden;
     const cargo=saltCargoPrompt();if(cargo)return cargo;
     const springPost=springPavilionPrompt();if(springPost)return springPost;
@@ -33213,7 +33528,7 @@ function start(gl) {
       draw(cloudfallTrailLanterns.mesh,0);
       if(Math.abs(player.z-609)<123)draw(cloudfallBountyBoardMesh,20);
       if(Math.abs(player.z-586)<106)draw(cloudfallPadGeometry.mesh,20);
-      if(!mirrored){drawCloudfallLookout();drawCloudfallCave();draw(cloudfallBypassArt,0,identity,1,86);}
+      if(!mirrored){drawCloudWatermill();drawCloudfallLookout();drawCloudfallCave();draw(cloudfallBypassArt,0,identity,1,86);}
       if(!mirrored){
         draw(cloudfallArt.water,36,identity,.79+.08*Math.sin(worldTime*2.1),low?145:225);
         draw(cloudfallArt.foam,37,identity,.44+.15*Math.sin(worldTime*2.9),low?133:201);
