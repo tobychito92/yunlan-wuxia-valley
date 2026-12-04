@@ -796,6 +796,11 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
 }
 #jobDialog[data-kind="hearth"] .dialog-crest b{background:#aa6536;color:#fff0ca;border:1px solid #f4c58a}
 #jobDialog[data-kind="hearth"] #jobCopy::before{content:"";display:block;width:min(48%,152px);height:7px;margin:0 0 .72rem;background:linear-gradient(90deg,transparent,#ae7145 48%,transparent);clip-path:polygon(0 50%,47% 34%,50% 0,53% 34%,100% 50%,53% 66%,50% 100%,47% 66%)}
+#jobDialog[data-kind="waterworks"] .dialog-crest b{background:#396b69;color:#f5e5b8}
+#jobScaleVisual[data-scale-state="rice-flow"]{display:grid;gap:3px;padding:8px 9px;margin:.52rem 0;background:#191e18;border:1px solid #6a765e;color:#f7e5af}
+.rice-flow-meter{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.82rem;line-height:1.3;min-height:20px}
+.rice-flow-notch{display:flex;gap:3px}.rice-flow-notch i{display:block;width:12px;height:8px;border-radius:1px;border:1px solid #778b72;background:#262e25}
+.rice-flow-notch i.lit{background:#83b5a2;border-color:#b7d4a5}
 </style>
 </head>
 <body>
@@ -1208,6 +1213,15 @@ function inStoneRegion(x,z){
 const riceRainBounds=Object.freeze({minX:910,maxX:958,minZ:258,maxZ:390});
 function inRiceRain(x,z){const r=riceRainBounds;return x>=r.minX&&x<=r.maxX&&z>r.minZ&&z<r.maxZ;}
 function riceRainAxis(z){const t=(z-258)/132;return 934+5*Math.sin(t*Math.PI*2)-2.8*Math.sin(t*Math.PI);}
+const riceFlowGoal=[0,1,3],riceFlowNames=['高田眼','中田眼','下田眼'],riceFlowBudget=6;
+const riceFlowLevel=(mask,i)=>(mask>>>(i*2))&3;
+function riceFlowUsed(mask){return riceFlowLevel(mask,0)+riceFlowLevel(mask,1)+riceFlowLevel(mask,2);}
+function riceFlowSet(mask,i,level){
+  if(!Number.isInteger(i)||i<0||i>2||!Number.isInteger(level)||level<0||level>3)return mask;
+  if(riceFlowUsed(mask)-riceFlowLevel(mask,i)+level>riceFlowBudget)return mask;
+  return (mask&~(3<<(i*2)))|(level<<(i*2));
+}
+function riceFlowBalanced(mask){return riceFlowGoal.every((value,i)=>riceFlowLevel(mask,i)===value);}
 const rainRegion=Object.freeze({minX:866,maxX:994,minZ:390,maxZ:518});
 function inRainRegion(x,z){return x>=rainRegion.minX&&x<=rainRegion.maxX&&z>=rainRegion.minZ&&z<=rainRegion.maxZ;}
 const snowStepBounds=Object.freeze({minX:912,maxX:960,minZ:-362,maxZ:-286});
@@ -8133,6 +8147,45 @@ function start(gl) {
     seed=kept;
     return {ground:ground.uploadTiles(20,true),props:props.uploadTiles(20,true),water:water.uploadTiles(20,true)};
   })();
+  const riceFlowMeshes=(()=>{
+    const gate=new MeshData(),wheel=new MeshData(),rills=[];
+    const bronze=rgb('a78051'),frame=rgb('62634f'),pine=rgb('775747');
+    bevelBox(gate,0,0,0,.22,.59,.64,pine);
+    for(const z of [-.23,.23])bevelBox(gate,-.111,.09,z,.07,.41,.068,bronze);
+    bevelBox(gate,0,.49,0,.26,.105,.69,frame);
+    for(let i=0;i<10;i++){
+      const a=TAU*i/10,b=TAU*(i+1)/10,p=[0,Math.cos(a)*.215,Math.sin(a)*.215],q=[0,Math.cos(b)*.215,Math.sin(b)*.215];
+      tube(wheel,p,q,.028,.028,bronze,5);
+      if(i%2===0)tube(wheel,[0,0,0],p,.021,.022,pine,5);
+    }
+    for(let level=1;level<=3;level++){
+      const f=new MeshData(),c=rgb(level===1?'649e9d':level===2?'78b9b6':'91c7bb');
+      f.quad([-.53,.01,-.105*level],[-.53,.01,.105*level],[.94,-.032,.105*level],[.94,-.032,-.105*level],c,[0,1,0]);
+      rills.push(f.upload());
+    }
+    return {gate:gate.upload(),wheel:wheel.upload(),rills};
+  })();
+  const riceFlowMotion=[null,null,null];
+  function riceFlowShown(i){
+    const level=riceFlowLevel(district().riceFlowMask,i),m=riceFlowMotion[i];
+    return m?.to===level?mix(m.from,level,smooth(0,.36,worldTime-m.t)):level;
+  }
+  function drawRiceFlowControls(){
+    if(Math.hypot(player.x-riceFlowPostBase.x,player.z-riceFlowPostBase.z)>82)return;
+    const mask=district().riceFlowMask, glints=Boolean(mask);
+    for(const [i,p] of riceFlowPosts.entries()){
+      const level=riceFlowShown(i);
+      draw(riceFlowMeshes.gate,20,model(p.gx,p.gy+level*.135,p.z));
+      draw(riceFlowMeshes.wheel,20,model(p.gx-.54,p.gy+.75,p.z,0,level*.55));
+    }
+    if(!glints)return;
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const [i,p] of riceFlowPosts.entries()){
+      const level=riceFlowLevel(mask,i);
+      if(level)draw(riceFlowMeshes.rills[level-1],21,model(p.gx,p.gy+.07,p.z));
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
   const grainRoadArt=(()=>{
     const saved=seed,ground=new MeshData(),stone=new MeshData(),props=new MeshData(),plants=new MeshData();
     const soil=rgb('818264'),paver=rgb('b6ad93'),rock=rgb('69746b'),timber=rgb('73523a');
@@ -12851,6 +12904,11 @@ function start(gl) {
   let teaSprint=null;
   const riceRainRice=placeAt('梯田南徑 · 石渠口',riceRainAxis(251)+1.32,251);
   const riceRainRain=placeAt('雨林北徑 · 石渠口',riceRainAxis(395)+1.43,395);
+  const riceFlowPostBase={x:riceRainAxis(326.8)+6.2,z:326.8};
+  const riceFlowPosts=riceFlowNames.map((name,i)=>{
+    const z=riceFlowPostBase.z-1.23+i*1.17,gx=riceFlowPostBase.x,gy=riceRainHeight(gx,z);
+    return {...placeAt(name,gx-1.00,z),gx,gy};
+  });
   const riceRainBoard=placeAt('石渠南徑 · 三眼渠',riceRainAxis(323)+1.48,323);
   const riceRainStops=[riceRainRice,...[258,276,296,323,348,372,388].map((z,i)=>
     placeAt(['梯田南坡','泉槽北口','斜榕坡','三眼渠','苔竹徑','老榕水口','雨林北隘'][i],riceRainAxis(z),z)),riceRainRain];
@@ -13339,7 +13397,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -13355,6 +13413,10 @@ function start(gl) {
     state.saltScaleRound=balance.round;state.saltScaleMask=balance.complete?0:balance.mask;
     state.craftedBandage = Number.isSafeInteger(raw.craftedBandage) ? Math.max(0,raw.craftedBandage) : 0;
     state.day = Number.isSafeInteger(raw.day) ? clamp(raw.day,0,1000000000) : 0;
+    state.riceFlowStarted=raw.riceFlowStarted===true;
+    const flow=state.riceFlowStarted&&Number.isSafeInteger(raw.riceFlowMask)&&raw.riceFlowMask>=0&&raw.riceFlowMask<=63?raw.riceFlowMask:0;
+    state.riceFlowMask=riceFlowUsed(flow)<=riceFlowBudget?flow:0;
+    state.riceFlowDone=state.riceFlowStarted&&raw.riceFlowDone===true&&riceFlowBalanced(state.riceFlowMask);
     state.snowWarmedDay=Number.isSafeInteger(raw.snowWarmedDay)&&raw.snowWarmedDay>=0&&raw.snowWarmedDay<=state.day?raw.snowWarmedDay:-1;
     state.pineTasting=Boolean(state.pineCourierEnding&&raw.pineTasting===true);
     state.pineTeaDay=state.pineTasting&&Number.isSafeInteger(raw.pineTeaDay)&&raw.pineTeaDay>=0&&raw.pineTeaDay<=state.day?raw.pineTeaDay:-1;
@@ -14527,6 +14589,88 @@ function start(gl) {
     const point=road.find(p=>south?p.z>player.z+2.4:p.z<player.z-2.4)??road.at(-1);
     return {...point,riceRainLeg:true,task:south?'沿石渠南徑步行去雨林苔谷':'沿石渠南徑步行返梯田河寨'};
   }
+  function canWorkRiceFlow(){
+    return inRiceRain(player.x,player.z)&&player.grounded&&!player.dead&&!inBattle()&&!isEscorting()&&!trial
+      &&!adventure.vault.inside&&!teaSprint;
+  }
+  function riceFlowStatus(){
+    const mask=district().riceFlowMask,used=riceFlowUsed(mask);
+    return riceFlowNames.map((name,i)=>name+' '+riceFlowLevel(mask,i)+' 籌').join(' · ')+' ｜ 留畀雨林 '+(riceFlowBudget-used)+' 籌';
+  }
+  function drawRiceFlowLedger(){
+    const ui=byId('jobScaleVisual'),mask=district().riceFlowMask;
+    ui.hidden=false;
+    ui.setAttribute('aria-hidden','false');
+    ui.setAttribute('data-scale-state','rice-flow');
+    ui.innerHTML='';
+    for(const [i,name] of [...riceFlowNames,'雨林留水'].entries()){
+      const count=i<3?riceFlowLevel(mask,i):riceFlowBudget-riceFlowUsed(mask);
+      const row=rpgElement('div','','rice-flow-meter'),label=rpgElement('b',name+' '+count+' 籌');
+      const cells=rpgElement('span','','rice-flow-notch');
+      cells.setAttribute('aria-hidden','true');
+      for(let k=0;k<(i===3?6:3);k++)cells.appendChild(rpgElement('i','',k<count?'lit':''));
+      row.append(label,cells);ui.appendChild(row);
+    }
+  }
+  function openRiceFlowLedger(){
+    if(!canWorkRiceFlow()||!reachable(riceRainBoard,3.2))return;
+    const d=district();
+    if(d.riceFlowDone){
+      openJob('三眼渠 · 分水簿已齊','高田收水，中、下兩片返青。未用嘅兩籌沿主槽流入雨林。',[],'','waterworks');
+      drawRiceFlowLedger();return;
+    }
+    if(!d.riceFlowStarted){
+      openJob('三眼渠 · 重新分水',
+        '渠碑話：上田已滿，唔再添水；中田秧根浮，只留一籌；下田已乾裂，要三籌。總水六籌，餘兩籌留畀雨林。行到渠邊，逐個扳閘，再返呢度驗水。',[
+          ['接分水簿',()=>{d.riceFlowStarted=true;saveAdventure();announce('分水簿 · 去渠邊扳三個石閘');}]
+        ],'','waterworks');return;
+    }
+    const ready=riceFlowBalanced(d.riceFlowMask);
+    openJob('三眼渠 · 驗水',riceFlowStatus()+(ready?
+      '。水尺啱，可以鎖掣交簿。':'。碑記：上田唔收；中田一籌；下田三籌；雨林預留兩籌。未啱可以再扳，唔扣材料。'),
+      ready?[['驗水同交簿',()=>finishRiceFlow()]]:[],'','waterworks');
+    drawRiceFlowLedger();
+  }
+  function adjustRiceFlow(i,level){
+    if(!canWorkRiceFlow()||!riceFlowPosts[i]||!reachable(riceFlowPosts[i],1.38))return false;
+    const d=district();
+    if(!d.riceFlowStarted||d.riceFlowDone)return false;
+    const next=riceFlowSet(d.riceFlowMask,i,level);
+    if(next===d.riceFlowMask)return false;
+    riceFlowMotion[i]={from:riceFlowShown(i),to:level,t:worldTime};
+    d.riceFlowMask=next;
+    sfx.stoneNote(i);
+    announce(riceFlowNames[i]+' · '+riceFlowLevel(next,i)+' 籌');
+    saveAdventure();return true;
+  }
+  function finishRiceFlow(){
+    if(!canWorkRiceFlow()||!reachable(riceRainBoard,3.2))return false;
+    const d=district();
+    if(!d.riceFlowStarted||d.riceFlowDone||!riceFlowBalanced(d.riceFlowMask))return false;
+    d.riceFlowDone=true;adventure.bag.herb+=2;
+    earnXp(22);
+    announce('三眼渠分水完成 · 山草 ×2');
+    updateHud();saveAdventure();return true;
+  }
+  function openRiceValve(i){
+    if(!canWorkRiceFlow()||!reachable(riceFlowPosts[i],1.38))return;
+    const d=district();
+    if(!d.riceFlowStarted||d.riceFlowDone)return;
+    const count=riceFlowLevel(d.riceFlowMask,i),used=riceFlowUsed(d.riceFlowMask);
+    openJob(riceFlowNames[i]+' · 水尺',riceFlowStatus(),
+      [0,1,2,3].map(level=>[level+' 籌'+(level===count?'（而家）':''),()=>adjustRiceFlow(i,level),level===count||used-count+level>riceFlowBudget]),
+      '','waterworks');
+    drawRiceFlowLedger();
+  }
+  function riceFlowPrompt(){
+    if(!canWorkRiceFlow())return null;
+    const d=district();
+    if(!d.riceFlowStarted||d.riceFlowDone)return null;
+    const nearPosts=riceFlowPosts.map((point,i)=>({point,i,dist:Math.hypot(player.x-point.x,player.z-point.z)}))
+      .filter(v=>v.dist<1.36&&reachable(v.point,1.38)).sort((a,b)=>a.dist-b.dist);
+    const hit=nearPosts[0];
+    return hit?[riceFlowNames[hit.i]+' · 扳閘（'+riceFlowLevel(d.riceFlowMask,hit.i)+' 籌）',()=>openRiceValve(hit.i)]:null;
+  }
   function riceRainPrompt(){
     if(!player.grounded||trial||inBattle()||isEscorting()||adventure.vault.inside||teaSprint)return null;
     const middle=reachable(riceRainBoard,3),north=reachable(riceRainRice,3.15),south=reachable(riceRainRain,3.15);
@@ -14534,7 +14678,8 @@ function start(gl) {
     return ['石渠南徑 · 睇路牌',()=>openJob('石渠南徑 · 三眼渠',
       '梯田喺北面，雨林喺南面。沿石板同行水一路行，兩頭都唔使傳送。中段三個渠眼以前分水畀高、中、低三層田。',
       [...(!south?[['向南 · 步行去雨林苔谷',()=>followPineRoad('riceRainSouth')]]:[]),
-        ...(!north?[['向北 · 步行返梯田河寨',()=>followPineRoad('riceRainNorth')]]:[])],'','routes')];
+        ...(!north?[['向北 · 步行返梯田河寨',()=>followPineRoad('riceRainNorth')]]:[]),
+        ...(middle?[['讀三眼渠分水簿',openRiceFlowLedger]]:[])],'','routes')];
   }
   function snowStepObjective(where,key){
     const north=key==='snowStepNorth'||key==='frostPass',south=key==='snowStepSouth'||key==='stoneEcho';
@@ -18118,9 +18263,9 @@ function start(gl) {
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
     clearControls();
     jobDialog.setAttribute('data-kind',kind);
-    const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.innerHTML='';
+    const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -18273,7 +18418,7 @@ function start(gl) {
     const skiffJob=skiffDrillPrompt();if(skiffJob)return skiffJob;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
-    const trailPrompt=pineCourierPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=pineCourierPrompt()??riceFlowPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
@@ -22211,7 +22356,7 @@ function start(gl) {
     if(player.x>690&&player.x<940&&player.z>-120&&player.z<10){
       draw(pineRoadArt.ground,6);draw(pineRoadArt.stones,20);draw(pineRoadArt.timber,0);
     }
-    if(Math.abs(player.x-934)<117&&player.z>208&&player.z<435){draw(riceRainArt.ground,6);draw(riceRainArt.props,20);draw(riceRainArt.water,21);}
+    if(Math.abs(player.x-934)<117&&player.z>208&&player.z<435){draw(riceRainArt.ground,6);draw(riceRainArt.props,20);draw(riceRainArt.water,21);drawRiceFlowControls();}
     if(Math.abs(player.x-938)<110&&player.z>-432&&player.z<-220){
       draw(snowStepArt.ground,6);draw(snowStepArt.props,20);
       if(snowShelterUsed())draw(snowStepArt.ember,5);
