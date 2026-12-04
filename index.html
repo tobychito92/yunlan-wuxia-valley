@@ -3816,7 +3816,7 @@ function start(gl) {
       this.vertices.length = 0;
       return { vao, count, buffer };
     }
-    uploadTiles(cellSize,deferGpu=false,compactGpu=false) {
+    uploadTiles(cellSize,deferGpu=false,compactGpu=false,pageSize=0) {
       const cells=new Map(),source=this.vertices,step=this.stride,total=source.length;
       const compact=compactGpu&&canPackStaticVertices(source,step);
       const wireStride=compact?(this.textured?28:20):step*4;
@@ -3830,7 +3830,7 @@ function start(gl) {
         // for each triangle. Keep a distinct string type for unusually large test worlds.
         const key=ix>=-32768&&ix<32768&&iz>=-32768&&iz<32768?ix*65536+iz+32768:ix+','+iz;
         let cell=cells.get(key);
-        if(!cell){cell={offsets:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};cells.set(key,cell);}
+        if(!cell){cell={ix,iz,offsets:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};cells.set(key,cell);}
         cell.offsets.push(i);
         for(let v=i;v<i+step*3;v+=step)for(let j=0;j<3;j++){
           const q=source[v+j];cell.min[j]=Math.min(cell.min[j],q);cell.max[j]=Math.max(cell.max[j],q);
@@ -3854,6 +3854,34 @@ function start(gl) {
         return color;
       };
       const tiles=[];
+      if(pageSize>0){
+        // Only the opaque base terrain uses paged draw buffers. Each has the
+        // same encoded vertices and tile bounds, but is uploaded once at need.
+        const map=new Map(),width=Math.max(1,Math.round(pageSize/cellSize));
+        for(const cell of cells.values()){
+          const key=Math.floor(cell.ix/width)+','+Math.floor(cell.iz/width);
+          let group=map.get(key);
+          if(!group){group={cells:[],count:0};map.set(key,group);}
+          group.cells.push(cell);group.count+=cell.offsets.length*3;
+        }
+        const pages=[];
+        for(const {cells:batch,count} of map.values()){
+          const data=compact?new Uint8Array(count*wireStride):new Float32Array(count*step),
+            f=compact?new Float32Array(data.buffer):data,normals=compact?new Int8Array(data.buffer):null,
+            packedTiles=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+          let at=0;
+          for(const {offsets,min,max} of batch){
+            if(compact)copyPacked(offsets,f,normals,data,at*wireStride);
+            else copyFloat(offsets,data,at*step);
+            const a=min.map(v=>v-.25),b=max.map(v=>v+.25),n=offsets.length*3;
+            for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],a[i]);hi[i]=Math.max(hi[i],b[i]);}
+            packedTiles.push({first:at,count:n,min:a,max:b});at+=n;
+          }
+          pages.push({tiles:packedTiles,count,vao:null,buffer:null,pending:data,stride:step,wireStride,compact,
+            min:lo,max:hi,textured:this.textured,starts:new Int32Array(batch.length),counts:new Int32Array(batch.length)});
+        }
+        return {tiles,pages,wireStride};
+      }
       if(deferGpu){
         const data=compact?new Uint8Array(total/step*wireStride):new Float32Array(total);
         const floats=compact?new Float32Array(data.buffer):data,normals=compact?new Int8Array(data.buffer):null;
@@ -13110,7 +13138,7 @@ function start(gl) {
 
   const buffers = {
     dressedStone: dressedStone.uploadTiles(30,false,true), poolWater: poolWater.uploadTiles(40),
-    ground: groundData.uploadTiles(48,false,true), terrain: worldData.uploadTiles(38,false,true), details: blenderWorldDetails.uploadTiles(22,false,true), foliage: foliage.uploadTiles(28,false,true),
+    ground: groundData.uploadTiles(48,false,true,192), terrain: worldData.uploadTiles(38,false,true,152), details: blenderWorldDetails.uploadTiles(22,false,true), foliage: foliage.uploadTiles(28,false,true),
     leaves: leafMesh.uploadTiles(20,false,true), deck: bridgeDeck.upload(),
     water: water.upload(), falls: falls.upload(), foam: foam.upload(), lamps: lamps.uploadTiles(24,false,true),
     body: heroBody.upload(), face: heroFace.upload(), eyes: eyes.upload(), hair: heroHair.upload(), ornament: metalwork.upload(),
@@ -27931,6 +27959,20 @@ function start(gl) {
   }
 
   function drawMesh(part, planes, focus, detailDistance = 0) {
+    if(part.pages){
+      scanPage:for(const page of part.pages){
+        const lo=page.min,hi=page.max;
+        if(detailDistance){
+          const dx=Math.max(lo[0]-focus[0],focus[0]-hi[0],0),dz=Math.max(lo[2]-focus[2],focus[2]-hi[2],0);
+          if(dx*dx+dz*dz>detailDistance*detailDistance)continue;
+        }
+        if(planes)for(const p of planes){
+          if(p[0]*(p[0]>=0?hi[0]:lo[0])+p[1]*(p[1]>=0?hi[1]:lo[1])+p[2]*(p[2]>=0?hi[2]:lo[2])+p[3]<0)continue scanPage;
+        }
+        drawMesh(page,planes,focus,detailDistance);
+      }
+      return;
+    }
     if (part.tiles) {
       let drawn=0;
       if(!multiDraw)drawn=visibleTileRuns(part,planes,focus,detailDistance);
