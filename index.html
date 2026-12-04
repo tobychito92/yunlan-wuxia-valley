@@ -252,6 +252,13 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #startBtn:hover:not(:disabled){background:linear-gradient(180deg,#34564a,#1b3731);border-color:#ffe2ad}
 #startBtn:focus-visible{outline:2px solid #ffe2ad;outline-offset:5px}
 #startBtn:disabled{cursor:wait}
+.landing-boot{display:flex;align-items:center;gap:8px;margin:11px 0 9px;padding:7px 11px;
+  width:max-content;max-width:100%;border-left:2px solid #d7b47b;background:#172521d6;color:#f8e5bb;
+  font-size:12px;line-height:1.45;text-align:left}
+.landing-boot[hidden]{display:none}
+.landing-boot-mark{flex:0 0 auto;color:#ffe1b1;border:1px solid #b38c63;padding:2px 5px;background:#472e24}
+.landing-boot[data-failed="true"]{border-color:#cc865f;color:#ffe0c2}
+@media(max-aspect-ratio:4/5){.landing-boot{margin:9px auto 10px}}
 #hud[inert]{visibility:hidden}
 @media(max-aspect-ratio:4/5){
   #startOverlay{
@@ -799,7 +806,11 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
       <span class="landing-bookmark-mark" aria-hidden="true">續</span>
       <span><b id="landingResumePlace"></b><small id="landingResumeProgress"></small></span>
     </p><br id="landingResumeBreak" hidden>
-    <button id="startBtn" type="button" disabled>新開江湖</button>
+    <div id="landingBoot" class="landing-boot" role="status">
+      <span class="landing-boot-mark" aria-hidden="true">啟</span>
+      <span id="landingBootText">正在準備山河場景，完成後就可以開始。</span>
+    </div>
+    <button id="startBtn" type="button" disabled aria-describedby="landingBootText">新開江湖</button>
     <button id="newStory" type="button" hidden>新開江湖</button>
     <button id="landingOptions" type="button" disabled>系統設定</button>
     <button type="button" id="landingTrials" disabled>輸入挑戰碼</button>
@@ -1582,6 +1593,10 @@ function fail(message) {
     return;
   }
   startButton.disabled = false;
+  const bootMark=byId('landingBoot');
+  bootMark.setAttribute('data-failed','true');bootMark.hidden=false;
+  byId('landingBootText').textContent='場景暫時未能開啟。撳「睇載入問題」睇原因。';
+  startButton.textContent='睇載入問題';
   startButton.addEventListener('click', () => { failure.hidden = false; }, { once: true });
 }
 
@@ -1883,7 +1898,14 @@ if (!worldGl) {
     }
   };
   if (document.readyState === 'complete') boot();
-  else window.addEventListener('load', boot);
+  else window.addEventListener('load',()=>{
+    // The first frame can paint the landing card before synchronous scene setup.
+    // Background tabs still boot if their animation frames are suspended.
+    let launched=false;
+    const begin=()=>{if(launched)return;launched=true;clearTimeout(fallback);boot();};
+    const fallback=setTimeout(begin,240);
+    requestAnimationFrame(()=>requestAnimationFrame(begin));
+  },{once:true});
 }
 
 function start(gl) {
@@ -22652,6 +22674,8 @@ function start(gl) {
     startButton.setAttribute('aria-describedby','landingResume');
     startButton.textContent='繼續江湖';
   }
+  byId('landingBoot').hidden=true;
+  if(!resumed)startButton.removeAttribute?.('aria-describedby');
   startButton.disabled = false;
 }
 </script>
