@@ -62,7 +62,7 @@ const probeSource = compiled.replace('  startButton.disabled = false;\n}', `  st
     chapterGuardsCleared, currentObjective, trackedObjective,updateHud,
     tutorialAction, tutorialObjective, advanceTutorial, outlandRegion,canCrossWorld,terrainHeight,waterLevel,
     groundAt,getGrain:()=>typeof grainRoadRegion==="object"?{bounds:grainRoadRegion,axis:grainRoadAxis,tea:grainTeaEntry,rice:grainRiceEntry,board:grainRoadBoard}:null,
-    renderWorldGuide, getPine:()=>({west:pineWest,east:pineEast,board:pineBoard,south:pineSouth,north:pineNorth,approach:pineApproach,track:pineTrack,gate:teaGateway}),outlandRegion,canCrossWorld,visibleRouteObjective,setAtlasLayer, introTarget, introTargetFlex:()=>typeof introTargetFlex==="function"?introTargetFlex():0,introPostArt:()=>typeof introTargetPost==="object"?introTargetPost.count:0,
+    renderWorldGuide, getPine:()=>({west:pineWest,east:pineEast,board:pineBoard,south:pineSouth,north:pineNorth,approach:pineApproach,track:pineTrack,gate:teaGateway}),outlandRegion,canCrossWorld,visibleRouteObjective,setAtlasLayer,toggleMap, introTarget, introTargetFlex:()=>typeof introTargetFlex==="function"?introTargetFlex():0,introPostArt:()=>typeof introTargetPost==="object"?introTargetPost.count:0,
     canalGateway,canalArrival,canalDispatch,canalReceipt,canalSeals,jobStage,moveByRoute,district,
     cityNpcs,townAppearances,crowdMotion,portTradePose,canalChannel, questPrompt, moveActor, playerBody, loadAdventure, safeSpawn,
     collectScroll, saveAdventure, walkY, blockedAt, reachable, nearbyTownInteraction,
@@ -80,7 +80,7 @@ function boot(store = new Map(), touch = false) {
     readyState: 'complete',
     createElement(tag) { return tag === 'canvas' ? new Canvas() : new Element(); },
     getElementById(id) {
-      if (!elements.has(id)) elements.set(id, ['world', 'mapImage'].includes(id) ? new Canvas() : new Element());
+      if (!elements.has(id)) elements.set(id, ['world', 'mapImage','mapPineImage'].includes(id) ? new Canvas() : new Element());
       return elements.get(id);
     }
   });
@@ -155,12 +155,35 @@ assert.equal(g.visibleRouteObjective().pineLeg,true);
 g.renderWorldGuide();assert.equal(g.district().tracking,'pineWalk','opening the journal must not erase road tracking');
 g.setAtlasLayer(false);assert.match(g.document.getElementById('mapNote').textContent,/兩頭可步行/);
 g.setAtlasLayer(true);assert.match(g.document.getElementById('mapOverviewHere').textContent,/清風東棧/);
+const node=id=>g.document.getElementById(id),atlasState=()=>[node('mapLocalLayer'),node('mapPineLayer'),node('mapOverviewLayer')].map(n=>n.hidden);
+g.toggleMap();
+assert.deepEqual(atlasState(),[true,false,true]);
+assert.match(node('mapPineNote').textContent,/下一站：茶馬西口/);
+assert.match(node('mapPineNote').textContent,/只作指引，不會傳送/);
+const sameLocation=[g.player.x,g.player.z];
+assert.equal(node('mapPineTab').hidden,false);
+node('mapLocalTab').click();assert.deepEqual(atlasState(),[false,true,true]);
+node('mapPineTab').click();assert.deepEqual(atlasState(),[true,false,true]);
+node('mapOverviewTab').click();assert.deepEqual(atlasState(),[true,true,false]);
+assert.deepEqual([g.player.x,g.player.z],sameLocation);
+g.toggleMap();
+
 const pt=[g.player.x,g.player.z],snap=g.snapshot();
 assert.deepEqual(snap.pinePosition.slice(0,2),pt);
 assert.deepEqual(snap.position.slice(0,2),[r.gate.x,r.gate.z]);
 assert.ok(g.saveAdventure());assert.ok(g.loadAdventure());assert.deepEqual([g.player.x,g.player.z],pt);
 moveTo(g,r.gate);g.questPrompt()[1]();g.choose('沿清風東棧步行');
 assert.ok(Math.hypot(g.player.x-r.gate.x,g.player.z-r.gate.z)<.1,'tracking must not teleport');
+g.toggleMap();assert.deepEqual(atlasState(),[true,false,true]);
+assert.match(node('mapPineNote').textContent,/下一站：東郊山路/);
+g.toggleMap();
+moveTo(g,{x:-28,z:36,y:g.terrainHeight(-28,36)});
+g.toggleMap();assert.match(node('mapPineNote').textContent,/暫時喺圖外/);g.toggleMap();
+g.district().tracking='off';g.toggleMap();
+assert.equal(node('mapPineTab').hidden,true);assert.deepEqual(atlasState(),[false,true,true]);
+g.toggleMap();moveTo(g,r.gate);
+console.log('PASS full East Road atlas from old valley to tea, follows route, marks off-sheet, and preserves original two views');
+
 g.questPrompt()[1]();g.choose('前往古道');assert.equal(g.outlandRegion(g.player.x,g.player.z),'tea','old portal remains useful');
 console.log('PASS old valley and tea joined by a true bidirectional physical path, map, safe old/new save and portal');
 moveTo(g,r.gate);

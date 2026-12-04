@@ -563,6 +563,9 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #enemyFill{background:linear-gradient(90deg,#6f2c26,#da7656)}
 #interactPrompt{background:linear-gradient(#3d3829,#1c261d);border:1px solid #cda771;box-shadow:inset 0 0 0 3px #161e16,0 5px 14px #050a06a1;color:#ffedc7}
 #questPin{background:#302920;border-color:#b79562;color:#ffe7b9}
+#mapPineImage{display:block;width:100%;height:auto;aspect-ratio:780/405;border:1px solid #be9c61;box-shadow:0 0 0 3px #171c16,0 0 0 4px #a08551a1}
+#mapPineNote{margin:.75rem 0 .35rem;color:#eae0c4;line-height:1.55;font-size:.9rem}
+.pine-map-stops{display:flex;flex-wrap:wrap;gap:.32rem 1.15rem;padding:.12rem 1.18rem;margin:.17rem 0 .5rem;font-size:.84rem;color:#dac69b}
 #mapImage{border:1px solid #be9c61;box-shadow:0 0 0 3px #171c16,0 0 0 4px #a08551a1}
 .touch-actions button{background:radial-gradient(circle at 35% 20%,#6a5b38e0,#263026e8 75%);box-shadow:inset 0 0 0 2px #201e15cc,0 2px 6px #09100b84}
 #tAttack{background:radial-gradient(circle at 35% 20%,#a55342,#532b25 76%)}
@@ -653,7 +656,7 @@ body.compact-hud .brand .vitals{margin:0}
 body.compact-hud #journeyCue{padding:6px 9px 7px}
 body.compact-hud #journeyAction{margin-bottom:0}
 #atlas{width:min(94vw,650px)}
-.atlas-layers{display:flex;gap:7px;margin:2px 0 9px}
+.atlas-layers{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 9px}
 .atlas-layers button{min-height:44px;padding:5px 12px;color:#eddfbb;border-color:#9e8f626e}
 .atlas-layers button[aria-pressed=true]{color:#ffe6b4;background:#493820;border-color:#d0ae69}
 .atlas-network{position:relative;isolation:isolate;overflow:hidden;padding:13px;border:1px solid #9e865a;background:#323b2b;box-shadow:inset 0 0 0 3px #1b291f}
@@ -1069,8 +1072,14 @@ dialog .overview-plate button.overview-pin:hover{background:#f5e7bb69}dialog .ov
   <div class="maphead"><h2 id="mapTitle">江湖地圖</h2><button id="closeMap">關閉</button></div>
   <div class="atlas-layers" role="group" aria-label="選擇地圖圖層">
     <button type="button" id="mapLocalTab" aria-pressed="true" aria-controls="mapLocalLayer">本地圖</button>
+    <button type="button" id="mapPineTab" aria-pressed="false" aria-controls="mapPineLayer" hidden>東棧步行圖</button>
     <button type="button" id="mapOverviewTab" aria-pressed="false" aria-controls="mapOverviewLayer">遠遊全圖</button>
   </div>
+  <section id="mapPineLayer" aria-label="東棧步行圖" hidden>
+    <canvas id="mapPineImage" width="780" height="405" aria-label="清風東口至茶馬古道的步行地圖" aria-describedby="mapPineNote"></canvas>
+    <p id="mapPineNote"></p>
+    <ol class="pine-map-stops" aria-label="由西至東沿路地標"><li>清風東口</li><li>松木步橋</li><li>望松坡</li><li>聽松歇腳亭</li><li>茶馬西口</li></ol>
+  </section>
   <div id="mapLocalLayer">
   <canvas id="mapImage" width="780" height="478" aria-label="江湖路線圖" aria-describedby="mapNote"></canvas>
   <ul class="atlas-legend" aria-label="地圖圖例"><li><b aria-hidden="true">◆</b>你的位置</li><li><b aria-hidden="true">■</b>追蹤目標</li><li><b aria-hidden="true">○</b><span id="atlasLandmarkLabel">已到地標</span></li><li id="atlasEnemyLegend"><b aria-hidden="true">●</b>附近敵蹤</li></ul>
@@ -9892,6 +9901,71 @@ function start(gl) {
     drawAtlasSeal(ctx,x(player.x),z(player.z));
   }
 
+  function pineMapAvailable(){
+    const key=district().tracking,area=outlandRegion(player.x,player.z);
+    return key==='pineWalk'||key==='pineReturn'||key==='pineCourier'||area==='pineRoad'||area==='tea'||
+      (!area&&player.x>=30&&player.z<=158&&player.z>=-110);
+  }
+  function pineMapContains(p){
+    return p&&p.x>=10&&p.x<=997&&p.z>=-98&&p.z<=152;
+  }
+  function drawPineRouteAtlas(){
+    const note=byId('mapPineNote'),target=visibleRouteObjective();
+    const relevant=target&&(target.pineLeg||target.pineCourierLeg)&&pineMapContains(target);
+    const here=pineMapContains(player);
+    note.textContent=(relevant?'下一站：'+target.name+'。':'')+(here?'◆ 你的位置。':'你暫時喺圖外。')+
+      ' 向東去茶馬，向西返清風；只作指引，不會傳送。';
+    const map=byId('mapPineImage'),ctx=map.getContext?.('2d');
+    if(!ctx)return;
+    const w=map.width,h=map.height,x=v=>37+(v-10)/987*(w-74),z=v=>59+(v+98)/250*(h-119);
+    ctx.fillStyle='#c1a578';ctx.fillRect(0,0,w,h);
+    ctx.lineWidth=2;ctx.strokeStyle='#715136';ctx.strokeRect(12,12,w-24,h-24);
+    ctx.save();ctx.beginPath();ctx.rect(21,54,w-42,h-77);ctx.clip();
+    for(let j=0;j<11;j++){
+      ctx.beginPath();ctx.strokeStyle=j%3?'#97754f4b':'#725b4b6b';ctx.lineWidth=j%3?1:1.6;
+      for(let i=0;i<=90;i++){
+        const a=10+i*11,b=-119+j*15+8*Math.sin(i*.113+j*.63)+5*Math.cos(i*.21-j*.8);
+        ctx[i?'lineTo':'moveTo'](x(a),z(b));
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle='#59776c';ctx.lineWidth=23;ctx.beginPath();
+    for(let i=0;i<=55;i++){const a=10+i*18;ctx[i?'lineTo':'moveTo'](x(a),z(river(a)));}
+    ctx.stroke();
+    const route=[teaGateway,...pineSouth,...pineNorth,...pineApproach,pineWest];
+    for(let a=780;a<870;a+=4)route.push({x:a,z:pineTrack(a)});
+    route.push(pineEast,teaSign);
+    ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+    route.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));
+    ctx.strokeStyle='#735037';ctx.lineWidth=6;ctx.stroke();
+    ctx.strokeStyle='#f0d997';ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x(pineSouth[2].x),z(pineSouth[2].z));ctx.lineTo(x(pineNorth[0].x),z(pineNorth[0].z));
+    ctx.strokeStyle='#fff0b6';ctx.lineWidth=4;ctx.stroke();
+    const points=[[teaGateway,'清風東口',9,-12],[pineSouth[2],'松木步橋',10,2],[pineApproach[1],'望松坡',-38,-15],[pineMiddle,'聽松亭',-50,27],[pineEast,'茶馬西口',-2,-15]];
+    ctx.font='bold 22px serif';
+    for(const [p,label,dx,dz] of points){
+      const a=x(p.x),b=z(p.z);
+      ctx.beginPath();ctx.arc(a,b,5,0,TAU);ctx.fillStyle='#f5dda2';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#61432e';ctx.stroke();
+      ctx.lineWidth=5;ctx.strokeStyle='#d7ba8799';ctx.strokeText(label,a+dx,b+dz);ctx.fillStyle='#3f2b20';ctx.fillText(label,a+dx,b+dz);
+    }
+    if(relevant&&target.pineCourierLeg&&target.x>=teaInn.x-1){
+      ctx.beginPath();ctx.moveTo(x(teaSign.x),z(teaSign.z));ctx.lineTo(x(teaInn.x),z(teaInn.z));
+      ctx.lineWidth=3;ctx.strokeStyle='#854e36';ctx.setLineDash([5,5]);ctx.stroke();ctx.setLineDash([]);
+      ctx.textAlign='right';ctx.fillStyle='#51332a';ctx.fillText('聽松驛',x(teaInn.x)+4,z(teaInn.z)+29);ctx.textAlign='left';
+    }
+    if(relevant){
+      const a=x(target.x),b=z(target.z);ctx.fillStyle='#a52f22';ctx.fillRect(a-7,b-7,14,14);
+      ctx.strokeStyle='#fce1a6';ctx.lineWidth=2;ctx.strokeRect(a-7,b-7,14,14);
+    }
+    if(here){
+      const a=x(player.x),b=z(player.z);ctx.beginPath();ctx.moveTo(a,b-9);ctx.lineTo(a+7,b);ctx.lineTo(a,b+9);ctx.lineTo(a-7,b);ctx.closePath();
+      ctx.fillStyle='#123d39';ctx.fill();ctx.strokeStyle='#fff0ba';ctx.lineWidth=2;ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle='#422c20';ctx.font='bold 26px serif';ctx.fillText('清風東棧 · 步行圖',32,43);
+    ctx.font='bold 18px serif';ctx.fillText('■ 羅盤下一站',w-170,h-24);
+  }
+
   function drawAtlas() {
     const map = byId('mapImage'), ctx = map.getContext('2d');
     if (!ctx) return;
@@ -17745,11 +17819,16 @@ function start(gl) {
     return pins;
   }
   function setAtlasLayer(overview){
-    byId('mapLocalLayer').hidden=overview;
-    byId('mapOverviewLayer').hidden=!overview;
-    byId('mapLocalTab').setAttribute('aria-pressed',String(!overview));
-    byId('mapOverviewTab').setAttribute('aria-pressed',String(overview));
-    if(!overview){drawAtlas();return;}
+    const road=overview==='pine'&&pineMapAvailable(),worldwide=overview===true;
+    byId('mapPineTab').hidden=!pineMapAvailable();
+    byId('mapPineLayer').hidden=!road;
+    byId('mapLocalLayer').hidden=worldwide||road;
+    byId('mapOverviewLayer').hidden=!worldwide;
+    byId('mapLocalTab').setAttribute('aria-pressed',String(!worldwide&&!road));
+    byId('mapPineTab').setAttribute('aria-pressed',String(road));
+    byId('mapOverviewTab').setAttribute('aria-pressed',String(worldwide));
+    if(road){drawPineRouteAtlas();return;}
+    if(!worldwide){drawAtlas();return;}
     const current=outlandRegion(player.x,player.z);
     byId('mapOverviewHere').textContent='你在：'+(current==='pineRoad'?'清風東棧':current==='grainroad'?'穗茶驛道':current==='saltroad'?'古鹽路':current==='wettrail'?'南澗棧道':excursionsByRegion[current]?.name??'雲嵐舊谷');
     const list=byId('mapOverviewRoutes'),buttons=[];
@@ -17794,7 +17873,11 @@ function start(gl) {
 
   function toggleMap() {
     if (atlas.open) atlas.close();
-    else { clearControls(); setAtlasLayer(false); atlas.showModal(); }
+    else {
+      clearControls();
+      const road=pineMapAvailable()&&['pineWalk','pineReturn','pineCourier'].includes(district().tracking);
+      setAtlasLayer(road?'pine':false); atlas.showModal();
+    }
   }
 
   // Title, HUD, keyboard and independent pointer controls.
@@ -17863,6 +17946,7 @@ function start(gl) {
   byId('mapBtn').addEventListener('click', toggleMap);
   byId('journeyMain').addEventListener('click',followStoryHome);
   byId('mapLocalTab').addEventListener('click',()=>setAtlasLayer(false));
+  byId('mapPineTab').addEventListener('click',()=>setAtlasLayer('pine'));
   byId('mapOverviewTab').addEventListener('click',()=>setAtlasLayer(true));
   byId('mapImage').addEventListener('click', event => {
     if(byId('mapLocalLayer').hidden)return;
