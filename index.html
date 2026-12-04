@@ -16096,7 +16096,9 @@ function start(gl) {
       const d = Math.hypot(sc.x - player.x, sc.z - player.z);
       if (d < nearD) { nearD = d; nearSc = sc; }
     }
-    if (nearSc) {
+    if (nearSc?.statusOnly) {
+      byId('compassHint').textContent=nearSc.task;
+    } else if (nearSc) {
       const ang = Math.atan2(-(nearSc.x - player.x), -(nearSc.z - player.z));
       const dIdx = Math.round((((ang % TAU) + TAU) % TAU) / (TAU / 8)) % 8;
       byId('compassHint').textContent = `${nearSc.name} · ${dirs[dIdx]} ${Math.round(nearD)}丈`;
@@ -17963,9 +17965,10 @@ function start(gl) {
     }
     return log;
   }
+  function patrolReturnDistance(enemy){return Math.max(46,enemy.aggro*2+12);}
   function patrolCanReturn(enemy,entry,now,x,z){
     if(!isReturningPatrol(enemy)||enemy.alive||!Number.isFinite(now+x+z))return false;
-    return (entry?.readyAt??0)<=now&&Math.hypot(x-enemy.homeX,z-enemy.homeZ)>Math.max(46,enemy.aggro*2+12);
+    return (entry?.readyAt??0)<=now&&Math.hypot(x-enemy.homeX,z-enemy.homeZ)>patrolReturnDistance(enemy);
   }
   function notePatrolVictory(enemy,now=Date.now()){
     if(!isReturningPatrol(enemy))return false;
@@ -27282,6 +27285,7 @@ function start(gl) {
     const watch=harborWatchObjective();if(watch)return watch;
     const key=district().tracking;
     if(basinRun)return basinGoal('saltBasinTry');
+    if(key==='fieldPatrol'&&primary)return primary;
     if(cloudRun?.route.id==='mist-cloud')return cloudObjective();
     if(key==='off')return cloudObjective();
     const teaStoneWhere=outlandRegion(player.x,player.z);
@@ -30847,36 +30851,45 @@ function start(gl) {
   function patrolPay(enemy,repeat){
     return repeat?{xp:14+patrolTier(enemy.id)*3,silver:3}:{xp:enemy.boss?54:21,silver:enemy.boss?18:8};
   }
-  function focusFieldPatrol(key){
-    const e=enemies.find(p=>p.id===key);
-    if(!started||gameOver||player.dead||!e?.alive||!isReturningPatrol(e)||inBattle()||trial||isEscorting()||
+  function focusFieldPatrol(key,allowWaiting=false){
+    const e=enemies.find(p=>p.id===key),entry=adventure.rpg.patrolLog[key];
+    if(!started||gameOver||player.dead||!isReturningPatrol(e)||(!e.alive&&!(allowWaiting&&entry?.cleared))||inBattle()||trial||isEscorting()||
        outlandRegion(player.x,player.z)!==outlandRegion(e.homeX,e.homeZ)||
        Math.hypot(e.homeX-player.x,e.homeZ-player.z)>154)return false;
     const d=district();d.patrolFocus=e.id;d.tracking='fieldPatrol';d.routeFollow='';
     if(guideDialog.open)guideDialog.close();
-    saveAdventure();updateHud();announce('追蹤 · '+e.name+' · 野外巡隊');return true;
+    saveAdventure();updateHud();announce('追蹤 · '+e.name+(e.alive?' · 野外巡隊':' · 等候返崗'));return true;
+  }
+  function patrolReturnStatus(e,entry,distance,now){
+    const remaining=Math.max(0,Math.ceil(((entry?.readyAt??0)-now)/1000));
+    const short=Math.max(0,Math.floor(patrolReturnDistance(e)-distance)+1);
+    const gap=short?'離崗仍差 '+short+' 丈':'已離開安全範圍';
+    const wait=remaining?'約 '+Math.ceil(remaining/5)*5+' 秒':'夠鐘';
+    return {remaining,short,gap,wait};
   }
   function fieldPatrolObjective(){
     const e=enemies.find(p=>p.id===district().patrolFocus);
     if(!e||!isReturningPatrol(e)||outlandRegion(player.x,player.z)!==outlandRegion(e.homeX,e.homeZ))return null;
     if(e.alive)return {...e,task:e.name+' · 可沿附近小徑接近'};
-    const entry=adventure.rpg.patrolLog[e.id],seconds=Math.max(0,Math.ceil(((entry?.readyAt??0)-Date.now())/1000));
-    return {x:e.homeX,z:e.homeZ,y:walkY(e.homeX,e.homeZ),name:e.name,
-      task:seconds?'未返崗 · 約 '+Math.ceil(seconds/5)*5+' 秒，先行開一段':'巡隊夠鐘 · 行開再返嚟'};
+    // While waiting, suppress the home marker: following it could keep the
+    // player inside the exclusion area and prevent the selected patrol returning.
+    const entry=adventure.rpg.patrolLog[e.id],range=Math.hypot(e.homeX-player.x,e.homeZ-player.z),
+      st=patrolReturnStatus(e,entry,range,Date.now());
+    return {x:player.x,z:player.z,y:player.y,name:e.name,statusOnly:true,
+      task:st.remaining?'未返崗 · '+st.wait+' · '+st.gap:st.short?'巡隊夠鐘 · '+st.gap:'巡隊即將返崗 · 留喺安全範圍'};
   }
   function patrolLedgerRows(now=Date.now()){
     const localArea=outlandRegion(player.x,player.z);
     return enemies.filter(e=>isReturningPatrol(e)&&outlandRegion(e.homeX,e.homeZ)===localArea)
       .map(e=>({e,d:Math.hypot(e.homeX-player.x,e.homeZ-player.z)})).filter(r=>r.d<154)
       .sort((a,b)=>a.d-b.d).slice(0,4).map(({e,d})=>{
-        const entry=adventure.rpg.patrolLog[e.id],remain=Math.max(0,Math.ceil(((entry?.readyAt??0)-now)/1000)),
-          far=d>Math.max(46,e.aggro*2+12);
-        const phase=e.alive?'present':remain?'waiting':'return';
+        const entry=adventure.rpg.patrolLog[e.id],st=patrolReturnStatus(e,entry,d,now);
+        const phase=e.alive?'present':st.remaining?'waiting':'return';
         const label=e.alive?(entry?.cleared?'已返崗 · 可重打':'當值'):
-          remain?'約 '+Math.ceil(remain/5)*5+' 秒'+(far?'':' · 要行遠'):far?'即將返崗':'夠鐘 · 要先行遠';
+          !st.short&&!st.remaining?'即將返崗':st.wait+' · '+st.gap;
         const repeat=Boolean(entry?.cleared||adventure.defeated.has(e.id)), pay=patrolPay(e,repeat),
           item=!repeat?itemCatalog[e.loot??originalLoot[e.id]]:null;
-        return {key:e.id,title:e.name,phase,label,ready:e.alive,
+        return {key:e.id,title:e.name,phase,label,ready:e.alive,watchable:!e.alive&&entry?.cleared===true,
           reward:(repeat?'重遇':'首勝')+' · '+pay.xp+' 閱歷 + '+pay.silver+' 銀'+
             (item?' · '+item.name:repeat?' · 不重派首勝掉落':'')};
       });
@@ -30891,15 +30904,16 @@ function start(gl) {
     panel.appendChild(rpgElement('summary','巡隊消息 · 附近 '+entries.length+' 處'));
     panel.appendChild(rpgElement('small','睇表時嘅估算。普通巡兵夠鐘同離開安全距離先返崗，劇情敵不列入。'));
     const list=rpgElement('ul');
-    for(const {key,title,phase,label,ready,reward} of entries){
+    for(const {key,title,phase,label,ready,watchable,reward} of entries){
       const row=rpgElement('li');
       row.setAttribute('data-patrol-id',key);row.setAttribute('data-patrol-phase',phase);
       const info=rpgElement('div','','patrol-target-info');
       info.appendChild(rpgElement('strong',title));info.appendChild(rpgElement('small',reward,'patrol-reward'));
       row.appendChild(info);row.appendChild(rpgElement('b',label));
-      if(ready){
-        const btn=makeChoice('指路',()=>focusFieldPatrol(key));
-        btn.setAttribute('aria-label','指路 '+title);row.appendChild(btn);
+      if(ready||watchable){
+        const verb=ready?'指路':'等返崗';
+        const btn=makeChoice(verb,()=>focusFieldPatrol(key,!ready));
+        btn.setAttribute('aria-label',verb+' '+title);row.appendChild(btn);
       }
       list.appendChild(row);
     }
@@ -38444,7 +38458,7 @@ function start(gl) {
     const objectivePin = byId('questPin');
     const tracked = visibleRouteObjective();
     objectivePin.hidden = true;
-    if (tracked && !trial && landing.hidden && !inspectView.active && !gameOver) {
+    if (tracked && !tracked.statusOnly && !trial && landing.hidden && !inspectView.active && !gameOver) {
       const delta = [tracked.x - eye[0], (tracked.y ?? walkY(tracked.x, tracked.z)) + 2.7 - eye[1], tracked.z - eye[2]];
       const depth = dot(delta, forward);
       if (depth > .5 && depth < 110) {
