@@ -1,0 +1,11 @@
+const fs=require('node:fs'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2]||'index.html','utf8');
+const rain=s.slice(s.indexOf('  function buildRainHollow('),s.indexOf('  function buildFrostPass('));
+a.match(rain,/canopyLeaves=new MeshData\(true\)/);
+a.match(rain,/leafCard\([^\n]+,tone,3,\.09\*Math\.sin\(j\*2\.3\+b\),canopyLeaves\)/);
+a.match(rain,/leafDetail:canopyLeaves.uploadTiles\(24,true\)/);
+a.match(s,/kind===3\?figPoly:bambooPoly/);
+a.match(s,/kind===3\?figVeins:/);
+a.match(s,/draw\(rainArt.leafDetail,12,identity,1/);
+a.match(rain,/colliderBox\(x,y-\.27,z,r\*1\.32,h\*\.83,r\*1\.32\)/);
+console.log('PASS local fig leaves and veins use a distinct atlas tile and lazy mesh; root collider contract retained');

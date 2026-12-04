@@ -4197,7 +4197,7 @@ function start(gl) {
     for (let i = 0; i < steps * (rows * 2 + 1); i++) random();
   }
 
-  function leafCard(base, axis, across, length, width, color, kind, curl) {
+  function leafCard(base, axis, across, length, width, color, kind, curl, target=leafMesh) {
     const holder = (along, side) => {
       const p = base.map((v, k) => v + axis[k] * along * length + across[k] * side * width);
       p[1] += curl * along * along;
@@ -4207,7 +4207,7 @@ function start(gl) {
     const p0 = holder(0, -.5), p1 = holder(0, .5), p2 = holder(1, .5), p3 = holder(1, -.5);
     const u0 = (kind + .009) / 4, u1 = (kind + .991) / 4;
     for (const [p, u, v] of [[p0, u0, .009], [p1, u1, .009], [p2, u1, .991], [p0, u0, .009], [p2, u1, .991], [p3, u0, .991]])
-      leafMesh.vertex(p, n, color, [u, v]);
+      target.vertex(p, n, color, [u, v]);
   }
 
   function scatterLeaves(center, rx, ry, rz, tone, count, kind, size) {
@@ -6017,7 +6017,7 @@ function start(gl) {
   }
 
   function buildRainHollow(){
-    const memorySeed=seed,land=new MeshData(),trees=new MeshData(),plants=new MeshData(),water=new MeshData(),falls=new MeshData();
+    const memorySeed=seed,land=new MeshData(),trees=new MeshData(),canopyLeaves=new MeshData(true),plants=new MeshData(),water=new MeshData(),falls=new MeshData();
     const moss=rgb('526c47'),soil=rgb('8f805a'),mulch=rgb('374e39'),banks=rgb('67776a'),bark=rgb('594b35');
     const ribbons=[[[880,450],[895.8,451.8],[917.8,428.7]],[[895.8,451.8],[948.2,465.4]]];
     function distFromTrack(x,z){
@@ -6067,12 +6067,33 @@ function start(gl) {
         const from=[x+bend*.45,y+h*.56,z-.21],to=[x+dx*reach+bend,y+h*(.73+.045*(k%3)),z+dz*reach];
         tube(trees,from,to,.23,.046,scale(bark,1.13),7);
         const c=colorMix(shade,mid,.13+.52*Math.sin(k*.59+i)**2);
-        ovoid(trees,to[0],to[1]+h*.065,to[2],h*.43,h*.20,h*.33,c,10,6,.24);
-        if(k%2===0)ovoid(trees,to[0]+dx*.58,to[1]+h*.15,to[2]+dz*.30,h*.30,h*.15,h*.27,
-          scale(tip,.88+.11*(k%3)),9,5,.26);
+        // Denser inner foliage anchors the silhouetted leaves; no opaque blocks at the fringe.
+        ovoid(trees,to[0],to[1]+h*.038,to[2],h*.245,h*.089,h*.203,scale(c,.86),9,5,.188);
+        if(k%3===0)ovoid(trees,to[0]+dx*.54,to[1]+h*.112,to[2]+dz*.28,h*.177,h*.071,h*.169,
+          scale(tip,.94),8,5,.229);
+        for(let b=0;b<4;b++){
+          const aa=a+(b-1.5)*.76,reach=h*(.087+.031*Math.sin(b*1.91+i*.81)**2);
+          const twig=[to[0]+Math.sin(aa)*reach,to[1]+.21+(b%2?-.28:.45),to[2]+Math.cos(aa)*reach];
+          tube(trees,to,twig,.039,.012,scale(bark,.93+b*.048),5);
+          const n=touchMode?14:19;
+          for(let j=0;j<n;j++){
+            const t=(j+.5)/n,aa0=j*2.399963+i*.81+k*.34+b*.63,spread=(.48+.77*Math.sqrt(t))*h*.11;
+            const x0=twig[0]+Math.cos(aa0)*spread,z0=twig[2]+Math.sin(aa0)*spread;
+            const y0=twig[1]+.46+Math.sin(aa0*2.9+i)*h*.077+(.34-t)*.71;
+            const turn=aa0+.65*Math.sin(j*.82+b),axis=norm([Math.cos(turn),-.29+.47*Math.cos(j*.88),Math.sin(turn)]);
+            const across=norm(cross(axis,[.18*Math.sin(j),1,.20*Math.cos(j)]));
+            const size=.47+h*.036+.13*Math.sin(j*4.88+i)**2+.14*(b%2);
+            const tone=scale(colorMix(c,tip,.19+.51*Math.sin(j*1.75+k)**2),.80+.25*Math.sin(j*.57+b+i)**2);
+            leafCard([x0,y0,z0],axis,across,size,size*.70,tone,3,.09*Math.sin(j*2.3+b),canopyLeaves);
+          }
+        }
         if(k%3===0){
           const x2=to[0]+.23,z2=to[2]-.15;
-          tube(trees,[x2,to[1],z2],[x2-.14,y+2.34,z2+.35],.033,.017,scale(bark,1.15),5);
+          for(let vine=0;vine<3;vine++){
+            const x3=x2+(vine-1)*.16,z3=z2+.32*vine,bottom=y+1.6+vine*.7;
+            cord(trees,[[x3,to[1]-.26,z3],[x3+.11,(to[1]+bottom)*.52,z3-.23],[x3-.24,bottom,z3+.31]],
+              [.035,.026,.013],scale(bark,1.02+vine*.052),5);
+          }
         }
       }
     }
@@ -6165,7 +6186,7 @@ function start(gl) {
       signboard(deck.name.split(' · ')[1],x+.93,y+.69,z-1.004,1.23,.27);
     }
     seed=memorySeed;
-    return {land:land.uploadTiles(30,true),canopy:trees.uploadTiles(26,true),plants:plants.uploadTiles(20,true),water:water.uploadTiles(25,true),falls:falls.upload()};
+    return {land:land.uploadTiles(30,true),canopy:trees.uploadTiles(26,true),leafDetail:canopyLeaves.uploadTiles(24,true),plants:plants.uploadTiles(20,true),water:water.uploadTiles(25,true),falls:falls.upload()};
   }
 
   function buildFrostPass(){
@@ -20539,6 +20560,8 @@ function start(gl) {
       [.069, .85], [.165, .89], [.13, .76], [.26, .71], [.43, .80], [.30, .58], [.38, .53], [.485, .55], [.34, .34], [.39, .25], [.19, .21], [.023, .24]
     ];
     const bambooPoly = [[0, .016], [-.11, .18], [-.29, .35], [-.31, .55], [-.22, .76], [.072, .985], [.21, .81], [.32, .63], [.26, .42], [.13, .19]];
+    const figPoly=[[0,.022],[-.048,.127],[-.174,.192],[-.291,.318],[-.353,.505],[-.320,.676],[-.204,.815],[-.078,.909],[.008,.982],[.088,.886],[.227,.782],[.331,.643],[.352,.475],[.294,.326],[.177,.195],[.048,.121]];
+    const figVeins=[[0,.023,.008,.966],[-.002,.25,-.218,.37],[.003,.34,.270,.465],[.001,.43,-.305,.553],[.004,.53,.286,.642],[.005,.606,-.225,.729],[.005,.66,.203,.753],[.008,.75,-.145,.831]];
     const veins = [[0, .23, 0, .963], [0, .29, -.39, .74], [0, .41, .38, .75], [0, .30, .42, .52], [0, .30, -.43, .50], [0, .51, -.14, .81], [0, .56, .14, .82]];
     const needles = [];
     for (let i = 0; i < 17; i++) {
@@ -20558,7 +20581,7 @@ function start(gl) {
       }
       return odd;
     }
-    for (let kind = 0; kind < 3; kind++) for (let row = 0; row < side; row++) for (let col = 0; col < side; col++) {
+    for (let kind = 0; kind < 4; kind++) for (let row = 0; row < side; row++) for (let col = 0; col < side; col++) {
       const x = (col + .5) / side - .5, y = (row + .5) / side, index = (row * w + kind * side + col) * 4;
       let coverage = 0, vein = 0;
       if (kind === 1) {
@@ -20567,11 +20590,11 @@ function start(gl) {
           coverage = Math.max(coverage, 1 - smooth(needle[4] * .34, needle[4] * 1.33, dv));
         }
       } else {
-        const polygon = kind === 0 ? maplePoly : bambooPoly;
+        const polygon = kind === 0 ? maplePoly : kind===3?figPoly:bambooPoly;
         for (const [dx, dy] of [[-.27, -.27], [.27, -.27], [-.27, .27], [.27, .27]])
           if (inside(x + dx / side, y + dy / side, polygon)) coverage += .25;
         if (coverage) {
-          const lines = kind === 0 ? veins : [[0, .04, .071, .96], [-.015, .21, -.22, .66], [.012, .24, .25, .65]];
+          const lines = kind === 0 ? veins : kind===3?figVeins:[[0, .04, .071, .96], [-.015, .21, -.22, .66], [.012, .24, .25, .65]];
           vein = 1 - smooth(.003, .013, Math.min(...lines.map(line => distance(x, y, line))));
         }
       }
@@ -22869,6 +22892,7 @@ function start(gl) {
     if(inRainRegion(player.x,player.z)||inWetTrail(player.x,player.z)||inRiceRain(player.x,player.z)&&player.z>291){
       draw(rainArt.land,6,identity,1,low?230:0);
       draw(rainArt.canopy,0,identity,1,low?214:0);
+      draw(rainArt.leafDetail,12,identity,1,mirrored?89:low?98:145);
       draw(rainArt.plants,0,identity,1,mirrored?58:low?88:138);
       draw(rainArt.water,21,identity,1,low?180:0);
       draw(rainArt.falls,3);
