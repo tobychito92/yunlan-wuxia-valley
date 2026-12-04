@@ -1024,6 +1024,10 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
 #jobDialog[data-kind='templeEcho'] .dialog-crest b{background:#52736d;color:#f0dfae;border-color:#b59561}
 #jobDialog[data-kind='templeEcho'] .wuxia-corner{border-color:#a4af8e}
 #jobDialog[data-kind='templeEcho'] #jobChoices button{border-color:#8f9f83;color:#f0e3b9}
+#jobDialog[data-kind='bambooAwning'] #jobRouteIllo{background:linear-gradient(118deg,#344e48,#6d8174);border-color:#b5a67c}
+#jobDialog[data-kind='bambooAwning'] .dialog-crest b{background:#4b756c;color:#f1e2ac;border-color:#a58d60}
+#jobDialog[data-kind='bambooAwning'] .wuxia-corner{border-color:#8fa998}
+#jobDialog[data-kind='bambooAwning'] #jobChoices button{border-color:#92a68a;color:#ece0b5}
 #jobDialog[data-kind='clayBook'] #jobRouteIllo{background:linear-gradient(118deg,#402d29,#6c4838);border-color:#d3a676}
 #jobDialog[data-kind='clayBook'] .dialog-crest b{background:#753e36;color:#ffdeb2;border-color:#c08863}
 #jobDialog[data-kind='clayBook'] .wuxia-corner{border-color:#d49c70}
@@ -3786,7 +3790,7 @@ function start(gl) {
   function nearWeatherRoofs(map,x,y,z){
     if(![x,y,z].every(Number.isFinite))return [];
     const bundle=map.get(Math.floor(x/24)+','+Math.floor(z/24))??[];
-    return bundle.map(roof=>{
+    return bundle.filter(roof=>typeof roof.activeWhen!=='function'||roof.activeWhen()).map(roof=>{
       const dx=Math.max(0,Math.abs(x-roof.x)-roof.w),dz=Math.max(0,Math.abs(z-roof.z)-roof.d);
       const dy=Math.abs(roof.y-y-1.8);
       return {roof,rank:dx*dx+dz*dz+dy*dy*.28};
@@ -3817,6 +3821,7 @@ function start(gl) {
   }
 
   function stepWeather(dt) {
+    if(Math.abs(player.x-bambooAwningX)<85)refreshBambooAwningWeather();
     const inSnow=inCloudSpring(player.x,player.z)||inFrostRegion(player.x,player.z)||inSnowStep(player.x,player.z)&&player.z< -332||Math.hypot(player.x+18,player.z+153)<62;
     const inMaple=Math.hypot(player.x-115,player.z-38)<59;
     const quayStorm=targetNight&&player.x<-82&&player.x>-174&&player.z>426&&player.z<519;
@@ -3841,6 +3846,18 @@ function start(gl) {
     if(!enabled||!inReedDelta(x,z))return 0;
     return (1-smooth(4.45,28.2,reedDeltaCut(x,z)))*.42;
   }
+  function restoredWaterSound(x,z,active,d=district()){
+    if(!active||![x,z].every(Number.isFinite))return 0;
+    if(d.cloudMillMode==='pump'&&inCloudfall(x,z)){
+      const u=Math.hypot(x-cloudWatermillX-1.27,z-cloudWatermillZ+.65);
+      return .66*(1-smooth(3,19,u));
+    }
+    if(d.riceFlowDone&&inRiceRain(x,z)){
+      const dMin=Math.min(...riceTrialBeds.map(p=>Math.hypot(x-riceRainAxis(p.z)-p.side+.72,z-p.z)));
+      return .46*(1-smooth(2.4,17,dMin));
+    }
+    return 0;
+  }
   function updateForestAudio(active){
     const forest=active&&inRainRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const brook=forest?1-smooth(3.4,25,Math.abs(player.z-rainBrook(player.x))):0;
@@ -3849,7 +3866,8 @@ function start(gl) {
     if(forest)updateWeatherRoofs();
     const cover=forest?weatherRoofCover(weatherRoofs,player.x,player.y,player.z):0;
     const falls=cloudfallWashAt(player.x,player.z,active&&!trial&&!adventure.vault.inside)*(insideCloudfallCave(player.x,player.z)?.47:1);
-    sfx.forest(forest?rainAmount*(1-.74*cover):0,Math.max(brook,falls,reedCurrentVolume(player.x,player.z,active&&!trial&&!adventure.vault.inside)),wash);
+    const fed=restoredWaterSound(player.x,player.z,active&&!trial&&!adventure.vault.inside);
+    sfx.forest(forest?rainAmount*(1-.74*cover):0,Math.max(brook,falls,fed,reedCurrentVolume(player.x,player.z,active&&!trial&&!adventure.vault.inside)),wash);
     const frontier=active&&inFrontierRegion(player.x,player.z)&&!trial&&!adventure.vault.inside;
     const salt=active&&outlandRegion(player.x,player.z)==='saltroad'&&!trial&&!adventure.vault.inside;
     if(frontier||salt)updateWeatherRoofs();
@@ -12504,6 +12522,151 @@ function start(gl) {
     draw(art.posts,20,identity,1,range);draw(danshaFlagBase,20,identity,1,range);drawDanshaFlags();drawDanshaTrial();drawDanshaTower();drawWindDummy();
   }
 
+
+  const bambooAwningX=-1361.0,bambooAwningZ=bambooReturnAxis(bambooAwningX)+7.16,
+    bambooAwningFloor=bambooReturnHeight(bambooAwningX,bambooAwningZ);
+  const bambooAwningSupports=Object.freeze([
+    [-2.72,-1.82,.40,.40,2.53],[-2.70,2.22,.42,.42,2.67],[2.74,-1.82,.40,.39,2.48],[2.73,2.20,.42,.41,2.72],
+    [-3.88,3.46,1.08,.89,2.39],[3.68,3.67,1.09,.95,2.65],
+    [-3.36,-.21,.32,.40,1.22],[3.34,-.32,.32,.40,1.25]
+  ]);
+  for(const [a,b,w,d,H] of bambooAwningSupports){
+    const x=bambooAwningX+a,z=bambooAwningZ+b;
+    colliderBox(x,bambooReturnHeight(x,z)-.12,z,w,H+.12,d);
+  }
+  const bambooAwningRoof=placeWeatherRoof(weatherRoofMap,bambooAwningX,bambooAwningFloor+2.76,bambooAwningZ+.04,2.67,1.97,.48);
+  bambooAwningRoof.activeWhen=()=>bambooAwningProgress()>=.94;
+  let bambooAwningMeshes=null,bambooAwningMove=null,bambooAwningCovered=false;
+  function bambooAwningProgress(){
+    const d=district(),target=Number(d.bambooAwningOpen===true),m=bambooAwningMove;
+    if(!m||m.account!==d||m.target!==target)return target;
+    return mix(m.from,target,smooth(0,.58,worldTime-m.at));
+  }
+  function refreshBambooAwningWeather(){
+    const now=bambooAwningRoof.activeWhen();
+    if(now!==bambooAwningCovered){bambooAwningCovered=now;roofProbeX=Infinity;}
+  }
+  function buildBambooAwningArt(){
+    const x=bambooAwningX,z=bambooAwningZ,y=bambooAwningFloor,m=new MeshData(),margin=new MeshData(),
+      cloth=new MeshData(),bobbin=new MeshData(),rain=new MeshData(),chalk=rgb('abb3a2'),jade=rgb('627e71'),
+      ink=rgb('425c55'),cane=rgb('8e9a73'),wood=rgb('665448'),slate=rgb('6f8179'),dark=rgb('4b5755'),
+      stitched=rgb('a6b294'),linen=rgb('bfbb9c'),clay=rgb('946c52'),copper=rgb('ad8b58');
+    const h=(a,b)=>bambooReturnHeight(x+a,z+b),box0=(a,g,b,w,H,d,c,r=0)=>bevelBox(m,x+a,y+g,z+b,w,H,d,c,r);
+    const stick=(mesh,a,b,r,q,c,n=8)=>tube(mesh,[x+a[0],y+a[1],z+a[2]],[x+b[0],y+b[1],z+b[2]],r,q,c,n);
+    // A bent pale spur runs beside—not through—the existing central track.
+    for(let i=-10;i<=10;i++){
+      const a=i*.53,b=-.80-.037*a*a+.18*Math.sin(i*.48);
+      for(const u of [-.47,.51]){
+        const q=b+u,f=h(a,q),c=scale(chalk,.84+.16*Math.sin(i*1.31+u)**2);
+        (Math.abs(i)%3===0?bevelBox:box)(m,x+a,f-.073,z+q,.512,.123,.88,c,.057*Math.sin(i*.7));
+      }
+    }
+    for(let i=-5;i<=5;i++)for(let j=-2;j<=3;j++){
+      const a=i*.53+.05*(j%2),b=j*.52,f=h(a,b);
+      (Math.abs(i+j)%3===0?bevelBox:box)(m,x+a,f-.071,z+b,.512,.120,.50,scale(slate,.84+.22*Math.sin(i*.83+j*1.2)**2));
+    }
+    // Faulted layers continue across two basalt spurs. The near edge carries
+    // a pale seam under a patch of bamboo, establishing a distinctive skyline.
+    const fin=(a,b,w,d,H,flip)=>{
+      const base=h(a,b)-y-.14,N=10,R=9;
+      const P=(j,i)=>{
+        const t=j/R,k=i*TAU/N,wave=1+.17*Math.cos(k*3.0+.9)+.071*Math.sin(i*5.2+j*.53),s=(1-.47*t)*wave;
+        return [x+a+flip*.57*t+w*s*Math.cos(k),y+base+H*t+.105*Math.sin(k*3+j*.72),z+b+.23*t+d*s*Math.sin(k)];
+      };
+      for(let j=0;j<R;j++)for(let i=0;i<N;i++){
+        const A=P(j,i),B=P(j,i+1),C=P(j+1,i+1),D=P(j+1,i),tone=j===3?chalk:j%3===0?dark:slate;
+        m.quad(A,D,C,B,scale(tone,.80+.22*Math.sin(i*.81+j*1.44)**2),norm(cross(sub(D,A),sub(B,A))));
+      }
+      for(let i=0;i<N;i++)m.tri([x+a+flip*.57,y+base+H+.14,z+b+.23],P(R,i+1),P(R,i),scale(jade,.79+.20*Math.sin(i*.61)**2),[0,1,0]);
+    };
+    fin(-3.88,3.46,.83,.69,2.77,-1);fin(3.68,3.67,.85,.77,3.19,1);
+    fin(-4.69,4.01,.62,.56,.95,-1);fin(4.38,3.52,.71,.54,1.04,1);fin(3.17,4.85,.58,.59,1.48,1);
+    for(const a of [-2.72,2.74])for(const b of [-1.82,2.20]){
+      const f=h(a,b)-y;
+      box0(a,f-.09,b,.55,.30,.55,dark);
+      stick(m,[a,f+.18,b],[a,2.77,b],.132,.113,wood,11);
+      box0(a,2.52,b,.37,.133,.40,clay);
+      for(const k of [0,1]){
+        const q=b+(.31+.12*k)*(b<0?1:-1);
+        stick(m,[a,2.09+.07*k,b],[a,2.70,q],.041,.038,copper,7);
+      }
+    }
+    // A pair of taut ribs holds the actual roller track (no cloned tile roof).
+    for(const b of [-1.83,2.18]){
+      stick(m,[-2.88,2.72,b],[2.91,2.72,b],.048,.045,wood,11);
+      stick(m,[-2.90,2.80,b],[2.92,2.80,b],.019,.019,copper,7);
+    }
+    stick(m,[-2.79,2.84,-2.02],[-2.79,2.63,2.24],.153,.135,linen,16);
+    for(const b of [-1.84,2.03]){
+      stick(m,[-2.79,2.83+(b<0?0:-.19),b-.12],[-2.79,2.82+(b<0?0:-.19),b+.12],.169,.157,wood,15);
+    }
+    for(const a of [-3.36,3.34]){
+      const b=a<0?-.21:-.32,f=h(a,b)-y;
+      box0(a,f-.091,b,.53,.26,.49,slate);
+      stick(m,[a,f+.12,b],[a,f+1.22,b],.089,.072,wood,11);
+      const R=(t)=>[a+.28*Math.cos(t),f+1.03+.28*Math.sin(t),b-.14];
+      for(let i=0;i<18;i++){
+        const A=R(i*TAU/18),B=R((i+1)*TAU/18);
+        stick(m,A,B,.032,.031,copper,7);
+        if(i%3===0)stick(m,[a,f+1.03,b-.14],A,.020,.020,wood,6);
+      }
+      stick(m,[a,f+1.27,b-.13],[a,f+1.45,b-.13],.045,.047,clay,8);
+    }
+    // Roof fabric uses a local-coordinate mesh so it really unfurls along its
+    // carriage. Ink-painted bamboo is geometry on the inside face of the cloth.
+    const P=(t,b,layer=0)=>[t*5.60,-.045-.22*(b+1.92)/4.06+.098*Math.cos(t*76.1)-layer,b];
+    for(let i=0;i<28;i++)for(let j=0;j<10;j++){
+      const a=i/28,v=(i+1)/28,b=-1.97+j*.405,d=b+.405,
+        A=P(a,b),B=P(v,b),C=P(v,d),D=P(a,d),col=scale(i%9===0?stitched:linen,.85+.19*Math.sin(i*.71+j*.91)**2);
+      cloth.quad(A,D,C,B,col,[0,1,0]);cloth.quad(B,C,D,A,scale(col,.91),[0,-1,0]);
+      if(j===0||j===9)tube(cloth,j===0?A:D,j===0?B:C,.018,.016,clay,6);
+    }
+    for(let i=0;i<7;i++){
+      const t=.10+i*.127,b=-1.31+.28*Math.sin(i*1.72),m0=P(t,b,.026),m1=P(t+.17,b+1.73,.026);
+      tube(cloth,m0,m1,.023,.015,ink,6);
+      for(let j=0;j<7;j++){
+        const f=.29+j*.093,a=t+.17*f,z=b+1.73*f,side=j%2?1:-1;
+        const A=P(a,z,.027),B=P(a+.041,z+side*.25,.026),C=P(a+.078,z+side*.46,.026),
+          D=P(a+.034,z+side*.39,.026);
+        cloth.quad(A,B,C,D,shadeInk(i,j),[0,-1,0]);
+      }
+    }
+    function shadeInk(i,j){return scale(ink,.84+.22*Math.sin(i*.51+j*.97)**2);}
+    tube(bobbin,[0,0,-2.06],[0,-.22,2.24],.065,.059,wood,12);
+    for(const b of [-1.99,2.16])tube(bobbin,[0,b<0?0:-.22,b-.112],[0,b<0?0:-.22,b+.05],.115,.108,copper,13);
+    // Pot and a slender drain sit on the outer verge, visually change only during real rain.
+    const cy=h(2.23,2.52)-y;
+    for(const [a,b] of [[2.23,2.52],[2.83,2.81]]){
+      const q=h(a,b)-y;
+      stick(margin,[a,q-.02,b],[a,q+.28,b],.23,.40,clay,16);
+      stick(margin,[a,q+.26,b],[a,q+.57,b],.39,.32,jade,16);
+      stick(margin,[a,q+.55,b],[a,q+.61,b],.35,.34,wood,16);
+    }
+    const A=[x+2.27,y+2.49,z+2.18],B=[x+2.35,y+2.49,z+2.18],C=[x+2.31,y+cy+.52,z+2.51],D=[x+2.25,y+cy+.52,z+2.51];
+    rain.quad(A,B,C,D,rgb('9ac4b7'),[0,0,-1]);
+    for(let i=0;i<19;i++){
+      const a=-5.35+i*.58,b=3.72+.79*Math.sin(i*1.73)**2,f=h(a,b)-y,L=.28+.38*Math.cos(i*.98)**2;
+      for(let j=0;j<6;j++){
+        const t=i*.61+j*2.40,q=.12+.18*Math.cos(j*.98+i)**2,col=j%3===0?stitched:cane;
+        margin.tri([x+a-.028,y+f,z+b],[x+a+.064,y+f+L*.51,z+b+.067],
+          [x+a+q*Math.cos(t),y+f+L,z+b+q*Math.sin(t)],col,[0,1,0]);
+      }
+    }
+    return {base:m.upload(),margin:margin.upload(),cloth:cloth.upload(),roller:bobbin.upload(),rain:rain.upload(),
+      at:[x-2.80,y+2.80,z]};
+  }
+  function drawBambooAwning(){
+    if(Math.hypot(player.x-bambooAwningX,player.z-bambooAwningZ)>82)return;
+    const q=bambooAwningMeshes??(bambooAwningMeshes=buildBambooAwningArt()),u=bambooAwningProgress();
+    draw(q.base);draw(q.margin);
+    if(u>.028){
+      const transform=model(...q.at);transform[0]*=u;
+      draw(q.cloth,0,transform);
+    }
+    draw(q.roller,0,model(q.at[0]+5.60*u,q.at[1]-.037,q.at[2]));
+    if(u>=.94&&rainAmount>.14)draw(q.rain,21,identity,Math.min(.89,rainAmount));
+  }
+
   let bambooReturnArt=null,bambooReturnWarm=null,bambooReturnArtSeed=719634;
   function* buildBambooReturnArt(){
     const earth=new MeshData(),ridge=new MeshData(),woods=new MeshData(),crown=new MeshData(),props=new MeshData(),
@@ -12626,6 +12789,7 @@ function start(gl) {
     gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
     drawMesh(a.land,null,viewEye,near+55);draw(a.stones,24,identity,1,near);
     draw(a.trunks,0,identity,1,near);draw(a.leaves,0,identity,1,near-17);draw(a.props,0,identity,1,near);
+    drawBambooAwning();
     draw(bambooSignalLamps.frames,0,identity,1,82);
     draw(bambooSignalLamps.silks,district().bambooNightSignal&&night>.14?4:0,identity,1,82);
   }
@@ -14486,6 +14650,45 @@ function start(gl) {
         else draw(f,0,model(a.yard[0]+.85-j*1.17,a.yard[1],a.yard[2],.21*Math.cos(worldTime*2.57+j)));
       }
     }
+    drawQuayFlagCase();
+  }
+
+  let quayFlagCaseArt=null;
+  function buildQuayFlagCaseArt(){
+    const flag=new MeshData(),ledger=new MeshData(),rubbing=new MeshData(), frame=rgb('6b5543'),gold=rgb('d5b982'),red=rgb('aa6551'),paper=rgb('c6c693');
+    tube(flag,[0,0,0],[0,2.45,0],.037,.030,frame,9);
+    tube(flag,[0,2.2,0],[.83,2.2,0],.019,.015,gold,7);
+    for(let i=0;i<8;i++){
+      const a=i/8,b=(i+1)/8,y=t=>2.15+.026*Math.sin(t*TAU),z=t=>.07*Math.sin(t*TAU);
+      const tip=t=>y(t)-.60+.20*t;
+      flag.quad([a*.80,y(a),z(a)],[a*.80,tip(a),z(a)],[b*.80,tip(b),z(b)],[b*.80,y(b),z(b)],i%2?red:scale(red,.94),[0,0,1]);
+      flag.quad([a*.8,tip(a)+.08,z(a)+.005],[a*.8,tip(a)+.044,z(a)+.005],[b*.8,tip(b)+.044,z(b)+.005],[b*.8,tip(b)+.08,z(b)+.005],gold,[0,0,1]);
+    }
+    for(const m of [ledger,rubbing]){
+      for(const dx of [-.32,.32])for(const dz of [-.20,.20])
+        bevelBox(m,dx,-.27,dz,.066,.54,.066,frame,.009);
+      bevelBox(m,0,-.034,0,.87,.072,.60,frame,.014);
+    }
+    bevelBox(ledger,0,.07,0,.83,.13,.57,frame,.032);
+    bevelBox(ledger,0,.15,0,.75,.08,.53,paper,.017);
+    bevelBox(ledger,-.29,.22,0,.15,.055,.53,rgb('82734d'),.015);
+    for(const x of [-.12,.16])for(let i=0;i<4;i++)
+      tube(ledger,[x,.205,-.18+i*.12],[x+.11,.205,-.18+i*.12],.011,.011,rgb('523a31'),5);
+    bevelBox(rubbing,0,.018,0,.69,.033,.45,paper,.01);
+    tube(rubbing,[-.26,.05,-.13],[.23,.05,.15],.024,.018,rgb('776450'),8);
+    tube(rubbing,[-.23,.052,.15],[.21,.051,-.14],.022,.017,rgb('4b6457'),8);
+    return {public:flag.upload(),quiet:ledger.upload(),rubbing:rubbing.upload()};
+  }
+  function quayFlagCaseScene(){
+    const c=district().quayFlagCase;
+    return c?.ending||((c?.clues??0)&2?'rubbing':'');
+  }
+  function drawQuayFlagCase(){
+    const scene=quayFlagCaseScene();
+    if(!scene)return;
+    const art=quayFlagCaseArt??(quayFlagCaseArt=buildQuayFlagCaseArt());
+    const x=quaySignalYardX+(scene==='public'?2.27:-.75),z=quaySignalYardZ+1.50,y=canalHeight(x,z);
+    draw(art[scene],20,model(x,y+(scene==='public'?0:.54),z,.08));
   }
 
   const canalArt=buildCanalHarbor();
@@ -17120,7 +17323,7 @@ function start(gl) {
     ctx.strokeStyle='#f0d9ab';ctx.lineWidth=4;ctx.stroke();
     ctx.font='700 15px serif';
     for(const [p,label,dx,dz] of [[bambooWest,'雲瀑東肩',3,25],[bambooKilns[0],'背風低窯',-39,-20],
-      [bambooKilns[1],'向風高窯',-28,32],[bambooEast,'青砂南坡',-75,-16]]){
+      [bambooAwningEast,'卷雨廊',-17,-16],[bambooKilns[1],'向風高窯',-28,32],[bambooEast,'青砂南坡',-75,-16]]){
       const x=X(p.x),z=Z(p.z);
       ctx.beginPath();ctx.arc(x,z,4.4,0,TAU);ctx.fillStyle='#ecd397';ctx.fill();ctx.strokeStyle='#42534a';ctx.lineWidth=1.4;ctx.stroke();
       ctx.lineWidth=4;ctx.strokeStyle='#d4c8a7';ctx.strokeText(label,x+dx,z+dz);
@@ -21304,9 +21507,9 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
+    return { jobs: {}, notes: [], quayFlagCase:null, roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
-      danGardenPlot:null,       mineFoundryPlan:'', steadyPolishKnown:false,       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       shadowCourtBits:0, shadowCourtLast:'',       quaySignalBits:0, quaySignalTally:0, quaySignalLast:'',       templeEchoBits:0,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
+      danGardenPlot:null,       mineFoundryPlan:'', steadyPolishKnown:false,       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       shadowCourtBits:0, shadowCourtLast:'',       quaySignalBits:0, quaySignalTally:0, quaySignalLast:'',       templeEchoBits:0,       bambooAwningOpen:false,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
   function restoreWorld(raw) {
@@ -21352,7 +21555,9 @@ function start(gl) {
     state.quaySignalTally=Number.isSafeInteger(raw.quaySignalTally)&&raw.quaySignalTally>=0&&raw.quaySignalTally<1000000?raw.quaySignalTally:0;
     const signal=quaySignalCases.find(c=>c.id===raw.quaySignalLast);
     state.quaySignalLast=signal&&(state.quaySignalBits&signal.bits)?signal.id:'';
+    state.quayFlagCase=restoreQuayFlagCase(raw.quayFlagCase,state.quaySignalBits);
     state.templeEchoBits=Number.isInteger(raw.templeEchoBits)&&raw.templeEchoBits>=0&&raw.templeEchoBits<=3?raw.templeEchoBits:0;
+    state.bambooAwningOpen=raw.bambooAwningOpen===true;
     for(const key of Object.keys(duelReplays)){
       const t=raw.duelReplayBests?.[key];
       if(Number.isSafeInteger(t)&&t>0&&t<3600000)state.duelReplayBests[key]=t;
@@ -21484,7 +21689,7 @@ function start(gl) {
     state.patrolLesson=restorePatrolLesson(raw.patrolLesson);
     state.scoutedCamp=Object.hasOwn(outerPatrolCamps,raw.scoutedCamp)?raw.scoutedCamp:'';
     state.patrolFocus=patrolIds.has(raw.patrolFocus)?raw.patrolFocus:'';
-    state.tracking = ['templeEcho','quaySignals','fieldPatrol','shadowCourt','plateauSketch','estuaryPilot','roadLetters','glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
+    state.tracking = ['bambooAwning','templeEcho','quaySignals','fieldPatrol','shadowCourt','plateauSketch','estuaryPilot','roadLetters','glazeGarden','wangMarket','ricePress','windRope','cloudWatermill','patrolLesson','mineFoundry','reedCargoLink','outerPatrol','southPatrol','main','storyHome','case','vault','springPavilion','off','tide','skywalk','training','duelFirst','trySkiff','pineWalk','pineReturn','teaStoneNorth','teaStoneSouth','snowStepNorth','snowStepSouth','riceRainNorth','riceRainSouth','riceFlow','duelReplay','canalWatch','stoneGrottoWest','stoneGrottoEast','cliffRubbings','estuaryMarket','estuaryExit','estuaryView','estuaryCast','cloudSpring','cloudSpringExit','springLetter','redPlateau','redPlateauExit','mistTea','mistTeaExit','cloudfall','cloudfallExit','cloudfallPads','cloudfallBounty','soundCave','bambooReturn','bambooWestRide','bambooEastRide','danshaGarden','dansha','danshaToNorth','danshaToSouth','danshaTrial','danshaTower','windDummy','reedDelta','reedDeltaExit','reedWatch','reedCase','reedRoofs','reedNight','clayTerrace','clayTerraceExit','jadeLake','jadeLakeExit','jadeLakeView','lakeGo','lakeArchive','lakeMoon','moonBells','saltBasinCargo','saltBasin','saltBasinTry','saltBasinExit','saltBasinVisit','saltBasinStart',...Object.keys(worldJobs)].includes(raw.tracking) ? raw.tracking : 'main';
     state.bridgeGuide = ['west','bridge'].includes(raw.bridgeGuide) ? raw.bridgeGuide : '';
     state.canalDelivery = ['bridge','ferry'].includes(raw.canalDelivery)?raw.canalDelivery:'';
     state.seekLead = [0,1].includes(raw.seekLead) ? raw.seekLead : -1;
@@ -21880,6 +22085,94 @@ function start(gl) {
     const r=quaySignalRun;quaySignalRun=null;
     if(r?.account===district()&&district().tracking==='quaySignals')district().tracking=r.previous;
   }
+  const quayFlagCaseSpeaker='北埠旗手 · 葉三';
+  function restoreQuayFlagCase(raw,bits){
+    const source=quaySignalCases.find(q=>q.id===raw?.source&&(bits&q.bits));
+    if(!source)return null;
+    const clues=Number.isInteger(raw.clues)&&raw.clues>=0&&raw.clues<=3?raw.clues:0;
+    const proven=clues===3&&raw.proven===true;
+    return {source:source.id,clues,proven,ending:proven&&['public','quiet'].includes(raw.ending)?raw.ending:''};
+  }
+  function flagCaseLookHere(){
+    return quaySignalHere()&&!activeQuaySignals()&&reachable(quaySignalLook,2.04);
+  }
+  function flagCaseYardHere(){
+    return quaySignalHere()&&!activeQuaySignals()&&reachable(quaySignalMiddle,1.06);
+  }
+  function flagCaseStart(){
+    const d=district(),source=quaySignalCases.find(q=>q.id===d.quaySignalLast&&(d.quaySignalBits&q.bits));
+    if(!flagCaseLookHere()||!source||d.quayFlagCase)return false;
+    d.quayFlagCase={source:source.id,clues:0,proven:false,ending:''};
+    saveAdventure();openQuayFlagCaseLook();return true;
+  }
+  function flagCaseReadEvidence(i){
+    const c=district().quayFlagCase;
+    const valid=i===0?flagCaseLookHere():i===1&&flagCaseYardHere();
+    if(!c||c.ending||!valid||c.clues&(1<<i))return false;
+    c.clues|=1<<i;saveAdventure();
+    if(i===0)openQuayFlagCaseLook('已抄低真桅次序。');
+    else openQuayFlagCaseYard('已拓低濕繩上嘅倒印。');
+    return true;
+  }
+  function flagCaseInfer(answer){
+    const c=district().quayFlagCase;
+    if(!flagCaseLookHere()||!c||c.clues!==3||c.proven||c.ending)return false;
+    if(answer==='theft'){
+      openQuayFlagCaseLook('葉三搖頭：原封冇撬，箱牌同船號成一對。「你見到嘅係掉轉嘅旗形，唔係少咗一口箱。」');
+      return false;
+    }
+    if(answer!=='reversed')return false;
+    c.proven=true;saveAdventure();
+    openQuayFlagCaseLook('葉三攤開抄簿：兩形齊全，次序掉轉。係碼頭陸面抄反，舟子無換旗。');return true;
+  }
+  function flagCaseFinish(ending){
+    const c=district().quayFlagCase;
+    if(!flagCaseLookHere()||!c?.proven||c.ending||!['public','quiet'].includes(ending))return false;
+    c.ending=ending;saveAdventure();updateHud();
+    openQuayFlagCaseLook();return true;
+  }
+  function openQuayFlagCaseLook(note=''){
+    if(!flagCaseLookHere())return;
+    const c=district().quayFlagCase,source=quaySignalCases.find(q=>q.id===c?.source);
+    if(!c){
+      if(!district().quaySignalLast)return;
+      openJob('潮牌信旗場 · 倒旗疑簿','葉三按住濕簿：「明明同一條舟，倉邊嘅抄本話佢回咗另一手旗。有人話貨被調包。你可唔可以睇真啲？」',[
+        ['攤開疑簿',flagCaseStart]
+      ],quayFlagCaseSpeaker,'quaySignals');return;
+    }
+    const ending=c.ending==='public'?'校旗 · 開欄示眾':'對簿 · 留冊不張揚';
+    if(c.ending){
+      openJob('倒旗疑簿 · '+ending,c.ending==='public'?
+        '葉三喺回旗棚掛咗赭邊校旗。往後唔一致，任船家同行客齊齊睇原條。抄錯嘅人唔記名；今日班船照常走。':
+        '葉三收起旗索，把勘誤夾入雙名簿。兩個值守對住真桅簽一筆先回旗，唔公開指邊間棧錯。今日班船照常走。',[],quayFlagCaseSpeaker,'quaySignals');return;
+    }
+    const finish=c.proven?[
+      ['掛校旗 · 開欄示眾',()=>flagCaseFinish('public'),false,'公開比較兩序，唔點名追究。'],
+      ['立雙名簿 · 唔升旗',()=>flagCaseFinish('quiet'),false,'兩位旗手內部核對，碼頭外面唔張揚。']
+    ]:[];
+    const saw=c.clues&1;
+    const real=saw?'原簿 '+source.name+'：'+source.shapes.map(s=>quayShapeNames[s]).join(' → ')+'。':'未抄遠桅真序。';
+    const hint=c.clues&2?'東棚拓底完整。':'沿灰石路向東，到中間回旗樁睇濕繩同封紙。';
+    const options=c.proven?finish:[
+      ...(!saw?[['對照遠桅原簿',()=>flagCaseReadEvidence(0)]]:[]),
+      ...(c.clues===3?[
+        ['判係換旗偷貨',()=>flagCaseInfer('theft')],
+        ['判係岸上抄反旗序',()=>flagCaseInfer('reversed')]
+      ]:[])
+    ];
+    openJob('潮牌信旗場 · 倒旗疑簿',[note,real,hint].filter(Boolean).join(' '),options,quayFlagCaseSpeaker,'quaySignals');
+  }
+  function openQuayFlagCaseYard(note=''){
+    if(!flagCaseYardHere())return;
+    const c=district().quayFlagCase;
+    if(!c)return;
+    const source=quaySignalCases.find(q=>q.id===c.source);
+    const sheet=source.shapes.slice().reverse().map(k=>quayShapeNames[k]).join(' → ');
+    openJob('東棚回旗樁 · 濕繩原件',[note,c.ending==='public'?'赭邊校旗掛起，抄紙留喺開欄。':
+      c.ending==='quiet'?'雙名簿放喺簷下，照舊封存兩張記錄。':
+      '外頁拓到 '+sheet+'。濕繩壓印一路連過紙角，荷花原封連箱牌都冇傷。返西面望桅臺對詞。'].filter(Boolean).join(' '),
+      c.clues&2?[]:[['查濕繩同原封',()=>flagCaseReadEvidence(1)]],quayFlagCaseSpeaker,'quaySignals');
+  }
   function openQuaySignalLook(){
     if(!quaySignalHere()||!reachable(quaySignalLook,2.04))return;
     const r=activeQuaySignals(),d=district();
@@ -21887,14 +22180,14 @@ function start(gl) {
       '北埠有啲船只會用旗形打招呼。開一輪，睇小艇由左至右升咩旗，再沿石路行去同一順序嘅回旗樁。唔使趕時間。已對通 '+quaySignalCases.filter(c=>d.quaySignalBits&c.bits).length+'／3 種。',r?[
       ['讀遠桅旗',readQuaySignal,false,'文字同桅杆上兩面旗一致。'],
       ['收起今輪',()=>{stopQuaySignal();saveAdventure();updateHud();}]
-    ]:[['開一輪來旗',beginQuaySignal]],'','quaySignals');
+    ]:[['開一輪來旗',beginQuaySignal],...(d.quaySignalLast?[['睇倒旗疑簿',()=>openQuayFlagCaseLook()]]:[])],'','quaySignals');
   }
   function showQuaySignalStation(p,result=''){
     if(!quaySignalHere()||!reachable(p,1.06))return;
     const r=activeQuaySignals();
     openJob(p.name,[result,r?.read?'本站升「'+p.name.split(' · ').at(-1)+'」。船家要照原本旗序先會答應。':'先到西面望桅臺，開一輪同讀旗，先可以應訊。'].filter(Boolean).join(' '),r?.read?[
       ['拉起呢組回旗',()=>replyQuaySignal(p.id),false,'唔會改動渡船；唔啱可以行去另一樁再試。']
-    ]:[],'','quaySignals');
+    ]:!r&&p===quaySignalMiddle&&district().quayFlagCase?[['查倒旗疑簿原件',()=>openQuayFlagCaseYard()]]:[],'','quaySignals');
   }
   function replyQuaySignal(id){
     const r=activeQuaySignals(),p=quaySignalStations.find(q=>q.id===id);
@@ -22634,6 +22927,7 @@ function start(gl) {
   }
 
   function worldObjective(key) {
+    if(key==='bambooAwning')return bambooAwningObjective();
     if(key==='templeEcho')return templeEchoObjective();
     if(key==='quaySignals')return quaySignalObjective();
     if(key==='shadowCourt')return shadowCourtObjective();
@@ -26011,6 +26305,42 @@ function start(gl) {
     sfx.stoneNote(on?1:0);
     announce(on?'墨竹古棧 · 夜路燈已點':'墨竹古棧 · 夜路燈已收');
     saveAdventure();updateHud();return true;
+  }
+
+
+  const bambooAwningWest=placeAt('墨竹卷雨廊 · 西絞盤',bambooAwningX-3.36,bambooAwningZ-1.09);
+  const bambooAwningEast=placeAt('墨竹卷雨廊 · 東絞盤',bambooAwningX+3.34,bambooAwningZ-1.20);
+  const bambooAwningHere=()=>Math.abs(player.x-bambooAwningX)<8&&Math.abs(player.z-bambooAwningZ)<7&&
+    outlandRegion(player.x,player.z)==='bambooReturn'&&plateauUse();
+  function bambooAwningObjective(){
+    const area=outlandRegion(player.x,player.z);
+    if(area!=='bambooReturn')return bambooRouteObjective(area==='mine'?'bambooWestRide':'bambooEastRide');
+    const dx=bambooAwningX-player.x,p=dx>=0?bambooAwningWest:bambooAwningEast;
+    if(Math.abs(dx)<20)return {...p,bambooLeg:true,task:'由石路拐入卷雨廊 · 可開收布簷'};
+    const east=dx>0,legs=bambooRoadNodes.filter(p=>east?p.x>player.x+4&&p.x<bambooAwningX:p.x<player.x-4&&p.x>bambooAwningX);
+    return {...(east?legs[0]:legs.at(-1))??p,bambooLeg:true,task:'沿墨竹古棧去卷雨廊'};
+  }
+  function setBambooAwning(p,next){
+    if(!bambooAwningHere()||!reachable(p,2.21))return;
+    const d=district();
+    if(d.bambooAwningOpen===next)return;
+    bambooAwningMove={account:d,target:Number(next),from:bambooAwningProgress(),at:worldTime};
+    d.bambooAwningOpen=next;refreshBambooAwningWeather();
+    saveAdventure();updateHud();sfx.stoneNote(next?0:1);
+    announce(next?'展好布簷 · 可以行下面避雨':'已收布簷 · 抬頭睇竹梢');
+  }
+  function openBambooAwning(p){
+    if(!bambooAwningHere()||!reachable(p,2.21))return;
+    const open=district().bambooAwningOpen;
+    openJob('墨竹卷雨廊 · 絞盤',open?'畫住墨竹嘅布簷已展開。落雨會引去外面陶甕，下方石徑照樣行得。':
+      '石脊中間原本無頂。推絞盤可以展開畫布；想露天睇竹梢，就收返簷。兩頭都可以開收，唔會阻住原本條路。',[
+      [open?'收起布簷 · 露天行':'展開布簷 · 避雨行',()=>setBambooAwning(p,!open),false,'只改頭頂布簷，唔回氣血、內力或者改路線。']
+    ],'','bambooAwning');
+  }
+  function bambooAwningPrompt(){
+    if(!bambooAwningHere())return null;
+    const p=[bambooAwningWest,bambooAwningEast].find(q=>reachable(q,2.21));
+    return p?[p.name,()=>openBambooAwning(p)]:null;
   }
 
   function bambooRouteObjective(key){
@@ -30101,6 +30431,7 @@ function start(gl) {
         row('soundCave','石','瀑側石音窟','沿石門入洞睇雙碑，不用跳過瀑水。',world.soundCaveDone?'已解石匣 · 可重訪':'探索解謎'),
         row('bambooEastRide','竹','由墨竹返青砂','過雲瀑東肩，沿回山路返青砂南坡。','全程步行')],
       bambooReturn:()=>[
+        row('bambooAwning','簷','墨竹卷雨廊','沿石階拐入竹坡側廊，兩頭絞盤可展收墨竹布簷。',world.bambooAwningOpen?'布簷已展':'可展布簷'),
         row('bambooReturn','拓','雙窯手札','低窯、高窯任意先後，兩邊路口都可交札。',world.bambooRunDone?'已交窯札':((world.bambooRunMask&1)+((world.bambooRunMask>>1)&1))+'／2 已拓'),
         player.x<-1416?row('bambooWestRide','瀑','步行返雲瀑','沿墨竹向西過東肩。','實地步行'):
           row('bambooEastRide','礦','步行返青砂','沿墨竹向東落青砂南坡。','實地步行')],
@@ -30446,8 +30777,11 @@ function start(gl) {
   function journeyLocalTraces(area,d){
     if(!area&&near(templeEchoDesk,55)&&d.templeEchoBits)return Object.values(templeEchoModes).filter(q=>d.templeEchoBits&q.bit)
       .map(q=>'雲隱迴鐘廊已掛 '+q.name+' 嘅紀錄鈴。');
-    if(area==='canal'&&d.quaySignalBits&&near(quaySignalLook,63))return quaySignalCases.filter(q=>d.quaySignalBits&q.bits)
-      .map(q=>'北埠回旗：'+q.name+(d.quaySignalLast===q.id?' · 旗仍在棚前':' · 有紀錄')+'。');
+    if(area==='canal'&&d.quaySignalBits&&near(quaySignalLook,63))return [
+      ...(d.quayFlagCase?.ending?[d.quayFlagCase.ending==='public'?'倒旗疑簿：回旗棚升起赭邊校旗。':'倒旗疑簿：簷下留有雙名對簿。']:[]),
+      ...quaySignalCases.filter(q=>d.quaySignalBits&q.bits)
+        .map(q=>'北埠回旗：'+q.name+(d.quaySignalLast===q.id?' · 旗仍在棚前':' · 有紀錄')+'。')
+    ];
     if(area==='grotto'&&d.shadowCourtBits)return Object.keys(shadowCourtScenes).filter(k=>d.shadowCourtBits&shadowCourtScenes[k].bit)
       .map(k=>'梵影紙幕房曾合影：'+shadowCourtScenes[k].name+(d.shadowCourtLast===k?' · 正留影':'')+'。');
     if(area==='redPlateau'&&d.plateauSketchBits)return Object.keys(plateauSketchViews).filter(k=>d.plateauSketchBits&plateauSketchViews[k].bit)
@@ -30594,6 +30928,7 @@ function start(gl) {
       {area:'grotto',place:'梵影石窟初龕旁',stamp:'影',name:'梵影紙幕房',key:'shadowCourt',detail:'行位合兩幕紙影，之後可重演或換幕。',done:Boolean(world.shadowCourtBits)},
       {area:'canal',place:'滄瀾北埠東頭',stamp:'旗',name:'潮牌信旗場',key:'quaySignals',detail:'讀來艇兩個旗形，行去配對回旗樁。',done:Boolean(world.quaySignalBits)},
       {area:'',place:'雲隱禪寺東麓',stamp:'鐘',name:'雲隱迴鐘廊',key:'templeEcho',detail:'行向銅頁等回聲返嚟；金紋同文字同樣提示。',done:Boolean(world.templeEchoBits)},
+      {area:'bambooReturn',place:'墨竹古棧側徑',stamp:'簷',name:'墨竹卷雨廊',key:'bambooAwning',detail:'兩頭都可以展收墨竹布簷。下方遮雨，原路照行。',done:Boolean(world.bambooAwningOpen)},
       {area:'riceRain',place:'石渠南徑西岸',stamp:'米',name:'石渠舂米棚',key:'ricePress',detail:'按金燈踏碓六拍，慢快各有紀錄。',done:Boolean(world.ricePressBest?.easy||world.ricePressBest?.quick)}
     ];
   }
@@ -32008,6 +32343,7 @@ function start(gl) {
     '南道試哨 · 許七':{role:'南道巡防臺 · 引陣教頭',style:'riverhand',colors:['424c48','c6a974','675349','#c69479','#d1b08a','#a95849']},
     '青篷貨主 · 岑掌櫃':{role:'望川南埠墟 · 青篷貨主',style:'riverhand',colors:['3e4b44','bba481','596247','#cba27f','#d6ad8a','#4d3e33']},
     '南道守臺人 · 鍾叔':{role:'南道巡防臺 · 守臺人',style:'riverhand',colors:['3a4c4a','aa9e70','475d50','#c49a76','#d0a084','#3e3834']},
+    '北埠旗手 · 葉三':{role:'潮牌信旗場 · 核旗',style:'riverhand',colors:['434940','b3a270','6d7751','#c89c72','#dcbb8e','#4f3f35']},
     '梯田河寨 · 水手阿月':{role:'梯田河寨 · 引水守堰',style:'riverhand',colors:['30463d','a9a46e','556a39','#cbb082','#d3a37b','#44372f']},
     '渡頭 · 何伯':{role:'望川渡 · 渡口',style:'keeper',colors:['263b35','9a7752','43666b','#9f8f68','#d3ac76','#6e7771']},
     '何掌櫃 · 清風客棧':{role:'清風客棧 · 掌櫃',style:'inn',colors:['423431','ba8a59','874d49','#c3947a','#e2ac81','#58434a']},
@@ -32281,6 +32617,14 @@ function start(gl) {
       <path d="M145 69q22-4 40-1m-28 7q31-4 49-2m-24 8q37-2 51-5" fill="none" stroke="#e3c38b" stroke-width="1.6"/>
       <path d="M213 67 220 45h13l8 23M247 70l11-27h16l10 23" fill="#ac9171" stroke="#d4bc98"/>
     `},
+    bambooAwning:{stamp:'卷簷',art:`
+      <path d="M0 54q29-18 43-20l20 9 32-16 43 13 39-19 27 15 47-9 49 20v44H0Z" fill="#78928a"/>
+      <path d="M0 67q49-13 105-5 32 5 72 0 47-10 123-3v34H0Z" fill="#506b5d"/>
+      <path d="M44 72 59 28l11-10 5 56m153-2 11-43 21-14 7 55" fill="#7e938b" stroke="#acb4a0" stroke-width="2"/>
+      <path d="M84 71V42m123 29V43m-123-1 118-7 12 18H79Z" fill="#b6b79a" stroke="#d9caa1" stroke-width="2"/>
+      <path d="m110 51 9-13m-2 9-6-4m9 3 8-5m19 10 10-15m-2 10-7-5m9 3 9-4m14 11 10-15m-3 12-7-7m8 3 10-4" fill="none" stroke="#607c6a"/>
+      <path d="M202 53q-2 8 3 17m-6-1h13l-3 8h-7zM0 79q44-6 86-2t103-3" fill="none" stroke="#b9c8ac"/>
+    `},
     clayBook:{stamp:'兩印',art:`
       <path d="M0 53q37-34 86-25l51 16 44-23 57 11 62-9v57H0Z" fill="#a36952" opacity=".75"/>
       <path d="M0 59q52-12 101-7t102-1q48-14 97-7v36H0Z" fill="#6e5142"/>
@@ -32355,7 +32699,7 @@ function start(gl) {
     jobDialog.setAttribute('data-kind',kind);paintRouteDialogue(kind);if(kind!=='moonbells')moonBellShown=null;
     const scaleVisual=byId('jobScaleVisual');scaleVisual.hidden=true;scaleVisual.setAttribute('aria-hidden','true');scaleVisual.innerHTML='';
     scaleVisual.setAttribute('data-scale-state','');
-    const [seal,label]=kind==='templeEcho'?['鐘','雲隱迴鐘廊']:kind==='quaySignals'?['旗','潮牌信旗場']:kind.startsWith('grottoShadow')?['影','梵影紙幕房']:kind.startsWith('plateauSketch')?['畫','聽風畫屏']:kind==='estuaryPilot'?['燈','竹雨雙徑']:kind==='clayGlazeGarden'?['釉','釉影園']:kind==='wangMarket'?['墟','望川南埠墟']:kind==='ricePress'?['米','石渠舂米棚']:kind==='windRope'?['繩','風磐繩坊']:kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
+    const [seal,label]=kind==='bambooAwning'?['簷','墨竹卷雨廊']:kind==='templeEcho'?['鐘','雲隱迴鐘廊']:kind==='quaySignals'?['旗','潮牌信旗場']:kind.startsWith('grottoShadow')?['影','梵影紙幕房']:kind.startsWith('plateauSketch')?['畫','聽風畫屏']:kind==='estuaryPilot'?['燈','竹雨雙徑']:kind==='clayGlazeGarden'?['釉','釉影園']:kind==='wangMarket'?['墟','望川南埠墟']:kind==='ricePress'?['米','石渠舂米棚']:kind==='windRope'?['繩','風磐繩坊']:kind==='cloudWatermill'?['輪','飛瀑水輪坊']:kind==='mineFoundry'?['爐','青砂回爐場']:kind==='danGarden'?['藥','石暖藥圃']:kind==='saltCargo'?['鹽','青篷鹽棧']:kind==='springPavilion'?['泉','聽泉驛亭']:kind==='clayBook'?['陶','陶嶺窯札']:kind==='reedWild'?['鷺','白鷺影譜']:kind==='kilnroad'?['窯','墨竹手札']:kind==='soundstone'?['石','回音石碑']:kind==='cloudroute'?['瀑','白瀑渡記']:kind==='mistTeaTalk'?['茶','聞葉茶囑']:kind==='moonbells'?['磬','水月聽鐘']:kind==='ferrypass'?['舟','青湖渡牌']:kind==='windbook'?['風','丹霞雲向簿']:kind==='lake-go'?['弈','清弈茶舍']:kind==='harborvow'?['潮','外埠雙囑']:kind==='dojo'?['式','紅楓重試']:kind==='hotspring'?['泉','暖谷泉簿']:kind==='estuarycast'?['魚','竹雨投網']:kind==='travelstamp'?['印','驛亭行印']:kind==='estuary-net'?['網','竹雨補網']:kind==='rubbings'?['拓','風磐古卷']:kind==='waterworks'?['水','渠閘水簿']:kind==='hearth'?['暖','雪途暖棚']:kind==='routes'?['路','山河路牌']:kind==='shipping'?['貨','貨帖驗封']:kind==='tea'?['茶','聽松茶席']:kind==='talk'?['江湖','人物對話']:['聞','江湖見聞'];
     byId('jobCrestSeal').textContent=seal;
     byId('jobCrestKind').textContent=label;
     const speakerNode=byId('jobSpeaker');
@@ -32596,6 +32940,7 @@ function start(gl) {
     const paperRoom=shadowCourtPrompt();if(paperRoom)return paperRoom;
     const dockFlag=quaySignalPrompt();if(dockFlag)return dockFlag;
     const echo=templeEchoPrompt();if(echo)return echo;
+    const foldedRoof=bambooAwningPrompt();if(foldedRoof)return foldedRoof;
     return explorePrompt();
   }
 
