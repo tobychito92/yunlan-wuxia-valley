@@ -192,6 +192,24 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #landingLightNote[hidden],#landingLight[hidden]{display:none}
 #lockMark{position:absolute;z-index:3;width:34px;height:34px;border:2px solid #b8e8cf;outline:1px solid #ba925c;outline-offset:3px;border-radius:50%;transform:translate(-50%,-50%) rotate(-14deg);pointer-events:none;box-shadow:0 0 12px #99eed497}
 #lockMark[data-break="true"]{border-color:#e89175;outline-color:#c26957}
+/* World-space combat intent, paired to the existing ground tell. */
+#combatIntent{position:absolute;z-index:3;transform:translate(-50%,-100%);pointer-events:none;
+  display:grid;grid-template-columns:18px max-content;align-items:center;gap:2px 5px;
+  max-width:110px;padding:4px 7px 5px;border:1px solid #dcbb7b;border-radius:7px 7px 3px 3px;
+  background:linear-gradient(165deg,#1e2b26f2,#10221eec);color:#ffe4ab;
+  text-shadow:0 1px 2px #15201b;box-shadow:0 2px 12px #111b16a0;
+  font:bold 12px/1.1 ui-serif,'Noto Serif TC',serif;letter-spacing:.09em}
+#combatIntent[hidden]{display:none}
+#combatIntent[data-kind="nova"]{color:#ffba9b;border-color:#fa9878;background:linear-gradient(165deg,#492825f6,#29191ce9)}
+#combatIntent[data-kind="opening"]{color:#c1f7d5;border-color:#8dd6b7}
+#combatIntent svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#combatIntent svg path{display:none}
+#combatIntent:is([data-kind="slash"],[data-kind="thrust"]) .intent-guard,
+#combatIntent:is([data-kind="arrow"],[data-kind="nova"]) .intent-step,
+#combatIntent[data-kind="opening"] .intent-open{display:block}
+.combatIntentTrack{grid-column:1/-1;height:2px;background:#fff3;overflow:hidden}
+#combatIntentFill{display:block;height:100%;background:currentColor;transform-origin:left;transform:scaleX(0)}
+#combatIntent[data-kind="opening"] .combatIntentTrack{display:none}
 #combatFloat{position:absolute;inset:0;pointer-events:none;z-index:3}
 #combatFloat span{position:absolute;transform:translate(-50%,-50%);color:#f4e2c3;font:bold 18px Georgia,serif;text-shadow:0 2px 4px #15201b,0 0 5px #131b19}
 #combatFloat span.critical{font-size:25px;color:#ffcf75}
@@ -1441,6 +1459,10 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
   <aside id="bossIntro" hidden><strong id="bossNameplate"></strong><span id="bossVoice"></span></aside>
   <span id="lockMark" hidden aria-hidden="true"></span>
   <div id="combatFloat" aria-hidden="true"></div>
+  <div id="combatIntent" hidden aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path class="intent-guard" d="M12 3 5 6v5c0 4 3 8 7 10 4-2 7-6 7-10V6Z"/><path class="intent-step" d="M3 8h13m-5-5 5 5-5 5m-6 4h16m-4-4 4 4-4 4"/><path class="intent-open" d="m12 2 7 10-7 10L5 12Z M12 7v4m0 5v1"/></svg>
+    <span id="combatIntentText"></span><span class="combatIntentTrack"><i id="combatIntentFill"></i></span>
+  </div>
   <button id="jianghuTrack" type="button" hidden aria-expanded="true"></button>
   <section id="introLesson" hidden aria-label="初入江湖"><span id="introLessonText" role="status"></span><button id="skipLesson" type="button">略過教學</button><button id="introRoutes" type="button" hidden>揀去向</button></section>
   <span id="stampNotice" role="status" hidden>江湖留痕</span>
@@ -19972,6 +19994,43 @@ function start(gl) {
     combatLabels.push({x:enemy.x,y:enemy.y+2,z:enemy.z,t:worldTime,node});
   }
 
+  function readCombatIntent(target,dx,dy,dz) {
+    if(Math.abs(dy)>2.5) return null;
+    const kind=target.telegraphType??'slash', distance=Math.hypot(dx,dz);
+    if(target.state==='windup'&&target.stateTimer>0) {
+      const maxRange=kind==='nova'?(target.bossStage===2?7.3:5.5):
+        kind==='arrow'?Math.min(target.range+1,18):target.range+1.6;
+      if(distance>maxRange) return null;
+      const progress=clamp(1-target.stateTimer/Math.max(.08,target.windupDuration??.62),0,1);
+      return {kind,label:kind==='nova'?'閃・震擊':kind==='arrow'?'閃・箭路':kind==='thrust'?'擋・直刺':'擋・斬擊',progress,
+        urgency:(kind==='nova'?2:0)+progress-distance*.035};
+    }
+    if(distance<4.3&&target.poise===0&&target.stunTimer>0) return {kind:'opening',label:'破綻',progress:0,urgency:-1};
+    return null;
+  }
+  const combatIntentNode=byId('combatIntent'), combatIntentText=byId('combatIntentText'), combatIntentFill=byId('combatIntentFill');
+  function updateCombatIntent(place,eye,forward,right,up,tx,ty){
+    if(!started||gameOver||player.dead||inspectView.active||guideDialog.open||townDialog.open||atlas.open||tpDialog.open){
+      combatIntentNode.hidden=true; return;
+    }
+    let picked=null, response=null;
+    for(const e of enemies){
+      if(!enemyPresent(e))continue;
+      const cue=readCombatIntent(e,e.x-player.x,e.y-player.y,e.z-player.z);
+      if(!cue||response&&cue.urgency<=response.urgency)continue;
+      const y=e.y+(e.boss?3.35:2.75),delta=[e.x-eye[0],y-eye[1],e.z-eye[2]],depth=dot(delta,forward);
+      if(depth<.5||Math.abs(dot(delta,right))>=depth*tx*.92||Math.abs(dot(delta,up))>=depth*ty*.90)continue;
+      if(!clearAttackLine(player.x,player.y+1.4,player.z,e.x,e.y+1.4,e.z))continue;
+      picked=e;response=cue;
+    }
+    if(!picked){combatIntentNode.hidden=true;return;}
+    place(combatIntentNode,picked.x,picked.y+(picked.boss?3.35:2.75),picked.z);
+    if(combatIntentNode.dataset.kind!==response.kind){
+      combatIntentNode.dataset.kind=response.kind;
+      combatIntentText.textContent=response.label;
+    }
+    combatIntentFill.style.transform='scaleX('+response.progress.toFixed(2)+')';
+  }
   function updateCombatProjection(eye,forward,right,up,tx,ty) {
     const place = (node,x,y,z) => {
       const delta=[x-eye[0],y-eye[1],z-eye[2]];
@@ -19981,6 +20040,7 @@ function start(gl) {
       node.hidden=px<.03||px>.97||py<.03||py>.97;
       node.style.left=(px*100)+'%'; node.style.top=(py*100)+'%';
     };
+    updateCombatIntent(place,eye,forward,right,up,tx,ty);
     const marker=byId('lockMark');
     marker.hidden=true;
     if (validLock(lockedEnemy)) {
