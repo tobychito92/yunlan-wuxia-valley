@@ -601,6 +601,14 @@ body:has(#enemyBar.show) #journeyCue{display:none}
 #compass{background:linear-gradient(#3f3b2aee,#18211aee);border-color:#c09c62;box-shadow:inset 0 0 0 2px #171b15,0 6px 17px #0a100e85;padding:6px 11px;border-radius:2px}
 #compassDir{display:grid;place-items:center;min-width:24px;height:24px;border:1px solid #b89861ad;background:#232b22;color:#ffdd9f}
 #compassHint{color:#f3e0be;letter-spacing:.095em}
+#routeBearing{flex:0 0 17px;width:17px;height:17px;margin-inline:-6px -5px;color:#f3ce86;display:grid;place-items:center}
+#routeBearing[hidden],.trial-mode #routeBearing,.inspecting #routeBearing{display:none}
+#routeBearing svg{width:17px;height:17px;overflow:visible}
+#routeBearing .bearing-arrow{transform:rotate(var(--route-bearing,0deg));transform-origin:50% 50%}
+#routeBearing .bearing-close,#routeBearing .bearing-rise,#routeBearing .bearing-fall{display:none}
+#routeBearing[data-cue="close"] .bearing-arrow,#routeBearing[data-cue="rise"] .bearing-arrow,#routeBearing[data-cue="fall"] .bearing-arrow{display:none}
+#routeBearing[data-cue="close"] .bearing-close,#routeBearing[data-cue="rise"] .bearing-rise,#routeBearing[data-cue="fall"] .bearing-fall{display:block}
+@media(max-width:460px){#routeBearing{flex-basis:16px;width:16px;margin-inline:-7px -6px}}
 .top{gap:5px}
 .top>button{background:linear-gradient(#3c3a2d,#1b251d);border:1px solid #b1905ba3;box-shadow:inset 0 0 0 2px #171d18,0 4px 13px #080e0a6b;letter-spacing:.07em;min-height:34px}
 #guideBtn{border-color:#e2b67a;color:#ffe6b6}
@@ -1362,7 +1370,14 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
     <p id="skiffCue" role="status"></p><button id="skiffLeave" type="button">返回渡頭</button>
   </aside>
   <div id="routeStack">
-  <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="compassHint">最近殘篇 · 西北</span></div>
+  <div id="compass" aria-label="方位羅盤"><span id="compassDir">北</span><span id="routeBearing" aria-hidden="true" hidden>
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+      <circle cx="10" cy="10" r="8.7" stroke="currentColor" stroke-opacity=".41"/>
+      <path class="bearing-arrow" d="M10 3.1 14.5 14.5 10 12.2 5.5 14.5Z" fill="currentColor"/>
+      <path class="bearing-close" d="m10 5 5 5-5 5-5-5Z" fill="currentColor"/>
+      <path class="bearing-rise" d="m6 11 4-4 4 4M6 15l4-4 4 4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="bearing-fall" d="m6 5 4 4 4-4m-8 4 4 4 4-4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg></span><span id="compassHint">最近殘篇 · 西北</span></div>
   <aside id="journeyCue" aria-label="江湖下一步" hidden>
     <div class="journey-rail">
       <div id="journeyChapter" class="journey-seal"></div>
@@ -16379,6 +16394,34 @@ function start(gl) {
     if(enemy.telegraphType==='thrust')return {tone:'warn',text:'長槍直刺 · 側移，或等白光按 '+guard};
     return {tone:'warn',text:'等白光按 '+guard+' 格擋，可接反斬'};
   }
+  function routeNeedleCue(target,x,y,z,yaw) {
+    if(!target||target.statusOnly||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
+    const dx=target.x-x,dz=target.z-z,d=Math.hypot(dx,dz);
+    if(d<2.4){
+      const dy=Number.isFinite(target.y)?target.y-y:0;
+      return {mode:dy>3.4?'rise':dy< -3.4?'fall':'close',rotation:0};
+    }
+    // Positive yaw in this camera points world-west. A clockwise needle
+    // points toward the right side of the actual player's lens, not north.
+    const turn=yaw-Math.atan2(-dx,-dz);
+    const slots=48;
+    const notch=((Math.round(turn*slots/TAU)%slots)+slots)%slots;
+    return {mode:'seek',rotation:notch*360/slots};
+  }
+  let lastRouteNeedle='';
+  function updateRouteNeedle(target){
+    const next=trial||!playOptions.hints||inspectView.active?null:routeNeedleCue(target,player.x,player.y,player.z,camera.yaw);
+    const key=next?next.mode+':'+next.rotation:'hidden';
+    if(key===lastRouteNeedle)return next?.mode;
+    lastRouteNeedle=key;
+    const needle=byId('routeBearing');
+    needle.hidden=!next;
+    if(next){
+      needle.setAttribute('data-cue',next.mode);
+      needle.style.setProperty('--route-bearing',next.rotation+'deg');
+    }
+    return next?.mode;
+  }
   function updateHud() {
     updateCombatHud();
     const hpPct = clamp(player.hp / player.maxHp * 100, 0, 100);
@@ -16419,8 +16462,11 @@ function start(gl) {
       const d = Math.hypot(sc.x - player.x, sc.z - player.z);
       if (d < nearD) { nearD = d; nearSc = sc; }
     }
+    const bearing=updateRouteNeedle(nearSc);
     if (nearSc?.statusOnly) {
       byId('compassHint').textContent=nearSc.task;
+    } else if (bearing==='close'||bearing==='rise'||bearing==='fall'){
+      byId('compassHint').textContent=nearSc.name+' · '+(bearing==='rise'?'上方':bearing==='fall'?'下方':'就在附近');
     } else if (nearSc) {
       const ang = Math.atan2(-(nearSc.x - player.x), -(nearSc.z - player.z));
       const dIdx = Math.round((((ang % TAU) + TAU) % TAU) / (TAU / 8)) % 8;
