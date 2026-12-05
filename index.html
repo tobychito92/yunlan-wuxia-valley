@@ -12439,7 +12439,7 @@ function start(gl) {
   function drawClayTerrace(quality){
     const a=clayTerraceArt;if(!a)return;
     const r=quality==='low'?104:163;
-    gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
+    setWorldDrawUniforms(identity,6,1);
     drawMesh(a.ground,null,viewEye,r+65);draw(a.banks,24,identity,1,r);draw(a.structures,0,identity,1,r);
     drawGlazeGarden();
     draw(a.foliage,0,identity,1,r-12);draw(a.stands,0,identity,1,62);
@@ -12645,7 +12645,7 @@ function start(gl) {
   function drawReedDelta(quality){
     const a=reedDeltaArt;if(!a)return;
     const r=quality==='low'?108:159;
-    gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
+    setWorldDrawUniforms(identity,6,1);
     drawMesh(a.ground,null,viewEye,r+37);
     draw(a.rocks,24,identity,1,r);draw(a.leaves,0,identity,1,r-22);draw(a.wood,0,identity,1,r);draw(a.roof,0,identity,1,r);
     draw(a.liquid,38,identity,.95,r);
@@ -12853,7 +12853,7 @@ function start(gl) {
   function drawDansha(quality){
     const art=danshaArt;if(!art)return;
     const range=quality==='low'?117:167;
-    gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
+    setWorldDrawUniforms(identity,6,1);
     drawMesh(art.land,null,viewEye,range+38);
     draw(art.walls,24,identity,1,range);draw(art.plant,0,identity,1,range*.72);
     drawDanGarden();
@@ -13124,7 +13124,7 @@ function start(gl) {
     const a=bambooReturnArt;if(!a)return;
     const near=quality==='low'?89:124;
     // Ground is required even as the close, wide-angle camera looks over a tile edge.
-    gl.uniformMatrix4fv(wu.Model,false,identity);gl.uniform1f(wu.Mode,6);gl.uniform1f(wu.Alpha,1);
+    setWorldDrawUniforms(identity,6,1);
     drawMesh(a.land,null,viewEye,near+55);draw(a.stones,24,identity,1,near);
     draw(a.trunks,0,identity,1,near);draw(a.leaves,0,identity,1,near-17);draw(a.props,0,identity,1,near);
     drawBambooAwning();
@@ -35301,10 +35301,20 @@ function start(gl) {
       x * actor.x + y * centerY + z * actor.z + offset >= -3.1);
   }
 
+  // Uniforms belong to the world program and survive the short character
+  // and weather passes. A new view explicitly starts cold. Only the shared
+  // immutable identity matrix may avoid an upload; animated inputs never do.
+  const worldDrawState={identity:false,mode:NaN,alpha:NaN};
+  function setWorldDrawUniforms(matrix,mode,alpha){
+    const fixed=matrix===identity;
+    if(!fixed||!worldDrawState.identity)gl.uniformMatrix4fv(wu.Model,false,matrix);
+    worldDrawState.identity=fixed;
+    if(mode!==worldDrawState.mode){gl.uniform1f(wu.Mode,mode);worldDrawState.mode=mode;}
+    if(alpha!==worldDrawState.alpha){gl.uniform1f(wu.Alpha,alpha);worldDrawState.alpha=alpha;}
+  }
   function draw(part, mode = 0, matrix = identity, alpha = 1, detailDistance = 0) {
     if (!part.count && !part.tiles) return;
-    gl.uniformMatrix4fv(wu.Model, false, matrix);
-    gl.uniform1f(wu.Mode, mode); gl.uniform1f(wu.Alpha, alpha);
+    setWorldDrawUniforms(matrix,mode,alpha);
     drawMesh(part, viewPlanes, viewEye, detailDistance);
   }
 
@@ -35875,6 +35885,7 @@ function start(gl) {
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
     gl.useProgram(world);
     const matrix = multiply(projection, viewMatrix(eye, forward, right, up));
+    worldDrawState.identity=false;worldDrawState.mode=worldDrawState.alpha=NaN;
     viewEye=eye;
     viewPlanes = frustumPlanes(matrix);
     characterView={matrix,eye,mirrored,linear};
