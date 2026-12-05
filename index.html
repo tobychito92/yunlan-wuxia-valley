@@ -20911,6 +20911,66 @@ function start(gl) {
     }
     return {...placeAt('望川渡 · 淺灣釣座',x,z),bobX:x+.29,bobZ:r+w-1.5};
   })();
+  const wangHerbNote=placeAt('渡口藥箋',8.0,29.0);
+  const wangHerbBox=placeAt('淺灣青布藥匣',shoreFishSpot.x+4.6,shoreFishSpot.z+1.2);
+  const wangHerbCopy='由渡口沿水邊行去淺灣釣座，再往東行幾步。見到繫住青布嘅石座，就係留藥嘅地方。';
+  let wangHerbArt=null;
+  function drawWangHerbTrail(){
+    if(!near(wangHerbNote,38))return;
+    if(!wangHerbArt){
+      const post=new MeshData(),foot=new MeshData(),lid=new MeshData(),linen=new MeshData();
+      const walnut=rgb('584133'),sand=rgb('c9aa74'),teal=rgb('4a8b73'),iron=rgb('d3a665');
+      bevelBox(post,0,0,0,.34,.13,.33,rgb('777572'));
+      box(post,0,.04,0,.13,.90,.14,walnut,.09);
+      bevelBox(post,0,.66,0,.58,.36,.106,walnut,.09);
+      box(post,.018,.716,.058,.43,.232,.012,sand,.09);
+      box(post,.002,.756,.067,.24,.019,.012,walnut,.09);
+      box(post,-.039,.813,.067,.32,.016,.012,walnut,.09);
+      box(post,.018,.714,.065,.42,.034,.014,teal,.09);
+      ovoid(foot,.02,.18,0,.52,.25,.37,rgb('696c63'),9,5,.21);
+      bevelBox(foot,0,.34,0,.51,.16,.32,walnut,.21);
+      bevelBox(lid,0,0,0,.57,.085,.37,rgb('846a49'));
+      box(lid,0,-.037,.182,.095,.082,.025,iron);
+      linen.quad([.27,.026,.12],[.27,.026,-.10],[.31,-.14,-.08],[.38,-.19,.13],teal);
+      linen.quad([.38,-.19,.13],[.31,-.14,-.08],[.27,.026,-.10],[.27,.026,.12],scale(teal,.80));
+      wangHerbArt={post:post.deferStatic(),foot:foot.deferStatic(),lid:lid.deferStatic(),linen:linen.deferStatic()};
+    }
+    const n=wangHerbNote,b=wangHerbBox,m=wangHerbArt;
+    const step=district().wangHerbCache;
+    draw(m.post,0,model(n.x,n.y,n.z,-.52));
+    draw(m.foot,0,model(b.x,b.y,b.z));
+    draw(m.lid,0,model(b.x,b.y+(step===2?.54:.50),b.z+(step===2?-.12:0),.21,step===2?-.82:0));
+    if(step!==2)draw(m.linen,0,model(b.x,b.y+.55,b.z,.21,.08*Math.sin(worldTime*2.8)));
+  }
+  function canWangHerbTrail(){
+    return started&&!gameOver&&!trial&&!adventure.vault.inside&&!isEscorting()&&player.grounded&&!inBattle();
+  }
+  function readWangHerbNote(){
+    if(!canWangHerbTrail()||!reachable(wangHerbNote,2.15))return false;
+    const d=district();
+    if(d.wangHerbCache===0){d.wangHerbCache=1;saveAdventure();}
+    openJob('望川渡 · 渡口藥箋',d.wangHerbCache===2?'青布藥匣嘅藥已經收好。木牌底仲留住一句：下次經過，記得畀後來人留盞燈。':wangHerbCopy);
+    return true;
+  }
+  function takeWangHerbCache(){
+    const d=district();
+    if(d.wangHerbCache!==1||!canWangHerbTrail()||!reachable(wangHerbBox,2.12))return false;
+    d.wangHerbCache=2;adventure.bag.herb+=2;earnXp(12);
+    requestHeroCourtesy();sfx.scroll();
+    announce('淺灣藥匣 · 止血草 ×2 · 修為 +12');
+    saveAdventure();updateHud();
+    return true;
+  }
+  function wangHerbPrompt(){
+    if(!near(wangHerbNote,32)||!canWangHerbTrail())return null;
+    if(reachable(wangHerbNote,2.15))return ['睇渡口藥箋',readWangHerbNote];
+    if(reachable(wangHerbBox,2.12)){
+      const step=district().wangHerbCache;
+      if(step===1)return ['解開青布 · 取藥',takeWangHerbCache];
+      if(step===0)return ['查看青布藥匣',()=>openJob('淺灣 · 青布藥匣','匣繩上掛住渡口木牌嘅印。木牌就喺渡口東邊，睇清係留畀邊個再攞。')];
+    }
+    return null;
+  }
   let shoreFishing=null,shorePullTime=-Infinity;
   const shoreFishDelay=[2.15,2.78,2.37,2.62,2.05];
   const shoreFishWindow=.85;
@@ -21974,7 +22034,7 @@ function start(gl) {
   const trainingPost = placeAt('紅楓試招木靶', 126, 21);
 
   function freshWorld() {
-    return { jobs: {}, notes: [], snowFlagBits:0,plateauPigments:0,plateauPigmentShown:'',quayFlagCase:null, roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
+    return { jobs: {}, notes: [], wangHerbCache:0, snowFlagBits:0,plateauPigments:0,plateauPigmentShown:'',quayFlagCase:null, roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
       grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       danGardenPlot:null,       mineFoundryPlan:'', steadyPolishKnown:false,       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       shadowCourtBits:0, shadowCourtLast:'',       quaySignalBits:0, quaySignalTally:0, quaySignalLast:'',       templeEchoBits:0,       bambooAwningOpen:false,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
@@ -21984,6 +22044,7 @@ function start(gl) {
     if (!raw || typeof raw !== 'object') return state;
     for (const key of ['bridgeRope','dockPass','marketRoute','companion','respec','firstRoadWalk','followFeiquanHerbs']) state[key] = raw[key] === true;
     state.skiffDrillBest=Number.isInteger(raw.skiffDrillBest)?clamp(raw.skiffDrillBest,0,4):0;
+    state.wangHerbCache=raw.wangHerbCache===1||raw.wangHerbCache===2?raw.wangHerbCache:0;
     state.windRopeReady=raw.windRopeReady===true;
     state.roadLetters=restoreRoadLetters(raw.roadLetters);
     state.frontierFuel=Number.isFinite(raw.frontierFuel)?clamp(raw.frontierFuel,0,1):1;
@@ -31748,6 +31809,7 @@ function start(gl) {
     const notes = document.createElement('ul');
     const found = discovery.map((_,index)=>index).filter(index=>world.notes.includes(index)||learnt(index));
     for (const index of found) notes.appendChild(rpgElement('li',discovery[index].join(' · ')));
+    if(world.wangHerbCache)notes.appendChild(rpgElement('li',world.wangHerbCache===2?'淺灣藥匣 · 已領止血草。':'渡口藥箋 · '+wangHerbCopy));
     const qingfengRecord=hasJob('qingfeng')?rpgElement('ul','','local-case-notes'):null;
     if(qingfengRecord)for(const [i,clue] of qingfengClues.entries()){
       if(world.qingfengClues&(1<<i))qingfengRecord.appendChild(rpgElement('li',clue.name+' · '+clue.copy));
@@ -31773,7 +31835,7 @@ function start(gl) {
       ...(jobStage('shoreFishing')==='done'?[rpgElement('p','望川垂釣：首通三尾已收訖，可返回淺灣自由練習。')]:[]),
       ...(qingfengRecord?.children.length?[rpgElement('h3','清風借燈案 · 已知線索'),qingfengRecord]:[]),
       rpgElement('h3','見聞'),
-      found.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
+      notes.children.length?notes:rpgElement('p','沿橋西、竹影茶棚同清風客棧搵木牌；武經亦會記落可用嘅線索。'),
       rpgElement('h3','江湖聲望'),
       rpgElement('p','醫館 '+trustFor('clinic')+'｜望川鏢局 '+trustFor('escort')+(reputation.length?' · '+reputation.join('、'):''))
     );
@@ -33652,6 +33714,7 @@ function start(gl) {
     const material=preferred??allMaterialNodes.find(node=>!nodeTaken(node)&&reachable(node,2.15));
     if (material) return ['採集' + supplies[material.kind], () => collectMaterial(material)];
     const wangLocal=wangMarketPrompt();if(wangLocal)return wangLocal;
+    const wangHerb=wangHerbPrompt();if(wangHerb)return wangHerb;
     const glazeView=glazeGardenPrompt();if(glazeView)return glazeView;
     const pilotStop=estuaryPilotPrompt();if(pilotStop)return pilotStop;
     const pigmentScene=pigmentPrompt();if(pigmentScene)return pigmentScene;
@@ -38087,7 +38150,7 @@ function start(gl) {
     draw(buffers.ground,6,identity,1,low?435:0);
     drawRegionalFinish(mirrored,low);
     if(!mirrored)drawTempleEcho();
-    if(!mirrored)drawWangMarket();
+    if(!mirrored){drawWangMarket();drawWangHerbTrail();}
     if(!mirrored){drawSpringPavilion();drawSpringWave();}
     if(Math.hypot(player.x-258,player.z-pineFordZ)<154)draw(pineRoadArt.bridge,0);
     if(player.x>690&&player.x<940&&player.z>-120&&player.z<10){
