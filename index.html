@@ -38988,7 +38988,7 @@ function start(gl) {
     return y>=roofTop-.49&&y<=roofTop+.27;
   }
 
-  function cameraEye(anchor, wanted) {
+  function cameraEye(anchor, wanted, trace) {
     const delta = sub(wanted, anchor), count = Math.max(2, Math.ceil(Math.hypot(...delta) / .16));
     const probe = { radius: .20, tall: .26 };
     let beganClear = false;
@@ -38997,10 +38997,36 @@ function start(gl) {
     for (let i = 0; i <= count; i++) {
       const p = anchor.map((v, axis) => v + delta[axis] * i / count);
       const blocked = blockedAt(p[0], p[1] - .13, p[2], probe)||guardMoon&&moonIslandCameraSolid(p[0],p[1],p[2])||guardTea&&mistTeaArt.cameraSolid(p[0],p[1],p[2]);
+      if (i===0&&trace)trace.originClear=!blocked;
       if (!blocked) beganClear = true;
       else if (beganClear) return anchor.map((v, axis) => v + delta[axis] * Math.max(.03, (i - 1.5) / count));
     }
     return beganClear ? wanted : anchor.map((v, i) => v + delta[i] * .07);
+  }
+
+  // The current collision ray is always the hard limit. Ease only recovery
+  // so crossing a doorway never drags the camera through the wall.
+  const cameraBoom={loss:0,x:0,y:0,z:0,group:'',ready:false,originClear:true};
+  function softenCameraBoom(state,anchor,wanted,safe,dt,group){
+    const desired=Math.hypot(wanted[0]-anchor[0],wanted[1]-anchor[1],wanted[2]-anchor[2]);
+    const clear=Math.hypot(safe[0]-anchor[0],safe[1]-anchor[1],safe[2]-anchor[2]);
+    const loss=Math.max(0,desired-clear);
+    const jump=Math.hypot(anchor[0]-state.x,anchor[1]-state.y,anchor[2]-state.z)>4;
+    if(!state.ready||jump||group!==state.group||group==='inspection'||state.originClear===false)state.loss=loss;
+    else state.loss=Math.max(loss,state.loss*Math.exp(-9*dt));
+    if(state.loss<.009)state.loss=loss;
+    state.ready=true;state.x=anchor[0];state.y=anchor[1];state.z=anchor[2];state.group=group;
+    if(state.loss<=loss||clear<.002)return safe;
+    const ratio=Math.max(0,desired-state.loss)/clear;
+    // Zoom can change independently; keep a small viewing baseline.
+    const u=Math.min(1,Math.max(ratio,Math.min(.28,clear)/clear));
+    return [anchor[0]+(safe[0]-anchor[0])*u,anchor[1]+(safe[1]-anchor[1])*u,anchor[2]+(safe[2]-anchor[2])*u];
+  }
+  function cameraImpactOffset(time, strength, enabled){
+    if(!enabled||strength<=0)return [0,0];
+    const a=Math.min(.22,strength*.22);
+    return [a*(.66*Math.sin(time*62)+.34*Math.sin(time*39+1.1)),
+            a*.74*(.72*Math.sin(time*53+.82)+.28*Math.sin(time*33))];
   }
 
   for (const n of cityNpcs) {
@@ -39179,8 +39205,7 @@ function start(gl) {
     const turn = inspectView.yaw - camera.yaw;
     const yaw = camera.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
     const pitch = mix(camera.pitch, inspectView.pitch, t), cp = Math.cos(pitch);
-    const shakeX = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
-    const shakeY = playOptions.shake && screenShake > 0 ? (Math.random() - .5) * screenShake * .7 : 0;
+    const [shakeX,shakeY]=cameraImpactOffset(worldTime,screenShake,playOptions.shake);
     const inspection=inspectView.active&&inspectView.towerView?{height:1.47,side:.09}:inspectAngles[inspectView.mode]??inspectAngles.portrait;
     const castFrame=estuaryCasting?.61:0;
     const target = [mix(camera.tx,player.x+Math.cos(player.facing)*inspection.side,t)+shakeX,
@@ -39191,7 +39216,9 @@ function start(gl) {
     const archiveZoom=clamp(archiveMargin/1.2,0,1);
     const caveDistance=insideCloudfallCave(player.x,player.z)?Math.min(4.28,camera.distance):camera.distance;
     const normalDistance=mix(caveDistance,Math.min(caveDistance,3.18),archiveZoom);
-    const eye = cameraEye(target, target.map((v, i) => v + dir[i] * mix(normalDistance * (slowMo>.12?.92:1), inspectView.distance, t)));
+    const wantedEye=target.map((v, i) => v + dir[i] * mix(normalDistance * (slowMo>.12?.92:1), inspectView.distance, t));
+    const boomGroup=t>.005||inspectView.active?'inspection':estuaryCasting?'cast':archiveZoom>.9?'archive':'world';
+    const eye=softenCameraBoom(cameraBoom,target,wantedEye,cameraEye(target,wantedEye,cameraBoom),environmentDt,boomGroup);
     eye[1] = Math.max(eye[1], terrainHeight(eye[0], eye[2]) + .24, waterLevel + .55);
     cameraEyePos = eye;
     const forward = norm(sub(target, eye)), right = norm(cross(forward, [0, 1, 0])), up = cross(right, forward);
