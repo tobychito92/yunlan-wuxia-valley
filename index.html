@@ -1515,6 +1515,8 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
       <fieldset>
         <legend>畫質與介面</legend>
         <label>畫質 <select id="graphicsMode"><option value="auto">均衡</option><option value="low">流暢</option><option value="high">極致</option></select></label>
+        <label>全境畫風 <select id="wangchuanLook" aria-describedby="wangchuanLookNote"><option value="dusk">分區光影</option><option value="clear">原版光影</option></select></label>
+        <small id="wangchuanLookNote">分區光影按地貌配色、處理水面同模型材質，唔會改變任務晝夜。</small>
         <label><input id="compactHud" type="checkbox" aria-describedby="compactHelp"> 精簡探索介面</label>
         <p id="compactHelp">收起常駐鍵位同標題，保留氣血、羅盤同觸控。</p>
       </fieldset>
@@ -2683,6 +2685,49 @@ const outlandAir={
   estuaryMarket:[.019,.056,.028,.00155],
   grotto:[-.192,-.164,-.124,.0020],wettrail:[.012,.041,.018,.00165],grainroad:[.052,.058,.024,.00126],mine:[.076,.041,-.013,.00135],frontier:[.101,.059,-.011,.00183],saltroad:[.068,.046,.006,.00182]
 };
+// Global art direction, independent of quest time, weather gameplay and save state.
+// Values: [grade, dampness, haze, lamps, water]. Individual districts vary within each family.
+const worldVisualPalette=Object.freeze({
+  river:{fog:[.369,.489,.531],key:[.98,.54,.27],water:[.077,.216,.235],look:[.93,.83,.72,.82,.90]},
+  cedar:{fog:[.36,.49,.43],key:[.91,.73,.47],water:[.11,.25,.19],look:[.66,.36,.51,.58,.57]},
+  amber:{fog:[.57,.49,.375],key:[1.13,.71,.40],water:[.18,.29,.23],look:[.78,.22,.43,.72,.50]},
+  court:{fog:[.47,.47,.49],key:[1.14,.80,.49],water:[.13,.24,.25],look:[.71,.32,.27,.90,.48]},
+  teal:{fog:[.33,.515,.52],key:[.76,.74,.44],water:[.059,.216,.226],look:[.82,.80,.68,.66,.90]},
+  frost:{fog:[.48,.59,.69],key:[.77,.92,1.12],water:[.12,.25,.34],look:[.84,.10,.48,.44,.81]},
+  cliff:{fog:[.40,.51,.58],key:[.87,.87,.79],water:[.071,.228,.286],look:[.78,.33,.61,.46,.76]},
+  cave:{fog:[.25,.31,.34],key:[1.08,.70,.42],water:[.091,.191,.216],look:[.77,.34,.37,.94,.59]},
+  ochre:{fog:[.60,.465,.328],key:[1.15,.73,.39],water:[.19,.27,.225],look:[.81,.056,.56,.54,.48]},
+  salt:{fog:[.64,.565,.46],key:[1.06,.84,.57],water:[.16,.31,.31],look:[.69,.16,.41,.52,.64]}
+});
+const worldVisualDistricts=Object.freeze({
+  // Central valley and its routes.
+  wangchuan:['river',1],valley:['cedar',.84],bamboo:['cedar',1.09],maple:['amber',1.16],swords:['cliff',.72],summit:['frost',1.11],temple:['cliff',1.02],
+  inn:['amber',.90],capital:['court',.96],palace:['court',1.13],quay:['teal',.94],vault:['cave',.95],dojo:['court',.82],
+  // Every key returned by outlandRegion has an explicit policy.
+  pineRoad:['cedar',1.05],teaStone:['cliff',.88],snowStep:['frost',.87],cloudSpring:['frost',1.11],stoneGrotto:['cliff',1.01],
+  frontier:['ochre',1.05],mine:['ochre',.71],redPlateau:['ochre',1.14],mistTea:['cedar',1.14],cloudfall:['teal',1.05],
+  saltroad:['salt',.93],grainroad:['amber',.88],wettrail:['teal',.77],riceRain:['teal',.91],grotto:['cave',1.07],
+  estuaryMarket:['teal',.97],saltBasin:['salt',1.04],jadeLake:['teal',1.12],reedDelta:['river',.88],clayTerrace:['ochre',.87],
+  canal:['river',.81],bambooReturn:['cedar',.93],dansha:['ochre',1.12],tea:['amber',.84],rice:['teal',.78],stone:['cliff',.95],
+  rain:['teal',1.16],frost:['frost',.96]
+});
+function worldVisualTarget(zone,cover,night,classic,wang=1){
+  const [family,grade]=worldVisualDistricts[zone]||worldVisualDistricts.valley;
+  const {fog,key,water,look}=worldVisualPalette[family];
+  const [amount,wet,haze,lamp,ripple]=look;
+  const shelter=Math.max(0,Math.min(1,cover));
+  const nightFade=1-smooth(.03,.86,night);
+  const strength=classic?0:Math.min(1,amount*grade)*(zone==='wangchuan'?wang:1);
+  const underground=zone==='vault'||zone==='grotto';
+  return [
+    ...fog,haze*strength*(1-.75*shelter)*(underground?.65:1),
+    ...key,strength*nightFade*(1-.42*shelter),
+    ...water,ripple*strength*(1-.27*night),
+    wet*strength*(1-.90*shelter),lamp*strength*(.42+.58*nightFade),
+    strength,zone==='wangchuan'?wang:0
+  ];
+}
+
 const outlandTitles={clayTerrace:'陶嶺驛 · 三叠土坡',reedDelta:'白鷺汊 · 雙沿水埠',dansha:'丹沙風峽 · 紅岩古關',bambooReturn:'墨竹古棧 · 西山回路',cloudfall:'雲瀑棧道 · 白水懸崖',mistTea:'霧茶古道 · 雲崗茶坡',redPlateau:'赤雲台地 · 丹霞驛徑',jadeLake:'青湖水城 · 石水街',saltBasin:'盤潮鹽田 · 三處潮口',cloudSpring:'玄雪暖谷 · 三眼泉',estuaryMarket:'竹雨漁墟 · 沙尾埠',stoneGrotto:'風磐斷徑 · 崖上古道',riceRain:'石渠南徑 · 榕水口',snowStep:'霜脊古道 · 迎雪坡',teaStone:'茶石峽徑 · 霧嶺',pineRoad:'清風東棧 · 聽松道',tea:'茶馬古道 · 聽松驛路',rice:'梯田河寨 · 稻雲水路',stone:'石林裂谷 · 回音路',rain:'雨林苔谷 · 聽雨雙葉路',frost:'白雪古關 · 望旗臺',canal:'滄瀾水門 · 外埠港',grotto:'梵影石窟 · 初龕',wettrail:'南澗棧道 · 外埠方向',grainroad:'穗茶驛道 · 茶與稻',mine:'西南礦谷 · 青砂寨',frontier:'紅沙邊城 · 逆風驛',saltroad:'古鹽路'};
 const rainCanopyDecks=[['初棧',899.7,464,.91],['接枝臺',904.1,464.8,1.56],['聽露臺',908.5,465.8,2.01]]
   .map(([name,x,z,rise])=>({name:'雨棧 · '+name,x,z,y:rainLandHeight(x,z)+rise}));
@@ -3154,7 +3199,8 @@ function start(gl) {
   uniform float uHeroShadowStrength;
   uniform vec3 uRobeTint;
   uniform vec2 uViewport;
-  uniform float uScenicMood,uReedAxis;
+  uniform float uScenicMood,uReedAxis,uRiverDusk,uArtGround;
+  uniform vec4 uArtFog,uArtLight,uArtWater,uArtFinish;
   ${scenicColourGLSL}
   uniform float uTime,uNight,uMode,uAlpha,uClip,uShadowReady,uReflectionReady,uEconomy,uRain,uHdr;
   uniform vec4 uOutlandAir;
@@ -3222,12 +3268,16 @@ function start(gl) {
     vec3 view=normalize(uEye-vPos);
     vec2 at=vPos.xz;
     float dist=length(uEye-vPos);
+    const vec3 breakLight=vec3(-.835,.117,-.538);
+    vec3 duskMist=uArtFog.rgb;
+    float sceneArt=uArtFinish.z;
+    float westGlow=uRiverDusk>.001?pow(max(0.,dot(normalize(vec3(-view.x,.08,-view.z)),breakLight)),7.):0.;
     if(uMode==7.){
       outColor=sceneOutput(vec4(vec3(.08,.11,.085),uAlpha*vColor.r*vColor.r));
       return;
     }
     if(uMode==11.){
-      float glow=vColor.r*vColor.r*(.2+uNight*.65)*exp(-dist*.025);
+      float glow=vColor.r*vColor.r*(.2+max(uNight,uArtFinish.y*.64)*.65)*exp(-dist*.025);
       outColor=sceneOutput(vec4(vec3(1.,.59,.24)*(1.+uHdr*.96),uAlpha*glow));
       return;
     }
@@ -3297,7 +3347,13 @@ function start(gl) {
       vec3 fog=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight)
         +uOutlandAir.rgb*mix(1.,.45,uNight);
       float localDensity=uOutlandAir.w*smoothstep(14.,52.,dist);
-      outColor=sceneOutput(vec4(mix(base,fog,1.-exp(-dist*(.0025+localDensity))),uAlpha));
+      if(uRiverDusk>.001){
+        float warm=clamp(dot(n,breakLight),0.,1.);
+        base=mix(base,base*mix(vec3(.83),duskMist*1.48,.36)+uArtLight.rgb*.078*warm,uRiverDusk*.78);
+        if(uMode==1.)base=mix(base,mix(uArtWater.rgb*1.22,duskMist*1.14,pow(1.-abs(dot(n,view)),2.7)),uArtWater.a*.82);
+        fog=mix(fog,duskMist+vec3(.12,.056,.020)*westGlow,uRiverDusk*.8);
+      }
+      outColor=sceneOutput(vec4(mix(base,fog,1.-exp(-dist*(.0025+localDensity+uArtFog.w*.00145))),uAlpha));
       return;
     }
     float closeDetail=1.-smoothstep(21.,49.,dist);
@@ -3389,6 +3445,7 @@ function start(gl) {
       vec3 ripples=mix(deep,reflected,clamp(.21+viewSky*.57,0.,1.));
       ripples=mix(ripples,vec3(.71,.81,.68),foam*.64+crest*.15);
       ripples*=mix(vec3(1.),vec3(.41,.57,.74),uNight);
+      ripples=mix(ripples,mix(uArtWater.rgb,duskMist,viewSky*.75)*(.82+.34*crest)*mix(1.,.59,uNight),uArtWater.a*.62);
       outColor=sceneOutput(vec4(ripples,uAlpha));return;
     }
     if(uMode==36.||uMode==37.){
@@ -3404,6 +3461,7 @@ function start(gl) {
       vec3 pool=mix(vec3(.31,.48,.47),vec3(.5,.67,.66),clamp(.35+.18*a+.11*b+.26*fresnel,0.,1.));
       pool=mix(pool,vec3(.72,.85,.77),crest*.20+streak*.22);
       if(uMode==37.)pool=mix(pool,vec3(.83,.91,.81),.45+.41*streak);
+      if(uMode==36.)pool=mix(pool,mix(uArtWater.rgb*1.32,duskMist,fresnel*.54)+vec3(.09)*crest,uArtWater.a*.59);
       outColor=sceneOutput(vec4(pool*atNight,uAlpha*(uMode==37.?(.32+.61*streak):(.87+.13*streak))));
       return;
     }
@@ -3483,8 +3541,35 @@ function start(gl) {
         n=finishNormal(n,(surface.g-.50)*relief*closeDetail);
       }
     }
+    bool soakedSurface=uMode==0.||uMode==6.||uMode==8.||uMode==20.;
+    float coat=0.;
+    if(sceneArt>.001&&id>=0.&&closeDetail>.001){
+      // Filter projected mineral, ceramic and wood grain at distance; never modify geometry.
+      vec2 grainUv=uv*(id==4.||id==11.?vec2(22.,3.1):vec2(13.,15.));
+      float grainLod=1.-smoothstep(.25,.78,length(fwidth(grainUv)));
+      float fleck=noise(grainUv+vec2(.7,1.9));
+      float amount=sceneArt*closeDetail*grainLod*mix(1.,.46,uEconomy);
+      albedo*=1.+(fleck-.52)*.24*amount;
+      roughness=clamp(roughness+(fleck-.46)*.21*amount,.20,1.);
+      if(uEconomy<.5&&id!=9.&&id!=10.)n=finishNormal(n,(fleck-.50)*.0019*amount);
+    }
+    if(uArtFinish.x>.002&&soakedSurface){
+      float local=1.;
+      if(uArtFinish.w>.002){
+        float fromRiver=abs(vPos.z+1.5-sin(vPos.x*.048)*5.8-sin(vPos.x*.12)*1.6);
+        local=mix(1.,1.-smoothstep(25.,54.,fromRiver+max(0.,abs(vPos.x+2.)-26.)*.60),uArtFinish.w);
+      }
+      float wetPockets=noise(at*vec2(.96,1.26)+vec2(.05*vPos.y));
+      float pooling=smoothstep(.36,.69,wetPockets)*max(0.,n.y);
+      float runoff=smoothstep(.31,.67,noise(surfaceProjection(vPos,n)*vec2(3.9,.23)));
+      float substrate=id==4.||id==11.?.7:id==6.?.74:id==0.?.66:1.;
+      coat=uArtFinish.x*local*substrate*(.15+.63*pooling+.19*runoff*(1.-abs(n.y)));
+      albedo*=mix(vec3(1.),vec3(.71,.77,.79),coat);
+      roughness=mix(roughness,max(.20,roughness*.36),coat);
+    }
     float lambert=max(0.,dot(n,uSun));
-    float sunlight=lambert*shadow(n,lambert);
+    float shade=shadow(n,lambert);
+    float sunlight=lambert*shade;
     if(uMode==2.)sunlight+=.19*max(0.,dot(-n,uSun))*shadow(n,.25);
     if(uMode==28.)sunlight=max(sunlight,.32+.25*abs(dot(n,uSun))*shadow(n,.55));
     if(uMode==39.)sunlight=max(sunlight,.17+.42*abs(dot(n,uSun))*shadow(n,.55));
@@ -3506,7 +3591,14 @@ function start(gl) {
     }
     vec3 direct=mix(vec3(1.33,1.18,.99),vec3(.34,.43,.69),uNight)*sunlight;
     float gloss=pow(max(0.,dot(n,normalize(view+uSun))),mix(44.,12.,roughness));
-    if(uNight>.025&&dist<58.&&uMode!=4.&&uMode!=5.){
+    if(uRiverDusk>.001){
+      float sideLight=max(0.,dot(n,breakLight));
+      vec3 bounce=mix(vec3(.244,.34,.42),duskMist*.88,.58);
+      ambient=mix(ambient,bounce*skyVisibility,uRiverDusk*.73);
+      direct=mix(direct,uArtLight.rgb*(.18+.82*sideLight)*(.45+.55*shade),uRiverDusk*.70);
+    }
+    float lampPower=max(uNight,uArtFinish.y*.76);
+    if(lampPower>.025&&dist<58.&&uMode!=4.&&uMode!=5.){
       float lamps=0.;
       for(int i=0;i<12;i++){
         vec3 ray=uLanterns[i].xyz-vPos;
@@ -3514,13 +3606,18 @@ function start(gl) {
         float spread=max(0.,1.-d2/(.001+range*range));
         if(spread>0.) lamps+=spread*spread*(.16+.84*max(0.,dot(n,normalize(ray))))/(.71+.28*d2);
       }
-      ambient+=vec3(.88,.36,.08)*lamps*uNight*(1.-smoothstep(41.,58.,dist));
+      ambient+=vec3(1.03,.42,.09)*lamps*lampPower*(1.-smoothstep(41.,58.,dist));
     }
     if(uHandheldLantern.w>0.&&uMode!=4.&&uMode!=5.)
       ambient+=vec3(1.68,.80,.27)*uHandheldLantern.w*handheldFalloff(uHandheldLantern.xyz-vPos,n);
     vec3 col=sqrt(max(vec3(0.),albedo*albedo*(ambient+direct))) + gloss*sunlight*(1.-roughness)*mix(.088,.19,float(id==7.));
     if(uMode==0.||uMode==6.||uMode==8.||uMode==20.){
       col=mix(col,col*.86+vec3(.12,.14,.12)*gloss,uRain*.55);
+    }
+    if(coat>.001){
+      float horizon=pow(1.-max(0.,dot(n,view)),4.);
+      float bronze=pow(max(0.,dot(n,normalize(view+breakLight))),mix(72.,12.,roughness));
+      col+=coat*(duskMist*(.09+.58*horizon)*max(.10,n.y)+uArtLight.rgb*bronze*.37);
     }
     if(uMode==14.)col+=max(vec3(0.),uRobeTint-vec3(1.))*gloss*(.18+.54*uHdr);
     if(uMode==1.){
@@ -3552,6 +3649,21 @@ function start(gl) {
       col=mix(bottom,reflection,clamp(.13+fresnel*.82,0.,.96))*(.90+smallWaves*.12);
       col+=glint*mix(vec3(1.,.73,.38),vec3(.33,.49,.76),uNight);
       col=mix(col,vec3(.69,.73,.57),pow(1.-depth,4.)*.16*ripple*(1.-uNight*.67));
+      if(uArtWater.a>.002){
+        vec2 drift=vec2(p.x-uTime*.84,p.y);
+        float ribbon=fbm(drift*vec2(.45,3.8));
+        float shore=1.-smoothstep(.045,.48,depth);
+        float crest=smoothstep(.66,.88,ribbon*.72+.28*ripple);
+        float wash=shore*crest*(.27+.36*smallWaves);
+        vec3 clearRun=mix(uArtWater.rgb*1.56+vec3(.05),uArtWater.rgb*.74,depth);
+        float skyReflect=smoothstep(.0,1.,.20+.80*fresnel);
+        vec3 wetSky=uReflectionReady>.5?reflection:mix(duskMist,uArtLight.rgb*.87,westGlow*.58);
+        vec3 run=mix(clearRun,wetSky,skyReflect*.89);
+        float stripe=pow(max(0.,dot(reflect(-breakLight,surface),view)),16.)*ribbon;
+        run+=uArtLight.rgb*stripe*.22;
+        run=mix(run,vec3(.68,.76,.72),wash*.65);
+        col=mix(col,run*mix(vec3(1.),vec3(.46,.61,.81),uNight),uArtWater.a*.84);
+      }
       if(uBridgeWake.w>.5&&length(at-uBridgeWake.xy)<22.){
         // Rows match the visual footing posts at x=bridgeX +/- 2.45 and z every six units.
         vec2 rel=at-uBridgeWake.xy;
@@ -3573,6 +3685,7 @@ function start(gl) {
       float sparkle=pow(max(0.,ripple*.49+fine*.51),7.);
       float shine=pow(1.-max(0.,dot(n,view)),3.);
       col=mix(vec3(.079,.26,.235),vec3(.59,.70,.61),shine*.82)+vec3(.063,.085,.067)*sparkle;
+      col=mix(col,mix(uArtWater.rgb,duskMist,shine*.84)+vec3(.10)*sparkle,uArtWater.a*.64);
       col*=mix(vec3(1.),vec3(.42,.58,.83),uNight);
     }
     if(uMode==3.){
@@ -3582,7 +3695,7 @@ function start(gl) {
       col=mix(vec3(.31,.55,.49),vec3(.93,.97,.85),smoothstep(.06,.83,ribbon))*mix(1.,.54,uNight);
     }
     if(uMode==4.){
-      col=vColor*mix(.95,1.3,uNight);
+      col=vColor*mix(.95,1.3,max(uNight,uArtFinish.y*.79))+vec3(.25,.11,.029)*uHdr*uArtFinish.y;
       if(vLeafUV.x>8.5)col*=.92+.076*n.y+.13*noise(vPos.xz*21.+vPos.y*12.);
     }
     if(uMode==5.)col=vColor;
@@ -3592,6 +3705,14 @@ function start(gl) {
     float glow=pow(max(0.,dot(-view,uSun)),4.)*smoothstep(30.,190.,dist);
     vec3 mist=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight);
     mist+=vec3(.24,.13,.035)*glow*(1.-uNight)+uOutlandAir.rgb*mix(1.,.45,uNight);
+    if(uArtFog.w>.001){
+      // Layered ground fog follows local altitude even on the high passes.
+      float groundFog=exp(-max(vPos.y-uArtGround,0.)*.17);
+      float bands=noise(vec2(at.x*.039,at.y*.088)-vec2(uTime*.022,.0));
+      bank+=uArtFog.w*groundFog*(.052+.16*bands)*smoothstep(12.,86.,dist);
+      aerial+=uArtFog.w*.22*(1.-exp(-dist*.0061));
+      mist=mix(mist,duskMist*mix(1.,.51,uNight)+uArtLight.rgb*westGlow*.15,uArtFog.w*.71);
+    }
     col=mix(col,mist,clamp(aerial+bank,0.,.96));
     outColor=sceneOutput(vec4(col,uAlpha));
   }`;
@@ -3620,7 +3741,8 @@ function start(gl) {
   in vec2 vUv;
   uniform vec3 uRight,uUp,uForward,uSun;
   uniform vec2 uTangent;
-  uniform float uScenicMood;
+  uniform float uScenicMood,uRiverDusk;
+  uniform vec4 uArtFog,uArtLight,uArtFinish;
   ${scenicColourGLSL}
   uniform float uTime,uNight;
   uniform vec4 uOutlandAir;
@@ -3652,12 +3774,26 @@ function start(gl) {
     float clouds=n(uv)*.57+n(uv*2.05)*.27+n(uv*4.03)*.105+n(uv*8.12)*.055;
     float cloud=smoothstep(.43,.69,clouds)*smoothstep(.018,.17,elev);
     sky=mix(sky,mix(vec3(.65,.70,.72),vec3(1.,.93,.76),smoothstep(.43,.74,clouds)+.14*exp(-ds*3.)),cloud*.82);
-    dark=mix(dark,vec3(.43,.51,.66),cloud*.30);
+    dark=mix(dark,mix(vec3(.43,.51,.66),uArtFog.rgb*.86,uArtFinish.z*.36),cloud*.30);
     if(uScenicMood>.5&&uScenicMood<1.5){
       float wash=(1.-smoothstep(.035,.43,elev))*.63;
       sky=mix(sky,vec3(.92,.64,.42),wash);
     }else if(uScenicMood>1.5){
       sky=mix(sky,vec3(.54,.69,.70),(1.-smoothstep(.02,.59,elev))*.47);
+    }
+    if(uRiverDusk>.001){
+      vec3 lightBreak=normalize(vec3(-.835,.117,-.538));
+      float opening=exp(-length((dir-lightBreak)*vec3(.90,2.1,.90))*2.7);
+      float fringe=1.-smoothstep(.018,.28,elev);
+      float rays=n(uv*vec2(1.,3.4)+vec2(-2.3,1.1))*.62+n(uv*vec2(2.5,8.2))*.38;
+      float cloudBody=smoothstep(.36,.71,rays)*smoothstep(.028,.17,elev);
+      float gildedEdge=smoothstep(.41,.60,rays)*(1.-smoothstep(.64,.79,rays));
+      vec3 horizon=mix(uArtFog.rgb*1.12,uArtLight.rgb*1.04,clamp(opening*.86+fringe*.12,0.,1.));
+      vec3 high=mix(vec3(.11,.225,.32),uArtFog.rgb*.66,.53);
+      vec3 afterRain=mix(horizon,high,pow(elev,.67));
+      afterRain=mix(afterRain,uArtFog.rgb*.77+uArtLight.rgb*.53*opening*gildedEdge,cloudBody*.81);
+      afterRain+=uArtLight.rgb*.25*opening*opening*fringe;
+      sky=mix(sky,afterRain,uRiverDusk);
     }
     vec3 horizonTint=uOutlandAir.rgb*mix(.88,.39,uNight)*(1.-smoothstep(.012,.54,elev));
     outColor=sceneOutput(vec4(max(mix(sky,dark,uNight)+horizonTint,0.),1.));
@@ -3682,9 +3818,9 @@ function start(gl) {
 
   const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
-  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood ReedAxis Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
+  const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood RiverDusk ArtFog ArtLight ArtWater ArtFinish ArtGround ReedAxis Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
-  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night ScenicMood OutlandAir LinearOutput');
+  const su = uniforms(sky, 'Right Up Forward Sun Tangent Time Night ScenicMood RiverDusk ArtFog ArtLight ArtFinish OutlandAir LinearOutput');
   const du = uniforms(depthProgram, 'LightMatrix LeafAtlas Cutout');
 
   // Scene color, reduced-resolution bloom and final color grading.
@@ -9457,6 +9593,120 @@ function start(gl) {
       const w=templeEchoWave(r),p=templeEchoAt(r.key);
       draw(w.back?a.returned:a.direct,5,model(w.x,terrainHeight(w.x,w.z)+.11,w.z,0,0,0,w.size));
       if(templeEchoReady(r))draw(a.returned,5,model(p.x,p.y+.073,p.z,0,0,0,.91+.08*Math.sin(worldTime*4.1)));
+    }
+  }
+
+  // Non-colliding set dressing follows the authored terrain. Neither bridge support
+  // nor actor bounds changes; the same route remains walkable and touch-safe.
+  function buildWangchuanFinish(){
+    const prior=seed, flats=new MeshData(), woodwork=new MeshData(true), plants=new MeshData();
+    const slate=rgb('565f5d'), quartz=rgb('8a8a76'), moss=rgb('3e5137'),
+      cedar=rgb('694837'), dark=rgb('473830'), straw=rgb('9b8d56'), jade=rgb('48604c');
+    woodwork.material=4;
+    const z0=bridgeZ+bridgeHalf;
+    for(let j=0;j<24;j++){
+      const z=z0+.86+j*.67, mid=mix(bridgeX,-.4,clamp((z-z0)/10,0,1))+Math.max(0.,z-23)*.21;
+      for(let k=0;k<5;k++){
+        const x=mid+(k-2)*.71+.12*Math.sin(j*1.49+k);
+        if(k===0&&j%5<2||k===4&&j%7<2)continue;
+        const a=.30+.04*Math.sin(j*2.83+k), b=.28+.02*Math.sin(k*3.21+j*2.12);
+        const pts=[[-.94,-.63],[-.58,-1],[.74,-.93],[1,-.47],[.88,.62],[.54,.96],[-.61,1],[-1,.34]];
+        const angle=.385*Math.sin(j*.73+k*3.9), cs=Math.cos(angle), sn=Math.sin(angle);
+        const ring=pts.map(([px,pz],i)=>{
+          const q=x+px*a*cs+pz*b*sn,t=z+pz*b*cs-px*a*sn;
+          return [q,terrainHeight(q,t)+.011+.012*(.5+.5*Math.sin(i*3.13+j+k)),t];
+        });
+        const c=scale(colorMix(slate,quartz,.18+.34*Math.sin(j*2.+k*3.)**2),.90+.16*Math.sin(j+k*1.6)**2);
+        const center=[x,terrainHeight(x,z)+.027,z];
+        for(let i=0;i<ring.length;i++)flats.tri(center,ring[(i+1)%ring.length],ring[i],scale(c,.94+.08*Math.sin(i*1.77+k)**2),[0,1,0]);
+      }
+    }
+    for(const sign of [-1,1])for(let j=0;j<28;j++){
+      const x=-38+j*2.77+sign*.84;
+      if(Math.abs(x-bridgeX)<4.15||Math.abs(x+10.5)<3.35&&sign===1)continue;
+      const z=river(x)+sign*(channelWidth(x)+.69+1.12*Math.sin(j*1.48)**2);
+      const y=terrainHeight(x,z);
+      if(y<waterLevel-.19||y>waterLevel+1.36)continue;
+      for(let k=0;k<4;k++){
+        const u=x+(.49*k-.84),v=z+sign*.54*Math.sin(k*1.76+j),h=terrainHeight(u,v);
+        if(h<waterLevel-.32||h>waterLevel+1.62)continue;
+        const a=.14+.30*Math.sin(j*2.21+k*3.12)**2;
+        ovoid(flats,u,h-.057,v,a,.105+a*.21,.64*a,scale(colorMix(slate,moss,Math.sin(j+k*.91)**2*.54),.72+.26*Math.sin(j+k)**2),7,5,k*.43);
+      }
+      if(j%3!==0)for(let k=0;k<7;k++){
+        const a=k*2.399,u=x+.29*Math.sin(a),v=z+.34*Math.cos(a),h=terrainHeight(u,v);
+        const tall=.27+.54*Math.sin(j*.51+k*2.1)**2,w=.027;
+        const stem=scale(colorMix(jade,straw,.19+.50*Math.sin(k*1.72)**2),.80+.15*Math.sin(j)**2);
+        plants.tri([u-w,h,v],[u+w,h,v],[u+.23*Math.sin(a),h+tall,v+.15*Math.cos(a)],stem,[.21,.86,.19]);
+      }
+    }
+    // Low cedar lamp standards and stone shoes echo the existing lantern craft at the crossing.
+    for(const [x,z,d] of [[bridgeX-3.38,z0+2.72,-1],[bridgeX+3.38,z0+2.72,1],[-3.65,25.98,-1],[2.67,22.93,1]]){
+      const y=terrainHeight(x,z);
+      bevelBox(flats,x,y-.09,z,.49,.20,.53,slate,d*.19);
+      post(woodwork,[x,y+.11,z],[x+.14*d,y+2.01,z],.076,.046,cedar,8);
+      tube(woodwork,[x+.07*d,y+1.92,z],[x+.43*d,y+1.91,z],.05,.039,cedar,8);
+      tube(woodwork,[x+.43*d,y+1.875,z],[x+.43*d,y+1.63,z],.017,.016,dark,6);
+      lantern(x+.43*d,y+1.18,z,.74);
+    }
+    seed=prior;
+    return {stone:flats.uploadTiles(16,false,true),wood:woodwork.uploadTiles(14,false,true),plants:plants.uploadTiles(16,false,true)};
+  }
+  const wangchuanFinish=buildWangchuanFinish();
+  // Each cluster is authored against a named route, ground-aligned, and has no collision.
+  // Upload a cluster only when approached; it does not add to distant-scene draw lists.
+  const regionalFinishAnchors=[
+    ['bamboo',-30,16],['maple',122,37],['swords',-124,48],['summit',-21,-148],['temple',123,-104],
+    ['inn',30,133],['capital',7,369],['capital',-6,430],['palace',142,540],['quay',-151,490],
+    ['pineRoad',803,-53],['teaStone',teaStoneAxis(-130)+4,-130],['snowStep',945,-330],['cloudSpring',968,-684],
+    ['stoneGrotto',1080,stoneGrottoAxis(1080)+5],['frontier',-1284,frontierTrail(-1284)+4],
+    ['mine',-974,280],['redPlateau',-1318,plateauSafeRoad(-1318)+6],['mistTea',-1635,mistTeaRoad(-1635)+6],
+    ['cloudfall',cloudfallTrack(463)+7,463],['saltroad',saltRoadAxis(61)+5.6,61],
+    ['grainroad',grainRoadAxis(65)+4.5,65],['wettrail',wetTrailAxis(580)+5,580],['riceRain',936,300],
+    ['grotto',1192,grottoChannel(1192)+2.7],['estuaryMarket',1256,estuaryCenter(1256)-5.5],
+    ['saltBasin',1470,saltBasinAxis(1470)+7.0],['jadeLake',1759,jadeLakeRoad(1759)-4],
+    ['reedDelta',2188,reedDeltaAxis(2188)+5],['clayTerrace',2404,clayTerraceAxis(2404)+6.0],
+    ['canal',914,canalChannel(914)+35],['bambooReturn',-1498,bambooReturnAxis(-1498)+9],
+    ['dansha',danshaSpine(-58)+6,-58],['tea',898,-57],['rice',905,172],['stone',897,-249],['rain',891,451],['frost',894,-432]
+  ].map(([zone,x,z])=>({zone,x,z,mesh:null}));
+  const visualDressingKit={
+    river:['515f59','869184','50714d'],cedar:['555d4e','7b8267','60734a'],amber:['6c5648','a48157','6f7545'],
+    court:['666467','99908b','74664f'],teal:['4e645d','808b80','52816b'],frost:['666f76','a8babd','7e94a0'],
+    cliff:['575c64','819096','7c8779'],cave:['525756','797469','676658'],ochre:['7a4e3d','bf8d65','a18046'],salt:['847463','cbb590','a49461']
+  };
+  function buildRegionalFinish(station){
+    const {zone,x,z}=station,[kind]=worldVisualDistricts[zone],prior=seed;
+    const [base,cap,shoot]=visualDressingKit[kind].map(rgb);
+    const mesh=new MeshData();
+    for(let i=0;i<8;i++){
+      const phase=(i+.45)*2.399+x*.017+z*.023;
+      const r=2.5+1.45*Math.sin(i*2.15)**2;
+      const a=x+r*Math.sin(phase),b=z+r*Math.cos(phase);
+      const y=terrainHeight(a,b);
+      const slope=Math.abs(terrainHeight(a+.30,b)-terrainHeight(a-.30,b))+Math.abs(terrainHeight(a,b+.30)-terrainHeight(a,b-.30));
+      if(!Number.isFinite(y)||y<waterLevel+.09||slope>.63||roadAmount(a,b)>.34)continue;
+      const size=.14+.17*Math.sin(phase*1.4)**2;
+      const slab=kind==='court'||kind==='salt';
+      if(slab)bevelBox(mesh,a,y-.055,b,size*2.2,.125,size*1.34,colorMix(base,cap,i*.067),phase);
+      else ovoid(mesh,a,y-.055,b,size,.093+size*.27,size*.74,colorMix(base,cap,.14+.34*Math.sin(i)**2),6,4,phase);
+      if((kind==='river'||kind==='teal'||kind==='cedar')&&i%2===0){
+        for(let k=0;k<3;k++){
+          const u=a+.17*k-.14,v=b+.19*Math.sin(i+k),h=terrainHeight(u,v);
+          mesh.tri([u-.017,h,v],[u+.018,h,v],[u+.11*Math.sin(phase+k),h+.18+.083*k,v+.09*Math.cos(phase)],scale(shoot,1-.12*k),[.28,.80,.19]);
+        }
+      }
+    }
+    seed=prior;
+    return mesh.uploadTiles(16,false,true);
+  }
+  function drawRegionalFinish(mirrored,low){
+    // Outer water reflections need no second pass of tiny decor.
+    if(mirrored||trial||adventure.vault.inside)return;
+    const radius=low?27:45,px=player.x,pz=player.z;
+    for(const a of regionalFinishAnchors){
+      if(Math.abs(px-a.x)>radius||Math.abs(pz-a.z)>radius)continue;
+      a.mesh ||= buildRegionalFinish(a);
+      draw(a.mesh,0,identity,1,radius+9);
     }
   }
 
@@ -19561,13 +19811,13 @@ function start(gl) {
   }
 
   const optionsKey = 'yunlan-wuxia-options-v1';
-  let playOptions = { graphics: 'auto', largeButtons: false, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true,
+  let playOptions = { graphics: 'auto', wangchuanLook:'dusk', largeButtons: false, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true,
     invertCamera:false, compactHud:false, strollMode:false, ...Object.fromEntries(Object.entries(optionRanges).map(([key,[,,value]]) => [key,value])) };
   try {
     const record = JSON.parse(localStorage.getItem(optionsKey) || 'null');
     if (record && ['auto', 'low', 'high'].includes(record.graphics)) {
       Object.assign(playOptions, { graphics: record.graphics, largeButtons: record.largeButtons === true, shake: record.shake === true,
-        hints: record.hints !== false, invertCamera:record.invertCamera === true, compactHud:record.compactHud===true, strollMode:record.strollMode===true });
+        hints: record.hints !== false, wangchuanLook:record.wangchuanLook==='clear'?'clear':'dusk', invertCamera:record.invertCamera === true, compactHud:record.compactHud===true, strollMode:record.strollMode===true });
       for (const [id,[min,max]] of Object.entries(optionRanges)) {
         if (Number.isFinite(record[id])) playOptions[id] = clamp(record[id],min,max);
       }
@@ -19600,6 +19850,7 @@ function start(gl) {
     byId('strollMode').checked=playOptions.strollMode;
     byId('strollQuick').setAttribute('aria-pressed',String(playOptions.strollMode));
     byId('graphicsMode').value = playOptions.graphics;
+    byId('wangchuanLook').value = playOptions.wangchuanLook;
     const light=byId('landingLight'),note=byId('landingLightNote');
     light.hidden=note.hidden=!landingReady||playOptions.graphics==='low';
     byId('bigButtons').checked = playOptions.largeButtons;
@@ -33833,6 +34084,10 @@ function start(gl) {
 
   // Title, HUD, keyboard and independent pointer controls.
   byId('landingOptions').addEventListener('click', openOptions);
+  byId('wangchuanLook').addEventListener('change',()=>{
+    playOptions.wangchuanLook=byId('wangchuanLook').value==='clear'?'clear':'dusk';
+    try{localStorage.setItem(optionsKey,JSON.stringify(playOptions));}catch{}
+  });
   byId('openMaster').addEventListener('click',openMasters);
   byId('skipLesson').addEventListener('click',()=>advanceTutorial(5));
   byId('introRoutes').addEventListener('click',openFirstRouteGuide);
@@ -35377,6 +35632,62 @@ function start(gl) {
     }
     t.x=x;t.z=z;return t.current;
   }
+  function wangchuanWeight(x,z){
+    return (1-smooth(18,62,Math.abs(x-bridgeX)))*(1-smooth(19,52,Math.abs(z-5)));
+  }
+  let wangchuanDusk=0;
+  const worldVisualLive={
+    values:new Float32Array(16),fog:new Float32Array(4),light:new Float32Array(4),water:new Float32Array(4),finish:new Float32Array(4),
+    target:null,key:'valley',ready:false,x:0,z:0,sampleX:NaN,sampleZ:NaN,cover:-1,night:-1,classic:null,ground:0
+  };
+  function worldVisualZone(x,z,insideVault=false,insideTrial=false){
+    if(insideVault)return 'vault';
+    if(insideTrial)return 'dojo';
+    const region=outlandRegion(x,z);
+    if(region)return region;
+    if(inPalace(x,z))return 'palace';
+    if(x<-76&&z>401&&z<536)return 'quay';
+    if(Math.abs(x)<77&&z>342&&z<524)return 'capital';
+    if(Math.hypot(x-132,z+108)<58)return 'temple';
+    if(Math.hypot(x+18,z+155)<66)return 'summit';
+    if(Math.hypot(x-115,z-38)<57)return 'maple';
+    if(Math.hypot(x+128,z-42)<53)return 'swords';
+    if(Math.hypot(x-31,z-137)<49)return 'inn';
+    if(Math.hypot(x+27,z-23)<23)return 'bamboo';
+    if(wangchuanWeight(x,z)>.54)return 'wangchuan';
+    return 'valley';
+  }
+  function updateWorldVisual(x,z,dt){
+    const r=worldVisualLive, view=playOptions.wangchuanLook;
+    const jump=(x-r.sampleX)**2+(z-r.sampleZ)**2>65**2;
+    r.sampleX=x;r.sampleZ=z;
+    if(!r.ready||jump||Math.abs(x-roofProbeX)+Math.abs(z-roofProbeZ)>1.1)updateWeatherRoofs();
+    const zone=worldVisualZone(x,z,Boolean(adventure.vault?.inside),Boolean(trial));
+    const interior=(zone==='vault'||zone==='grotto') ? .86 : zone==='dojo' ? .63 : 0;
+    const cover=Math.max(interior,weatherRoofCover(weatherRoofs,x,player.y,z));
+    // Cache targets so an ordinary frame does not allocate an array.
+    if(jump||!r.target||r.key!==zone||r.classic!==view||Math.abs(r.cover-cover)>.055||Math.abs(r.night-night)>.024||
+      zone==='wangchuan'&&(Math.abs(x-r.x)+Math.abs(z-r.z)>1.2)){
+      r.target=worldVisualTarget(zone,cover,night,view==='clear',wangchuanWeight(x,z));
+      r.key=zone;r.x=x;r.z=z;r.cover=cover;r.night=night;r.classic=view;
+    }
+    if(!r.ready||jump){r.values.set(r.target);r.ground=player.y;r.ready=true;}
+    else {
+      const factor=1-Math.exp(-clamp(dt,0,.08)*3.6);
+      for(let i=0;i<16;i++){
+        const error=r.target[i]-r.values[i];r.values[i]=Math.abs(error)<.00016?r.target[i]:r.values[i]+error*factor;
+      }
+      r.ground=mix(r.ground,player.y,factor*.42);
+    }
+    for(let i=0;i<4;i++){r.fog[i]=r.values[i];r.light[i]=r.values[i+4];r.water[i]=r.values[i+8];r.finish[i]=r.values[i+12];}
+    wangchuanDusk=r.light[3];
+  }
+  function uploadWorldVisual(u){
+    gl.uniform4fv(u.ArtFog,worldVisualLive.fog);
+    gl.uniform4fv(u.ArtLight,worldVisualLive.light);
+    gl.uniform4fv(u.ArtFinish,worldVisualLive.finish);
+  }
+
   function beginView(eye, forward, right, up, projection, tx, ty, w, h, mirrored) {
     const air=regionalAirTravel.current;
     gl.viewport(0, 0, w, h);
@@ -35386,7 +35697,7 @@ function start(gl) {
     gl.uniform3fv(su.Right, right); gl.uniform3fv(su.Up, up); gl.uniform3fv(su.Forward, forward);
     gl.uniform3fv(su.Sun, sunDirection);
     gl.uniform4fv(su.OutlandAir,air);
-    const mood=activeScenicMood();gl.uniform1f(su.ScenicMood,mood);
+    const mood=activeScenicMood();gl.uniform1f(su.ScenicMood,mood);gl.uniform1f(su.RiverDusk,wangchuanDusk);uploadWorldVisual(su);
     gl.uniform2f(su.Tangent, tx, ty); gl.uniform1f(su.Time, worldTime); gl.uniform1f(su.Night, night);
     const linear=Boolean(postFx)&&!mirrored;
     gl.uniform1i(su.LinearOutput,Number(linear));
@@ -35398,7 +35709,7 @@ function start(gl) {
     viewEye=eye;
     viewPlanes = frustumPlanes(matrix);
     characterView={matrix,eye,mirrored,linear};
-    gl.uniform1i(wu.LinearOutput,Number(linear));gl.uniform1f(wu.ScenicMood,mood);gl.uniform1f(wu.ReedAxis,reedDeltaAxis(reedDeltaBounds.cut));
+    gl.uniform1i(wu.LinearOutput,Number(linear));gl.uniform1f(wu.ScenicMood,mood);gl.uniform1f(wu.RiverDusk,wangchuanDusk);uploadWorldVisual(wu);gl.uniform4fv(wu.ArtWater,worldVisualLive.water);gl.uniform1f(wu.ArtGround,worldVisualLive.ground);gl.uniform1f(wu.ReedAxis,reedDeltaAxis(reedDeltaBounds.cut));
     gl.uniformMatrix4fv(wu.ViewProj, false, matrix);
     gl.uniformMatrix4fv(wu.LightMatrix, false, lighting.matrix);
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection); gl.uniform4fv(wu.OutlandAir,air);
@@ -35491,7 +35802,8 @@ function start(gl) {
   uniform vec3 uEye,uSun,uTint;
   uniform float uScenicMood;
   ${scenicColourGLSL}
-  uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uRain,uWetResponse,uSkin,uHit,uAlphaCutoff,uWovenTraveler;
+  uniform float uMetallic,uRoughness,uNormalScale,uOcclusionStrength,uNight,uRain,uRiverDusk,uWetResponse,uSkin,uHit,uAlphaCutoff,uWovenTraveler;
+  uniform vec4 uArtFog,uArtLight,uArtFinish;
   uniform int uAlphaMode;
   uniform float uSurfaceId;
   uniform vec3 uEmissiveFactor;
@@ -35613,7 +35925,16 @@ function start(gl) {
       roughness=mix(roughness,max(roughness,.72),cloth);
       metallic=mix(metallic,min(metallic,.07),cloth);
     }
-    float wetness = uRain*uWetResponse*mix(1.,.59,cloth);
+    float wetness=max(uRain,uArtFinish.x*.38)*uWetResponse*mix(1.,.49,cloth);
+    if(uArtFinish.z>.001&&uSkin<.5){
+      vec2 grain=uvFor(0)*vec2(246.,361.);
+      vec2 footprint=fwidth(grain);
+      float grainFade=1.-smoothstep(.24,.77,max(footprint.x,footprint.y));
+      float fine=sin(grain.x*6.2831853)*sin(grain.y*6.2831853);
+      float response=uArtFinish.z*grainFade*(uLegacy?.45:.72);
+      base*=1.+fine*.047*response*(1.-metallic*.55);
+      roughness=clamp(roughness+fine*.044*response,.045,1.);
+    }
     base *= 1.-wetness*(1.-metallic)*.25;
     roughness = mix(roughness,min(roughness,.12+roughness*.57),wetness);
     float coat=0.,coatRough=1.;
@@ -35645,7 +35966,14 @@ function start(gl) {
     vec3 indirectSpec=environmentLight(reflected,roughness)*envF*mix(1.,.47,roughness);
     vec3 indirectDiffuse=environmentLight(n,.95)*base*(1.-metallic)*(1.-envF)*.78;
     color+=(indirectDiffuse+indirectSpec)*ao;
-    if(uNight>.025) for(int i=0;i<4;i++){
+    const vec3 sunsetDirection=vec3(-.835,.117,-.538);
+    if(uRiverDusk>.001){
+      float contour=pow(1.-nv,2.25)*max(0.,dot(n,sunsetDirection));
+      vec3 sheen=mix(vec3(.82,.88,.95),uArtFog.rgb*1.48,.26);
+      color=mix(color,color*sheen+base*uArtLight.rgb*.18*contour,uRiverDusk*.74);
+    }
+    float lightHour=max(uNight,uArtFinish.y*.76);
+    if(lightHour>.025) for(int i=0;i<4;i++){
       vec3 ray=uCharacterLights[i].xyz-vPbrPosition;
       float d2=dot(ray,ray),reach=uCharacterLights[i].w*5.6;
       float attenuation=max(0.,1.-d2/max(reach*reach,1e-6));
@@ -35654,7 +35982,7 @@ function start(gl) {
         float facing=max(0.,dot(n,lamp));
         vec3 lf=fresnelSchlick(dot(v,halfway),f0);
         vec3 ls=distributionGGX(max(dot(n,halfway),0.),roughness)*smithGGX(nv,facing,roughness)*lf;
-        color+=(base*(1.-metallic)*(1.-lf)/PI+ls)*vec3(3.1,1.58,.72)*facing*attenuation*attenuation*uNight;
+        color+=(base*(1.-metallic)*(1.-lf)/PI+ls)*vec3(3.1,1.58,.72)*facing*attenuation*attenuation*lightHour;
       }
     }
     if(uHandheldLantern.w>0.){
@@ -36783,7 +37111,7 @@ function start(gl) {
   }
 
   const characterProgram=program(characterVertex,characterFragment);
-  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night ScenicMood Rain WetResponse WovenTraveler LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
+  const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night ScenicMood Rain RiverDusk ArtFog ArtLight ArtFinish WetResponse WovenTraveler LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
   let characterDepthProgram, characterDepthUniforms;
   let characterDepthOnly=false, depthMaterial=null;
   const characterUvTransformUniform=gl.getUniformLocation(characterProgram,'uUvTransform[0]');
@@ -36852,7 +37180,7 @@ function start(gl) {
     gl.uniformMatrix4fv(cu.ViewProj,false,matrix);
     gl.uniform3fv(cu.Eye,eye);
     gl.uniform3fv(cu.Sun,sunDirection);
-    gl.uniform1f(cu.Night,night);gl.uniform1f(cu.ScenicMood,activeScenicMood());
+    gl.uniform1f(cu.Night,night);gl.uniform1f(cu.ScenicMood,activeScenicMood());gl.uniform1f(cu.RiverDusk,wangchuanDusk);uploadWorldVisual(cu);
     gl.uniform1f(cu.Rain,rainAmount);
     gl.uniform1i(cu.LegacyFinish,4);
     gl.uniform4fv(characterLightsUniform,lanternLocations.subarray(0,16));
@@ -37651,6 +37979,7 @@ function start(gl) {
   function drawLandscape(mirrored) {
     const low=playOptions.graphics==='low'||playOptions.graphics==='auto'&&renderBudget.safe&&!photoRequested;
     draw(buffers.ground,6,identity,1,low?435:0);
+    drawRegionalFinish(mirrored,low);
     if(!mirrored)drawTempleEcho();
     if(!mirrored)drawWangMarket();
     if(!mirrored){drawSpringPavilion();drawSpringWave();}
@@ -37671,6 +38000,11 @@ function start(gl) {
       draw(teaGround.terrain,6,identity,1,low?230:0);
       draw(teaGround.packing.backdrop,0,identity,1,mirrored?150:low?180:0);
       draw(teaGround.packing.mesh,0,identity,1,mirrored?105:low?130:0);
+    }
+    if(Math.abs(player.x-bridgeX)<88&&Math.abs(player.z-bridgeZ)<83){
+      draw(wangchuanFinish.stone,20,identity,1,low?56:108);
+      draw(wangchuanFinish.wood,0,identity,1,low?51:103);
+      draw(wangchuanFinish.plants,2,identity,1,low?32:63);
     }
     if(Math.abs(player.x-bridgeX)<75&&Math.abs(player.z-bridgeZ)<70){
       draw(bridgeThresholdArt.wood,0,identity,1,low?117:0);
@@ -38478,7 +38812,7 @@ function start(gl) {
   }
 
   function drawLanternHalos(eye, right, up) {
-    if (night < .02) return;
+    if (Math.max(night,worldVisualLive.finish[1]) < .02) return;
     const data = new MeshData(), normal = [0, 1, 0];
     for (const index of lanternHaloCandidates(eye[0],eye[2])) {
       const [x,y,z,size]=lanterns[index];
@@ -38700,7 +39034,8 @@ function start(gl) {
     }
     if (!started) return;
     updateRegionAir(player.x,player.z,environmentDt);
-    if (night > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
+    updateWorldVisual(player.x,player.z,environmentDt);
+    if (Math.max(night,worldVisualLive.finish[1]) > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
       lampRefreshAt=worldTime+.22;
       syncHarborVowLights();syncBambooSignalLights();
       const nearest=nearestActiveLanterns(lanterns,player.x,player.z,12);
