@@ -16319,9 +16319,9 @@ function start(gl) {
       // 回龍橋 (scroll 1)
       { style: 'fast', name: '玄煞快刀客', x: bridgeX - .7, z: bridgeZ + 5.2, hp: 74, atk: 14, speed: 5.1, range: 2.4, aggro: 8, group: 1, boss: false },
       { style: 'guard', name: '玄煞盾衛', x: bridgeX + .8, z: bridgeZ - 2.1, hp: 86, atk: 13, speed: 3.5, range: 2.3, aggro: 7.4, group: 1, boss: false },
-      // 飛泉崖 (scroll 2)
-      { style: 'blade', name: '寒潭劍奴 · 青', x: -47, z: -31, hp: 105, atk: 18, speed: 4.9, range: 2.4, aggro: 9, group: 2, boss: false },
-      { style: 'blade', name: '寒潭劍奴 · 霜', x: -46, z: -36, hp: 105, atk: 18, speed: 4.9, range: 2.4, aggro: 9, group: 2, boss: false },
+      // 飛泉崖 (scroll 2): guard the walkable apron, not the steep waterfall face.
+      { style: 'blade', name: '寒潭劍奴 · 青', x: -48.1, z: -16.6, hp: 105, atk: 18, speed: 4.9, range: 2.4, aggro: 9, group: 2, boss: false },
+      { style: 'blade', name: '寒潭劍奴 · 霜', x: -46.5, z: -22.5, hp: 105, atk: 18, speed: 4.9, range: 2.4, aggro: 9, group: 2, boss: false },
       // 棲霞閣 (scroll 3 - Mid-Boss)
       { name: '玄煞堂主 · 蕭絕', x: 17, z: -17.5, hp: 250, atk: 22, speed: 4.6, range: 3.0, aggro: 18, group: 3, boss: true },
       // 紅楓古道演武場 (scroll 4)
@@ -18307,7 +18307,7 @@ function start(gl) {
     ['bamboo-south', -39, 31, 'spearman', '竹林哨槍'],
     ['bamboo-ridge', -24, 37, 'archer', '竹梢弓手'],
     ['falls-archer', -43, -38, 'archer', '寒崖獵手', 'frostBead'],
-    ['falls-watch', -54, -31, 'spearman', '飛泉長槍'],
+    ['falls-watch', -51.3, -18.8, 'spearman', '飛泉長槍'],
     ['falls-west', -54, -18, 'raider', '山道伏刀'],
     ['maple-east', 130, 43, 'guard', '赤楓護旗衛', 'scarlet'],
     ['maple-path', 136, 55, 'archer', '紅楓羽箭手'],
