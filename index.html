@@ -3309,6 +3309,29 @@ function start(gl) {
     vec3 duskMist=uArtFog.rgb;
     float sceneArt=uArtFinish.z;
     float westGlow=uRiverDusk>.001?pow(max(0.,dot(normalize(vec3(-view.x,.08,-view.z)),breakLight)),7.):0.;
+    if(uMode==40.){
+      // Feiquan only: mesh coordinates run across the sheet and from lip to pool.
+      // Advection follows that downhill coordinate rather than world-height bands.
+      vec2 sheet=vColor.rg;
+      vec2 broad=vec2(sheet.x*5.2,sheet.y*2.3-uTime*.52);
+      float body=noise(broad);
+      vec2 detail=vec2(sheet.x*17.+(body-.5)*.72,sheet.y*5.5-uTime*1.29)+vec2(9.4,8.1);
+      float fine=mix(noise(detail),.5,smoothstep(.31,1.13,fwidth(detail.x)));
+      float streams=smoothstep(.32,.79,body*.70+fine*.30);
+      float side=smoothstep(.01,.16,min(sheet.x,1.-sheet.x));
+      float lip=(1.-smoothstep(.0,.17,sheet.y))*(.25+.75*body);
+      float splash=smoothstep(.68,1.,sheet.y)*smoothstep(.25,.72,body*.51+fine*.49);
+      float foam=clamp(.17+.55*streams+.20*splash+.10*lip,0.,.89);
+      vec3 run=mix(vec3(.21,.42,.40),vec3(.35,.57,.52),side);
+      vec3 whitewater=mix(vec3(.80,.89,.84),vec3(.87,.92,.87),side);
+      vec3 col=mix(run,whitewater,foam)*mix(vec3(1.),vec3(.43,.60,.78),uNight);
+      float lowAir=uOutlandAir.w*smoothstep(14.,52.,dist);
+      vec3 mist=mix(vec3(.56,.67,.69),vec3(.115,.194,.302),uNight)+uOutlandAir.rgb*mix(1.,.45,uNight);
+      mist=mix(mist,duskMist+uArtLight.rgb*westGlow*.085,clamp(uArtFog.w*.56+uRiverDusk*.37,0.,.85));
+      float fog=1.-exp(-dist*(.0028+uRain*.0017+lowAir+uArtFog.w*.00135));
+      outColor=sceneOutput(vec4(mix(col,mist,fog),uAlpha));
+      return;
+    }
     if(uMode==7.){
       outColor=sceneOutput(vec4(vec3(.08,.11,.085),uAlpha*vColor.r*vColor.r));
       return;
@@ -6021,7 +6044,11 @@ function start(gl) {
           const t = (z - top) / (bottom - top), px = x + u + Math.sin(t * 2.1) * 3.91;
           return [px, height(px, z) + .125 + Math.sin(t * Math.PI) * .57, z];
         };
-        falls.quad(point(p, a), point(p, b), point(q, b), point(q, a), palette.white, [0, 1, 0]);
+        // Pack the flow coordinate into the unused white tint, keeping the mesh layout and budget.
+        const base=[point(p,a),point(p,b),point(q,b),point(q,a)], up=[0,1,0];
+        const u=j/9,v=(j+1)/9,t=i/28,d=(i+1)/28;
+        const flow=[[u,t,1],[v,t,1],[v,d,1],[u,d,1]];
+        for(const k of [0,1,2,0,2,3])falls.vertex(base[k],up,flow[k]);
       }
     }
     const endX = x + Math.sin(2.1) * 3.91;
@@ -38476,7 +38503,7 @@ function start(gl) {
       draw(buffers.poolWater, 21);
       draw(buffers.foliage,2,identity,1,low?125:0);
     }
-    draw(buffers.falls, 3);
+    draw(buffers.falls, 40);
     draw(buffers.lamps,4,identity,1,touchMode?84:111);
   }
 
