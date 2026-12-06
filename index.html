@@ -1450,11 +1450,11 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
       <span><kbd>WASD</kbd>移動</span>
       <span><kbd>J / 左鍵</kbd><span id="desktopLight">劍斬</span></span>
       <span><kbd>U</kbd><span id="desktopHeavy">重斬</span></span><span><kbd>B</kbd>格擋</span>
-      <span><kbd>Q</kbd><span id="desktopSkill1">聽竹旋</span></span>
+      <span><kbd>Z</kbd><span id="desktopSkill1">聽竹旋</span></span>
       <span><kbd>X</kbd><span id="desktopSkill2">踏霧穿心</span></span>
       <span><kbd>K / 右鍵</kbd>劍氣</span>
       <span><kbd>L</kbd>身法破招</span>
-      <span><kbd>E</kbd>調息</span>
+      <span><kbd>Q</kbd>快捷用藥</span><span><kbd>E</kbd>調息</span>
       <span><kbd>F</kbd>交談</span>
       <span><kbd>Shift</kbd>御風／戰鬥閃避</span>
       <span><kbd>空白</kbd>三段輕功</span>
@@ -34514,7 +34514,8 @@ function start(gl) {
     saveBackgroundProgress();
   });
 
-  let orbitPointer = null, orbitX = 0, orbitY = 0, downX = 0, downY = 0, downTime = 0;
+  let orbitPointer = null, orbitX = 0, orbitY = 0, downX = 0, downY = 0, downTime = 0, orbitDragged = false;
+  const orbitClickRadius=7; // in CSS pixels, independent of render quality and camera sensitivity
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', event => {
     sfx.unlock();
@@ -34525,10 +34526,13 @@ function start(gl) {
     orbitX = downX = event.clientX;
     orbitY = downY = event.clientY;
     downTime = performance.now();
+    orbitDragged = false;
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
     if (orbitPointer !== event.pointerId) return;
+    // A drag stays a drag even if the pointer returns over its starting point.
+    if(Math.hypot(event.clientX-downX,event.clientY-downY)>=orbitClickRadius)orbitDragged=true;
     const orbit = inspectView.active ? inspectView : camera;
     orbit.yaw -= (event.clientX - orbitX) * .007 * playOptions.cameraSpeed;
     orbit.pitch = clamp(orbit.pitch + (event.clientY - orbitY) * .005 * playOptions.cameraSpeed * (playOptions.invertCamera ? -1 : 1), inspectView.active ? -.43 : -.30, inspectView.active ? .57 : 1.08);
@@ -34537,7 +34541,8 @@ function start(gl) {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(ev, e => {
       if (e.pointerId === orbitPointer) {
-        if (ev === 'pointerup' && !touchMode && Math.hypot(e.clientX - downX, e.clientY - downY) < 7 && performance.now() - downTime < 260) {
+        if (ev === 'pointerup' && e.pointerType!=='touch' && !touchMode && !orbitDragged &&
+            Math.hypot(e.clientX-downX,e.clientY-downY)<orbitClickRadius && performance.now()-downTime<260) {
           triggerAttack();
         }
         orbitPointer = null;
