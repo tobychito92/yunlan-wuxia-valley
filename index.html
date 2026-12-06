@@ -3822,14 +3822,21 @@ function start(gl) {
       vec3 lightBreak=normalize(vec3(-.835,.117,-.538));
       float opening=exp(-length((dir-lightBreak)*vec3(.90,2.1,.90))*2.7);
       float fringe=1.-smoothstep(.018,.28,elev);
-      float rays=n(uv*vec2(1.,3.4)+vec2(-2.3,1.1))*.62+n(uv*vec2(2.5,8.2))*.38;
-      float cloudBody=smoothstep(.36,.71,rays)*smoothstep(.028,.17,elev);
-      float gildedEdge=smoothstep(.41,.60,rays)*(1.-smoothstep(.64,.79,rays));
-      vec3 horizon=mix(uArtFog.rgb*1.12,uArtLight.rgb*1.04,clamp(opening*.86+fringe*.12,0.,1.));
-      vec3 high=mix(vec3(.11,.225,.32),uArtFog.rgb*.66,.53);
-      vec3 afterRain=mix(horizon,high,pow(elev,.67));
-      afterRain=mix(afterRain,uArtFog.rgb*.77+uArtLight.rgb*.53*opening*gildedEdge,cloudBody*.81);
-      afterRain+=uArtLight.rgb*.25*opening*opening*fringe;
+      // Two cloud decks share the wind axis, but move at different speeds.
+      // Project continuously across headings; avoid the old radial ink spots.
+      vec2 drift=vec2(dot(dir.xz,vec2(.818,-.575)),dot(dir.xz,vec2(.575,.818)));
+      float sheet=n(vec2(drift.x*2.40+uTime*.015,elev*14.+drift.y*2.8)+vec2(2.7,4.2));
+      float stream=n(vec2(drift.x*4.7-uTime*.011,elev*23.+drift.y*3.10)+vec2(-3.4,1.9));
+      float bank=sheet*.72+stream*.28;
+      float cloudBody=smoothstep(.40,.68,bank)*smoothstep(.052,.215,elev);
+      float rim=(smoothstep(.38,.53,bank)-smoothstep(.55,.70,bank))*smoothstep(.05,.17,elev);
+      float groundBounce=fringe*opening;
+      vec3 horizon=mix(uArtFog.rgb*1.07,vec3(.97,.71,.48),clamp(opening*.62+groundBounce*.24,0.,1.));
+      vec3 high=mix(vec3(.14,.26,.38),uArtFog.rgb*.69,.47);
+      vec3 afterRain=mix(horizon,high,pow(elev,.64));
+      vec3 shaded=uArtFog.rgb*vec3(.67,.75,.85);
+      afterRain=mix(afterRain,shaded,cloudBody*(.70-.18*opening));
+      afterRain+=uArtLight.rgb*(.28*rim*opening+.14*groundBounce*opening);
       sky=mix(sky,afterRain,uRiverDusk);
     }
     vec3 horizonTint=uOutlandAir.rgb*mix(.88,.39,uNight)*(1.-smoothstep(.012,.54,elev));
