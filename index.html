@@ -20419,6 +20419,7 @@ function start(gl) {
   }
 
   const firstQuest = '回龍橋失蹤案';
+  const campaignTitle='一紙封山';
   const chapterPhases = ['offer', 'bridge', 'search', 'escort', 'return', 'done'];
   const supplies = {
     herb: '止血草', frost: '寒泉草', ore: '玄鐵碎片', bandage: '止血散', tonic: '回氣丸'
@@ -23441,17 +23442,22 @@ function start(gl) {
         }),'聽松驛 · 驛丞')];
     }
     if(stage==='open'&&reachable(teaSign,3.5))return ['查歧路木牌 · 接驛信',()=>openJob('茶馬古道 · 驛信',
-      '請送封信去聽松驛。北面石棧短，邊坡高；南面茶圃較平，可以經茶園睇下。兩條路都要喺路印蓋一個過路章。',[
-      ['行北面石棧',()=>{district().tracking='teaRoad';setJob('teaRoad','ridge');}],
-      ['行南面茶圃',()=>{district().tracking='teaRoad';setJob('teaRoad','gardens');}]
+      adventure.phase==='done'?'聽松驛丞將副本夾咗喺回函入面。橋上有人照住缺角印扣藥，唔好俾佢哋見到封回函。北棧短但高；南坡平啲。過路要打一個路印，驛丞先知你唔係假冒。':'請送封信去聽松驛。北面石棧短，邊坡高；南面茶圃較平，可以經茶園睇下。兩條路都要喺路印蓋一個過路章。',[
+      ['行北面石棧',()=>{district().tracking=campaignTeaActive()&&['main','storyHome'].includes(district().tracking)?'main':'teaRoad';setJob('teaRoad','ridge');}],
+      ['行南面茶圃',()=>{district().tracking=campaignTeaActive()&&['main','storyHome'].includes(district().tracking)?'main':'teaRoad';setJob('teaRoad','gardens');}]
     ],'茶馬古道 · 過路商販')];
     const stamp=stage==='ridge'?teaRidge:stage==='gardens'?teaGardens:null;
     if(stamp&&reachable(stamp,3.4))return ['過路石印 · 蓋章',()=>{setJob('teaRoad','deliver');announce('已蓋路章 · 往聽松驛交信');}];
     if(reachable(teaInn,3.9)){
       if(stage==='deliver')return ['聽松驛 · 交送驛信',()=>openJob('聽松驛 · 收信',
-        '路章齊備，今晚嘅信同茶都可以上路。收好呢份腳錢；想返清風就沿原路行到回谷門。',[
+        adventure.phase==='done'?'驛丞把兩份簿攤開：同一刻，缺角印一邊蓋喺回龍橋封條，另一邊蓋喺稻雲水堂入貨單。人走唔到咁快，係有人有第二枚印。水堂阿婆嘅田斷咗水，去問吓佢。':'路章齊備，今晚嘅信同茶都可以上路。收好呢份腳錢；想返清風就沿原路行到回谷門。',[
           ['交信並領腳錢',()=>rewardJob('teaRoad',32)]
         ],'聽松驛 · 驛丞')];
+      if(stage==='done'&&adventure.phase==='done'&&['main','storyHome'].includes(district().tracking)&&!teaSprint)return ['聽松驛 · 重閱缺角印',()=>openJob('一紙封山 · 兩地同印',
+        '回龍橋封條同稻雲水堂入貨單喺同一刻蓋印，邊位缺口一樣。阿禾追嘅唔止一車藥。由古道南坡過穗茶驛道，可以步行去梯田河寨。',[
+          ['記低水堂去向',()=>{district().tracking='riceCanal';saveAdventure();updateHud();}],
+          [pineTeaSample()?'試茶或免費歇腳':'免費歇腳',()=>pineTeaSample()?openPineTeaInn():restAtTeaInn()]
+        ],'聽松驛 · 驛丞','routes')];
       if(pineTeaSample()&&!teaSprint)return ['聽松驛 · 試茶同歇腳',()=>openPineTeaInn()];
       return ['聽松驛 · 歇腳',restAtTeaInn];
     }
@@ -27985,6 +27991,9 @@ function start(gl) {
     const field=fieldEncounterPath();if(field)return field;
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
+    if(primary?.campaignStory&&!teaSprint&&!basinRun){
+      return tutorialObjective()??practiceObjective()??primary;
+    }
     const courier=teaSprintObjective();
     if(courier)return courier;
     const watch=harborWatchObjective();if(watch)return watch;
@@ -31032,7 +31041,7 @@ function start(gl) {
 
   function adventurePaths(townState, track){
     return [
-      {id:'main',tag:'章',title:'主線 · 尋劍',copy:'跟下一段劇情；八頁殘篇最後會帶你去承天宮。'},
+      {id:'main',tag:'章',title:'主線 · 一紙封山',copy:'從回龍橋查封山令。沿藥路追一枚缺角印，再到承天宮問證。'},
       {id:'training',tag:'武',title:'練招 · 紅楓',copy:'試兩輕接重、完美格擋同反斬。首案完結可同陸衡切磋。'},
       {id:'skywalk',tag:'行',title:'探索 · 踏雲',copy:'循羅盤搵起點，限時穿三個靈環；最後一關要用輕功。'},
       ...(townState!=='done'?[{id:'qingfeng',tag:'察',title:'查證 · 借燈',copy:townState==='open'?'去清風告示接案，不用打鬥。':'查茶寮、藥房同鍛坊，憑證詞交案。'}]:[]),
@@ -32267,6 +32276,7 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(objective?.campaignStory) return {chapter:campaignTitle+' · 第一章 · 一印兩地',action:objective.task,reason:'阿禾藥袋上嗰枚缺角印，只有聽松驛留有副本。'};
     if(objective?.returnStory)return {chapter:'返回舊谷 · 續走主線',action:objective.task,reason:'支線進度會保留。沿羅盤指引返去，唔會即時傳送。'};
     if(objective?.quickGame)return {chapter:'滄瀾試舟 · 小艇',action:objective.task,reason:'去到東水道，行過四個浮標。羅盤唔會幫你傳送。'};
     if(objective?.grainRelay)return {chapter:'穗茶互市 · 兩份山貨',action:objective.task,reason:'跟著羅盤過驛道；轉去主線亦唔會掉失貨物。'};
@@ -32389,6 +32399,18 @@ function start(gl) {
     return {...target,task:'往'+target.name+' · 等佢跟上',escortCue:wrapped?'沿崖後小徑行，留喺阿禾附近。':'沿石路逐站行；離得太遠，阿禾會停低。',escortRoute:route};
   }
 
+  function campaignTeaActive(){
+    return adventure.phase==='done'&&adventure.palace==='waiting'&&jobStage('teaRoad')!=='done';
+  }
+  function campaignTeaObjective(){
+    if(!campaignTeaActive())return null;
+    const where=outlandRegion(player.x,player.z);
+    let next=null;
+    if(where==='pineRoad')next=pineRoadObjective('pineWalk');
+    else if(where&&where!=='tea')next=storyReturnPoint(where);
+    const target=next??worldObjective('teaRoad');
+    return target?{...target,campaignStory:true,task:next?.returnStory?'先離開當前地區，再查聽松驛嘅缺角印':jobStage('teaRoad')==='open'&&!inTeaRegion(player.x,player.z)&&!next?'沿清風東口去茶馬古道查驛簿':target.task}:null;
+  }
   function currentObjective() { 
     const endgame=trialObjective()??vaultObjective()??(district().tracking==='tide'?tideObjective():null);
     if (endgame) return endgame;
@@ -32407,7 +32429,7 @@ function start(gl) {
     if (adventure.palace !== 'done' && scrolls.every(page => page.collected)) {
       return { ...contacts.palace, name: '承天宮 · 裴文正', task: '劍譜齊集 · 到承天宮開啟終章' };
     }
-    return null;
+    return campaignTeaObjective();
   }
 
   function positionCompanion() {
@@ -33539,13 +33561,13 @@ function start(gl) {
 
   function advanceInn() {
     if (adventure.phase === 'offer') {
-      openJob(firstQuest, '阿禾去飛泉崖搵藥，到而家都未返。回龍橋畀玄煞門封咗，橋西仲有條舊石徑可以跳過去。', [
+      openJob(firstQuest, '阿禾話今日一定要把藥送過橋。今朝藥袋返到客棧，人就冇返。袋口打過官印，右下角缺咗一截。回龍橋已封，想避開哨兵就行橋西舊石徑。', [
         ['接下委託', () => setChapter('bridge', '已接委託 · 往回龍橋打聽', 10)]
       ],'何掌櫃 · 清風客棧');
       return;
     }
     if (adventure.phase === 'return') {
-      openJob(firstQuest, '阿禾已經平安返到山下。呢張藥方同《回龍》係佢師父留低嘅，多謝你救咗佢。', [
+      openJob(firstQuest, '阿禾已經平安返到山下。佢話嗰個官印唔止見過一次：上月有人用同一枚缺角印，叫聽松驛扣起一車藥。呢張藥方同《回龍》係佢師父留低嘅；至於嗰車藥，我諗有人唔想我哋查。', [
         ['領取藥方同劍譜', () => {
           if (adventure.phase !== 'return') return;
           adventure.phase = 'done';
@@ -33559,7 +33581,7 @@ function start(gl) {
           byId('toast').classList.remove('show');
           const next=scrolls.every(s=>s.collected)
             ? '劍譜已齊，往承天宮向裴文正交代。'
-            : '兩張藥方已入手；江湖錄 → 裝備可換上回龍長鋒。';
+            : jobStage('teaRoad')==='done'?'你已到過聽松驛。驛丞仍留住相同缺角印嘅副本。':'一紙封山 · 去茶馬古道問聽松驛丞。佢見過同一枚缺角印。';
           showQuestReceipt(firstQuest,silver,storyXp+(firstPage?scrollRewardXp:0),next);
           saveAdventure();
         }]
