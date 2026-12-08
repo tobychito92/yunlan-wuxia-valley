@@ -22070,7 +22070,7 @@ function start(gl) {
 
   function freshWorld() {
     return { jobs: {}, notes: [], wangHerbCache:0, snowFlagBits:0,plateauPigments:0,plateauPigmentShown:'',quayFlagCase:null, roadLetters:{route:'',signed:false,bits:0}, fieldEncounterBests:{}, springPostBests:{}, springWaveBest:null, bridgeRope: false, dockPass: false, marketRoute: false, firstRoadWalk:false, qingTeaTo:'', followFeiquanHerbs:false, tracking: 'main', bridgeGuide: '', canalDelivery: '', grottoAngles:[0,0,0],
-      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
+      grainRelayBits:0, harborWatchBests:{}, harborVowMask:0, harborVowEnding:'', harborVowDay:-1, duelReplayBests:{}, sealRiceEvidence:false, sealCanalLead:false, sealWitness:false, sealRubbing:false, sealReliefOrder:false, riceFlowStarted:false, riceFlowDone:false, riceFlowMask:0, riceMeal:null, cliffRubbingBits:0, cliffRubbingSet:0, cliffRubbingDone:false, estuaryNetCode:estuaryNetDefault, estuaryNetDone:false, estuaryCastBest:0, outerStampBits:0, cloudfallLeg:0,cloudfallPath:'',cloudfallDone:false,cloudfallLast:'',cloudfallWatchCleared:false,bambooRunMask:0,bambooRunDone:false,bambooNightSignal:false,danshaMask:0,danshaDone:false,danshaCharmClaimed:false,danshaTrials:{},danshaTowerSeen:false,windDummyBests:{},reedDeltaLeg:0,reedDeltaPath:'',reedDeltaSeen:0,reedDeltaDone:false,reedWatchBits:0,reedCaseOpened:false,reedCaseMask:0,reedCaseFound:false,reedCaseEnd:'',reedRoofStarted:false,reedRoofMarks:0,reedRoofDone:false,soundCaveSeen:0,soundCaveTurns:[2,3],soundCaveDone:false,cloudfallLeapBest:0,mistTeaLeg:0,mistTeaPath:'',mistTeaHeat:0,mistTeaDone:false,mistTeaBest:{},mistTeaTasting:0,mistTeaCharmClaimed:false,plateauLeg:0,plateauPath:'',plateauDay:-1,lakeStarted:false,lakeBits:0,lakeDone:false,lakeGoDone:0,lakeArchiveBits:0,moonVisited:false,moonBellCount:0,saltCargoDay:-1, saltCargoBests:{}, saltBasinBests:{},saltBasinDay:-1,springLetterLeg:0,springLetterPath:'',springLetterDay:-1,cloudSpringStarted:false, cloudSpringBits:0, cloudSpringChoice:'', cloudSpringUseDay:-1, travelFolioBits:0, travelFolioGift:false, snowWarmedDay:-1, stoneGallerySeal:'', pineCourierEnding:'', pineTasting:false, pineTeaDay:-1, freightStep: 0, seekLead: -1, proofSeen: [], day: 0, restocks: {}, harvested: {}, trust: {},
       danGardenPlot:null,       mineFoundryPlan:'', steadyPolishKnown:false,       cloudMillMode:'', cloudMillBits:0,       windRopeReady:false, windRopeProof:false, windRopeRig:'west',       ricePressBest:{}, ricePressPaidDay:-1,       wangMarket:{day:-1,herb:0,frost:0,booking:null,trackDesk:false},       glazeGardenDay:-1,       estuaryPilotBits:0,       plateauSketchBits:0, plateauSketchLast:'',       shadowCourtBits:0, shadowCourtLast:'',       quaySignalBits:0, quaySignalTally:0, quaySignalLast:'',       templeEchoBits:0,       bambooAwningOpen:false,       companion: false, respec: false, smith: {}, nightCargo: -1, craftedBandage: 0, qingfengClues: 0, rainHerbs:0, frostRoute:'', practiceBests: {}, teaSprintBests: {}, skiffDrillBest:0, frontierFuel:1, saltScaleRound:0, saltScaleMask:0 };
   }
 
@@ -22233,6 +22233,11 @@ function start(gl) {
     state.cliffRubbingBits=cliffBitmask(raw.cliffRubbingBits);
     state.cliffRubbingSet=state.cliffRubbingBits===7?cliffBitmask(raw.cliffRubbingSet):0;
     state.cliffRubbingDone=raw.cliffRubbingDone===true&&state.cliffRubbingSet===7;
+    state.sealRiceEvidence=raw.sealRiceEvidence===true&&raw.jobs?.riceCanal==='done'&&raw.jobs?.teaRoad==='done';
+    state.sealCanalLead=raw.sealCanalLead===true&&state.sealRiceEvidence;
+    state.sealWitness=raw.sealWitness===true&&state.sealCanalLead&&raw.jobs?.canalCargo==='done';
+    state.sealRubbing=raw.sealRubbing===true&&state.sealWitness&&raw.jobs?.stoneEcho==='done';
+    state.sealReliefOrder=raw.sealReliefOrder===true&&state.sealRubbing&&raw.jobs?.grottoLight==='done';
     state.riceFlowStarted=raw.riceFlowStarted===true;
     const flow=state.riceFlowStarted&&Number.isSafeInteger(raw.riceFlowMask)&&raw.riceFlowMask>=0&&raw.riceFlowMask<=63?raw.riceFlowMask:0;
     state.riceFlowMask=riceFlowUsed(flow)<=riceFlowBudget?flow:0;
@@ -22599,7 +22604,7 @@ function start(gl) {
       if(crate!==2){toast('唔啱貨簿。再查其他箱，冇扣錢。');return;}
     }else if(stage!=='deliver')return;
     district().canalDelivery=route;
-    district().tracking='canalCargo';
+    if(!district().sealCanalLead||!tracksSealStory())district().tracking='canalCargo';
     if(stage==='inspect')setJob('canalCargo','deliver');else saveAdventure();
     announce(route==='ferry'?'羅盤已標南岸渡頭 · 封箱後送往福順':'羅盤已標雙潮橋 · 封箱後送往福順');
   }
@@ -22774,6 +22779,22 @@ function start(gl) {
     return p?[p.name,()=>showQuaySignalStation(p)]:null;
   }
 
+  function sealWitnessReady(){
+    return sealStoryReady()&&district().sealCanalLead&&jobStage('canalCargo')==='done';
+  }
+  function openSealWitness(){
+    if(!sealWitnessReady()||!reachable(canalReceipt,2.8))return;
+    openJob('一紙封山 · 北岸口供',
+      '洪師傅拎出一角舊封紙：「呢箱根本唔係送去醫館。押貨嘅人話係救荒，但收據上嘅印缺咗角。我當年幫石林雙印碑廊換過門楣，記得真印背面有三道細紋。追到嗰度先好落定論，唔好將章實個名寫入簿。」',[
+      ['抄低三道細紋',()=>{district().sealWitness=true;district().tracking='main';saveAdventure();updateHud();}],
+      ['繼續睇外埠雙囑',openHarborVow],
+    ],'福順行棧 · 洪師傅');
+  }
+  function sealWitnessPrompt(){
+    if(trial||inBattle()||isEscorting()||adventure.vault.inside||!tracksSealStory()||
+      !sealWitnessReady()||district().sealWitness||!reachable(canalReceipt,2.8))return null;
+    return ['福順行棧 · 問洪師傅舊封',openSealWitness];
+  }
   function canalCargoPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(canalGateway,3.2))return ['外埠水門 · 出門往外埠',()=>openJob('滄瀾 · 外埠水門',
@@ -22783,6 +22804,13 @@ function start(gl) {
     if(!inCanalRegion(player.x,player.z))return null;
     if(reachable(canalArrival,2.8))return ['回城門 · 返回滄瀾東關',()=>moveByRoute(canalGateway,'滄瀾東關 · 已返舊谷')];
     const stage=jobStage('canalCargo');
+    if(sealStoryReady()&&district().sealRiceEvidence&&!district().sealCanalLead&&reachable(canalDispatch,2.4)){
+      return ['驗貨棧 · 問改簿嘅藥箱',()=>openJob('一紙封山 · 沿水找人',
+        '章實壓低聲：「藥箱入過福順行棧。有人逼我改簿，但北岸洪師傅睇到原先個貨印。唔好就咁信箱上個印，同收貨人同封紙一齊對。」',[
+          ['跟貨簿去福順',()=>{district().sealCanalLead=true;district().tracking='main';
+            if(stage==='open')setJob('canalCargo','inspect');else{saveAdventure();updateHud();}}]
+        ],'驗貨棧 · 章實')];
+    }
     if(stage==='open'&&reachable(canalDispatch,2.4))return ['驗貨棧 · 接貨簿委託',()=>openJob('滄瀾外埠 · 貨簿辨封',
       '請你驗三個箱。貨簿寫住：「荷花封、福順行棧收，封紙要完整乾爽。」唔好單憑個章揀。揀啱後行雙潮橋，或者由南岸渡頭搭船去北岸。',[
         ['接下貨簿委託',()=>{district().tracking='canalCargo';setJob('canalCargo','inspect');}]
@@ -22800,8 +22828,8 @@ function start(gl) {
     if(stage==='deliver'&&reachable(canalDispatch,2.45))return ['驗貨棧 · 覆核貨路',()=>openJob('貨簿辨封 · 改指路方式',
       '驗封已完成。揀想睇嘅羅盤指路，唔會鎖死另一條路。',canalManifestRoutes(route=>setCanalDelivery(route),'追蹤 · '),'驗貨棧 · 章實','shipping')];
     if(stage==='deliver'&&reachable(canalReceipt,2.8))return ['福順行棧 · 交貨',()=>openJob('福順行棧 · 丙箱入庫',
-      '封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
-        ['交貨入庫',()=>rewardJob('canalCargo',38)]
+      district().sealCanalLead?'洪師傅接過丙箱，認出你手上阿月嘅收據。佢先照常簽收，然後叫你留低，唔好喺搬貨伙計面前問缺角印。':'封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
+        ['交貨入庫',()=>{if(rewardJob('canalCargo',38)&&sealWitnessReady()&&tracksSealStory())openSealWitness();}]
       ],'福順行棧 · 洪師傅')];
     return null;
   }
@@ -23047,6 +23075,15 @@ function start(gl) {
     }
   }
 
+  function relightSealChapter(){
+    if(!sealStoryReady()||!district().sealRubbing||jobStage('grottoLight')!=='done'||
+      !reachable(grottoBell,2.74))return;
+    openJob('一紙封山 · 鐘後真令',
+      '鐘聲停低，三道光喺蓮紋後合成一道凹槽，啱啱同石林拓本對上。照壁現出舊令：荒年開官倉救民，限期三十日。裴文正簽發，韓無咎領印。你手上嗰張扣藥單卻係期限之後，仲用咗多三道線嘅假印。正本末行留低兩個當值處：白雪古關驗糧，青砂舊窯驗鐵。',[
+      ['抄錄真令',()=>{district().sealReliefOrder=true;district().tracking='main';saveAdventure();updateHud();}],
+      ['再聽一聲鐘',ringGrottoBell],
+    ],'','shipping');
+  }
   function grottoLightPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(grottoGateway,3.0))return ['古石階 · 入梵影石窟',()=>openJob('梵影石窟 · 寺後下階',
@@ -23057,8 +23094,8 @@ function start(gl) {
     if(reachable(grottoArrival,2.55))return ['回寺門 · 離開石窟',()=>moveByRoute(grottoGateway,'雲隱禪寺東麓 · 已返舊谷')];
     const stage=jobStage('grottoLight');
     if(stage==='open'&&reachable(grottoTablet,2.62))return ['初龕 · 讀照影碑',()=>openJob('初龕 · 三鏡照壁',
-      '石門沿住光路先會打開。碑文：「'+grottoRiddle+'」唔啱可以再調，唔扣任何嘢。',[
-        ['按碑試鏡',()=>{district().tracking='grottoLight';district().grottoAngles=[0,0,0];setJob('grottoLight','reflect');}]
+      (district().sealRubbing?'拓本寫住「照返三鏡，始見原文」。要搵真正官印，先依碑上嘅光路開門。':'石門沿住光路先會打開。')+'碑文：「'+grottoRiddle+'」唔啱可以再調，唔扣任何嘢。',[
+        ['按碑試鏡',()=>{if(!district().sealRubbing||!tracksSealStory())district().tracking='grottoLight';district().grottoAngles=[0,0,0];setJob('grottoLight','reflect');}]
       ])];
     if(stage==='reflect'){
       const i=grottoMirrors.findIndex(p=>reachable(p,2.12));
@@ -23069,8 +23106,14 @@ function start(gl) {
     }
     if(stage==='lit'&&reachable(grottoBell,2.74))return ['照壁壇 · 敲照壁鐘',()=>openJob('照壁壇 · 留聲',
       '光已照滿蓮紋。鐘聲穿過兩重石室，連入窟嗰時讀碑嘅地方都聽得清。',[
-        ['留印收錄',()=>{if(rewardJob('grottoLight',46))ringGrottoBell();}]
+        ['留印收錄',()=>{if(rewardJob('grottoLight',46)){
+          ringGrottoBell();
+          if(district().sealRubbing&&!district().sealReliefOrder&&tracksSealStory())relightSealChapter();
+        }}]
       ])];
+    if(stage==='done'&&reachable(grottoBell,2.74)&&sealStoryReady()&&
+      district().sealRubbing&&!district().sealReliefOrder&&tracksSealStory())
+      return ['照壁壇 · 查碑後救荒令',()=>{ringGrottoBell();relightSealChapter();}];
     if(stage==='done'&&reachable(grottoBell,2.74)&&worldTime-grottoBellAt>=3.5)
       return ['照壁壇 · 再聽照壁鐘',ringGrottoBell];
     return null;
@@ -23145,12 +23188,17 @@ function start(gl) {
   function stoneGalleryPanelOpen(){
     if(!reachable(stoneGalleryPanel,3.0)||jobStage('stoneEcho')!=='done')return;
     const selection=district().stoneGallerySeal;
+    const story=district().sealWitness&&sealStoryReady()&&!district().sealRubbing;
     const options=selection?[]:[
       ['取清音行旅印',()=>{if(stoneGalleryClaim('stoneClearSeal'))stoneGalleryPanelOpen();},false,'飾物 · 內力 +14、回氣每秒 +1.1'],
       ['取厚音守谷印',()=>{if(stoneGalleryClaim('stoneSolidSeal'))stoneGalleryPanelOpen();},false,'飾物 · 體力 +9、破勢 +4']
     ];
-    openJob('雙印碑廊 · 一人取一印',
-      selection?'你已帶走「'+itemCatalog[selection].name+'」。另一印要留低；可以喺江湖錄嘅裝備頁換裝。':
+    if(story)options.unshift(['拓低石印 · 追去梵影石窟',()=>{
+      district().sealRubbing=true;district().tracking='main';
+      saveAdventure();updateHud();
+    },false,'真印背面得一道暗槽，唔係三道。石印邊有行細字：「照返舊寺三鏡，始見原文。」']);
+    openJob(story?'一紙封山 · 碑廊兩印':'雙印碑廊 · 一人取一印',
+      story?'你將舊封紙貼住石印。三條線係後刻嘅，真印有一道暗槽。薄紙對住天光，仲見到「梵影」兩個字。洪師傅記得啱，但當年俾佢睇嘅已經係假印。石印原本嘅裝備照樣可以揀。':selection?'你已帶走「'+itemCatalog[selection].name+'」。另一印要留低；可以喺江湖錄嘅裝備頁換裝。':
         '碑上刻住：清者帶遠、厚者守山。選一枚帶走，另一枚留畀下一位過客；睇清楚數值先揀。',options,'','shipping');
   }
   function stoneEchoPrompt(){
@@ -23161,11 +23209,11 @@ function start(gl) {
         ['進入石林',()=>moveByRoute(stoneArrival,'石林裂谷 · 回谷門')]
       ])];
     if(!inStoneRegion(player.x,player.z))return null;
-    if(stage==='done'&&reachable(stoneGalleryPanel,3.0))return ['雙印碑廊 · 睇兩枚石印',stoneGalleryPanelOpen];
+    if(stage==='done'&&reachable(stoneGalleryPanel,3.0))return [district().sealWitness&&!district().sealRubbing&&tracksSealStory()?'雙印碑廊 · 查三道細紋':'雙印碑廊 · 睇兩枚石印',stoneGalleryPanelOpen];
     if(reachable(stoneArrival,3))return ['回谷門 · 返回劍塚山口',()=>moveByRoute(stoneGateway,'劍塚山口 · 已返舊谷')];
     if(reachable(stoneClue,3.1)&&stage==='open')return ['察看回音碑',()=>openJob('石林裂谷 · 音牒',
       '先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。可以先聽一次；唔開聲都可跟石上嘅字。',[
-        ['追蹤清、厚、遠',()=>{district().tracking='stoneEcho';setJob('stoneEcho','listening');}],
+        ['追蹤清、厚、遠',()=>{if(!district().sealWitness||!tracksSealStory())district().tracking='stoneEcho';setJob('stoneEcho','listening');}],
         ['聽三聲示範',()=>{stoneEchoNames.forEach((_,i)=>sfx.stoneNote(i,i*.55));toast('示範 · 清 → 厚 → 遠');}]
       ])];
     const wanted=['listening','first','second'].indexOf(stage);
@@ -23189,6 +23237,22 @@ function start(gl) {
     return null;
   }
 
+  function sealStoryReady(){
+    return adventure.phase==='done'&&adventure.palace==='waiting'&&jobStage('teaRoad')==='done';
+  }
+  function tracksSealStory(){return ['main','storyHome'].includes(district().tracking);}
+  function sealRicePrompt(stage){
+    if(!sealStoryReady()||district().sealRiceEvidence||!reachable(riceHall,4))return null;
+    if(stage==='open')return ['稻雲水堂 · 搵缺角印',()=>openJob('一紙封山 · 梯田斷水',
+      '阿月話，下田冇水嗰晚，有人拎住同一枚缺角印，話官府要借水道運藥。佢要先救田，再開水堂櫃桶畀你查。你先落東堰開閘，再轉下游分水板。',[
+        ['幫阿月引水',()=>{district().tracking='main';setJob('riceCanal','learned');}]
+      ],'稻雲水堂 · 阿月')];
+    if(stage==='done')return ['稻雲水堂 · 對照兩份簿',()=>openJob('一紙封山 · 簿內有封',
+      '阿月抽出一張濕皺嘅收據。回龍橋扣過嘅藥箱，喺同一晚改寫成糧貨，沿石渠南徑運去滄瀾外埠。收據簽名係章實。佢唔肯叫你冒險，但用手指指實「驗貨棧」三個字。',[
+        ['記低收據 · 去驗貨棧',()=>{district().sealRiceEvidence=true;district().tracking='main';saveAdventure();updateHud();}]
+      ],'稻雲水堂 · 阿月')];
+    return null;
+  }
   function riceCanalPrompt(){
     if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
     const stage=jobStage('riceCanal');
@@ -23198,9 +23262,10 @@ function start(gl) {
     ])];
     if(!inRiceRegion(player.x,player.z))return null;
     if(reachable(riceArrival,3))return ['回谷門 · 返回清風南郊',()=>moveByRoute(riceGateway,'清風南郊 · 回到舊谷')];
+    const seal=sealRicePrompt(stage);if(seal)return seal;
     if(reachable(riceBoard,3.3)&&stage==='open')return ['讀蓄水碑 · 接尋水案',()=>openJob('梯田河寨 · 蓄水碑',
       '新苗等水。先到東堰引水，再去下游轉分水板。調錯次序，水未到，唔會放出去。',[
-        ['去東堰查水',()=>{district().tracking='riceCanal';setJob('riceCanal','learned');}]
+        ['去東堰查水',()=>{if(!sealStoryReady()||!tracksSealStory())district().tracking='riceCanal';setJob('riceCanal','learned');}]
     ],'梯田河寨 · 水手阿月')];
     if(reachable(riceWeir,3.5)&&stage==='learned')return ['東堰 · 提起引水閘',()=>{
       setJob('riceCanal','east');announce('東堰已開 · 去下游轉分水板');
@@ -23455,7 +23520,7 @@ function start(gl) {
         ],'聽松驛 · 驛丞')];
       if(stage==='done'&&adventure.phase==='done'&&['main','storyHome'].includes(district().tracking)&&!teaSprint)return ['聽松驛 · 重閱缺角印',()=>openJob('一紙封山 · 兩地同印',
         '回龍橋封條同稻雲水堂入貨單喺同一刻蓋印，邊位缺口一樣。阿禾追嘅唔止一車藥。由古道南坡過穗茶驛道，可以步行去梯田河寨。',[
-          ['記低水堂去向',()=>{district().tracking='riceCanal';saveAdventure();updateHud();}],
+          ['繼續主線 · 去稻雲水堂',()=>{district().tracking='main';saveAdventure();updateHud();}],
           [pineTeaSample()?'試茶或免費歇腳':'免費歇腳',()=>pineTeaSample()?openPineTeaInn():restAtTeaInn()]
         ],'聽松驛 · 驛丞','routes')];
       if(pineTeaSample()&&!teaSprint)return ['聽松驛 · 試茶同歇腳',()=>openPineTeaInn()];
@@ -31775,6 +31840,20 @@ function start(gl) {
     refresh();return panel;
   }
 
+  function renderSealCaseLedger(world){
+    if(adventure.phase!=='done'||jobStage('teaRoad')!=='done')return null;
+    const ledger=rpgElement('div','','travel-folio'), lines=document.createElement('ul');
+    lines.appendChild(rpgElement('li','一印兩地 · 回龍橋同稻雲水堂，同一刻蓋咗兩枚一樣嘅缺角印。'));
+    if(world.sealRiceEvidence)lines.appendChild(rpgElement('li','沿水找人 · 被扣藥箱改寫成糧貨，送到滄瀾福順行棧。'));
+    if(world.sealWitness)lines.appendChild(rpgElement('li','北岸口供 · 洪師傅記得舊封紙背後有三條細紋。'));
+    if(world.sealRubbing)lines.appendChild(rpgElement('li','雙印碑廊 · 真印只有一道暗槽；碑廊拓本指向梵影三鏡。'));
+    if(world.sealReliefOrder)lines.appendChild(rpgElement('li','舊鐘照印 · 找到三十日救荒原令。已完成今次主線篇章；後續線索係白雪古關同青砂舊窯。'));
+    ledger.append(rpgElement('h3','一紙封山 · 主線案簿'),lines);
+    if(!world.sealReliefOrder&&!tracksSealStory()&&sealStoryReady()){
+      ledger.append(makeChoice('續查主線',()=>{district().tracking='main';world.routeFollow='';saveAdventure();renderGuide();}));
+    }
+    return ledger;
+  }
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
@@ -31866,7 +31945,8 @@ function start(gl) {
       : null;
     const nearby=renderNearbyTrailLeads(world);
     const patrolNews=renderPatrolLedger(),recap=renderPatrolRecap();
-    section.replaceChildren(renderJourneyQuickStart(world),...(nearby?[nearby]:[]),...(recap?[recap]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
+    const sealLedger=renderSealCaseLedger(world);
+    section.replaceChildren(renderJourneyQuickStart(world),...(sealLedger?[sealLedger]:[]),...(nearby?[nearby]:[]),...(recap?[recap]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
       rpgElement('p',clue?.task ?? '靠地標及見聞尋路。'),
@@ -32276,6 +32356,11 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(objective?.sealChapterEnd) return {chapter:campaignTitle+' · 舊鐘照印已完成',action:objective.task,reason:'三十日救荒原令已抄入江湖錄。白雪古關同青砂舊窯留待下一章。'};
+    if(objective?.sealStone) return {chapter:campaignTitle+' · 第三章 · 舊鐘照印',action:objective.task,reason:district().sealRubbing?'假印曾被加刻，碑廊拓本指向梵影石窟嘅三面古鏡。':'洪師傅見過舊封紙。去雙印碑廊對一對石印背面。'};
+    if(objective?.sealWitness) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'丙箱已入庫；洪師傅見過藥箱原先嗰張封紙。'};
+    if(objective?.sealTrail) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'被扣嘅藥箱冒認糧貨，沿石渠南徑運往滄瀾外埠。'};
+    if(objective?.sealRice) return {chapter:campaignTitle+' · 第一章 · 一印兩地',action:objective.task,reason:'聽松驛留下嘅副本指向稻雲水堂。先解決斷水，再查原簿。'};
     if(objective?.campaignStory) return {chapter:campaignTitle+' · 第一章 · 一印兩地',action:objective.task,reason:'阿禾藥袋上嗰枚缺角印，只有聽松驛留有副本。'};
     if(objective?.returnStory)return {chapter:'返回舊谷 · 續走主線',action:objective.task,reason:'支線進度會保留。沿羅盤指引返去，唔會即時傳送。'};
     if(objective?.quickGame)return {chapter:'滄瀾試舟 · 小艇',action:objective.task,reason:'去到東水道，行過四個浮標。羅盤唔會幫你傳送。'};
@@ -32411,6 +32496,62 @@ function start(gl) {
     const target=next??worldObjective('teaRoad');
     return target?{...target,campaignStory:true,task:next?.returnStory?'先離開當前地區，再查聽松驛嘅缺角印':jobStage('teaRoad')==='open'&&!inTeaRegion(player.x,player.z)&&!next?'沿清風東口去茶馬古道查驛簿':target.task}:null;
   }
+  function sealCanalBridgeToward(north){
+    if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'等渡船靠岸'};
+    const offset=player.z-canalChannel(player.x);
+    if(north?offset< -24:offset>24)return null;
+    const approach=north?canalBridgeSouth:canalBridgeNorth;
+    const across=north?canalBridgeNorth:canalBridgeSouth;
+    if((north?offset>18:offset< -18)&&Math.abs(player.x-canalBridgeX)>2.7)
+      return {...approach,task:'沿石堤行去'+approach.name};
+    return {...across,task:'過雙潮橋 · 去'+(north?'北埠':'南埠')};
+  }
+  function sealAfterCargoObjective(where){
+    const world=district();
+    const takeWitness=!world.sealWitness;
+    let next=null;
+    if(world.sealReliefOrder)return where==='grotto'?{...grottoArrival,
+      task:'已抄真令 · 可由回寺門離開',campaignStory:true,sealChapterEnd:true}:null;
+    if(where==='canal')next=sealCanalBridgeToward(takeWitness)??(takeWitness?
+      {...canalReceipt,task:'福順行棧 · 問洪師傅舊封'}:{...canalArrival,task:'由外埠城門返滄瀾東關'});
+    else if(takeWitness){
+      next=riceRainObjective(where,'canalCargo')??grainRouteObjective(where,'canalCargo')??
+        trailRouteObjective(where,'canalCargo')??(where?storyReturnPoint(where):null)??worldObjective('canalCargo');
+    }else if(!world.sealRubbing){
+      next=teaStoneObjective(where,'stoneEcho')??stoneGrottoObjective(where,'stoneEcho')??
+        (where&&where!=='stone'?storyReturnPoint(where):null);
+      if(!next)next=where==='stone'&&jobStage('stoneEcho')==='done'?
+        {...stoneGalleryPanel,task:'雙印碑廊 · 查三道細紋'}:worldObjective('stoneEcho');
+    }else{
+      next=stoneGrottoObjective(where,'grottoLight')??(where&&where!=='grotto'?storyReturnPoint(where):null)??
+        (where==='grotto'&&jobStage('grottoLight')==='done'?{...grottoBell,task:'照壁壇 · 查碑後救荒令'}:worldObjective('grottoLight'));
+    }
+    return next?{...next,campaignStory:true,[takeWitness?'sealWitness':'sealStone']:true}:null;
+  }
+  function sealRiceObjective(){
+    if(!sealStoryReady())return null;
+    const where=outlandRegion(player.x,player.z);
+    const proof=district().sealRiceEvidence, lead=district().sealCanalLead;
+    if(lead&&jobStage('canalCargo')==='done')return sealAfterCargoObjective(where);
+    let target=null;
+    if(!proof){
+      const stage=jobStage('riceCanal');
+      target=grainRouteObjective(where,'riceCanal')??riceRainObjective(where,'riceCanal')??
+        trailRouteObjective(where,'riceCanal')??(where==='pineRoad'?pineRoadObjective('pineWalk'):null);
+      if(!target&&where&&where!=='rice')target=storyReturnPoint(where);
+      if(!target)target=where==='rice'&&['open','done'].includes(stage)?{...riceHall,
+        task:stage==='done'?'稻雲水堂 · 同阿月對簿':'稻雲水堂 · 搵阿月問缺角印'}:worldObjective('riceCanal');
+    }else{
+      target=riceRainObjective(where,'canalCargo')??grainRouteObjective(where,'canalCargo')??trailRouteObjective(where,'canalCargo');
+      if(!target&&where&&where!=='canal')target=storyReturnPoint(where);
+      if(!target){
+        if(where==='canal'&&!lead)target={...canalDispatch,task:'驗貨棧 · 問章實點解改簿'};
+        else if(where==='canal'&&jobStage('canalCargo')==='done')return null;
+        else target=worldObjective('canalCargo');
+      }
+    }
+    return target?{...target,campaignStory:true,[proof?'sealTrail':'sealRice']:true}:null;
+  }
   function currentObjective() { 
     const endgame=trialObjective()??vaultObjective()??(district().tracking==='tide'?tideObjective():null);
     if (endgame) return endgame;
@@ -32429,7 +32570,7 @@ function start(gl) {
     if (adventure.palace !== 'done' && scrolls.every(page => page.collected)) {
       return { ...contacts.palace, name: '承天宮 · 裴文正', task: '劍譜齊集 · 到承天宮開啟終章' };
     }
-    return campaignTeaObjective();
+    return campaignTeaObjective()??sealRiceObjective();
   }
 
   function positionCompanion() {
@@ -33747,7 +33888,7 @@ function start(gl) {
     if(phase==='done'&&canReplayDuel())return ['紅楓演武 · 重試陸衡',openDuelReplay];
     const caseAction = medicinePrompt();
     if (caseAction) return caseAction;
-    const regional = harborWatchPrompt() ?? harborVowPrompt() ?? bridgeExplorePrompt() ?? grottoLightPrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
+    const regional = sealWitnessPrompt() ?? harborWatchPrompt() ?? harborVowPrompt() ?? bridgeExplorePrompt() ?? grottoLightPrompt() ?? canalFerryPrompt() ?? canalCargoPrompt() ?? frostPassPrompt() ?? rainWalkPrompt() ?? rainCanopyPrompt() ?? stoneEchoPrompt() ?? riceCanalPrompt() ?? teaRoadPrompt() ?? qingfengPrompt() ?? regionPrompt();
     if (regional) return regional;
     if (near(trainingPost,3) && reachable(trainingPost,3) && !inBattle() && !duelInProgress()) return ['紅楓 · 試招木靶',openTrainingPost];
     const daily = dailyPrompt();
