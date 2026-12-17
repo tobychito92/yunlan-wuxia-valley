@@ -25384,7 +25384,7 @@ function start(gl) {
         '睇潮桿：水淡時行，變深就等。沿沙洲由西向東過三口，行到下個乾洲先蓋印。濕浪只送返上一洲，加 3 秒，唔扣氣血。',[
         [pre+' · 慢潮'+(district().saltBasinBests.calm?'（'+(district().saltBasinBests.calm/1000).toFixed(2)+' 秒）':''),()=>startBasinCourse('calm'),false,'退潮留耐啲。'],
         [pre+' · 快潮'+(district().saltBasinBests.fast?'（'+(district().saltBasinBests.fast/1000).toFixed(2)+' 秒）':''),()=>startBasinCourse('fast'),false,'潮水轉得快，紀錄獨立。'],
-        [atHut?'只去東堤睇景':'沿乾堤退出',()=>followPineRoad(atHut?'saltBasinVisit':'saltBasin')]
+        [atHut?'沿乾堤去東堤':'沿乾堤退出',()=>followPineRoad(atHut?'saltBasinVisit':'saltBasin'),false,atHut?'唔使走潮。過東堤可沿路往青湖水城。':'']
         ],'鹽工 · 姚掌盤','routes')];
     }
     if(reachable(basinFinish,2.48)){
