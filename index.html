@@ -1256,6 +1256,9 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
   #startOverlay .landing-menu{gap:5px}
   #startOverlay .landing-menu > button{min-height:44px}
 }
+@media(orientation:landscape) and (min-width:640px) and (max-width:960px) and (min-height:375px) and (max-height:460px){
+  body.touchmode #journeyCue[data-reed-exhibit-return]{left:max(140px,calc(env(safe-area-inset-left) + 122px));top:max(188px,calc(env(safe-area-inset-top) + 176px));width:185px}
+}
 </style>
 </head>
 <body>
@@ -33506,6 +33509,8 @@ function start(gl) {
     if(objective?.sealTrail) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'被扣嘅藥箱冒認糧貨，沿石渠南徑運往滄瀾外埠。'};
     if(objective?.sealRice) return {chapter:campaignTitle+' · 第一章 · 一印兩地',action:objective.task,reason:'聽松驛留下嘅副本指向稻雲水堂。先解決斷水，再查原簿。'};
     if(objective?.campaignStory) return {chapter:campaignTitle+' · 第一章 · 一印兩地',action:objective.task,reason:'阿禾藥袋上嗰枚缺角印，只有聽松驛留有副本。'};
+    if(objective?.returnStory&&objective.jadeLakeLeg&&tracking==='jadeLakeView'&&district().lakeDone&&outlandRegion(player.x,player.z)==='reedDelta')
+      return {chapter:'碑雨庭 · 展卷',action:'沿乾岸向西返青湖東街，再去碑雨庭睇展卷。',reason:'跟羅盤步行，唔使經鹽田。',reedExhibitReturn:true};
     if(objective?.returnStory)return {chapter:'返回舊谷 · 續走主線',action:objective.task,reason:'支線進度會保留。沿羅盤指引返去，唔會即時傳送。'};
     if(objective?.quickGame)return {chapter:'滄瀾試舟 · 小艇',action:objective.task,reason:'去到東水道，行過四個浮標。羅盤唔會幫你傳送。'};
     if(objective?.grainRelay)return {chapter:'穗茶互市 · 兩份山貨',action:objective.task,reason:'跟著羅盤過驛道；轉去主線亦唔會掉失貨物。'};
@@ -33593,7 +33598,7 @@ function start(gl) {
   function updateJourneyCue(objective, gotCount){
     updateMistTeaHud();
     const cue=byId('journeyCue');
-    if(teaSprint||basinRun){cue.hidden=true;journeyCueKey='';return;}
+    if(teaSprint||basinRun){cue.hidden=true;cue.removeAttribute('data-reed-exhibit-return');journeyCueKey='';return;}
     const value=journeyDescription(objective,{
       phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),mine:inMineRegion(player.x,player.z),frontier:inFrontierRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
@@ -33602,6 +33607,7 @@ function start(gl) {
       blocked:!storyStarted||!playOptions.hints||!started||gameOver||Boolean(trial)||adventure.vault.inside
     });
     cue.hidden=!value;
+    cue.toggleAttribute('data-reed-exhibit-return',value?.reedExhibitReturn===true);
     const track=district().tracking;
     byId('journeyMain').hidden=!value||Boolean(objective?.cloudLanding)||Boolean(objective?.watchLeg&&harborWatchRun)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
     if(!value){journeyCueKey='';return;}
