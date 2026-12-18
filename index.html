@@ -25392,6 +25392,7 @@ function start(gl) {
       return ['東堤歇腳所 · 睇潮盤',()=>openJob('東堤歇腳所 · 鹽茶',
         welcomed?(d.saltBasinDay===d.day?'今日已飲過茶。':'過到三個潮口嘅人，每日有一杯暖茶。'):'東堤一帶都係乾地。由主堤行返西沙洲可以參加走潮。',[
         ...(welcomed&&d.saltBasinDay!==d.day?[['飲一杯暖茶',basinSips,player.qi>=player.maxQi]]:[]),
+        ['沿乾堤向東去青湖水城',()=>followPineRoad('jadeLake')],
         ['沿乾堤返回蘆灣東口',()=>followPineRoad('saltBasinExit')]
         ],'鹽工 · 姚掌盤','routes')];
     }
