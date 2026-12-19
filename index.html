@@ -1267,6 +1267,32 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
   body:not(.touchmode) #journeyCue[data-reed-night-quest] .journey-rail{display:grid;gap:2px 0;justify-content:stretch}
   body:not(.touchmode) #journeyCue[data-reed-night-quest] .journey-seal{letter-spacing:.08em}
 }
+/* Touch landscape: reserve separate lanes for save feedback and passive story text. */
+@media(orientation:landscape) and (min-width:640px) and (max-width:960px) and (min-height:320px) and (max-height:460px){
+  body.touchmode #stampNotice{
+    top:max(128px,calc(env(safe-area-inset-top) + 122px));
+    right:max(12px,env(safe-area-inset-right));font-size:11px;line-height:1.22;letter-spacing:.08em;padding:4px 6px
+  }
+  body.touchmode #journeyCue:has(#journeyMain[hidden]):not([data-reed-exhibit-return],[data-reed-cargo],[data-reed-night-quest]){
+    left:max(140px,calc(env(safe-area-inset-left) + 122px));
+    top:max(188px,calc(env(safe-area-inset-top) + 178px));width:185px;box-sizing:border-box
+  }
+  body.touchmode #hud:has(#playHint:not([hidden]),#combatIntent:not([hidden]),#frontierHud:not([hidden]),#practiceHud:not([hidden])) #stampNotice,
+  body.touchmode #hud.is-rewarding #stampNotice{opacity:0}
+}
+@media(orientation:landscape) and (min-width:701px) and (max-width:960px) and (min-height:320px) and (max-height:460px){
+  body.touchmode #journeyCue:has(#journeyMain[hidden]):not([data-reed-exhibit-return],[data-reed-cargo],[data-reed-night-quest]){
+    top:max(164px,calc(env(safe-area-inset-top) + 154px))
+  }
+}
+@media(orientation:landscape) and (min-width:640px) and (max-width:960px) and (min-height:320px) and (max-height:350px){
+  body.touchmode #stampNotice{
+    right:max(226px,calc(env(safe-area-inset-right) + 218px));top:max(120px,calc(env(safe-area-inset-top) + 114px))
+  }
+  body.touchmode #journeyCue:has(#journeyMain[hidden]):not([data-reed-exhibit-return],[data-reed-cargo],[data-reed-night-quest]){
+    left:max(230px,calc(env(safe-area-inset-left) + 195px))
+  }
+}
 </style>
 </head>
 <body>
