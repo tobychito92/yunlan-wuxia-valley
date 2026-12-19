@@ -5536,13 +5536,17 @@ function start(gl) {
   }
 
   function restoreWestBridgeFooting(version, loadedPosition, savedPosition) {
-    if (version !== 3 || loadedPosition !== savedPosition ||
-      adventure.phase !== 'bridge' || district().bridgeGuide !== 'west') return null;
+    if (version !== 3 || loadedPosition !== savedPosition) return null;
+    const d = district();
+    const activeWest = adventure.phase === 'bridge' && d.bridgeGuide === 'west';
+    const westLandingReceipt = adventure.phase === 'search' && adventure.route === 'qinggong' &&
+      d.bridgeRope === true && d.notes.includes(1);
+    if (!activeWest && !westLandingReceipt) return null;
     const [x,z] = savedPosition;
     if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
     // v3 saves real grounded X/Z; an airborne save already falls back to safeSpawn.
-    // Only the two high west stones are beyond walkY's ordinary non-bridge search.
-    for (const index of [2,3]) {
+    // After the real west handoff, only the awarded final stone can still be resumed.
+    for (const index of activeWest ? [2,3] : [3]) {
       const floor = bridgeStoneFloors[index], y = floor.top;
       if (!sectionAt(floor,x,z,0,y,y+playerBody.tall)) continue;
       const oldY = walkY(x,z);
