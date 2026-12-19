@@ -5687,6 +5687,28 @@ function start(gl) {
     tube(worldData,[x-.155,y+1.67,z+1.112],[x+.155,y+1.67,z+1.112],.022,.022,lead,7);
     colliderBox(x,y,z+.12,.77,1.77,1.70);
   }
+  function dressCanglanTailorSampleBay(service,top){
+    // Keep fabric toward the player on the inner back wall, not behind the entrance wing.
+    // No changes to the wall, doorway, counter, store use point or any collision.
+    const {x,z}=service,m=blenderWorldDetails,cedar=rgb('5d4130'),edge=rgb('9e7958');
+    const railZ=z-3.18,railY=top+2.48;
+    tube(m,[x-3.20,railY,railZ],[x-.34,railY,railZ],.047,.047,cedar,8);
+    for(const dx of [-3.03,-.50]){
+      bevelBox(m,x+dx,railY-.17,z-3.28,.12,.34,.21,edge);
+    }
+    addBlenderMesh(m,'r41NifengPennant',x-2.88,railY-.035,z-3.18,1.17,1.47,.56,0,[.61,.94,1.48]);
+    addBlenderMesh(m,'r41NifengPennant',x-1.53,railY-.035,z-3.19,1.16,1.43,.54,0,[1.31,.72,.633]);
+    bevelBox(m,x-1.78,top+.98,z-3.19,2.68,.115,.40,cedar);
+    bevelBox(m,x-1.78,top+1.08,z-3.04,2.62,.044,.063,edge);
+    // The rolls sit along the existing visitor-facing countertop edge.
+    for(const [dx,col] of [[-2.04,'596f83'],[1.97,'955a50']]){
+      const xx=x+dx,yy=top+1.078,zz=z-1.005;
+      tube(m,[xx-.165,yy,zz],[xx+.165,yy,zz],.094,.089,rgb(col),12);
+      tube(m,[xx+.151,yy,zz],[xx+.168,yy,zz],.059,.056,edge,8);
+      tube(m,[xx-.074,yy,zz],[xx-.025,yy,zz],.099,.099,scale(edge,.73),10);
+    }
+  }
+
   function buildCityServices(){
     const saved=seed;
     for(const [i,s] of townServices.entries()){
@@ -5722,6 +5744,7 @@ function start(gl) {
       }else if(s.id==='cloth'){
         for(let j=0;j<5;j++) bevelBox(worldData,s.x-1.60+j*.78,top+.989,counterZ,.51,.16,.49,
           rgb(['884b56','3f6874','779565','b28a5e','535078'][j]));
+        dressCanglanTailorSampleBay(s,top);
       }else if(s.id==='inn'||s.id==='tea'){
         for(const a of [-1,1]){
           const q=s.x+a*3.77,p=s.z+.65;
