@@ -27798,6 +27798,15 @@ function start(gl) {
         return tag({...p,reedLeg:true},'先沿乾地繞收案桌'+status);
       }
     }
+    // R67.14: reuse the actual dry east-bank road before handing off to the original bridge approach.
+    if(!west&&player.x<reedCaseTable.x-2&&Math.abs(player.z-reedDeltaAxis(player.x))<=12){
+      for(let i=reedWayEast.length-1;i>=1;i--){
+        const p=reedWayEast[i],lead=player.x-p.x;
+        if(lead>2.65||(lead>-.90&&Math.abs(player.z-p.z)>2.55)){
+          return tag({...p,reedLeg:true},'沿東岸乾地去'+(route.cross==='high'?'高廊橋':'低木棧')+status);
+        }
+      }
+    }
     const ordered=west?points:[...points].reverse(),target=ordered.find(p=>west?p.x>player.x+3:p.x<player.x-3);
     return tag({...(target??proof),reedLeg:true},'到'+(route.cross==='high'?'高廊橋':'低木棧')+'中心留印'+status);
   }
