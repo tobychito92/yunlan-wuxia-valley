@@ -27356,7 +27356,10 @@ function start(gl) {
     for(const [i,p] of clayClues.entries())if(reachable(p,2.36))return [p.name,()=>openJob(p.name,
       i?'風從松坡吹來，刻牌把冷色寫成青松印，刻旁畫咗一盞細茶盅。':'手掌紋係暖赭色，刻牌邊畫咗入夜用嘅陶燈。',d.clayStarted&&!(d.clayClues&(1<<i))?
         [[i?'記青松印':'記暖朱印',()=>noteClayClue(i)]]:[],'','clayBook')];
-    if(reachable(clayKilnCourt,2.53))return ['雙窯院 · 問程窯師',()=>openJob('雙窯院 · 兩種窯印',
+    // R67.12: in the overlap, let the tracked cargo desk take input when packing is actually possible.
+    if(reachable(clayKilnCourt,2.53)&&
+       !(d.tracking==='reedCargoLink'&&d.reedCargo?.route&&!d.reedCargo.pack&&reachable(reedCargoKiln,2.48)))
+      return ['雙窯院 · 問程窯師',()=>openJob('雙窯院 · 兩種窯印',
       d.clayFired?(d.clayFired==='teal'?'青茶器已擺喺左邊木架。':'暖燈器已擺喺右邊木架。'):d.clayClues!==3?
       '唔好估窯色。先睇朱土臺同松煙坡兩塊牌，睇齊再返嚟。':'睇齊兩印就可以揀做茶器或者燈器，各自配返窯札嘅色。',
        d.clayFired?(d.clayKeepsake?[]:[[d.clayFired==='teal'?'領青松陶佩':'領暖赭陶佩',claimClayKeepsake]]):d.clayClues!==3?[]:[
