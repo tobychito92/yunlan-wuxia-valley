@@ -27897,10 +27897,16 @@ function start(gl) {
     const d=district();
     if(!d.reedCaseEnd||!plateauUse()||outlandRegion(player.x,player.z)!=='reedDelta')return null;
     if(reachable(reedNightDesk,2.25)){
-      const status=d.reedWatchSettled?(d.reedWatchRoute==='lamps'?'高橋燈口已記低。':'低棧護繩已記低。'):
+      // R67.10: the retired ledger offers a lead, not an automatic cargo contract.
+      const lead=d.reedWatchSettled&&!d.reedCargo?.route&&!d.routeFollow&&
+        (d.tracking==='off'||d.tracking==='reedCargoLink');
+      const guided=lead&&d.tracking==='reedCargoLink';
+      const signpost=guided?' 羅盤已經指住東埠行棧。':lead?' 隔籬東埠行棧等緊一箱窯器：高橋送燈，低棧送茶器。想去睇貨札先？':'';
+      const status=d.reedWatchSettled?(d.reedWatchRoute==='lamps'?'高橋燈口已記低。':'低棧護繩已記低。')+signpost:
         d.reedWatchMarks===3?'東西兩岸都做好，交夜簿就得。':
         (d.reedCaseEnd==='notice'?'潮告已貼晒。夜晚仲要有人睇清兩邊路。':'失簿歸咗位，唔使公開人名。但摸黑過河，兩岸仍然要有記號。');
-      const choices=d.reedWatchSettled?[]:d.reedWatchMarks===3?[['交回夜簿',finishReedNight]]:
+      const choices=d.reedWatchSettled?(lead&&!guided?
+        [['指路去東埠行棧',()=>followPineRoad('reedCargoLink')]]:[]):d.reedWatchMarks===3?[['交回夜簿',finishReedNight]]:
         d.reedWatchRoute?[['沿原路繼續',()=>followPineRoad('reedNight')],['放低今次記號，改另一條路',()=>openJob('改走另一條路',
           '轉路唔會影響原有雙橋同失簿記錄，但要由新路東岸做起。',[
           ['確認改路',()=>reedNightSwitch(d,d.reedWatchRoute==='lamps'?'ropes':'lamps',true)]
