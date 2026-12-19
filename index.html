@@ -27787,6 +27787,17 @@ function start(gl) {
     const proof=reedDeltaProofs[route.cross],points=reedDeltaPaths[route.cross].slice(0,5);
     if(r.crossed)return tag({...route.arrival,reedLeg:true},'沿指定橋到西岸交器'+status);
     const west=player.x<reedRunX(player.z);
+    // R67.13: route around the existing case table on the tested dry south side.
+    const tableX=reedCaseTable.x+1.46, south=player.z-reedCaseTable.z;
+    if(!west&&south>=.20&&south<4.20&&player.x>tableX-2.2&&player.x<tableX+2.6){
+      const bend=south<1.65&&player.x>=tableX-.20;
+      if(bend||south>=1.65){
+        const p=bend
+          ?placeAt('下埠 · 繞收案桌',Math.max(player.x,tableX+.88),reedCaseTable.z+3.80)
+          :placeAt('下埠 · 過桌西面',tableX-2.90,reedCaseTable.z+2.95);
+        return tag({...p,reedLeg:true},'先沿乾地繞收案桌'+status);
+      }
+    }
     const ordered=west?points:[...points].reverse(),target=ordered.find(p=>west?p.x>player.x+3:p.x<player.x-3);
     return tag({...(target??proof),reedLeg:true},'到'+(route.cross==='high'?'高廊橋':'低木棧')+'中心留印'+status);
   }
