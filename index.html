@@ -27926,6 +27926,9 @@ function start(gl) {
     const same=(player.x-reedRunX(player.z))*(goal.x-reedRunX(goal.z))>=0,tag=q=>({...q,task,reedLeg:true,reedNightLeg:true});
     if(same)return tag(goal);
     const west=goal.x<player.x,mode=d.reedWatchRoute==='ropes'?'low':'high';
+    // On the clear high deck, its west ramp is past the pending lamp.
+    if(west&&i===1&&!d.reedWatchSettled&&d.reedWatchRoute==='lamps'&&
+       reedBridgeAt(player.x,player.z)?.id==='high'&&Math.abs(player.z-goal.z)<=1.4)return tag(goal);
     const row=reedDeltaPaths[mode].slice(0,5),ordered=west?[...row].reverse():row;
     return tag(ordered.find(q=>west?q.x<player.x-2.4:q.x>player.x+2.4)??goal);
   }
