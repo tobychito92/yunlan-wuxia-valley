@@ -16580,10 +16580,12 @@ function start(gl) {
     [bridgeX - 9.6, bridgeZ - 5.3, 3.45],
     [bridgeX - 10.7, bridgeZ - 11, 2.48]
   ];
-  const trailMesh = new MeshData();
+  const trailMesh = new MeshData(), bridgeStoneFloors = [];
   for (const [x, z, top] of bridgeStones) {
     const base = Math.min(height(x, z), -.21);
-    footing(trailMesh, x, base, z, 3.15, top - base, 2.8, rgb('677668'), .12);
+    // Keep the same authoring geometry; the guide keeps references to the existing floors.
+    bevelBox(trailMesh, x, base, z, 3.15, top - base, 2.8, rgb('677668'), .12);
+    bridgeStoneFloors.push(colliderBox(x, base, z, 3.15, top - base, 2.8, .12, true));
     bevelBox(trailMesh, x + .26, top - .06, z + .2, 1.9, .065, 1.5, rgb('79836c'), -.3);
   }
   // Two cliff ledges make the raised herb reachable with the existing multi-jump.
@@ -29903,7 +29905,15 @@ function start(gl) {
       return;
     }
     if(!player.grounded)return;
-    const index=bridgeGuideStones.findIndex(stone=>near(stone,1.9)&&Math.abs(stone.y-player.y)<.44);
+    const index=bridgeGuideStones.findIndex((stone,i)=>{
+      // The first mark is an approach on the bank. The rest are physical landing tops.
+      if(i===0)return near(stone,1.9)&&Math.abs(stone.y-player.y)<.44;
+      const floor=bridgeStoneFloors[i],{x,y,z}=player;
+      if(!floor||Math.abs(floor.top-y)>footEpsilon||
+        !sectionAt(floor,x,z,footEpsilon,y,y+playerBody.tall))return false;
+      if(groundAt(x,z,playerBody.radius)>=floor.top-footEpsilon)return false;
+      return Math.abs(supportAt(x,z,y+footEpsilon,playerBody,true)-floor.top)<=footEpsilon;
+    });
     if(index>=0)bridgeGuideStep=Math.min(index+1,3);
     else if(player.z>bridgeGuideStones[0].z+1.65)bridgeGuideStep=0;
   }
