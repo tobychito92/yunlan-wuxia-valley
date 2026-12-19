@@ -1258,6 +1258,7 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
 }
 @media(orientation:landscape) and (min-width:640px) and (max-width:960px) and (min-height:375px) and (max-height:460px){
   body.touchmode #journeyCue[data-reed-exhibit-return],
+  body.touchmode #journeyCue[data-reed-cargo],
   body.touchmode #journeyCue[data-reed-night-quest]{left:max(140px,calc(env(safe-area-inset-left) + 122px));top:max(188px,calc(env(safe-area-inset-top) + 176px));width:185px}
   body.touchmode #journeyCue[data-reed-night-quest] .journey-seal{letter-spacing:.08em}
 }
@@ -27759,25 +27760,32 @@ function start(gl) {
   }
   function reedCargoLinkObjective(){
     const r=reedCargoState(),where=outlandRegion(player.x,player.z),route=reedCargoRoute[r.route];
+    // R67.11: keep the real waypoints, label this lane separately from 下埠木簿.
+    const chapter='窯器走埠'+(route?' · '+route.label:'');
+    const reason=r.finished?'已交收；可以返行棧查看。':
+      !route?'到行棧睇貨札，由你揀要送邊一箱。':
+      !r.pack?'去包器桌，唔使另接窯札。':
+      r.crossed?'橋印已記，帶器箱去西岸交收。':'慢行護箱；急跑同跳躍會鬆繩。';
+    const tag=(p,task)=>({...p,task,reedCargoCue:{chapter,reason}});
     if(!route||r.finished){
       const p=where==='reedDelta'?reedCargoDepot:reedDeltaObjective('reedDelta');
-      return {...p,task:r.finished?'兩岸窯器已到 · 可返貨戶睇窯器':'到白鷺東埠行棧睇貨札',reedLeg:true};
+      return tag({...p,reedLeg:true},r.finished?route.label+'已送到 · 可返行棧':'到白鷺東埠行棧睇貨札');
     }
     if(!r.pack){
       if(where==='clayTerrace'){
         const target=clayTrail.find(q=>q.x>player.x+5&&q.x<reedCargoKiln.x);
-        return {...(target??reedCargoKiln),task:'沿陶嶺土徑到雙窯院包器',clayLeg:true};
+        return tag({...(target??reedCargoKiln),clayLeg:true},'沿陶嶺土徑到雙窯院包器');
       }
-      return {...clayTerraceObjective('clayTerrace'),task:'先到陶嶺雙窯院包器'};
+      return tag(clayTerraceObjective('clayTerrace'),'先到陶嶺雙窯院包器');
     }
     const status=' · 箱繩 '+Math.ceil(r.quality)+'／100';
-    if(where==='clayTerrace')return {...clayTerraceObjective('clayTerraceExit'),task:'包器已成 · 走淺色土路返白鷺'+status};
-    if(where!=='reedDelta')return {...reedDeltaObjective('reedDelta'),task:'返白鷺 · '+route.label+status};
+    if(where==='clayTerrace')return tag(clayTerraceObjective('clayTerraceExit'),'包器已成 · 走淺色土路返白鷺'+status);
+    if(where!=='reedDelta')return tag(reedDeltaObjective('reedDelta'),'返白鷺 · '+route.label+status);
     const proof=reedDeltaProofs[route.cross],points=reedDeltaPaths[route.cross].slice(0,5);
-    if(r.crossed)return {...route.arrival,task:'沿指定橋到西岸交器'+status,reedLeg:true};
+    if(r.crossed)return tag({...route.arrival,reedLeg:true},'沿指定橋到西岸交器'+status);
     const west=player.x<reedRunX(player.z);
     const ordered=west?points:[...points].reverse(),target=ordered.find(p=>west?p.x>player.x+3:p.x<player.x-3);
-    return {...(target??proof),task:'到'+(route.cross==='high'?'高廊橋':'低木棧')+'中心留印'+status,reedLeg:true};
+    return tag({...(target??proof),reedLeg:true},'到'+(route.cross==='high'?'高廊橋':'低木棧')+'中心留印'+status);
   }
   const reedCargoArt=(()=>{
     const m=new MeshData(),lamp=new MeshData(),teaware=new MeshData(),wood=rgb('806451'),stone=rgb('8d938a'),green=rgb('49645d'),
@@ -33572,6 +33580,7 @@ function start(gl) {
     if(objective?.reedCaseLeg)return {chapter:'白鷺失簿 · 下埠查證',action:objective.task,reason:'實地查三處之中兩處，再到乾棚查簿。'};
     if(objective?.reedWatchLeg)return {chapter:'白鷺影譜 · 靜睇兩景',action:objective.task,reason:'喺台前企定，不要跑；靜棲同掠水各記一次。'};
     if(tracking==='reedNight'&&objective?.reedNightLeg)return {chapter:'白鷺夜還 · 下埠夜簿',action:objective.task,reason:'東西兩岸各留一記，夜簿喺下埠。',reedNightCue:true};
+    if(tracking==='reedCargoLink'&&objective?.reedCargoCue)return {...objective.reedCargoCue,action:objective.task,cargoCue:true};
     if(objective?.reedLeg)return {chapter:'白鷺汊 · 下埠木簿',action:objective.task,reason:'高橋有瓦；低棧靠近水。兩路都可步行。'};
     if(objective?.trialWind)return {chapter:'丹沙試風亭 · 兩線',action:objective.task,reason:'露岩等低風；背石標記可一直行。離線不會抹去最佳成績。'};
     if(objective?.danshaLeg)return {chapter:'丹沙風峽 · 三風記',action:objective.task,reason:'沿紅岩主徑步行，無需等風。風布可查，亦可直接過路。'};
@@ -33641,7 +33650,7 @@ function start(gl) {
   function updateJourneyCue(objective, gotCount){
     updateMistTeaHud();
     const cue=byId('journeyCue');
-    if(teaSprint||basinRun){cue.hidden=true;cue.removeAttribute('data-reed-exhibit-return');cue.removeAttribute('data-reed-night-quest');journeyCueKey='';return;}
+    if(teaSprint||basinRun){cue.hidden=true;cue.removeAttribute('data-reed-exhibit-return');cue.removeAttribute('data-reed-night-quest');cue.removeAttribute('data-reed-cargo');journeyCueKey='';return;}
     const value=journeyDescription(objective,{
       phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),mine:inMineRegion(player.x,player.z),frontier:inFrontierRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
@@ -33652,6 +33661,7 @@ function start(gl) {
     cue.hidden=!value;
     cue.toggleAttribute('data-reed-exhibit-return',value?.reedExhibitReturn===true);
     cue.toggleAttribute('data-reed-night-quest',value?.reedNightCue===true);
+    cue.toggleAttribute('data-reed-cargo',value?.cargoCue===true);
     const track=district().tracking;
     byId('journeyMain').hidden=!value||Boolean(objective?.cloudLanding)||Boolean(objective?.watchLeg&&harborWatchRun)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
     if(!value){journeyCueKey='';return;}
