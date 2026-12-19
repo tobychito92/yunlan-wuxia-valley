@@ -5535,6 +5535,25 @@ function start(gl) {
     return { x: 1, y: walkY(1, 26), z: 26 };
   }
 
+  function restoreWestBridgeFooting(version, loadedPosition, savedPosition) {
+    if (version !== 3 || loadedPosition !== savedPosition ||
+      adventure.phase !== 'bridge' || district().bridgeGuide !== 'west') return null;
+    const [x,z] = savedPosition;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+    // v3 saves real grounded X/Z; an airborne save already falls back to safeSpawn.
+    // Only the two high west stones are beyond walkY's ordinary non-bridge search.
+    for (const index of [2,3]) {
+      const floor = bridgeStoneFloors[index], y = floor.top;
+      if (!sectionAt(floor,x,z,0,y,y+playerBody.tall)) continue;
+      const oldY = walkY(x,z);
+      if (y <= waterLevel || oldY >= waterLevel || !blockedAt(x,oldY,z,playerBody) ||
+        groundAt(x,z,playerBody.radius) >= y-footEpsilon || blockedAt(x,y,z,playerBody) ||
+        Math.abs(supportAt(x,z,y+footEpsilon,playerBody,true)-y) > footEpsilon) continue;
+      return {x,y,z};
+    }
+    return null;
+  }
+
   function moveActor(actor, dt, body) {
     // Even full-speed sprint and dodge use short sweeps, independently of the frame rate.
     const travel = Math.max(Math.hypot(actor.vx, actor.vz) * dt, Math.abs(actor.vy) * dt);
@@ -33558,7 +33577,8 @@ function start(gl) {
       const jl=data.jadeLakePosition,jlOkay=Array.isArray(jl)&&jl.length===3&&jl.every(Number.isFinite)&&inJadeLake(jl[0],jl[1])&&(!jadeLakeWet(jl[0],jl[1])||moonPierFoot(jl[0],jl[1]));
       const sb=data.saltBasinPosition,sbOkay=Array.isArray(sb)&&sb.length===3&&sb.every(Number.isFinite)&&inSaltBasin(sb[0],sb[1]);
       const cs=data.cloudSpringPosition,csOkay=Array.isArray(cs)&&cs.length===3&&cs.every(Number.isFinite)&&inCloudSpring(cs[0],cs[1])&&(!cloudSpringWet(cs[0],cs[1])||onCloudSpringSpan(cs[0],cs[1]));
-      const [x,z,facing] = ctOkay?ct:rdOkay?rd:dsOkay?ds:bpOkay?bp:cfOkay?cf:mtOkay?mt:rpOkay?rp:jlOkay?jl:sbOkay?sb:csOkay?cs:emOkay?em:crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const loadedPosition = ctOkay?ct:rdOkay?rd:dsOkay?ds:bpOkay?bp:cfOkay?cf:mtOkay?mt:rpOkay?rp:jlOkay?jl:sbOkay?sb:csOkay?cs:emOkay?em:crOkay?cr:rrOkay?rr:ssOkay?ss:tsOkay?ts:pineOkay?pine:resumeGrain?grainBookmark:resumeSalt?saltBook:resumeFrontier?frontierBook:resumeMine?mineBook:canResumeTrail?trailBookmark:canResumeGrotto?grottoBookmark:canResumeCanal ? harborBookmark : canResumeTea ? bookmark : canResumeRice ? riceBookmark : canResumeStone ? stoneBookmark : canResumeRain ? rainBookmark : canResumeFrost ? frostBookmark : data.position;
+      const [x,z,facing] = loadedPosition;
       let springSpanSave=null;
       if(csOkay&&onCloudSpringSpan(x,z)){
         const y=cloudSpringSpanY(z);
@@ -33579,7 +33599,7 @@ function start(gl) {
       const pierY=jlOkay&&moonPierFoot(x,z)?moonPierY(z):null;
       const pierSave=pierY!==null&&Number.isFinite(data.savedMoonPierY)&&Math.abs(data.savedMoonPierY-pierY)<.22&&
         !blockedAt(x,pierY,z,playerBody)?{x,y:pierY,z}:null;
-      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??cloudPadSave??towerSave??reedRoofSave??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
+      Object.assign(player, adventure.vault.inside?vaultCheckpoint():tideCheckpoint()??springSpanSave??archiveSave??pierSave??cloudPadSave??towerSave??reedRoofSave??restoreWestBridgeFooting(data.version,loadedPosition,data.position)??safeSpawn(x, z), { facing, jumpsLeft: maxJumps() });
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       if(adventure.tide.stage==='boat') setTideStorm();
