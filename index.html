@@ -27929,6 +27929,9 @@ function start(gl) {
     // On the clear high deck, its west ramp is past the pending lamp.
     if(west&&i===1&&!d.reedWatchSettled&&d.reedWatchRoute==='lamps'&&
        reedBridgeAt(player.x,player.z)?.id==='high'&&Math.abs(player.z-goal.z)<=1.4)return tag(goal);
+    // The west rope peg lies before its approach ramp on this clear board.
+    if(west&&i===1&&!d.reedWatchSettled&&d.reedWatchRoute==='ropes'&&
+       reedBridgeAt(player.x,player.z)?.id==='low'&&Math.abs(player.z-goal.z)<=1.2)return tag(goal);
     const row=reedDeltaPaths[mode].slice(0,5),ordered=west?[...row].reverse():row;
     return tag(ordered.find(q=>west?q.x<player.x-2.4:q.x>player.x+2.4)??goal);
   }
