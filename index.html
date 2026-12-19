@@ -37829,7 +37829,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     if(!front&&!uLegacy&&uDoubleSided) n=-n;
     vec4 baseSample=uLegacy?vec4(1.):texture(uBase,uvFor(0));
     vec3 vertexColor=uHasColor?(uLegacy?pow(max(vPbrColor.rgb,vec3(0.)),vec3(2.2)):vPbrColor.rgb):vec3(1.);
-    vec3 base=pow(baseSample.rgb,vec3(2.2))*uBaseFactor.rgb*vertexColor*uTint;
+    vec3 base=pow(baseSample.rgb,vec3(2.2))*uBaseFactor.rgb*vertexColor*(uWovenTraveler>0.?vec3(1.):uTint);
     float opacity=baseSample.a*uBaseFactor.a*(uHasColor?vPbrColor.a:1.);
     vec4 mr=uLegacy?vec4(1.):texture(uMetalRough,uvFor(2));
     float roughness=clamp(mr.g * uRoughness,.045,1.);
@@ -37855,6 +37855,8 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       vec2 wid=fwidth(braid);
       float envelope=1.-smoothstep(.24,.70,max(wid.x,wid.y));
       float woven=sin(braid.x*6.2831853)*sin(braid.y*6.2831853);
+      // The fitted cloth shares a texture with fittings; dye only the woven fabric.
+      base*=mix(vec3(1.),uTint,cloth);
       base*=1.+.026*woven*envelope*cloth;
       roughness=mix(roughness,max(roughness,.72),cloth);
       metallic=mix(metallic,min(metallic,.07),cloth);
@@ -39251,7 +39253,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     drawCharacterPrimitive(part,matrix,legacyCharacterMaterials[mode]??defaultLegacyMaterial,{legacy:true,tint,blink,surfaceId:characterSurfaceIds[mode]??8});
   }
 
-  function drawCharacterAsset(asset,root,pose=buildCharacterPose(asset),flash=0,clothTint=ivory) {
+  function drawCharacterAsset(asset,root,pose=buildCharacterPose(asset),flash=0,clothTint=ivory,wovenDye=ivory) {
     const transparent=[];
     for(const index of asset.sceneNodes) {
       const node=asset.nodes[index];
@@ -39260,7 +39262,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       const matrix=multiply(root,pose[index]);
       const palette=node.skin===undefined?null:buildCharacterJointPalette(asset,index,pose);
       for(const part of mesh.primitives) {
-        const tint=part.material.name==='Indigo cloth'||part.material.name==='Silk mantle'?clothTint:ivory;
+        const tint=part.material.wovenTraveler?wovenDye:part.material.name==='Indigo cloth'||part.material.name==='Silk mantle'?clothTint:ivory;
         if(!characterDepthOnly&&part.material.alphaMode==='BLEND') transparent.push({part,matrix,palette,tint});
         else drawCharacterPrimitive(part,matrix,part.material,{palette,flash,tint});
       }
@@ -39676,7 +39678,8 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       if(socket&&actor.socketRestAxes) socket=multiply(socket,actor.socketRestAxes[slot]);
       weaponSockets[slot]=socket;
     }
-    drawCharacterAsset(asset,root,pose,0,tint);
+    const wovenDye=actor.builtIn&&actor.fullBody?(robeTints[townState.robe]??ivory):ivory;
+    drawCharacterAsset(asset,root,pose,0,tint,wovenDye);
     if(actor.builtIn&&actor.fullBody&&carriesVisibleCharm()){
       const hip=findCharacterNode(asset,'Hips');
       // Basis from rest lets the charm follow movement without touching existing model bytes.
