@@ -33769,7 +33769,8 @@ function start(gl) {
     cue.toggleAttribute('data-reed-night-quest',value?.reedNightCue===true);
     cue.toggleAttribute('data-reed-cargo',value?.cargoCue===true);
     const track=district().tracking;
-    byId('journeyMain').hidden=!value||Boolean(objective?.cloudLanding)||Boolean(objective?.watchLeg&&harborWatchRun)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
+    const localTeaMain=track==='main'&&objective?.campaignStory&&!objective.returnStory&&inTeaRegion(player.x,player.z)&&campaignTeaActive();
+    byId('journeyMain').hidden=!value||localTeaMain||Boolean(objective?.cloudLanding)||Boolean(objective?.watchLeg&&harborWatchRun)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
     if(!value){journeyCueKey='';return;}
     const key=value.chapter+'|'+value.action+'|'+value.reason;
     if(key===journeyCueKey)return;
