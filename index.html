@@ -10856,9 +10856,9 @@ function start(gl) {
       const slab=kind==='court'||kind==='salt';
       if(slab)bevelBox(mesh,a,y-.055,b,size*2.2,.125,size*1.34,colorMix(base,cap,i*.067),phase);
       else {
-        // Qingfeng's loose stones use small radial wear, not the placement angle as noise amplitude.
+        // These named loose-stone stations use small radial wear, not the placement angle as noise amplitude.
         // Keep the same ovoid calls, seed draws and station positions; other region finishes are unchanged.
-        const rough=(zone==='inn'||(zone==='mine'&&x===-974&&z===280)||(zone==='estuaryMarket'&&x===1256)||(zone==='quay'&&x===-151&&z===490)||(zone==='rain'&&x===891&&z===451)||(zone==='teaStone'&&x===teaStoneAxis(-130)+4&&z===-130)||(zone==='pineRoad'&&x===803&&z===-53)||(zone==='rice'&&x===905&&z===172)||(zone==='reedDelta'&&x===2188))?.10+.035*Math.sin(phase)**2:phase;
+        const rough=(zone==='inn'||(zone==='mine'&&x===-974&&z===280)||(zone==='estuaryMarket'&&x===1256)||(zone==='quay'&&x===-151&&z===490)||(zone==='rain'&&x===891&&z===451)||(zone==='teaStone'&&x===teaStoneAxis(-130)+4&&z===-130)||(zone==='pineRoad'&&x===803&&z===-53)||(zone==='rice'&&x===905&&z===172)||(zone==='reedDelta'&&x===2188)||(zone==='clayTerrace'&&x===2404&&z===clayTerraceAxis(2404)+6.0))?.10+.035*Math.sin(phase)**2:phase;
         ovoid(mesh,a,y-.055,b,size,.093+size*.27,size*.74,colorMix(base,cap,.14+.34*Math.sin(i)**2),6,4,rough);
       }
       if((kind==='river'||kind==='teal'||kind==='cedar')&&i%2===0){
