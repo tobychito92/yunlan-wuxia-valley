@@ -33662,11 +33662,36 @@ function start(gl) {
     saveAdventure();
   }
 
+  // The chapter cue describes the selected objective without replacing the compass target.
+  function sealStoneJourneyCue(objective,options){
+    const name=objective.name;
+    const cue=(action,reason)=>({chapter:campaignTitle+' · 第三章 · 舊鐘照印',action,reason});
+    if(objective.returnStory)return cue(objective.task,'支線進度會保留；沿羅盤返去，唔會即時傳送。');
+    if(objective.teaStoneLeg)return cue(objective.task,'跟沿路青石；可喺半嶺路牌睇去向。');
+    if(objective.stoneGrottoLeg)return cue(objective.task,'沿崖上古道步行；風磐亭有路牌。');
+    if(!district().sealRubbing){
+      if(name===stoneGateway.name)return cue('去劍塚山口入石林','洪師傅記得舊封紙有三條細紋。入石林搵碑核對。');
+      if(name===stoneClue.name)return cue('去音牒讀回音碑','先讀碑再敲。碑上寫住清、厚、遠嘅次序。');
+      const gong=stoneGongs.findIndex(site=>site.name===name);
+      if(gong>=0)return cue('敲'+stoneEchoNames[gong]+'聲石 · '+gong+'／'+stoneGongs.length,'跟清、厚、遠嘅次序，石門先會開。');
+      if(name===stoneDoor.name)return cue('去回音石門收守谷牌','收牌開門，先至入到雙印碑廊。');
+      if(name===stoneGalleryPanel.name)return cue('入碑廊拓舊印','將舊封紙貼住石印，對一對背面細紋。');
+      return cue(objective.task,options.canal?'由外埠返舊谷，再去石林核對舊封紙。':'洪師傅記得舊封紙嘅細紋，去石林核對。');
+    }
+    if(name===grottoGateway.name)return cue('由寺後石階入梵影石窟','碑廊拓本寫住：照返三鏡，始見原文。');
+    if(name===grottoTablet.name)return cue('到初龕讀照影碑','先睇碑上嘅光路，再試調三面鏡。');
+    if(grottoMirrors.some(site=>site.name===name))return cue('跟碑文調照影鏡','望清楚石壁上嘅反光；調錯可以再試。');
+    if(name===grottoBell.name)return jobStage('grottoLight')==='done'?
+      cue('查照壁壇背後真令','三鏡同鐘聲已到位；睇吓碑後現咗乜。'):
+      cue('去照壁壇敲鐘','光門已開，去照壁壇留印收錄。');
+    return cue(objective.task,'碑廊拓本指向梵影石窟嘅三面古鏡。');
+  }
+
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.sealChapterEnd) return {chapter:campaignTitle+' · 舊鐘照印已完成',action:objective.task,reason:'三十日救荒原令已抄入江湖錄。白雪古關同青砂舊窯留待下一章。'};
-    if(objective?.sealStone) return {chapter:campaignTitle+' · 第三章 · 舊鐘照印',action:objective.task,reason:district().sealRubbing?'假印曾被加刻，碑廊拓本指向梵影石窟嘅三面古鏡。':'洪師傅見過舊封紙。去雙印碑廊對一對石印背面。'};
+    if(objective?.sealStone) return sealStoneJourneyCue(objective,options);
     if(objective?.sealWitness) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'丙箱已入庫；洪師傅見過藥箱原先嗰張封紙。'};
     if(objective?.sealTrail) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'被扣嘅藥箱冒認糧貨，沿石渠南徑運往滄瀾外埠。'};
     if(objective?.sealRice) return {chapter:campaignTitle+' · 第一章 · 一印兩地',action:objective.task,reason:'聽松驛留下嘅副本指向稻雲水堂。先解決斷水，再查原簿。'};
