@@ -33816,7 +33816,9 @@ function start(gl) {
   function sealCanalBridgeToward(north){
     if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'等渡船靠岸'};
     const offset=player.z-canalChannel(player.x);
-    if(north?offset< -24:offset>24)return null;
+    const onSouthReturnDeck=!north&&district().canalDelivery==='bridge'
+      &&Math.abs(player.x-canalBridgeX)<2.63&&player.z>canalBridgeZ&&player.z<canalBridgeSouth.z;
+    if(north?offset< -24:offset>24&&!onSouthReturnDeck)return null;
     const approach=north?canalBridgeSouth:canalBridgeNorth;
     const across=north?canalBridgeNorth:canalBridgeSouth;
     if((north?offset>18:offset< -18)&&Math.abs(player.x-canalBridgeX)>2.7)
