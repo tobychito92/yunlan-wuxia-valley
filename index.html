@@ -1375,7 +1375,7 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
   <aside id="journeyCue" aria-label="江湖下一步" hidden>
     <div class="journey-rail">
       <div id="journeyChapter" class="journey-seal"></div>
-      <button id="journeyMain" type="button" aria-label="返回主線追蹤，保留支線進度" hidden><span>返主線</span></button>
+      <button id="journeyMain" type="button" aria-label="返回主線追蹤，保留支線進度" hidden><span id="journeyMainLabel">返主線</span></button>
     </div>
     <strong id="journeyAction" aria-live="polite"></strong>
     <span id="journeyReason"></span>
@@ -17666,7 +17666,7 @@ function start(gl) {
   function routeNeedleCue(target,x,y,z,yaw) {
     if(!target||target.statusOnly||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
     const dx=target.x-x,dz=target.z-z,d=Math.hypot(dx,dz);
-    if(d<(target.stoneGalleryWalk||target.stoneGongDetour ? .55 : 2.4)){
+    if(d<(target.stoneGalleryWalk||target.stoneGongDetour||target.mapleDuelApproach ? .55 : 2.4)){
       const dy=Number.isFinite(target.y)?target.y-y:0;
       return {mode:dy>3.4?'rise':dy< -3.4?'fall':'close',rotation:0};
     }
@@ -17712,7 +17712,13 @@ function start(gl) {
     byId('openMaster').hidden=Boolean(trial)||adventure.palace!=='done';
     updateLessonHud();
     updatePracticeHud();
-    updateJourneyCue(objective, gotCount);
+    let nearSc = objective, nearD = objective ? Math.hypot(objective.x - player.x, objective.z - player.z) : Infinity;
+    for (const sc of scrolls) {
+      if (sc.collected || objective || district().tracking!=='main') continue;
+      const d = Math.hypot(sc.x - player.x, sc.z - player.z);
+      if (d < nearD) { nearD = d; nearSc = sc; }
+    }
+    updateJourneyCue(objective, gotCount, nearSc);
     byId('objectiveText').textContent = adventure.phase !== 'done' ? firstQuest
       : gotCount < 8 ? `尋回劍譜殘篇 ${gotCount} / 8` : adventure.palace === 'done' ? '承天宮問劍告捷' : '劍譜重圓 · 承天宮終章';
     for (let i = 0; i < 8; i++) {
@@ -17725,12 +17731,6 @@ function start(gl) {
     const camYaw = ((camera.yaw % TAU) + TAU) % TAU;
     const dirs = ['北', '西北', '西', '西南', '南', '東南', '東', '東北'];
     byId('compassDir').textContent = dirs[Math.round(camYaw / (TAU / 8)) % 8];
-    let nearSc = objective, nearD = objective ? Math.hypot(objective.x - player.x, objective.z - player.z) : Infinity;
-    for (const sc of scrolls) {
-      if (sc.collected || objective || district().tracking!=='main') continue;
-      const d = Math.hypot(sc.x - player.x, sc.z - player.z);
-      if (d < nearD) { nearD = d; nearSc = sc; }
-    }
     const bearing=updateRouteNeedle(nearSc);
     if (nearSc?.statusOnly) {
       byId('compassHint').textContent=nearSc.task;
@@ -29751,6 +29751,31 @@ function start(gl) {
     if(towardDuel)return {...contacts.dojo,duelReplayLeg:true,task:'到紅楓演武場同陸衡揀節奏'};
     return {...riceGateway,riceFlowLeg:true,task:'往三眼渠 · 由清風南郊入梯田河寨'};
   }
+  const mapleFirstDuelName='紅楓演武 · 初試陸衡';
+  function mapleFirstDuelWaiting(){
+    return adventure.phase==='done'&&adventure.duel==='waiting'&&!scrolls[4]?.unlocked&&!scrolls[4]?.collected&&!isEscorting();
+  }
+  // Original 望川渡 east road, dry shoulder and existing west steps. No geometry change.
+  const mapleFirstDuelRoad=[
+    [2,30,.17,'紅楓古道 · 渡口石徑'],[36,32,.17,'紅楓古道 · 東行石徑'],
+    [73,33,.12,'紅楓古道 · 繞石肩'],[75,34,.13,'紅楓古道 · 楓林徑'],
+    [101,37,.13,'紅楓演武 · 西門石徑'],[107,35.5,.08,'紅楓演武 · 西門外級'],
+    [107.5,36,.08,'紅楓演武 · 西門石級'],[117.5,30.5,.14,'紅楓演武 · 陸衡前坪']
+  ];
+  function mapleFirstDuelRoute(primary){
+    if(!primary||!mapleFirstDuelWaiting())return primary;
+    const {x,z}=player,nearDojo=reachable(contacts.dojo,3.4);
+    if(!nearDojo&&x>=-2&&x<119.5&&z>=24&&z<42){
+      const next=mapleFirstDuelRoad.find(point=>x<point[0]-point[2]);
+      if(next){
+        const [px,pz,,name]=next;
+        return {...placeAt(name,px,pz),task:'沿紅楓古道去搵陸衡',mapleDuelLead:true,mapleDuelApproach:true};
+      }
+    }
+    const fastTravel=!nearDojo&&z>90&&visited.has(0)&&canTravel();
+    return {...primary,task:nearDojo?'同陸衡講嘢 · 可揀開始切磋':fastTravel?'去搵陸衡 · 可先傳送望川渡':'去紅楓演武場搵陸衡',
+      mapleDuelLead:true};
+  }
   function visibleRouteObjective(){
     const field=fieldEncounterPath();if(field)return field;
     const primary=trackedObjective();
@@ -29819,7 +29844,7 @@ function start(gl) {
     const snowStepPath=snowStepObjective(teaStoneWhere,key);if(snowStepPath)return snowStepPath;
     const teaStonePath=teaStoneObjective(teaStoneWhere,key);if(teaStonePath)return teaStonePath;
     if(key==='grainTrade'||key==='trySkiff')return primary;
-    if(key==='duelFirst'){const p=teaStoneWhere?storyReturnPoint(teaStoneWhere):null;return p?{...p,task:'要去紅楓切磋 · 先沿路返舊谷'}:primary;}
+    if(key==='duelFirst'){const p=teaStoneWhere?storyReturnPoint(teaStoneWhere):null;return p?{...p,task:'要去紅楓切磋 · 先沿路返舊谷'}:mapleFirstDuelRoute(primary);}
     if(key==='pineCourier')return pineCourierObjective();
     if(key==='pineWalk'||key==='pineReturn')return (key==='pineWalk'&&player.x>=896||key==='pineReturn'&&player.x<768)?primary:pineRoadObjective(key);
     if(key==='main'&&primary?.escortCue)return primary;
@@ -33601,7 +33626,7 @@ function start(gl) {
     if(world.tracking==='estuaryView')choices.push(['estuaryView','蘆灣望亭']);
     if(world.tracking==='estuaryExit')choices.push(['estuaryExit','沿南岸返滄瀾外埠']);
     if(adventure.duel==='done')choices.push(['duelReplay','紅楓重試']);
-    if(world.tracking==='duelFirst')choices.push(['duelFirst','初試陸衡']);
+    if(world.tracking==='duelFirst'||mapleFirstDuelWaiting())choices.push(['duelFirst',mapleFirstDuelName]);
     if(jobStage('canalCargo')==='done')choices.push(['canalWatch','北堤巡更']);
     if(jobStage('pineCourier')==='open')choices.push(['pineCourier','松亭驛貨']);
     if(!hasJob('grainTrade')&&(world.tracking==='grainTrade'||world.grainRelayBits&&world.grainRelayBits<3))choices.push(['grainTrade','穗茶互市']);
@@ -33629,7 +33654,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='springLetter'||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = excursionByJob[world.tracking]||world.tracking==='springLetter'||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='duelFirst'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
@@ -34129,6 +34154,7 @@ function start(gl) {
     if(objective?.watchLeg)return {chapter:'北堤巡更 · 行燈練習',action:objective.task,reason:'近岸燈照緊時可停；背棚線唔入照燈圈。'};
     if(objective?.harborVowLeg)return {chapter:'滄瀾外埠 · 雨夜雙囑',action:objective.task,reason:'兩件囑託只可完成一件；已揀嘅唔會因離場消失。'};
     if(objective?.duelReplayLeg)return {chapter:'紅楓演武 · 重試',action:objective.task,reason:'要到紅楓先能揀節奏，唔會即時開打。'};
+    if(objective?.mapleDuelLead)return {chapter:mapleFirstDuelName,action:objective.task,reason:'勝出先可攞到紅楓殘篇。你可以步行，亦可以手動用已開嘅傳送。'};
     if(objective?.reedCaseLeg)return {chapter:'白鷺失簿 · 下埠查證',action:objective.task,reason:'實地查三處之中兩處，再到乾棚查簿。'};
     if(objective?.reedWatchLeg)return {chapter:'白鷺影譜 · 靜睇兩景',action:objective.task,reason:'喺台前企定，不要跑；靜棲同掠水各記一次。'};
     if(tracking==='reedNight'&&objective?.reedNightLeg)return {chapter:'白鷺夜還 · 下埠夜簿',action:objective.task,reason:'東西兩岸各留一記，夜簿喺下埠。',reedNightCue:true};
@@ -34182,6 +34208,7 @@ function start(gl) {
     const act=acts[phase];
     if(act) return {chapter:'回龍橋失蹤案 · '+act[0],action:act[1],reason:act[2]};
     if(objective?.task) return {chapter:'江湖行蹤',action:objective.task,reason:'到達後用互動鍵向人物查問。'};
+    if(options.mapleLockedPage)return {chapter:'尋劍譜 · 紅楓殘篇',action:'挑戰陸衡，勝出先攞到紅楓殘篇',reason:'揀追蹤只會標路，唔會傳送或者即時開打。',mapleDuelOffer:true};
     if(scrolls<8) return {chapter:'江湖主線 · 劍譜 '+scrolls+'／8',action:'循羅盤搵最近一頁劍譜',reason:'集齊八頁後，去承天宮開啟終章。'};
     if(allDone) return {chapter:'終章已完成',action:'繼續遊歷江湖',reason:'可到紅楓演武場、鏢路試煉、滄瀾古城支線。'};
     return null;
@@ -34199,13 +34226,14 @@ function start(gl) {
     byId('mistTeaHeatFill').style.width=n+'%';
     hud.setAttribute('data-cool',String(n<25));
   }
-  function updateJourneyCue(objective, gotCount){
+  function updateJourneyCue(objective, gotCount, nearest){
     updateMistTeaHud();
     const cue=byId('journeyCue');
     if(teaSprint||basinRun){cue.hidden=true;cue.removeAttribute('data-reed-exhibit-return');cue.removeAttribute('data-reed-night-quest');cue.removeAttribute('data-reed-cargo');journeyCueKey='';return;}
     const value=journeyDescription(objective,{
       phase:adventure.phase, tracking:district().tracking, scrolls:gotCount,tea:inTeaRegion(player.x,player.z),rice:inRiceRegion(player.x,player.z),stone:inStoneRegion(player.x,player.z),rain:inRainRegion(player.x,player.z),frost:inFrostRegion(player.x,player.z),canal:inCanalRegion(player.x,player.z),grotto:inGrottoRegion(player.x,player.z),mine:inMineRegion(player.x,player.z),frontier:inFrontierRegion(player.x,player.z),
       bridgeGuide:district().bridgeGuide,merchant:adventure.merchant, allDone:adventure.palace==='done',
+      mapleLockedPage:!objective&&nearest===scrolls[4]&&mapleFirstDuelWaiting(),
       sideCase:adventure.medicine.accepted&&!adventure.followUp,
       tutorial:!byId('introLesson').hidden||Boolean(tutorialObjective()),practice:Boolean(practiceObjective()),
       blocked:!storyStarted||!playOptions.hints||!started||gameOver||Boolean(trial)||adventure.vault.inside
@@ -34216,7 +34244,14 @@ function start(gl) {
     cue.toggleAttribute('data-reed-cargo',value?.cargoCue===true);
     const track=district().tracking;
     const localTeaMain=track==='main'&&objective?.campaignStory&&!objective.returnStory&&inTeaRegion(player.x,player.z)&&campaignTeaActive();
-    byId('journeyMain').hidden=!value||localTeaMain||Boolean(objective?.cloudLanding)||Boolean(objective?.watchLeg&&harborWatchRun)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z));
+    const action=byId('journeyMain'),mapleOffer=value?.mapleDuelOffer===true;
+    action.hidden=!value||!mapleOffer&&(localTeaMain||Boolean(objective?.cloudLanding)||Boolean(objective?.watchLeg&&harborWatchRun)||track==='storyHome'||(track==='main'&&!outlandRegion(player.x,player.z)));
+    const route=mapleOffer?'duelFirst':'storyHome';
+    if(action.dataset.route!==route){
+      action.dataset.route=route;
+      byId('journeyMainLabel').textContent=mapleOffer?'追蹤':'返主線';
+      action.setAttribute('aria-label',mapleOffer?'追蹤紅楓演武 · 初試陸衡':'返回主線追蹤，保留支線進度');
+    }
     if(!value){journeyCueKey='';return;}
     const key=value.chapter+'|'+value.action+'|'+value.reason;
     if(key===journeyCueKey)return;
@@ -36631,7 +36666,14 @@ window.addEventListener('blur',()=>{live.clear();late=null;clear();},{passive:tr
 }
 bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouchClick);
   byId('mapBtn').addEventListener('click', toggleMap);
-  byId('journeyMain').addEventListener('click',followStoryHome);
+  byId('journeyMain').addEventListener('click',()=>{
+    if(byId('journeyMain').dataset.route==='duelFirst'){
+      if(district().tracking==='main'&&mapleFirstDuelWaiting()&&!visibleRouteObjective())
+        chooseLocalLead(district(),'duelFirst',mapleFirstDuelName);
+      return;
+    }
+    followStoryHome();
+  });
   byId('mapLocalTab').addEventListener('click',()=>setAtlasLayer(false));
   byId('mapPineTab').addEventListener('click',()=>setAtlasLayer('pine'));
   byId('mapOverviewTab').addEventListener('click',()=>setAtlasLayer(true));
