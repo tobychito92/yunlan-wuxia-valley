@@ -21004,6 +21004,7 @@ function start(gl) {
   const saveKey = 'yunlan-wuxia-adventure-v1';
   const journalKey = 'yunlan_wuxia_save_v1';
   const previousJournalKey = 'yunlan-wuxia-journal-v3';
+  const staleJournalNotice = '另一個分頁已更新存檔。重新載入後再繼續。';
   const slotCount = 3;
   const blankJournal = () => ({ version: 3, active: 0, slots: [null, null, null], backups: [null, null, null] });
   let saveJournal = blankJournal();
@@ -21077,7 +21078,7 @@ function start(gl) {
   function writeJournal(next) {
     try {
       if ((localStorage.getItem(journalKey) ?? null) !== journalRevision) {
-        saveNotice = '另一個分頁已更新存檔。重新載入後再繼續。';
+        saveNotice = staleJournalNotice;
         storageUnavailable = true;
         return false;
       }
@@ -36398,7 +36399,11 @@ function start(gl) {
   byId('closeJob').addEventListener('click', () => jobDialog.close());
   byId('skiffLeave').addEventListener('click',()=>finishSkiffDrill(false));
   byId('saveGuide').addEventListener('click', () => {
-    renderGuide(saveAdventure() ? '已儲存進度。' : '無法儲存進度，請檢查瀏覽器設定。');
+    const saved=saveAdventure();
+    const failure=storageUnavailable&&saveNotice===staleJournalNotice
+      ?'另一個分頁已更新存檔，最新進度冇被覆蓋。想保留本頁進度，請先喺安全位置用「存檔管理」匯出存檔碼，再重新載入。'
+      :'無法儲存進度，請檢查瀏覽器設定。';
+    renderGuide(saved ? '已儲存進度。' : failure);
   });
   window.addEventListener('pagehide', saveBackgroundProgress);
 
