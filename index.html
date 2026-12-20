@@ -17666,7 +17666,7 @@ function start(gl) {
   function routeNeedleCue(target,x,y,z,yaw) {
     if(!target||target.statusOnly||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
     const dx=target.x-x,dz=target.z-z,d=Math.hypot(dx,dz);
-    if(d<2.4){
+    if(d<(target.stoneGalleryWalk ? .55 : 2.4)){
       const dy=Number.isFinite(target.y)?target.y-y:0;
       return {mode:dy>3.4?'rise':dy< -3.4?'fall':'close',rotation:0};
     }
@@ -28994,6 +28994,21 @@ function start(gl) {
     return windRopeSafeLanding();
   }
 
+  function sealStoneGalleryWalk(){
+    const {gateX,gateZ}=stoneGround,dx=player.x-gateX,dz=player.z-gateZ;
+    // The gallery is walled, and the direct east waypoint cuts through a tall Stone Rift pillar.
+    if(Math.abs(dx)>.75&&Math.abs(dx)<3.22&&dz> -11.25&&dz< -5.82)
+      return {...placeAt('雙印碑廊 · 石板中徑',gateX,player.z),stoneGalleryWalk:true,
+        task:'先行返碑廊中徑，再由石門出去'};
+    if(Math.abs(dx)<3.22&&dz> -11.25&&dz<1)
+      return {...placeAt('雙印碑廊 · 回音石門',gateX,gateZ+2),stoneGalleryWalk:true,
+        task:'由回音石門步行出碑廊'};
+    if(dx> -1.2&&dx<3.8&&dz>=1&&dz<30.7)
+      return {...placeAt('石林東徑 · 石柱西側',gateX,gateZ+33),stoneGalleryWalk:true,
+        task:'沿石柱西側行，再轉入風磐斷徑'};
+    return null;
+  }
+
   function stoneGrottoObjective(where,key){
     const east=['stoneGrottoEast','grottoLight'].includes(key),west=['stoneGrottoWest','stoneEcho'].includes(key);
     if(!['stone','stoneGrotto','grotto'].includes(where)||where==='stone'&&!east||where==='grotto'&&!west)return null;
@@ -33692,6 +33707,7 @@ function start(gl) {
     const cue=(action,reason)=>({chapter:campaignTitle+' · 第三章 · 舊鐘照印',action,reason});
     if(objective.returnStory)return cue(objective.task,'支線進度會保留；沿羅盤返去，唔會即時傳送。');
     if(objective.teaStoneLeg)return cue(objective.task,'跟沿路青石；可喺半嶺路牌睇去向。');
+    if(objective.stoneGalleryWalk)return cue(objective.task,'先出碑廊，再沿石柱西側行；唔使傳送。');
     if(objective.stoneGrottoLeg)return cue(objective.task,'沿崖上古道步行；風磐亭有路牌。');
     if(!district().sealRubbing){
       if(name===stoneGateway.name)return cue('去劍塚山口入石林','洪師傅記得舊封紙有三條細紋。入石林搵碑核對。');
@@ -33906,7 +33922,7 @@ function start(gl) {
       if(!next)next=where==='stone'&&jobStage('stoneEcho')==='done'?
         {...stoneGalleryPanel,task:'雙印碑廊 · 查三道細紋'}:worldObjective('stoneEcho');
     }else{
-      next=stoneGrottoObjective(where,'grottoLight')??(where&&where!=='grotto'?storyReturnPoint(where):null)??
+      next=(where==='stone'?sealStoneGalleryWalk():null)??stoneGrottoObjective(where,'grottoLight')??(where&&where!=='grotto'?storyReturnPoint(where):null)??
         (where==='grotto'&&jobStage('grottoLight')==='done'?{...grottoBell,task:'照壁壇 · 查碑後救荒令'}:worldObjective('grottoLight'));
     }
     return next?{...next,campaignStory:true,[takeWitness?'sealWitness':'sealStone']:true}:null;
