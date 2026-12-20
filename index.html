@@ -24066,7 +24066,11 @@ function start(gl) {
       '驗封已完成。揀想睇嘅羅盤指路，唔會鎖死另一條路。',canalManifestRoutes(route=>setCanalDelivery(route),'追蹤 · '),'驗貨棧 · 章實','shipping')];
     if(stage==='deliver'&&reachable(canalReceipt,2.8))return ['福順行棧 · 交貨',()=>openJob('福順行棧 · 丙箱入庫',
       district().sealCanalLead?'洪師傅接過丙箱，認出你手上阿月嘅收據。佢先照常簽收，然後叫你留低，唔好喺搬貨伙計面前問缺角印。':'封紙乾爽、貨單啱數。丙字箱會喺門口簽收，等晏少少搬入庫。',[
-        ['交貨入庫',()=>{if(rewardJob('canalCargo',38)&&sealWitnessReady()&&tracksSealStory())openSealWitness();}]
+        ['交貨入庫',()=>{
+          const storyReceipt=district().canalDelivery==='bridge'&&sealStoryReady()&&district().sealCanalLead
+            &&tracksSealStory()&&!district().sealWitness?'丙箱已入庫。留喺福順，問洪師傅舊封。':undefined;
+          if(rewardJob('canalCargo',38,undefined,storyReceipt)&&sealWitnessReady()&&tracksSealStory())openSealWitness();
+        }]
       ],'福順行棧 · 洪師傅')];
     return null;
   }
