@@ -36762,7 +36762,14 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     }
     if (jobDialog.open || townDialog.open || trialDialog.open) return;
     if (guideDialog.open) {
-      if (event.code === 'KeyG' && !event.repeat) { event.preventDefault(); toggleGuide(); }
+      if (event.code === 'KeyG' && !event.repeat) {
+        const field=event.target;
+        const textEntry=field?.isContentEditable||(!field?.readOnly&&!field?.disabled&&(
+          field?.tagName==='TEXTAREA'||(field?.tagName==='INPUT'&&/^(text|search|email|tel|url|password|number)$/.test(field.type))
+        ));
+        if(event.isComposing||textEntry)return;
+        event.preventDefault(); toggleGuide();
+      }
       return;
     }
     if (atlas.open) {
