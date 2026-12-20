@@ -33856,7 +33856,14 @@ function start(gl) {
       target=riceRainObjective(where,'canalCargo')??grainRouteObjective(where,'canalCargo')??trailRouteObjective(where,'canalCargo');
       if(!target&&where&&where!=='canal')target=storyReturnPoint(where);
       if(!target){
-        if(where==='canal'&&!lead)target={...canalDispatch,task:'驗貨棧 · 問章實點解改簿'};
+        if(where==='canal'&&!lead){
+          const walking=tracksSealStory()&&!canalFerry.trip?.rider;
+          const deckLine=Math.abs(player.x-canalBridgeX)<2.63
+            &&player.z>=canalBridgeNorth.z-1.2&&player.z<canalBridgeSouth.z;
+          target=walking&&deckLine?{...canalBridgeSouth,task:'過雙潮橋 · 去南埠'}:
+            walking&&player.z<canalChannel(player.x)?{...canalBridgeNorth,task:'沿石堤去北橋腳'}:
+            {...canalDispatch,task:'驗貨棧 · 問章實點解改簿'};
+        }
         else if(where==='canal'&&jobStage('canalCargo')==='done')return null;
         else target=worldObjective('canalCargo');
       }
