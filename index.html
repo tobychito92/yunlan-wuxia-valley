@@ -22640,6 +22640,46 @@ function start(gl) {
   const canalReceipt=placeAt('福順行棧 · 入庫亭',1034.6,canalChannel(1035)-49.9);
   const canalBridgeSouth=placeAt('雙潮橋 · 南橋腳',canalBridgeX,canalBridgeZ+36);
   const canalBridgeNorth=placeAt('雙潮橋 · 北橋腳',canalBridgeX,canalBridgeZ-36);
+  // Existing ground returns: match the authored north/south towpaths and original gate wall.
+  const canalCompletedReturnPaths=Object.freeze({
+    north:[
+      placeAt('北堤 · 外倉石徑',1066,canalChannel(1066)-51),
+      placeAt('北堤 · 福順外徑',1036,canalChannel(1035)-48),
+      placeAt('北堤 · 石堤拐彎',1019,canalChannel(1019)-47),
+      placeAt('北堤 · 雙潮橋前',1002,canalBridgeZ-41)
+    ],
+    northFoot:placeAt('雙潮橋 · 北橋腳',canalBridgeX,canalBridgeZ-37.15),
+    southFoot:placeAt('雙潮橋 · 南橋腳',canalBridgeX,canalBridgeZ+36.8),
+    south:[
+      placeAt('南堤 · 橋腳石徑',982,canalBridgeZ+41),
+      placeAt('南堤 · 繞路過木棚',979.64,796.1),
+      placeAt('南堤 · 沿河石徑',968,canalChannel(968)+46),
+      placeAt('南堤 · 驗貨棧外徑',949,canalChannel(945)+49),
+      placeAt('南堤 · 回城石徑',929,canalChannel(929)+53),
+      placeAt('南堤 · 回城門外徑',918.38,812.4)
+    ]
+  });
+
+  function completedCanalReturnObjective(){
+    if(jobStage('canalCargo')!=='done'||!inCanalRegion(player.x,player.z))return null;
+    if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'渡船航行中 · 等靠岸'};
+    const d=district(),{x,z}=player,p=canalCompletedReturnPaths;
+    if(reachable(canalArrival,2.8))return sealCanalReturnGate(d,true);
+    const spanX=Math.abs(x-canalBridgeX),river=canalChannel(x),off=z-river;
+    if(spanX<2.2&&z>=canalBridgeZ-canalBridgeSpan-2.7&&z<canalBridgeZ+canalBridgeSpan+.4)
+      return {...p.southFoot,task:'沿雙潮橋橋心過橋 · 去南岸'};
+    if(Math.abs(off)<28){
+      const bankZ=river+(off<0?-36:38);
+      return {name:'雙潮埠 · 返回石堤',x,y:canalHeight(x,bankZ),z:bankZ,task:'先返乾爽石堤，再繼續去回城門'};
+    }
+    if(off<0){
+      const target=p.north.find(point=>x>point.x+1.05)??p.northFoot;
+      return {...target,task:target===p.northFoot?'行到雙潮橋北橋腳 · 準備返南岸':'沿北岸石堤返雙潮橋'};
+    }
+    const target=p.south.find(point=>x>point.x+1.05);
+    return target?{...target,task:'沿南岸石徑返回城門'}:sealCanalReturnGate(d,true);
+  }
+
   const canalSeals=[
     {...placeAt('乙號箱 · 荷花封',950.5,canalChannel(945)+51),mark:'荷花',dock:'福順行棧',condition:'封紙角破損，有水痕。'},
     {...placeAt('庚號箱 · 金鳥封',953,canalChannel(945)+51.1),mark:'金鳥',dock:'船料三號',condition:'封紙完整，角木乾身。'},
@@ -25256,7 +25296,7 @@ function start(gl) {
       if(!inCanalRegion(player.x,player.z))return {...canalGateway,task:'滄瀾東關 · 從外埠水門出城'};
       const stage=jobStage('canalCargo');
       if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'渡船航行中 · 往'+canalMoorings[canalFerry.trip.to].name};
-      if(stage==='done')return {...canalArrival,task:'貨簿已結 · 可由回城門返滄瀾'};
+      if(stage==='done')return completedCanalReturnObjective();
       if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
       if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
       const onNorthboundBridge=stage==='deliver'&&district().canalDelivery==='bridge'
@@ -29654,6 +29694,7 @@ function start(gl) {
       ],'', 'routes')];
   }
   function storyReturnPoint(where){
+    if(where==='canal'&&jobStage('canalCargo')==='done'&&district().tracking==='storyHome')return {...completedCanalReturnObjective(),returnStory:true};
     if(where==='reedDelta')return {...reedDeltaObjective('reedDeltaExit'),returnStory:true};
     if(where==='bambooReturn')return {...bambooRouteObjective('bambooEastRide'),returnStory:true,task:'沿墨竹返青砂，續返舊谷主線'};
     if(where==='dansha')return {...danshaObjective('danshaToSouth'),returnStory:true,task:'沿丹沙南口返赤雲續主線'};
@@ -34224,13 +34265,13 @@ function start(gl) {
       return {...approach,task:'沿石堤行去'+approach.name};
     return {...across,task:'過雙潮橋 · 去'+(north?'北埠':'南埠')};
   }
-  function sealCanalReturnGate(world){
+  function sealCanalReturnGate(world,completedReturn=false){
     const direct={...canalArrival,task:'由外埠城門返滄瀾東關'};
     // Match the original gatehouse at warehouse(904, canalChannel(904)+63, …):
     // go round its solid east wall, then through the north-facing central opening.
     const doorX=904.15, apronZ=canalChannel(904)+57.9;
     const dx=player.x-doorX,dz=player.z-apronZ;
-    if(world.tracking!=='main'||world.canalDelivery!=='bridge'||world.sealRubbing
+    if((!completedReturn&&(world.tracking!=='main'||world.canalDelivery!=='bridge'||world.sealRubbing))
       ||dx< -1.2||dx>14.5||dz< -6.2||dz>5.3)return direct;
     if(reachable(canalArrival,2.8)||(dz>2.25&&dx<5.15
       &&clearAttackLine(player.x,player.y+1.1,player.z,canalArrival.x,canalArrival.y+1.1,canalArrival.z)))return direct;
