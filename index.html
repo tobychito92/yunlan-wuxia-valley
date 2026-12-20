@@ -23556,6 +23556,7 @@ function start(gl) {
       state.sealIronAudit=ironAudit;
       if(raw.tracking==='sealIronAudit'&&ironAudit!=='confirmed')state.tracking='sealIronAudit';
     }
+    if(restoreSealDispatchCounterfoil(raw,state))state.sealDispatchCounterfoil=true;
     if(state.tracking==='canalWatch'&&state.jobs.canalCargo!=='done')state.tracking='main';
     if(stageVow==='done'&&['lamps','clinic'].includes(raw.harborVowEnding))state.harborVowEnding=raw.harborVowEnding;
     else if(stageVow==='done')delete state.jobs.canalVow;
@@ -24337,6 +24338,57 @@ function start(gl) {
     }
     if(stage==='seek'||stage==='register')return tag(sealIronAuditBoard,'沿原有礦道到礦契牌，核驗舊印');
     return tag(mineKiln,stage==='compare'?'去舊窯臺同馮窯工對勘兩份證據':'沿舊窯道去窯臺，翻睇驗鐵簿');
+  }
+
+  function sealDispatchCounterfoilEligible(state){
+    return state.sealRiceEvidence===true&&state.sealCanalLead===true&&state.sealWitness===true&&
+      state.sealRubbing===true&&state.sealReliefOrder===true&&state.sealFoodAudit==='confirmed'&&
+      state.sealIronAudit==='confirmed'&&state.jobs?.teaRoad==='done'&&state.jobs?.canalCargo==='done';
+  }
+
+  function restoreSealDispatchCounterfoil(raw,state){
+    return raw?.sealDispatchCounterfoil===true&&sealDispatchCounterfoilEligible(state);
+  }
+
+  function sealDispatchCounterfoilHere(){
+    const state=district();
+    return sealDispatchCounterfoilEligible(state)&&!state.sealDispatchCounterfoil&&
+      canUseSealIronAudit()&&reachable(mineKiln,3);
+  }
+
+  function recordSealDispatchCounterfoil(){
+    if(!sealDispatchCounterfoilHere())return false;
+    const state=district();
+    state.sealDispatchCounterfoil=true;
+    if(!saveAdventure()){
+      delete state.sealDispatchCounterfoil;
+      toast('未能存檔，請再試一次');
+      return false;
+    }
+    updateHud();
+    announce('轉運去向已入案 · 冇抄人名');
+    return true;
+  }
+
+  function openSealDispatchCounterfoil(){
+    if(!sealDispatchCounterfoilHere())return;
+    if(guideDialog.open)guideDialog.close();
+    openJob('舊窯臺 · 北埠轉運存根',
+      '馮窯工攤開逾期車次嘅存根：「丙字 · 福順代收」。你對返阿月嗰張改簿收據，同自己送到福順行棧嘅丙箱：呢張只核到轉運去向，仲唔知邊個下令。可以記低去向，但唔抄人名。',[
+        ['只抄去向',recordSealDispatchCounterfoil],['暫時唔抄',()=>{}]
+      ],'舊窯臺 · 馮窯工','shipping');
+  }
+
+  function sealDispatchCounterfoilPrompt(){
+    return sealDispatchCounterfoilHere()?['舊窯臺 · 對照轉運存根',openSealDispatchCounterfoil]:null;
+  }
+
+  function addSealDispatchCounterfoilToLedger(ledger,world){
+    if(!ledger||!sealDispatchCounterfoilEligible(world))return;
+    if(world.sealDispatchCounterfoil)
+      ledger.querySelector('ul').appendChild(rpgElement('li','北埠轉運 · 逾期存根記丙字，由福順代收；只核到轉運去向，唔代表邊個下令。'));
+    else if(sealDispatchCounterfoilHere())
+      ledger.append(makeChoice('舊窯臺 · 對照轉運存根',openSealDispatchCounterfoil));
   }
 
   function mineRailPrompt(){
@@ -33508,6 +33560,7 @@ function start(gl) {
     const nearby=renderNearbyTrailLeads(world);
     const patrolNews=renderPatrolLedger(),recap=renderPatrolRecap();
     const sealLedger=renderSealCaseLedger(world);
+    addSealDispatchCounterfoilToLedger(sealLedger,world);
     section.replaceChildren(renderJourneyQuickStart(world),...(sealLedger?[sealLedger]:[]),...(nearby?[nearby]:[]),...(recap?[recap]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
@@ -35455,6 +35508,8 @@ function start(gl) {
     const foundry=mineFoundryPrompt();if(foundry)return foundry;
     const minePrompt=mineRailPrompt();
     if(minePrompt)return minePrompt;
+    const dispatchCounterfoil=sealDispatchCounterfoilPrompt();
+    if(dispatchCounterfoil)return dispatchCounterfoil;
     const trailPrompt=outerPatrolPrompt()??southPatrolPrompt()??pineCourierPrompt()??riceFlowPrompt()??clayTerracePrompt()??reedRoofPrompt()??reedCargoLinkPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
