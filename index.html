@@ -24513,7 +24513,7 @@ function start(gl) {
     }];
     if(reachable(riceHall,4)&&stage==='flow')return ['稻雲水堂 · 交尋水案',()=>openJob('梯田河寨 · 稻雲水堂',
       '水已流到最下塊田，今晚新苗唔使淋出嚟。多謝你按堰路引水。',[
-        ['領取工錢',()=>rewardJob('riceCanal',36)]
+        ['領取工錢',()=>rewardJob('riceCanal',36,undefined,sealStoryReady()&&tracksSealStory()&&!district().sealRiceEvidence?'田水已接通 · 留喺水堂，同阿月對照兩份簿。':undefined)]
     ],'稻雲 · 看田人')];
     return null;
   }
