@@ -33825,6 +33825,21 @@ function start(gl) {
       return {...approach,task:'沿石堤行去'+approach.name};
     return {...across,task:'過雙潮橋 · 去'+(north?'北埠':'南埠')};
   }
+  function sealCanalReturnGate(world){
+    const direct={...canalArrival,task:'由外埠城門返滄瀾東關'};
+    // Match the original gatehouse at warehouse(904, canalChannel(904)+63, …):
+    // go round its solid east wall, then through the north-facing central opening.
+    const doorX=904.15, apronZ=canalChannel(904)+57.9;
+    const dx=player.x-doorX,dz=player.z-apronZ;
+    if(world.tracking!=='main'||world.canalDelivery!=='bridge'||world.sealRubbing
+      ||dx< -1.2||dx>14.5||dz< -6.2||dz>5.3)return direct;
+    if(reachable(canalArrival,2.8)||(dz>2.25&&dx<5.15
+      &&clearAttackLine(player.x,player.y+1.1,player.z,canalArrival.x,canalArrival.y+1.1,canalArrival.z)))return direct;
+    const roundEastWall=dx>5.55&&dz>.72;
+    const x=roundEastWall?doorX+7.3:doorX;
+    const z=apronZ+(!roundEastWall&&Math.abs(dx)<1.03?3.07:0);
+    return {name:'滄瀾外埠 · 回城門正門',x,y:canalHeight(x,z),z,task:'行正門入內 · 返滄瀾東關'};
+  }
   function sealAfterCargoObjective(where){
     const world=district();
     const takeWitness=!world.sealWitness;
@@ -33832,7 +33847,7 @@ function start(gl) {
     if(world.sealReliefOrder)return where==='grotto'?{...grottoArrival,
       task:'已抄真令 · 可由回寺門離開',campaignStory:true,sealChapterEnd:true}:null;
     if(where==='canal')next=sealCanalBridgeToward(takeWitness)??(takeWitness?
-      {...canalReceipt,task:'福順行棧 · 問洪師傅舊封'}:{...canalArrival,task:'由外埠城門返滄瀾東關'});
+      {...canalReceipt,task:'福順行棧 · 問洪師傅舊封'}:sealCanalReturnGate(world));
     else if(takeWitness){
       next=riceRainObjective(where,'canalCargo')??grainRouteObjective(where,'canalCargo')??
         trailRouteObjective(where,'canalCargo')??(where?storyReturnPoint(where):null)??worldObjective('canalCargo');
