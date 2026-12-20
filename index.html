@@ -24471,12 +24471,17 @@ function start(gl) {
     if(!inStoneRegion(player.x,player.z))return null;
     if(stage==='done'&&reachable(stoneGalleryPanel,3.0))return [district().sealWitness&&!district().sealRubbing&&tracksSealStory()?'雙印碑廊 · 查三道細紋':'雙印碑廊 · 睇兩枚石印',stoneGalleryPanelOpen];
     if(reachable(stoneArrival,3))return ['回谷門 · 返回劍塚山口',()=>moveByRoute(stoneGateway,'劍塚山口 · 已返舊谷')];
-    if(reachable(stoneClue,3.1)&&stage==='open')return ['察看回音碑',()=>openJob('石林裂谷 · 音牒',
-      '先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。可以先聽一次；唔開聲都可跟石上嘅字。',[
-        ['追蹤清、厚、遠',()=>{if(!district().sealWitness||!tracksSealStory())district().tracking='stoneEcho';setJob('stoneEcho','listening');}],
-        ['聽三聲示範',()=>{stoneEchoNames.forEach((_,i)=>sfx.stoneNote(i,i*.55));toast('示範 · 清 → 厚 → 遠');}]
-      ])];
     const wanted=['listening','first','second'].indexOf(stage);
+    if(reachable(stoneClue,3.1)&&(stage==='open'||wanted>=0||stage==='return')){
+      const firstLook=stage==='open';
+      const heard=stage==='return'?stoneEchoNames.length:wanted;
+      return [firstLook?'察看回音碑':'重讀回音碑',()=>openJob('石林裂谷 · 音牒',
+        firstLook?'先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。可以先聽一次；唔開聲都可跟石上嘅字。':
+          '已接上 '+heard+'／'+stoneEchoNames.length+' 聲。敲聲石次序：'+stoneEchoNames.join(' → ')+'。重聽唔會清除進度。',[
+          ...(firstLook?[['追蹤清、厚、遠',()=>{if(!district().sealWitness||!tracksSealStory())district().tracking='stoneEcho';setJob('stoneEcho','listening');}]]:[]),
+          ['聽三聲示範',()=>{stoneEchoNames.forEach((_,i)=>sfx.stoneNote(i,i*.55));toast('示範 · 清 → 厚 → 遠');}]
+        ])];
+    }
     const replay=stage==='return'||stage==='done';
     if(wanted>=0||replay){
       const got=stoneGongs.findIndex(p=>reachable(p,2.8));
