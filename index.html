@@ -17666,7 +17666,7 @@ function start(gl) {
   function routeNeedleCue(target,x,y,z,yaw) {
     if(!target||target.statusOnly||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
     const dx=target.x-x,dz=target.z-z,d=Math.hypot(dx,dz);
-    if(d<(target.stoneGalleryWalk ? .55 : 2.4)){
+    if(d<(target.stoneGalleryWalk||target.stoneGongDetour ? .55 : 2.4)){
       const dy=Number.isFinite(target.y)?target.y-y:0;
       return {mode:dy>3.4?'rise':dy< -3.4?'fall':'close',rotation:0};
     }
@@ -24827,6 +24827,19 @@ function start(gl) {
     return null;
   }
 
+  function stoneThickDetour(){
+    const thick=stoneGongs[1],clear=stoneGongs[0];
+    // Clear's solid signpost is 2.5m behind its interaction point (see bakeStoneBasin).
+    const sx=clear.x,sz=clear.z-2.5,dx=thick.x-player.x,dz=thick.z-player.z;
+    const t=clamp(((sx-player.x)*dx+(sz-player.z)*dz)/(dx*dx+dz*dz||1),0,1);
+    if(Math.hypot(player.x+dx*t-sx,player.z+dz*t-sz)>=1.30)return null;
+    const close=Math.hypot(player.x-sx,player.z-sz)<2.4;
+    const south=player.z>=sz;
+    const x=close?player.x:sx+4,z=close?sz+(south?2.8:-2.8):sz+7;
+    return {...placeAt('石林 · 繞過清聲石',x,z),stoneGongDetour:true,
+      task:'繞過清聲石，再敲厚聲石 · 1／3'};
+  }
+
   function worldObjective(key) {
     if(key==='bambooAwning')return bambooAwningObjective();
     if(key==='templeEcho')return templeEchoObjective();
@@ -24983,8 +24996,8 @@ function start(gl) {
       const stage=jobStage(key);
       if(stage==='done')return inStoneRegion(player.x,player.z)?(!district().stoneGallerySeal?{...stoneGalleryPanel,task:'穿過已開石門，睇雙印碑廊'}:{...stoneArrival,task:'返石林回谷門'}):{...stoneGateway,task:'劍塚山口 · 重遊石林裂谷'};
       const dest=!inStoneRegion(player.x,player.z)?stoneGateway:stage==='open'?stoneClue:stage==='return'?stoneDoor:
-        stoneGongs[['listening','first','second'].indexOf(stage)];
-      return dest?{...dest,task:'石林回音 · '+dest.name}:null;
+        (stage==='first'?stoneThickDetour():null)??stoneGongs[['listening','first','second'].indexOf(stage)];
+      return dest?(dest.stoneGongDetour?dest:{...dest,task:'石林回音 · '+dest.name}):null;
     }
     if(key==='riceCanal'){
       const stage=jobStage(key);
@@ -33708,6 +33721,7 @@ function start(gl) {
     if(objective.returnStory)return cue(objective.task,'支線進度會保留；沿羅盤返去，唔會即時傳送。');
     if(objective.teaStoneLeg)return cue(objective.task,'跟沿路青石；可喺半嶺路牌睇去向。');
     if(objective.stoneGalleryWalk)return cue(objective.task,'先出碑廊，再沿石柱西側行；唔使傳送。');
+    if(objective.stoneGongDetour)return cue(objective.task,'前面有石柱，沿羅盤繞開，已接上嘅清聲會保留。');
     if(objective.stoneGrottoLeg)return cue(objective.task,'沿崖上古道步行；風磐亭有路牌。');
     if(!district().sealRubbing){
       if(name===stoneGateway.name)return cue('去劍塚山口入石林','洪師傅記得舊封紙有三條細紋。入石林搵碑核對。');
