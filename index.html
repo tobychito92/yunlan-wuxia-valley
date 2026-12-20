@@ -22667,25 +22667,87 @@ function start(gl) {
     district().tracking='canalVow';
     setJob('canalVow',route);updateHud();return true;
   }
+  function sealHarborReceiptEligible(state){
+    return state.sealDispatchCounterfoil===true&&sealDispatchCounterfoilEligible(state);
+  }
+
+  function restoreSealHarborReceipt(raw,state){
+    return raw?.sealHarborReceipt===true&&sealHarborReceiptEligible(state);
+  }
+
+  function sealHarborReceiptHere(){
+    const d=district();
+    return sealHarborReceiptEligible(d)&&!d.sealHarborReceipt&&harborVowCheck()&&reachable(canalReceipt,2.8);
+  }
+
+  function recordSealHarborReceipt(evidence){
+    if(evidence!==3||!sealHarborReceiptHere())return false;
+    const d=district();
+    d.sealHarborReceipt=true;
+    if(!saveAdventure()){
+      delete d.sealHarborReceipt;
+      toast('未能存檔，請再試一次');
+      return false;
+    }
+    updateHud();
+    announce('福順收貨已核對 · 只記事實，唔記人名');
+    return true;
+  }
+
+  function openSealHarborReceiptAudit(){
+    if(!sealHarborReceiptHere())return;
+    let seen=0;
+    const show=()=>{
+      if(!sealHarborReceiptHere())return;
+      const pages=['入庫簿同舊令封紙要分開睇。兩份都核對好，先決定需唔需要留低收貨記錄。'];
+      if(seen&1)pages.push('入庫簿：丙箱，荷花封，封紙完整乾爽，福順代收入庫。呢欄只記收貨。');
+      if(seen&2)pages.push('舊令封紙：逾期副單多三道旁線；原令得一道暗槽。收咗箱，唔等於有人獲准扣藥。');
+      const choices=[];
+      if(!(seen&1))choices.push(['睇入庫簿',()=>{seen|=1;show();}]);
+      if(!(seen&2))choices.push(['對舊令封紙',()=>{seen|=2;show();}]);
+      if(seen===3)choices.push(['只記收貨事實',()=>recordSealHarborReceipt(seen)]);
+      choices.push(['先收好，唔記案',()=>{}]);
+      openJob('福順行棧 · 核收兩頁',pages.join(String.fromCharCode(10,10)),choices,
+        '福順行棧 · 洪師傅','shipping');
+    };
+    show();
+  }
+
+  function harborReceiptAuditChoices(){
+    return sealHarborReceiptHere()?[['核對丙箱入庫簿',openSealHarborReceiptAudit]]:[];
+  }
+
+  function addSealHarborReceiptToLedger(ledger,world){
+    if(!ledger||!sealHarborReceiptEligible(world))return;
+    if(world.sealHarborReceipt){
+      ledger.querySelector('ul').appendChild(rpgElement('li',
+        '福順核收 · 丙箱已入庫。入庫簿只證實收貨，唔係扣藥批令。'));
+      return;
+    }
+    const square=spots.findIndex(s=>s.name==='滄瀾古城 · 鼓樓廣場'&&s.waypoint);
+    const shortcut=square>=0&&visited.has(square)?' 已踏足鼓樓廣場，可自己喺原有傳送欄揀。':'';
+    ledger.append(rpgElement('p','待核收貨 · 由滄瀾東關外埠水門入，經雙潮橋去福順行棧入庫亭。'+shortcut));
+  }
+
   function openHarborVow(){
     if(!harborVowCheck()||!reachable(canalReceipt,2.95))return;
-    const d=district(),stage=jobStage('canalVow');
+    const d=district(),stage=jobStage('canalVow'),receiptAudit=harborReceiptAuditChoices();
     if(stage==='done'){
       openJob('福順行棧 · 外埠雙囑',
-        d.harborVowEnding==='lamps'?'三盞燈已補好。入夜之後，沿北橋腳步行去石堤會有燈照住。':'望潮藥桌已接到藥包。每日留一粒九兩嘅回氣丸同旅人交換。',[],'福順行棧 · 洪師傅','harborvow');
+        d.harborVowEnding==='lamps'?'三盞燈已補好。入夜之後，沿北橋腳步行去石堤會有燈照住。':'望潮藥桌已接到藥包。每日留一粒九兩嘅回氣丸同旅人交換。',receiptAudit,'福順行棧 · 洪師傅','harborvow');
       return;
     }
     if(stage==='open'){
       openJob('福順行棧 · 外埠雙囑',
         '得一筆落貨分紅，可以補北岸三盞燈，或者補望潮藥桌嘅貨。揀咗會留低唔同好處，另一單就唔會再接。冇限時。',
         [['修燈 · 照亮北堤',()=>pickHarborVow('lamps'),false,'沿北橋腳走過三盞燈。完事後入夜有燈光落喺石堤。'],
-         ['補藥 · 開望潮藥桌',()=>pickHarborVow('clinic'),false,'由北埠棚取封包再交件。之後每日可用九兩換一粒回氣丸。']],
+         ['補藥 · 開望潮藥桌',()=>pickHarborVow('clinic'),false,'由北埠棚取封包再交件。之後每日可用九兩換一粒回氣丸。'],...receiptAudit],
         '福順行棧 · 洪師傅','harborvow');
       return;
     }
     openJob('福順行棧 · 外埠雙囑',
       stage==='lamps'?'北堤三盞燈依次由橋腳點起。點完一盞，羅盤就會指下一盞。':'藥包喺北埠棚，交去望潮藥桌。唔使搭渡船，兩處都喺北岸。',
-      [['沿路追蹤',()=>{d.tracking='canalVow';updateHud();saveAdventure();}]],'福順行棧 · 洪師傅','harborvow');
+      [['沿路追蹤',()=>{d.tracking='canalVow';updateHud();saveAdventure();}],...receiptAudit],'福順行棧 · 洪師傅','harborvow');
   }
   function turnHarborLamp(i){
     if(!harborVowCheck()||jobStage('canalVow')!=='lamps'||!reachable(harborVowLanterns[i],2.34))return false;
@@ -23557,6 +23619,7 @@ function start(gl) {
       if(raw.tracking==='sealIronAudit'&&ironAudit!=='confirmed')state.tracking='sealIronAudit';
     }
     if(restoreSealDispatchCounterfoil(raw,state))state.sealDispatchCounterfoil=true;
+    if(restoreSealHarborReceipt(raw,state))state.sealHarborReceipt=true;
     if(state.tracking==='canalWatch'&&state.jobs.canalCargo!=='done')state.tracking='main';
     if(stageVow==='done'&&['lamps','clinic'].includes(raw.harborVowEnding))state.harborVowEnding=raw.harborVowEnding;
     else if(stageVow==='done')delete state.jobs.canalVow;
@@ -33561,6 +33624,7 @@ function start(gl) {
     const patrolNews=renderPatrolLedger(),recap=renderPatrolRecap();
     const sealLedger=renderSealCaseLedger(world);
     addSealDispatchCounterfoilToLedger(sealLedger,world);
+    addSealHarborReceiptToLedger(sealLedger,world);
     section.replaceChildren(renderJourneyQuickStart(world),...(sealLedger?[sealLedger]:[]),...(nearby?[nearby]:[]),...(recap?[recap]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
