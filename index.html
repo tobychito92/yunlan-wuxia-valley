@@ -18540,7 +18540,6 @@ function start(gl) {
     ctx.strokeStyle='#463e31';ctx.lineWidth=2;ctx.strokeRect(11,11,w-22,h-22);
     ctx.font='700 20px serif';ctx.fillStyle='#252620';ctx.fillText('石林裂谷 · 回音路',31,37);
     const sites=[stoneArrival,stoneClue,...stoneGongs,stoneDoor,...(jobStage('stoneEcho')==='done'?[stoneGalleryPanel]:[])];
-    ctx.fillStyle='#efdb9c';ctx.fillText('往茶石峽徑',x(teaStoneStone.x)+8,z(teaStoneStone.z)+13);
     ctx.strokeStyle='#3b3a2d';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();
     sites.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](x(p.x),z(p.z)));ctx.stroke();ctx.setLineDash([]);
     ctx.font='700 14px serif';
@@ -18549,6 +18548,26 @@ function start(gl) {
       ctx.lineWidth=2;ctx.strokeStyle='#342e26';ctx.stroke();
       ctx.fillStyle='#241e16';ctx.fillText(site.name.split(' · ').at(-1),x(site.x)+8,z(site.z)-8);
     }
+    byId('mapNote').textContent=(target?'目標：'+target.name+'。':'')+
+      '北面沿霜脊古道上白雪古關，東面經風磐斷徑入梵影石窟，南面沿茶石峽徑返茶馬古道。回谷門只返舊谷；此圖不設傳送。';
+    ctx.save();
+    ctx.font='700 16px serif';
+    for(const [site,label,dx,dz] of [
+      [snowStepStone,'北 · 霜脊古道',0,-1],
+      [stoneGrottoStone,'東 · 風磐斷徑',1,0],
+      [teaStoneStone,'南 · 茶石峽徑',0,1]
+    ]){
+      const a=x(site.x),b=z(site.z);
+      ctx.beginPath();ctx.moveTo(a+dx*14,b+dz*14);
+      ctx.lineTo(a+dx*8-dz*4,b+dz*8+dx*4);
+      ctx.lineTo(a+dx*8+dz*4,b+dz*8-dx*4);ctx.closePath();
+      ctx.fillStyle='#e8f2df';ctx.fill();
+      ctx.strokeStyle='#263c32';ctx.lineWidth=2;ctx.stroke();
+      ctx.textAlign=dx?'right':'left';
+      const tx=a+(dx?-9:13),ty=b+(dz>0?23:5);
+      ctx.lineWidth=3;ctx.strokeText(label,tx,ty);ctx.fillText(label,tx,ty);
+    }
+    ctx.restore();
     drawLocalAtlasSeal(ctx,target,x,z);
     ctx.strokeStyle='#36281f';ctx.lineWidth=2;
     const a=x(player.x),b=z(player.z);
