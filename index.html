@@ -24921,7 +24921,9 @@ function start(gl) {
       if(stage==='done')return {...canalArrival,task:'貨簿已結 · 可由回城門返滄瀾'};
       if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
       if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
-      if(player.z<canalChannel(player.x)-20.21)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+      const onNorthboundBridge=stage==='deliver'&&district().canalDelivery==='bridge'
+        &&Math.abs(player.x-canalBridgeX)<2.63&&player.z>canalBridgeNorth.z&&player.z<canalBridgeZ;
+      if(!onNorthboundBridge&&player.z<canalChannel(player.x)-20.21)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
       if(district().canalDelivery==='ferry'){
         const task=canalFerry.trip?'等南岸渡船靠岸':canalFerry.bank===0?'搭船去北岸':'未有船 · 去南岸招船';
         return {...canalMoorings[0],task:'南岸渡頭 · '+task};
