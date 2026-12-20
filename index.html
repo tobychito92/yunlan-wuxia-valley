@@ -22467,6 +22467,7 @@ function start(gl) {
   const frostNotice=placeAt('古關岔口 · 風紋牌',899.5,-431.8);
   const frostSignals=[placeAt('北脊 · 風火燈',931,-457.0),placeAt('南棚 · 護風燈',930.7,-407.7)];
   const frostOffice=placeAt('望旗臺 · 守關人',970,-434.4);
+  const sealFoodAuditShelter=placeAt('南風棚 · 驗糧副簿',934.5,-402.94);
   const canalMoorings=[1,-1].map((side,index)=>({
     name:index===0?'南岸渡頭':'北岸渡頭',
     ...safeSpawn(canalFerryX,canalFerryZ+side*(canalPierInner+.44))
@@ -23544,6 +23545,11 @@ function start(gl) {
       if(Number.isSafeInteger(t)&&t>0&&t<=125000)state.harborWatchBests[k]=t;
     }
     const stageVow=state.jobs.canalVow;
+    const foodAudit=restoreSealFoodAudit(raw,state);
+    if(foodAudit){
+      state.sealFoodAudit=foodAudit;
+      if(raw.tracking==='sealFoodAudit'&&foodAudit!=='confirmed')state.tracking='sealFoodAudit';
+    }
     if(state.tracking==='canalWatch'&&state.jobs.canalCargo!=='done')state.tracking='main';
     if(stageVow==='done'&&['lamps','clinic'].includes(raw.harborVowEnding))state.harborVowEnding=raw.harborVowEnding;
     else if(stageVow==='done')delete state.jobs.canalVow;
@@ -24379,6 +24385,73 @@ function start(gl) {
     return null;
   }
 
+  function restoreSealFoodAudit(raw,state){
+    return state.sealReliefOrder&&['seek','compare','confirmed'].includes(raw?.sealFoodAudit)?raw.sealFoodAudit:'';
+  }
+
+  function trackSealFoodAudit(){
+    const d=district();
+    if(!d.sealReliefOrder||d.sealFoodAudit==='confirmed'||trial||adventure.vault.inside||isEscorting()||inBattle())return false;
+    if(!d.sealFoodAudit)d.sealFoodAudit='seek';
+    if(d.tracking!=='sealFoodAudit'){d.tracking='sealFoodAudit';saveAdventure();updateHud();}
+    renderGuide();
+    return true;
+  }
+
+  function canUseSealFoodAudit(){
+    return district().sealReliefOrder&&player.grounded&&inFrostRegion(player.x,player.z)&&
+      !trial&&!gameOver&&!adventure.vault.inside&&!isEscorting()&&!inBattle();
+  }
+
+  function readSealFoodAudit(){
+    const d=district();
+    if(!canUseSealFoodAudit()||d.sealFoodAudit!=='seek'||!reachable(sealFoodAuditShelter,1.65))return false;
+    d.sealFoodAudit='compare';saveAdventure();updateHud();announce('已抄驗糧副簿 · 去望旗臺同阿衡對勘');
+    return true;
+  }
+
+  function finishSealFoodAudit(answer){
+    const d=district();
+    if(!canUseSealFoodAudit()||d.sealFoodAudit!=='compare'||!reachable(frostOffice,3.6))return false;
+    if(answer==='late'){openSealFoodAuditComparison(true);return false;}
+    if(answer!=='lawful')return false;
+    d.sealFoodAudit='confirmed';
+    if(d.tracking==='sealFoodAudit')d.tracking='main';
+    saveAdventure();updateHud();announce('白雪驗糧已記案 · 遲來嗰張扣藥單唔係原令批嘅');
+    return true;
+  }
+
+  function openSealFoodAuditComparison(retry=false){
+    if(!canUseSealFoodAudit()||district().sealFoodAudit!=='compare'||!reachable(frostOffice,3.6))return;
+    openJob('望旗臺 · 阿衡對驗糧令',
+      (retry?'阿衡：再對一次。驗糧副簿記嘅係限期內發糧，扣藥單嘅落款已經過咗限。':'阿衡：副簿同救荒原令都用同一道暗槽，三十日限期內只准發糧。扣藥單過咗期，仲多咗三道線。')+' 邊一張先係照正令做？',[
+        ['限期內發糧嘅副簿',()=>finishSealFoodAudit('lawful')],
+        ['逾期扣藥單都係同一張令',()=>finishSealFoodAudit('late')]
+      ],'望旗臺 · 守關人 阿衡');
+  }
+
+  function sealFoodAuditOfficeChoices(){
+    return canUseSealFoodAudit()&&district().sealFoodAudit==='compare'&&reachable(frostOffice,3.6)?
+      [['對勘驗糧令',()=>openSealFoodAuditComparison()]]:[];
+  }
+
+  function sealFoodAuditObjective(){
+    const d=district(),stage=d.sealFoodAudit;
+    if(!d.sealReliefOrder||!['seek','compare'].includes(stage))return null;
+    const where=outlandRegion(player.x,player.z),tag=(point,task)=>({...point,task,sealFoodAudit:true});
+    if(where==='grotto')return tag(grottoArrival,'白雪驗糧 · 先經回寺門離開石窟');
+    if(where==='stoneGrotto'){const p=stoneGrottoObjective(where,'stoneGrottoWest');if(p)return tag(p,'沿風磐古道返石林，再上白雪古關');}
+    if(where==='stone'||where==='snowStep'){const p=snowStepObjective(where,'frostPass');if(p)return tag(p,'沿霜脊古道步行上白雪古關');}
+    if(where!=='frost'){
+      const p=where?storyReturnPoint(where):null;
+      return p?tag(p,p.task):tag(frostGateway,'到玄雪山麓，由原有路口入白雪古關');
+    }
+    if(stage==='compare')return tag(frostOffice,'去望旗臺同阿衡對勘驗糧令');
+    if(player.x<896)return tag(frostNotice,'先沿主徑行到古關風紋牌');
+    if(player.x<928)return tag(frostSignals[1],'沿南面護風棚路步行');
+    return tag(sealFoodAuditShelter,'喺南風棚抄低驗糧副簿');
+  }
+
   function frostPassPrompt(){
     if(trial||inBattle()||isEscorting()||adventure.vault.inside)return null;
     if(reachable(frostGateway,3.2))return ['玄雪山麓 · 入白雪古關',()=>openJob('白雪古關 · 上山',
@@ -24401,8 +24474,14 @@ function start(gl) {
     }];
     if(stage==='office'&&reachable(frostOffice,3.6))return ['望旗臺 · 交關燈路簿',()=>openJob('望旗臺 · 關燈已亮',
       district().frostRoute==='ridge'?'北脊嗰盞見得最遠，雪入面終於睇得到石路。':'南棚嗰盞夠貼近山壁，今晚等風細一點，行旅可以歇腳。',[
-        ['領取今次腳錢',()=>rewardJob('frostPass',42)]
+        ['領取今次腳錢',()=>rewardJob('frostPass',42)],...sealFoodAuditOfficeChoices()
       ],'望旗臺 · 守關人 阿衡')];
+    if(sealFoodAuditOfficeChoices().length)return ['望旗臺 · 對勘驗糧令',()=>openSealFoodAuditComparison()];
+    if(canUseSealFoodAudit()&&district().sealFoodAudit==='seek'&&reachable(sealFoodAuditShelter,1.65))
+      return ['南風棚 · 驗糧副簿',()=>openJob('南風棚 · 驗糧副簿',
+        '簿上記低雪災嗰陣放行嘅糧袋。舊簿用一道暗槽印，發糧日期喺三十日限期內。抄低呢頁，再同望旗臺嘅阿衡對一次。',[
+          ['抄低發糧記錄',readSealFoodAudit]
+        ],'','routes')];
     return null;
   }
 
@@ -29417,6 +29496,7 @@ function start(gl) {
     const field=fieldEncounterPath();if(field)return field;
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
+    if(primary?.sealFoodAudit)return primary;
     if(primary?.campaignStory&&!teaSprint&&!basinRun){
       return tutorialObjective()??practiceObjective()??primary;
     }
@@ -29981,6 +30061,7 @@ function start(gl) {
     if (key === 'vault') return vaultObjective() ?? (vaultAvailable()?{...vault.city,task:'到滄瀾西市入口查廢藥庫'}:null);
     if (key === 'main'||key==='storyHome') return currentObjective();
     if(key==='pineCourier')return pineCourierObjective();
+    if(key==='sealFoodAudit')return sealFoodAuditObjective();
     return worldObjective(key);
   }
 
@@ -33209,7 +33290,10 @@ function start(gl) {
     if(world.sealWitness)lines.appendChild(rpgElement('li','北岸口供 · 洪師傅記得舊封紙背後有三條細紋。'));
     if(world.sealRubbing)lines.appendChild(rpgElement('li','雙印碑廊 · 真印只有一道暗槽；碑廊拓本指向梵影三鏡。'));
     if(world.sealReliefOrder)lines.appendChild(rpgElement('li','舊鐘照印 · 找到三十日救荒原令。已完成今次主線篇章；後續線索係白雪古關同青砂舊窯。'));
+    if(world.sealReliefOrder&&world.sealFoodAudit==='confirmed')lines.appendChild(rpgElement('li','白雪驗糧 · 驗糧副簿證明只准限期內發糧；逾期扣藥唔係原令批嘅。青砂舊窯嘅驗鐵簿仍待追查。'));
+    if(world.sealReliefOrder&&world.sealFoodAudit==='compare')lines.appendChild(rpgElement('li','南風棚副簿 · 一道暗槽印，限期內發糧。帶副簿去望旗臺同阿衡對勘。'));
     ledger.append(rpgElement('h3','一紙封山 · 主線案簿'),lines);
+    if(world.sealReliefOrder&&world.sealFoodAudit!=='confirmed')ledger.append(makeChoice(world.sealFoodAudit?'繼續白雪驗糧':'追查白雪驗糧',trackSealFoodAudit));
     if(!world.sealReliefOrder&&!tracksSealStory()&&sealStoryReady()){
       ledger.append(makeChoice('續查主線',()=>{district().tracking='main';world.routeFollow='';saveAdventure();renderGuide();}));
     }
@@ -33221,6 +33305,7 @@ function start(gl) {
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
+    if(world.sealReliefOrder&&['seek','compare'].includes(world.sealFoodAudit))choices.push(['sealFoodAudit','白雪驗糧']);
     if(world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast')choices.push([world.tracking,'風磐斷徑 · 步行']);
     if(world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth')choices.push([world.tracking,'石渠南徑 · 步行']);
     if(world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth')choices.push([world.tracking,'霜脊古道 · 步行']);
@@ -33745,6 +33830,7 @@ function start(gl) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.sealChapterEnd) return {chapter:campaignTitle+' · 舊鐘照印已完成',action:objective.task,reason:'三十日救荒原令已抄入江湖錄。白雪古關同青砂舊窯留待下一章。'};
+    if(objective?.sealFoodAudit)return {chapter:'一紙封山 · 白雪驗糧',action:objective.task,reason:'照救荒原令去對副簿，查清扣藥單有冇過限。'};
     if(objective?.sealStone) return sealStoneJourneyCue(objective,options);
     if(objective?.sealWitness) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'丙箱已入庫；洪師傅見過藥箱原先嗰張封紙。'};
     if(objective?.sealTrail) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'被扣嘅藥箱冒認糧貨，沿石渠南徑運往滄瀾外埠。'};
