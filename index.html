@@ -23048,6 +23048,7 @@ function start(gl) {
   const mineGateway=placeAt('劍塚南坡 · 青砂路牌',-128.4,62.6);
   const mineArrival=placeAt('青砂寨 · 回谷牌',-930,281);
   const mineForeman=placeAt('煤火棚 · 伍掌窯',-972.5,283.7);
+  const sealIronAuditBoard=placeAt('礦契牌 · 核驗舊印',mineSiteData[2][1],mineSiteData[2][2]);
   const mineSwitch=placeAt('岔口 · 掰道扳桿',mineArt.leverAt.x+.74,mineArt.leverAt.z+.42);
   const sentOre=mineRailAt(1,'kiln');
   const mineKiln=placeAt('舊窯臺 · 收礦',sentOre.x-.94,sentOre.z+1.30);
@@ -23549,6 +23550,11 @@ function start(gl) {
     if(foodAudit){
       state.sealFoodAudit=foodAudit;
       if(raw.tracking==='sealFoodAudit'&&foodAudit!=='confirmed')state.tracking='sealFoodAudit';
+    }
+    const ironAudit=restoreSealIronAudit(raw,state);
+    if(ironAudit){
+      state.sealIronAudit=ironAudit;
+      if(raw.tracking==='sealIronAudit'&&ironAudit!=='confirmed')state.tracking='sealIronAudit';
     }
     if(state.tracking==='canalWatch'&&state.jobs.canalCargo!=='done')state.tracking='main';
     if(stageVow==='done'&&['lamps','clinic'].includes(raw.harborVowEnding))state.harborVowEnding=raw.harborVowEnding;
@@ -24243,6 +24249,96 @@ function start(gl) {
       if(inMineRegion(player.x,player.z))toast('廢砂線已拉返礦車 · 可調另一條線');
     }
   }
+  function restoreSealIronAudit(raw,state){
+    return state.sealReliefOrder&&state.sealFoodAudit==='confirmed'&&
+      ['seek','stamp','register','compare','confirmed'].includes(raw?.sealIronAudit)?raw.sealIronAudit:'';
+  }
+
+  function setSealIronAudit(stage,tracking){
+    const d=district(),previous=d.sealIronAudit,previousTracking=d.tracking;
+    d.sealIronAudit=stage;d.tracking=tracking;
+    if(!saveAdventure()){
+      if(previous===undefined)delete d.sealIronAudit;else d.sealIronAudit=previous;
+      d.tracking=previousTracking;
+      toast('未能存檔，請再試一次');
+      return false;
+    }
+    updateHud();
+    return true;
+  }
+
+  function trackSealIronAudit(){
+    const d=district();
+    if(!d.sealReliefOrder||d.sealFoodAudit!=='confirmed'||d.sealIronAudit==='confirmed'||
+      trial||gameOver||adventure.vault.inside||isEscorting()||inBattle())return false;
+    if((!d.sealIronAudit||d.tracking!=='sealIronAudit')&&
+      !setSealIronAudit(d.sealIronAudit||'seek','sealIronAudit'))return false;
+    renderGuide();
+    return true;
+  }
+
+  function canUseSealIronAudit(){
+    const d=district();
+    return d.sealReliefOrder&&d.sealFoodAudit==='confirmed'&&Boolean(d.sealIronAudit)&&player.grounded&&
+      inMineRegion(player.x,player.z)&&!trial&&!gameOver&&!adventure.vault.inside&&!isEscorting()&&!inBattle();
+  }
+
+  function inspectSealIronAudit(kind){
+    if(!canUseSealIronAudit())return false;
+    const d=district(),stage=d.sealIronAudit,isStamp=kind==='stamp';
+    if(kind!=='stamp'&&kind!=='register')return false;
+    if(isStamp?!(stage==='seek'||stage==='register')||!reachable(sealIronAuditBoard,1.9):
+      !(stage==='seek'||stage==='stamp')||!reachable(mineKiln,3))return false;
+    const next=stage==='seek'?kind:'compare';
+    if(!setSealIronAudit(next,d.tracking))return false;
+    announce(next==='compare'?'兩份證據已齊 · 喺舊窯臺對簿':
+      isStamp?'已拓舊印 · 去舊窯臺睇驗鐵簿':'已記驗鐵簿 · 去礦契牌拓舊印');
+    return true;
+  }
+
+  function finishSealIronAudit(answer){
+    const d=district();
+    if(!canUseSealIronAudit()||d.sealIronAudit!=='compare'||!reachable(mineKiln,3))return false;
+    if(answer==='wrongStamp'||answer==='late'){openSealIronAuditComparison(answer);return false;}
+    if(answer!=='timely'||!setSealIronAudit('confirmed',d.tracking==='sealIronAudit'?'main':d.tracking))return false;
+    announce('青砂驗鐵已記案 · 扣藥單唔係救荒原令');
+    return true;
+  }
+
+  function openSealIronAuditComparison(retry=''){
+    if(!canUseSealIronAudit()||district().sealIronAudit!=='compare'||!reachable(mineKiln,3))return;
+    const clue=retry==='wrongStamp'?'馮窯工：日子啱，但唔係一道暗槽。':
+      retry==='late'?'馮窯工：印啱，但嗰張已經過咗限。':'馮窯工：一齊對印同落款。只有一條同原令兩樣都相符。';
+    openJob('舊窯臺 · 青砂驗鐵',clue+' 邊條記錄可以同白雪副簿互證？',[
+      ['甲 · 限期內，三道旁線',()=>finishSealIronAudit('wrongStamp')],
+      ['乙 · 限期內，一道暗槽',()=>finishSealIronAudit('timely')],
+      ['丙 · 逾期，一道暗槽',()=>finishSealIronAudit('late')]
+    ],'舊窯臺 · 馮窯工','shipping');
+  }
+
+  function sealIronAuditKilnChoices(){
+    if(!canUseSealIronAudit()||!reachable(mineKiln,3))return [];
+    const stage=district().sealIronAudit;
+    if(stage==='compare')return [['對勘驗鐵簿',()=>openSealIronAuditComparison()]];
+    if(stage!=='seek'&&stage!=='stamp')return [];
+    return [['翻睇驗鐵簿',()=>openJob('舊窯臺 · 驗鐵簿',
+      '發糧令只准通行三十日。舊簿分開記限期內同逾期車次，因為逾期副單唔可以用原令作憑。先記低呢條，再對礦契牌留低嘅印紋。',[
+        ['抄低核驗限期',()=>inspectSealIronAudit('register')]
+      ],'舊窯臺 · 馮窯工','shipping')]];
+  }
+
+  function sealIronAuditObjective(){
+    const d=district(),stage=d.sealIronAudit;
+    if(!d.sealReliefOrder||d.sealFoodAudit!=='confirmed'||!['seek','stamp','register','compare'].includes(stage))return null;
+    const where=outlandRegion(player.x,player.z),tag=(point,task)=>({...point,task,sealIronAudit:true});
+    if(where!=='mine'){
+      const back=where?storyReturnPoint(where):null;
+      return back?tag(back,back.task||'沿原路返舊谷，再去劍塚南坡'):tag(mineGateway,'到劍塚南坡，由原有青砂路牌入寨');
+    }
+    if(stage==='seek'||stage==='register')return tag(sealIronAuditBoard,'沿原有礦道到礦契牌，核驗舊印');
+    return tag(mineKiln,stage==='compare'?'去舊窯臺同馮窯工對勘兩份證據':'沿舊窯道去窯臺，翻睇驗鐵簿');
+  }
+
   function mineRailPrompt(){
     const inside=inMineRegion(player.x,player.z);
     if(!inside&&!near(mineGateway,3.2))return null;
@@ -24265,8 +24361,15 @@ function start(gl) {
       ],'','routes')];
     if(stage==='unload'&&reachable(mineKiln,3.0))return ['舊窯臺 · 交收青砂',()=>openJob('舊窯臺 · 馮窯工',
       '青砂到喇，呢爐可以開。返寨途中沿石坡走就得，唔使再開空車。',[
-        ['交收礦單',()=>rewardJob('mineCart',34)]
+        ['交收礦單',()=>rewardJob('mineCart',34)],...sealIronAuditKilnChoices()
       ],'舊窯臺 · 馮窯工')];
+    const ironChoices=sealIronAuditKilnChoices();
+    if(ironChoices.length)return ['舊窯臺 · '+ironChoices[0][0],ironChoices[0][1]];
+    if(canUseSealIronAudit()&&['seek','register'].includes(district().sealIronAudit)&&reachable(sealIronAuditBoard,1.9))
+      return ['礦契牌 · 核驗舊印',()=>openJob('礦契牌 · 核驗舊印',
+        '舊印側邊有一道暗槽（—）。有三道旁線（≡）嗰個係另一枚印。兩種唔好混淆，等陣帶拓印去舊窯臺驗簿。',[
+          ['拓低一道暗槽',()=>inspectSealIronAudit('stamp')]
+        ],'','routes')];
     return null;
   }
   function frontierLightActive(){return ['lamp','alcove','wall'].includes(jobStage('frontierTorch'));}
@@ -29497,6 +29600,7 @@ function start(gl) {
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
     if(primary?.sealFoodAudit)return primary;
+    if(primary?.sealIronAudit)return primary;
     if(primary?.campaignStory&&!teaSprint&&!basinRun){
       return tutorialObjective()??practiceObjective()??primary;
     }
@@ -30062,6 +30166,7 @@ function start(gl) {
     if (key === 'main'||key==='storyHome') return currentObjective();
     if(key==='pineCourier')return pineCourierObjective();
     if(key==='sealFoodAudit')return sealFoodAuditObjective();
+    if(key==='sealIronAudit')return sealIronAuditObjective();
     return worldObjective(key);
   }
 
@@ -33290,10 +33395,19 @@ function start(gl) {
     if(world.sealWitness)lines.appendChild(rpgElement('li','北岸口供 · 洪師傅記得舊封紙背後有三條細紋。'));
     if(world.sealRubbing)lines.appendChild(rpgElement('li','雙印碑廊 · 真印只有一道暗槽；碑廊拓本指向梵影三鏡。'));
     if(world.sealReliefOrder)lines.appendChild(rpgElement('li','舊鐘照印 · 找到三十日救荒原令。已完成今次主線篇章；後續線索係白雪古關同青砂舊窯。'));
-    if(world.sealReliefOrder&&world.sealFoodAudit==='confirmed')lines.appendChild(rpgElement('li','白雪驗糧 · 驗糧副簿證明只准限期內發糧；逾期扣藥唔係原令批嘅。青砂舊窯嘅驗鐵簿仍待追查。'));
+    if(world.sealReliefOrder&&world.sealFoodAudit==='confirmed'){
+      const iron=world.sealIronAudit;
+      lines.appendChild(rpgElement('li','白雪驗糧 · 驗糧副簿證明只准限期內發糧；逾期扣藥唔係原令批嘅。'+
+        (iron==='confirmed'?'':'青砂舊窯嘅驗鐵簿仍待追查。')));
+      if(iron==='confirmed')lines.appendChild(rpgElement('li','青砂驗鐵 · 合印兼未過限嘅係乙條舊簿，同白雪副簿互證：發糧有明文，扣藥唔係原令。'));
+      if(iron==='stamp'||iron==='compare')lines.appendChild(rpgElement('li','礦契牌拓印 · 原印只得一道暗槽（—）。'));
+      if(iron==='register'||iron==='compare')lines.appendChild(rpgElement('li','舊窯驗鐵簿 · 發糧令只准通行三十日，限期內同逾期車次分開記。'));
+    }
     if(world.sealReliefOrder&&world.sealFoodAudit==='compare')lines.appendChild(rpgElement('li','南風棚副簿 · 一道暗槽印，限期內發糧。帶副簿去望旗臺同阿衡對勘。'));
     ledger.append(rpgElement('h3','一紙封山 · 主線案簿'),lines);
     if(world.sealReliefOrder&&world.sealFoodAudit!=='confirmed')ledger.append(makeChoice(world.sealFoodAudit?'繼續白雪驗糧':'追查白雪驗糧',trackSealFoodAudit));
+    if(world.sealReliefOrder&&world.sealFoodAudit==='confirmed'&&world.sealIronAudit!=='confirmed')
+      ledger.append(makeChoice(world.sealIronAudit?'繼續青砂驗鐵':'追查青砂驗鐵',()=>trackSealIronAudit()));
     if(!world.sealReliefOrder&&!tracksSealStory()&&sealStoryReady()){
       ledger.append(makeChoice('續查主線',()=>{district().tracking='main';world.routeFollow='';saveAdventure();renderGuide();}));
     }
@@ -33306,6 +33420,8 @@ function start(gl) {
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
     if(world.sealReliefOrder&&['seek','compare'].includes(world.sealFoodAudit))choices.push(['sealFoodAudit','白雪驗糧']);
+    if(world.sealReliefOrder&&world.sealFoodAudit==='confirmed'&&['seek','stamp','register','compare'].includes(world.sealIronAudit))
+      choices.push(['sealIronAudit','青砂驗鐵']);
     if(world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast')choices.push([world.tracking,'風磐斷徑 · 步行']);
     if(world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth')choices.push([world.tracking,'石渠南徑 · 步行']);
     if(world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth')choices.push([world.tracking,'霜脊古道 · 步行']);
@@ -33831,6 +33947,7 @@ function start(gl) {
     if (tracking==='off'||tutorial||options.blocked) return null;
     if(objective?.sealChapterEnd) return {chapter:campaignTitle+' · 舊鐘照印已完成',action:objective.task,reason:'三十日救荒原令已抄入江湖錄。白雪古關同青砂舊窯留待下一章。'};
     if(objective?.sealFoodAudit)return {chapter:'一紙封山 · 白雪驗糧',action:objective.task,reason:'照救荒原令去對副簿，查清扣藥單有冇過限。'};
+    if(objective?.sealIronAudit)return {chapter:'一紙封山 · 青砂驗鐵',action:objective.task,reason:'礦契牌核印，舊窯臺核落款，再同白雪副簿對照。'};
     if(objective?.sealStone) return sealStoneJourneyCue(objective,options);
     if(objective?.sealWitness) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'丙箱已入庫；洪師傅見過藥箱原先嗰張封紙。'};
     if(objective?.sealTrail) return {chapter:campaignTitle+' · 第二章 · 沿水找人',action:objective.task,reason:'被扣嘅藥箱冒認糧貨，沿石渠南徑運往滄瀾外埠。'};
