@@ -30039,14 +30039,34 @@ function start(gl) {
     showQuestReceipt('巡防課 · 交課',12,16,'每課只派一次賞。原有雙哨路簿可照接。');
     saveAdventure();updateHud();openPatrolLesson();return true;
   }
+  function patrolLessonRetreatPoint(e,status){
+    if(!status.short||!southPatrolIds.includes(e.id)||!player.grounded||inBattle())return null;
+    // Existing northbound contour out of the patrol shelter, shared with signed road letters.
+    let best=.96,target=null,from=roadLetterTrail.at(-1);
+    for(let i=roadLetterTrail.length-2;i>=5;i--){
+      const to=roadLetterTrail[i],dx=to.x-from.x,dz=to.z-from.z;
+      const t=clamp(((player.x-from.x)*dx+(player.z-from.z)*dz)/(dx*dx+dz*dz),0,1);
+      const nearTrail=Math.hypot(player.x-from.x-t*dx,player.z-from.z-t*dz);
+      if(nearTrail<best){
+        best=nearTrail;target=near(to,.57)&&i>5?roadLetterTrail[i-1]:to;
+      }
+      from=to;
+    }
+    if(!target||near(target,.33)||shoreBankWalkLine(target.x,target.z)===null)return null;
+    return target;
+  }
   function patrolLessonObjective(){
     const s=patrolLessonState(),zone=outlandRegion(player.x,player.z),out=zone?storyReturnPoint(zone):null;
     if(out)return {...out,task:'返舊谷 · 繼續巡防課'};
     if(s.day<0||s.finished)return {...southPatrolBoard,task:s.finished?'返南道巡防臺交課':'到南道巡防臺睇輪值課'};
     const t=patrolLessonTerms(patrolLessonIndex(s.day)),e=patrolLessonEnemy(t);
-    return e?{...(e.alive?e:{x:e.homeX,z:e.homeZ,y:walkY(e.homeX,e.homeZ)}),
-      task:e.alive?(e.patrolLessonMark===s.day?'動作合格 · 擊退'+e.name:t.title+' · '+e.name):e.name+'未返崗 · 行遠啲再返'}:
-      {...southPatrolBoard,task:'返南道巡防臺'};
+    if(!e)return {...southPatrolBoard,task:'返巡防臺'};
+    if(e.alive)return {...e,task:e.patrolLessonMark===s.day?'動作合格 · 擊退'+e.name:t.title+' · '+e.name};
+    const distance=Math.hypot(e.homeX-player.x,e.homeZ-player.z);
+    const status=patrolReturnStatus(e,adventure.rpg.patrolLog[e.id],distance,Date.now()),retreat=patrolLessonRetreatPoint(e,status);
+    if(retreat)return {...retreat,name:'南道退路',patrolLessonRetry:'road',task:'沿南道撤回清風 · '+status.wait+' · '+status.gap};
+    return {x:player.x,y:player.y,z:player.z,name:e.name,statusOnly:true,patrolLessonRetry:status.short?'leave':'wait',
+      task:e.name+'未返崗 · '+status.wait+' · '+status.gap};
   }
   function openPatrolLesson(){
     if(!patrolLessonHere()||!southPatrolState().visits)return;
@@ -34248,6 +34268,9 @@ function start(gl) {
   function journeyDescription(objective, options) {
     const {phase,tracking,scrolls,allDone,merchant,tutorial}=options;
     if (tracking==='off'||tutorial||options.blocked) return null;
+    if(tracking==='patrolLesson'&&objective?.patrolLessonRetry)
+      return {chapter:'南道巡防臺 · 輪值課',action:objective.task,reason:objective.patrolLessonRetry==='road'?
+        '沿南道撤離，巡隊返崗後再跟羅盤。':objective.patrolLessonRetry==='leave'?'先遠離原哨位；未返崗前唔會標空位。':'留喺呢邊等返崗，唔使折返空哨位。'};
     if(objective?.sealChapterEnd) return {chapter:campaignTitle+' · 舊鐘照印已完成',action:objective.task,reason:'三十日救荒原令已抄入江湖錄。白雪古關同青砂舊窯留待下一章。'};
     if(objective?.sealFoodAudit)return {chapter:'一紙封山 · 白雪驗糧',action:objective.task,reason:'照救荒原令去對副簿，查清扣藥單有冇過限。'};
     if(objective?.sealIronAudit)return {chapter:'一紙封山 · 青砂驗鐵',action:objective.task,reason:'礦契牌核印，舊窯臺核落款，再同白雪副簿對照。'};
