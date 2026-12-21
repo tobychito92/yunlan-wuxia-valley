@@ -22169,7 +22169,7 @@ function start(gl) {
     freight: { title: '渡口護運', stages: ['open','road','bank','return','done'] },
     proof: { title: '兩張貨帖', stages: ['open','inspect','return','done'] },
     herbalist: { title: '南道落難藥販', stages: ['open','crate','return','done'] },
-    convoy: { title: '爭道鏢隊', stages: ['open','done'] },
+    convoy: { title: '爭道鏢隊', stages: ['open','flag','done'] },
     qingTeaRun:{title:'清風 · 一壺茶',stages:['open','carry','done']},
     qingfeng: { title: '清風借燈案', stages: ['open','inspect','return','done'] },
     pineCourier:{title:'松亭驛貨',stages:['open','direct','directReady','seal','wrapped','done']},
@@ -23424,6 +23424,18 @@ function start(gl) {
   ];
 
   const convoyPost = placeAt('南道鏢隊 · 窄口', 21, 207);
+  const convoySignal = placeAt('南道路肩 · 分流旗架', 23.75, 210);
+  const convoySignalRack=(()=>{
+    const m=new MeshData(),wood=rgb('936a45'),cordGold=rgb('f8d184'),cloth=rgb('cd5646');
+    bevelBox(m,0,.02,0,.63,.16,.50,rgb('74786c'));
+    tube(m,[0,.15,0],[0,1.61,0],.057,.039,wood,8);
+    tube(m,[-.19,1.17,0],[.42,1.17,0],.030,.025,wood,8);
+    const a=[.05,1.12,0],b=[.40,1.12,0],c=[.28,.80,0],d=[.06,.88,0];
+    m.quad(a,b,c,d,cloth);m.quad(d,c,b,a,cloth);
+    tube(m,[.055,1.05,-.03],[.388,1.05,-.03],.018,.018,cordGold,8);
+    tube(m,[.055,1.05,.03],[.388,1.05,.03],.018,.018,cordGold,8);
+    return m.upload();
+  })();
   const herbalistPost = placeAt('官道藥販 · 水溝旁', 20, 202);
   const closedBridge = placeAt('南岸舊纜樁', bridgeX - 8, bridgeZ + 14);
   const openBridge = placeAt('北岸舊纜樁', bridgeX - 8, bridgeZ - 14);
@@ -25445,6 +25457,7 @@ function start(gl) {
       const next = proofPosts.find((_,i)=>!district().proofSeen.includes(i));
       return next ? { ...next, task:'比對青釉箱同西市貨帖' } : { ...activeHerbPost(),task:'向藥販交代貨箱真正路線' };
     }
+    if (key === 'convoy' && jobStage(key) === 'flag') return {...convoySignal,task:'行去南面路肩 · 掛起分流旗'};
     if (key === 'herbalist' && jobStage(key) !== 'done') {
       if (jobStage(key)==='crate') return {...lostCrate,task:'沿水溝到松樁搵紅繩藥箱'};
       return {...herbalistPost,task:jobStage(key)==='return'?'將紅繩藥箱帶返俾藥販':'南道水溝 · 察看翻車藥販'};
@@ -30515,8 +30528,10 @@ function start(gl) {
     if (!inBattle() && reachable(herbalistPost,2.8) && jobStage('herbalist') !== 'done') {
       return ['南道奇遇 · 落難藥販',openHerbalistEvent];
     }
-    if (!inBattle() && reachable(convoyPost,2.8) && jobStage('convoy') !== 'done') {
-      return [targetNight ? '南道奇遇 · 爭道鏢隊' : '南道告示 · 入夜有鏢隊',openConvoyEvent];
+    const convoyPhase=jobStage('convoy');
+    if (convoyPhase==='flag' && !inBattle() && reachable(convoySignal,1.85)) return ['掛起分流旗',hangConvoySignal];
+    if (!inBattle() && reachable(convoyPost,2.8) && convoyPhase !== 'done') {
+      return [convoyPhase==='flag'?'南道奇遇 · 待掛路旗':targetNight?'南道奇遇 · 爭道鏢隊':'南道告示 · 入夜有鏢隊',openConvoyEvent];
     }
     for (let index=0; index<markerPosts.length; index++) {
       if (!district().notes.includes(index) && reachable(markerPosts[index],2.5)) {
@@ -30547,11 +30562,31 @@ function start(gl) {
     ]);
   }
 
+  function startConvoySignal(){
+    if(!targetNight||jobStage('convoy')!=='open'||!reachable(convoyPost,2.8)||inBattle())return false;
+    setJob('convoy','flag');
+    announce('行去南面路肩 · 掛起分流旗');
+    return true;
+  }
+
+  function hangConvoySignal(){
+    if(jobStage('convoy')!=='flag'||!reachable(convoySignal,1.85)||inBattle())return false;
+    spawnRing(convoySignal.x,convoySignal.y+.13,convoySignal.z,.24,1.36,rgb('e6c581'),.68);
+    const next=targetNight?'分流旗已掛好，糧車可以先落斜。':'旗已掛好，入夜嘅糧車會睇到。';
+    return rewardJob('convoy',18,'convoy',next);
+  }
+
   function openConvoyEvent() {
-    if (!targetNight) return openJob('南道 · 鏢隊未到','方青話入夜先有兩隊鏢車過窄口。可以喺清風客棧等到入夜。');
-    openJob('南道 · 爭道鏢隊','糧車重，上坡難停。帶路旗分流，或者出示已交護運票請佢哋讓道。',[
-      ['掛路旗 · 讓糧車先下坡', ()=>rewardJob('convoy',18,'convoy')],
-      ['出示護運票 · 讓藥車先過', ()=>rewardJob('convoy',24,'convoy'), !district().dockPass]
+    const phase=jobStage('convoy');
+    if(phase==='done')return;
+    if(!targetNight&&phase!=='flag')return openJob('南道 · 鏢隊未到','方青話入夜先有兩隊鏢車過窄口。可以喺清風客棧等到入夜。');
+    const copy=phase==='flag'?(targetNight?'去南面路肩掛旗，讓重糧車先落斜。':'先去南面路肩掛好旗。下一隊糧車入夜會見到。')
+      :'糧車重，上坡難停。可以去路肩掛旗分流，或者出示已交護運票請佢哋讓道。';
+    openJob('南道 · 爭道鏢隊',copy,[
+      ...(phase==='open'?[['掛路旗 · 讓糧車先下坡',startConvoySignal,false,'先接旗務。行到南面路肩，親手掛好先交差。']]:[]),
+      ...(targetNight?[['出示護運票 · 讓藥車先過',()=>{
+        if(targetNight&&district().dockPass&&jobStage('convoy')!=='done'&&reachable(convoyPost,2.8)&&!inBattle())rewardJob('convoy',24,'convoy');
+      },!district().dockPass]]:[])
     ]);
   }
 
@@ -36004,6 +36039,7 @@ function start(gl) {
       if (near(point,30)) draw(fieldKit,0,model(point.x,point.y,point.z,.3));
     }
     if (jobStage('herbalist')==='crate' && near(lostCrate,30)) draw(fieldKit,0,model(lostCrate.x,lostCrate.y,lostCrate.z,.3));
+    if (jobStage('convoy')==='flag' && near(convoySignal,28)) draw(convoySignalRack,0,model(convoySignal.x,convoySignal.y,convoySignal.z,.32));
     if (near(freightNpc,40) && freightRoutes[jobStage('freight')]) draw(fieldKit,0,model(freightNpc.x,freightNpc.y+1,freightNpc.z+.32,freightNpc.facing,.1,0,.66));
     if (near(trainingPost,30)) {
       draw(fieldKit,0,model(trainingPost.x,trainingPost.y,trainingPost.z,.3));
