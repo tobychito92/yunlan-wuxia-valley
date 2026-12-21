@@ -27882,11 +27882,56 @@ function start(gl) {
       bevelBox(m,x,y-.15,z,.69,.57,.71,foot,.19*p.heading);
       tube(m,[x,y+.1,z],[x,y+3.04,z],.091,.055,ink,9);
       tube(m,[x-.24,y+2.91,z],[x+.27,y+2.91,z],.042,.038,bronze,8);
+      // A real crosspiece bears two equally sized observation tablets, with no new colliders.
+      tube(m,[x-2.16,y+1.57,z+.06],[x+2.16,y+1.57,z+.06],.036,.036,ink,8);
       const base=[x,y+1.50,z];
       for(const i of [-1,0,1])tube(m,[base[0]+i*.052,base[1],base[2]-.07],
         [base[0]+i*.052,base[1]+.16,base[2]-.07],.013,.012,bronze,5);
     }
     return m.uploadTiles(26,true);
+  })();
+  const danshaReadingReliefs=(()=>{
+    const make=sunrise=>{
+      const m=new MeshData(),stone=rgb('574b3f'),brass=rgb('d5bd90'),relief=rgb('eddbb3');
+      bevelBox(m,0,0,0,.72,.60,.16,stone,.03);
+      // The same double-sided frame, finish and carving depth are used for both cardinal references.
+      for(const side of [-1,1]){
+        const face=(r,ink,depth)=>{
+          const pts=r.map(([x,y])=>[x,y,side*depth]);
+          if(side<0)pts.reverse();
+          const n=[0,0,side];
+          if(pts.length===3)m.tri(...pts,ink,n);else m.quad(...pts,ink,n);
+        };
+        const stroke=(x,y,u,v,size,ink=brass,depth=.095)=>{
+          const dt=Math.hypot(u-x,v-y),a=-(v-y)*size/dt,b=(u-x)*size/dt;
+          face([[x-a,y-b],[u-a,v-b],[u+a,v+b],[x+a,y+b]],ink,depth);
+        };
+        for(const s of [-1,1]){
+          stroke(-.30,s*.243,.30,s*.243,.013);
+          stroke(s*.307,-.219,s*.307,.219,.013);
+        }
+        if(sunrise){
+          const y=-.087;
+          stroke(-.235,y,.235,y,.021,relief,.104);
+          for(let j=0;j<10;j++){
+            const a=j*Math.PI/10,b=(j+1)*Math.PI/10,rr=.143;
+            face([[0,y],[rr*Math.cos(a),y+rr*Math.sin(a)],[rr*Math.cos(b),y+rr*Math.sin(b)]],relief,.104);
+          }
+          for(const step of [1,2,3,4,5]){
+            const t=step*Math.PI/6,c=Math.cos(t),s=Math.sin(t);
+            stroke(.179*c,y+.179*s,.235*c,y+.235*s,.015,relief,.104);
+          }
+        }else{
+          // Raised staggered sand kernels use a deliberately different silhouette from the sun disk.
+          for(const [x,y,w,h] of [[-.14,.071,.077,.086],[.128,.071,.077,.086],[0,-.098,.08,.088]]){
+            face([[x-w,y],[x,y-h],[x+w,y],[x,y+h]],relief,.104);
+          }
+          stroke(-.19,-.177,.19,-.177,.015,relief,.104);
+        }
+      }
+      return m.upload();
+    };
+    return {sand:make(false),sun:make(true)};
   })();
   const danshaFlagCloth=new MeshData().upload(gl.DYNAMIC_DRAW);
   function danshaFlagWind(head,t){
@@ -27898,6 +27943,8 @@ function start(gl) {
     for(const [i,p] of danshaKnots.entries()){
       if(Math.hypot(player.x-p.x,player.z-p.z)>45)continue;
       const {x,y,z}=p,w=danshaFlagWind(p.heading,worldTime),shade=(mask&(1<<i))?rgb('cfac7a'):rgb(i===0?'ad5f4d':i===1?'abb08a':'819b90');
+      draw(danshaReadingReliefs.sand,20,model(x-1.80,y+1.62,z+.079,0));
+      draw(danshaReadingReliefs.sun,20,model(x+1.80,y+1.62,z+.079,0));
       const knot=(a,b)=>[x+w*a+.07*b,y+2.91-(p.heading?.28:1.13)*a-.49*b,
         z+.10+(.12*Math.sin(a*7.3-worldTime*(p.heading?5:2.1))+.135*b+.021*(i-1))*a+.061*b];
       for(let j=0;j<7;j++){
@@ -27914,7 +27961,8 @@ function start(gl) {
     const d=district(),p=danshaKnots[i];
     if(!plateauUse()||!p||!reachable(p,2.65)||d.danshaDone||d.danshaMask&(1<<i))return false;
     if(guess!==p.answer){
-      return openJob(p.name+' · 未合風記','再望一望布尾朝邊面。'+p.hint,[],'','routes');
+      openDanshaWindReading(i,'wrong');
+      return false;
     }
     d.danshaMask|=1<<i;saveAdventure();updateHud();
     sfx.stoneNote(i);
@@ -27934,6 +27982,19 @@ function start(gl) {
     d.danshaCharmClaimed=true;grantGear('danshaCharm');saveAdventure();updateHud();
     announce('入囊 · 丹沙風扣；可在裝備頁試配');return true;
   }
+  function openDanshaWindReading(i,mode='read'){
+    const p=danshaKnots[i];
+    if(!p||!plateauUse()||!reachable(p,2.65))return;
+    const marked=Boolean(district().danshaMask&(1<<i)),help=mode==='hint',retry=mode==='wrong';
+    const copy=help?p.hint+(marked?' 已記。':' 亦可望返布尾。'):
+      retry?'未合風記。可以再望布尾同兩邊石紋，或者讀文字提示。':
+      marked?'呢支風布已記。想重溫可讀文字風紋。':
+      '望兩邊石紋同布尾：布尾撐向邊一邊，定係垂低？';
+    const options=marked?[]:retry?[['再睇風布',()=>openDanshaWindReading(i)]]:
+      ['東','西','微風'].map(v=>[v==='微風'?'記：風布垂下':'記：向'+v,()=>registerDanshaWind(i,v)]);
+    options.push(help?['返回睇風布',()=>openDanshaWindReading(i)]:['讀風紋提示',()=>openDanshaWindReading(i,'hint')]);
+    openJob(p.name+(retry?' · 未合風記':help?' · 風紋提示':''),copy,options,'','routes');
+  }
   function danshaPrompt(){
     if(!plateauUse())return null;
     const d=district();
@@ -27943,9 +28004,7 @@ function start(gl) {
       [...(d.danshaMask===7&&!d.danshaDone?[['交三風記',()=>finishDansha(p)]]:[]),
         ...(d.danshaDone?(d.danshaCharmClaimed?[]:[['領丹沙風扣',()=>claimDanshaCharm(p)]]):[['追蹤三風記',()=>followPineRoad('dansha')]]),
         [i===0?'指路去赤雲':'指路去紅沙',()=>followPineRoad(i===0?'danshaToSouth':'danshaToNorth')]],'','routes')];
-    for(const [i,p] of danshaKnots.entries())if(reachable(p,2.65))return [p.name,()=>openJob(
-      p.name,p.hint+(d.danshaMask&(1<<i)?' 已記。':' 布尾而家係飄向邊？'),
-      d.danshaMask&(1<<i)?[]:['東','西','微風'].map(v=>[v==='微風'?'記：風布垂下':'記：向'+v,()=>registerDanshaWind(i,v)]),'','routes')];
+    for(const [i,p] of danshaKnots.entries())if(reachable(p,2.65))return [p.name,()=>openDanshaWindReading(i)];
     return null;
   }
   function danshaObjective(key){
