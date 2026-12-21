@@ -25181,6 +25181,33 @@ function start(gl) {
       task:'繞過清聲石，再敲厚聲石 · 1／3'};
   }
 
+  // Existing dry south-bank contour, in approach order. These are compass points only.
+  const shoreBankFishingPath=[[17.2,26],[17.64,22],[17.64,20.25],[13.65,20.25],[13.65,17],[13.95,16.1]];
+  function shoreBankWalkLine(tx,tz){
+    const {x,y,z}=player,steps=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.28));
+    let foot=y;
+    for(let i=1;i<=steps;i++){
+      const px=mix(x,tx,i/steps),pz=mix(z,tz,i/steps);
+      const floor=supportAt(px,pz,foot+stepUp,playerBody);
+      if(floor<=waterLevel+.45||floor<foot-.24||blockedAt(px,floor,pz,playerBody))return null;
+      foot=floor;
+    }
+    return foot;
+  }
+  function shoreFishingObjective(){
+    const direct={...shoreFishSpot,task:'沿斜坡往淺灣釣座 · 河邊看浮標'};
+    const {x,z}=player;
+    if(!started||!player.grounded||shoreFishing||x<10.5||x>21||z<15.6||z>33||isEscorting()||
+      shoreFishAllowed()||shoreBankWalkLine(direct.x,direct.z)!==null)return direct;
+    for(let i=shoreBankFishingPath.length-1;i>=0;i--){
+      const [px,pz]=shoreBankFishingPath[i],d=Math.hypot(px-x,pz-z);
+      if(d<.40||d>7.5)continue;
+      const y=shoreBankWalkLine(px,pz);
+      if(y!==null)return {name:'淺灣 · 乾岸轉彎',x:px,y,z:pz,task:'沿乾岸繞去淺灣釣座 · 唔使落水'};
+    }
+    return direct;
+  }
+
   function worldObjective(key) {
     if(key==='bambooAwning')return bambooAwningObjective();
     if(key==='templeEcho')return templeEchoObjective();
@@ -25234,7 +25261,7 @@ function start(gl) {
       return {...canalGateway,quickGame:true,task:'到滄瀾東關 · 經水門入外埠試舟'};
     }
     if(key==='grainTrade')return grainTradeObjective();
-    if(key==='shoreFishing')return {...shoreFishSpot,task:'沿斜坡往淺灣釣座 · 河邊看浮標'};
+    if(key==='shoreFishing')return shoreFishingObjective();
     if(key==='frontierTorch'){
       if(!inFrontierRegion(player.x,player.z)){
         if(player.z>-21&&player.z<-9&&player.x>8&&player.x<24.9)
