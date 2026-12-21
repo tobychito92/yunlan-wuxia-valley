@@ -34341,6 +34341,8 @@ function start(gl) {
     const newTrackLabel={outerPatrol:'附近巡旗 · 查巡隊',reedRoofs:'白鷺飛簷 · 四印',windDummy:'丹沙風偶 · 練招',reedCase:'白鷺失簿 · 查證',reedWatch:'白鷺影譜 · 觀鷺台',reedDelta:'白鷺汊 · 下埠木簿',reedDeltaExit:'白鷺汊返青湖',danshaTower:'丹沙望風樓 · 觀景臺',danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
       soundCave:'瀑側石音窟',bambooReturn:'墨竹古棧 · 舊窯手札',bambooEastRide:'由墨竹往青砂',bambooWestRide:'由墨竹往雲瀑',
       cloudfallPads:'雲瀑三臺',cloudfallBounty:'繞鷹臺盾衛',mistTeaTasting:'雲茶三席'};
+    const circuitLoan=Boolean(springCircuit&&world.tracking==='springPavilion');
+    if(circuitLoan)choices.push(['springPavilion','聽泉巡印 · 暫時指路']);
     if (!choices.some(([id])=>id===world.tracking)){
       if(Object.hasOwn(newTrackLabel,world.tracking))choices.push([world.tracking,newTrackLabel[world.tracking]]);
       else world.tracking='main';
@@ -34349,6 +34351,7 @@ function start(gl) {
       const option = document.createElement('option');
       option.value=id;
       option.textContent=label;
+      if(circuitLoan&&id==='springPavilion')option.disabled=true;
       select.appendChild(option);
     }
     select.value=world.tracking;
@@ -34639,9 +34642,12 @@ function start(gl) {
     const saltPosition=outlandRegion(safe.x,safe.z)==='saltroad'?[safe.x,safe.z,player.facing]:null;
     const saltFallback=safe.z<-55?frontierGateway:mineGateway;
     const trailFallback=safe.z<585?rainGateway:canalGateway;
+    // The circuit is a live compass loan, not an enduring tracking choice.
+    const world=springCircuit&&adventure.world.tracking==='springPavilion'
+      ? {...adventure.world,tracking:springCircuit.previous}:adventure.world;
     return JSON.parse(JSON.stringify({
       version: 3, timestamp: Date.now(),
-      adventure: { ...adventure, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
+      adventure: { ...adventure,world, picked: [...adventure.picked], explored: [...adventure.explored], defeated: [...adventure.defeated] },
       // Older releases safely resume at the old gateway, not outside their terrain grid.
       position: reedDeltaPosition?[canalGateway.x,canalGateway.z,player.facing]:danshaPosition?[mineGateway.x,mineGateway.z,player.facing]:bambooReturnPosition?[mineGateway.x,mineGateway.z,player.facing]:cloudfallPosition?[mineGateway.x,mineGateway.z,player.facing]:mistTeaPosition?[mineGateway.x,mineGateway.z,player.facing]:redPlateauPosition?[mineGateway.x,mineGateway.z,player.facing]:jadeLakePosition?[canalGateway.x,canalGateway.z,player.facing]:saltBasinPosition?[canalGateway.x,canalGateway.z,player.facing]:cloudSpringPosition?[frostGateway.x,frostGateway.z,player.facing]:estuaryMarketPosition?[canalGateway.x,canalGateway.z,player.facing]:stoneGrottoPosition?[caveRoadFallback.x,caveRoadFallback.z,player.facing]:riceRainPosition?[riceRainFallback.x,riceRainFallback.z,player.facing]:snowStepPosition?[stoneGateway.x,stoneGateway.z,player.facing]:teaStonePosition?[teaGateway.x,teaGateway.z,player.facing]:pinePosition?[teaGateway.x,teaGateway.z,player.facing]:grainPosition?[grainFallback.x,grainFallback.z,player.facing]:teaPosition?[teaGateway.x,teaGateway.z,player.facing]:ricePosition?[riceGateway.x,riceGateway.z,player.facing]:stonePosition?[stoneGateway.x,stoneGateway.z,player.facing]:rainPosition?[rainGateway.x,rainGateway.z,player.facing]:frostPosition?[frostGateway.x,frostGateway.z,player.facing]:canalPosition?[canalGateway.x,canalGateway.z,player.facing]:grottoPosition?[grottoGateway.x,grottoGateway.z,player.facing]:wetTrailPosition?[trailFallback.x,trailFallback.z,player.facing]:minePosition?[mineGateway.x,mineGateway.z,player.facing]:frontierPosition?[frontierGateway.x,frontierGateway.z,player.facing]:saltPosition?[saltFallback.x,saltFallback.z,player.facing]:[safe.x,safe.z,player.facing],
       ...(clayTerracePosition?{clayTerracePosition}:{}),...(reedDeltaPosition?{reedDeltaPosition}:{}),...(reedRoofSaved!==null?{reedRoofSaved}:{}),...(danshaPosition?{danshaPosition}:{}),...(danshaTowerY!==null?{danshaTowerY}:{}),...(bambooReturnPosition?{bambooReturnPosition}:{}),...(cloudfallPosition?{cloudfallPosition}:{}),...(cloudfallPadHeight!==null?{cloudfallPadHeight}:{}),...(mistTeaPosition?{mistTeaPosition}:{}),...(redPlateauPosition?{redPlateauPosition}:{}),...(jadeLakePosition?{jadeLakePosition}:{}),...(savedLakeArchiveY!==null?{savedLakeArchiveY}:{}),...(savedMoonPierY!==null?{savedMoonPierY}:{}),...(saltBasinPosition?{saltBasinPosition}:{}),...(cloudSpringPosition?{cloudSpringPosition}:{}),...(estuaryMarketPosition?{estuaryMarketPosition}:{}),...(stoneGrottoPosition?{stoneGrottoPosition}:{}),...(riceRainPosition?{riceRainPosition}:{}),...(snowStepPosition?{snowStepPosition}:{}),...(teaStonePosition?{teaStonePosition}:{}),...(pinePosition?{pinePosition}:{}),...(teaPosition?{teaPosition}:{}),...(ricePosition?{ricePosition}:{}),...(stonePosition?{stonePosition}:{}),...(rainPosition?{rainPosition}:{}),...(frostPosition?{frostPosition}:{}),...(canalPosition?{canalPosition}:{}),...(grottoPosition?{grottoPosition}:{}),...(wetTrailPosition?{wetTrailPosition}:{}),...(grainPosition?{grainPosition}:{}),...(minePosition?{minePosition}:{}),...(frontierPosition?{frontierPosition}:{}),...(saltPosition?{saltPosition}:{}),health: [player.hp, player.qi],
