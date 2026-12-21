@@ -16230,6 +16230,14 @@ function start(gl) {
         else draw(f,0,model(a.yard[0]+.85-j*1.17,a.yard[1],a.yard[2],.21*Math.cos(worldTime*2.57+j)));
       }
     }
+    if(r?.read&&near(quaySignalMiddle,30)){
+      // Read from the original north-side cleats, like the pair at the lookout.
+      // All bays show their own true pair at the same scale and opacity.
+      for(const bay of quaySignalStations){
+        for(const [i,kind] of bay.shapes.entries())
+          draw(a.flags[kind],0,model(bay.x+.21-i*.63,bay.y+1.89,bay.z+1.05));
+      }
+    }
     drawQuayFlagCase();
   }
 
