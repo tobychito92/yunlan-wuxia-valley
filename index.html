@@ -22481,6 +22481,55 @@ function start(gl) {
   const riceBoard=placeAt('梯田河寨 · 蓄水碑',898,155.8);
   const riceWeir=placeAt('梯田河寨 · 東堰',908,174.1);
   const riceFork=placeAt('梯田河寨 · 分水板',929.4,201.8);
+  const riceForkRelief=placeAt('分水板 · 洩水短柄',927.6,201.45);
+  const riceForkField=placeAt('分水板 · 田渠長柄',931.30,201.85);
+  const riceForkArt=(()=>{
+    const relief=new MeshData(),field=new MeshData(),short=new MeshData(),long=new MeshData(),spout=new MeshData(),
+      dark=rgb('444941'),rock=rgb('838576'),wood=rgb('906545'),gold=rgb('d7be84'),jade=rgb('75a590'),
+      brass=rgb('a07650'),ink=rgb('4c645d'),water=rgb('6fb8b0');
+    const base=(m,plate)=>{
+      bevelBox(m,0,.095,0,.87,.19,.65,rock,.048);
+      bevelBox(m,0,.24,0,.69,.17,.51,dark,.024);
+      for(const x of [-.30,.30])tube(m,[x,.18,.033],[x,1.24,.033],.043,.035,wood,7);
+      bevelBox(m,0,1.11,.029,.73,.39,.102,plate,.025);
+      tube(m,[-.215,.54,0],[.215,.54,0],.057,.056,brass,9);
+    };
+    base(relief,brass);base(field,jade);
+    // One broad drain notch vs. three stepped paddy ridges. Large raised marks on both faces.
+    for(const z of [-.033,.092]){
+      tube(relief,[-.19,1.16,z],[.19,1.16,z],.035,.035,dark,8);
+      tube(relief,[-.19,1.16,z],[-.12,1.052,z],.034,.034,dark,8);
+      tube(relief,[.19,1.16,z],[.12,1.052,z],.034,.034,dark,8);
+      const steps=[[-.254,1.014],[-.10,1.014],[-.10,1.10],[.08,1.10],[.08,1.188],[.252,1.188]];
+      for(let i=1;i<steps.length;i++)tube(field,[...steps[i-1],z],[...steps[i],z],.027,.027,ink,8);
+    }
+    for(const x of [-.34,.34])bevelBox(relief,x,.208,-.48,.115,.14,.63,rock,.017);
+    bevelBox(relief,0,.145,-.48,.62,.12,.64,ink,.020);
+    bevelBox(relief,0,.221,-.805,.69,.095,.11,rock,.019);
+    tube(short,[0,0,0],[0,.39,.02],.032,.03,brass,8);
+    tube(short,[-.087,.39,.02],[.087,.39,.02],.050,.050,gold,9);
+    tube(long,[0,0,0],[0,.64,.115],.034,.031,wood,9);
+    bevelBox(long,0,.636,.115,.116,.142,.098,jade,.023);
+    const v=(x,y,z)=>[x,y,z];
+    spout.quad(v(-.27,.233,-.207),v(-.27,.233,-.754),v(.27,.233,-.754),v(.27,.233,-.207),water,[0,1,0]);
+    return {relief:relief.upload(),field:field.upload(),short:short.upload(),long:long.upload(),spout:spout.upload()};
+  })();
+  let riceReliefPreview=null;
+  function riceForkVisualState(){
+    const stage=jobStage('riceCanal');
+    const irrigating=stage==='flow'||stage==='done';
+    const left=stage==='east'&&riceReliefPreview?.account===district()?Math.max(0,riceReliefPreview.until-worldTime):0;
+    return {irrigating,relief:left>0,reliefLeft:left,fieldTilt:irrigating?.91:.18,reliefTilt:left>0?.86:.20};
+  }
+  function drawRiceForkControls(){
+    if(!near(riceFork,34))return;
+    const v=riceForkVisualState(),a=riceForkRelief,b=riceForkField;
+    draw(riceForkArt.relief,0,model(a.x,a.y,a.z,.05));
+    draw(riceForkArt.field,0,model(b.x,b.y,b.z,-.07));
+    draw(riceForkArt.short,0,model(a.x,a.y+.54,a.z,.05,v.reliefTilt));
+    draw(riceForkArt.long,0,model(b.x,b.y+.54,b.z,-.07,v.fieldTilt));
+    if(v.relief)draw(riceForkArt.spout,21,model(a.x,a.y,a.z,.05),Math.min(.92,.59+v.reliefLeft*.69));
+  }
   const riceHall=placeAt('梯田河寨 · 稻雲水堂',910,231.2);
   const teaGateway=placeAt('清風東口 · 茶馬驛路',51.2,133.7);
   const pineWest=placeAt('清風東棧 · 谷邊路口',772,pineTrack(772));
@@ -24963,6 +25012,37 @@ function start(gl) {
       ],'稻雲水堂 · 阿月')];
     return null;
   }
+  function canOperateRiceFork(point){
+    return jobStage('riceCanal')==='east'&&inRiceRegion(player.x,player.z)&&
+      !trial&&!adventure.vault.inside&&!isEscorting()&&!inBattle()&&reachable(point,1.52);
+  }
+  function previewRiceRelief(){
+    if(!canOperateRiceFork(riceForkRelief))return false;
+    riceReliefPreview={account:district(),until:worldTime+2.32};
+    announce('洩水槽 · 水只經短槽，唔入田');return true;
+  }
+  function releaseRiceToFields(){
+    if(!canOperateRiceFork(riceForkField))return false;
+    riceReliefPreview=null;
+    setJob('riceCanal','flow');announce('田渠已引通 · 去稻雲水堂交代');return true;
+  }
+  function riceForkPrompt(stage){
+    if(stage==='east'&&reachable(riceForkRelief,1.52))return [riceForkRelief.name,()=>{
+      if(!canOperateRiceFork(riceForkRelief))return;
+      openJob('梯田河寨 · 洩水槽','短柄刻一個凹口，水只經眼前嘅淺槽走，唔入田。試一試唔改主渠，水一陣就停。',[
+        ['試開洩水槽',previewRiceRelief]
+      ],'','routes');
+    }];
+    if(stage==='east'&&reachable(riceForkField,1.52))return [riceForkField.name,()=>{
+      if(!canOperateRiceFork(riceForkField))return;
+      openJob('梯田河寨 · 下田正渠','長柄刻住三道田埂，水會沿呢邊逐級去下田。要救新苗，用呢條正渠。',[
+        ['轉向下田正渠',releaseRiceToFields]
+      ],'','routes');
+    }];
+    if(reachable(riceFork,3.3)&&['learned','east'].includes(stage))return ['分水板 · 查看流向',()=>openJob('梯田河寨 · 分水板',
+      stage==='learned'?'東堰未開，兩條槽都未有水。先去上游提起引水閘。':'短柄單槽係洩水；長柄有三道田埂，向下田。行近想用嘅手柄，先可以扳。',[],'','routes')];
+    return null;
+  }
   function riceCanalPrompt(){
     if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
     const stage=jobStage('riceCanal');
@@ -24980,10 +25060,7 @@ function start(gl) {
     if(reachable(riceWeir,3.5)&&stage==='learned')return ['東堰 · 提起引水閘',()=>{
       setJob('riceCanal','east');announce('東堰已開 · 去下游轉分水板');
     }];
-    if(reachable(riceFork,3.3)&&['learned','east'].includes(stage))return ['分水板 · 試轉水道',()=>{
-      if(stage!=='east'){toast('唔好急，先去東堰引水。');return;}
-      setJob('riceCanal','flow');announce('灌渠重新有水 · 去稻雲水堂交代');
-    }];
+    const fork=riceForkPrompt(stage);if(fork)return fork;
     if(reachable(riceHall,4)&&stage==='flow')return ['稻雲水堂 · 交尋水案',()=>openJob('梯田河寨 · 稻雲水堂',
       '水已流到最下塊田，今晚新苗唔使淋出嚟。多謝你按堰路引水。',[
         ['領取工錢',()=>rewardJob('riceCanal',36,undefined,sealStoryReady()&&tracksSealStory()&&!district().sealRiceEvidence?'田水已接通 · 留喺水堂，同阿月對照兩份簿。':undefined)]
@@ -41051,7 +41128,10 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       draw(riceArt.crops,0,identity,1,mirrored?52:low?72:104);
       if(paddy.flowing)draw(riceArt.water,0,identity,.90,low?170:0);
       draw(riceArt.wheel,0,model(riceArt.axisX,riceArt.axisY,riceArt.axisZ,0,paddy.flowing?worldTime*.62:0));
-      if(!mirrored&&Math.abs(player.x-915.75)<56&&Math.abs(player.z-177)<56)draw(riceArt.eastWeir);
+      if(!mirrored){
+        drawRiceForkControls();
+        if(Math.abs(player.x-915.75)<56&&Math.abs(player.z-177)<56)draw(riceArt.eastWeir);
+      }
     }
     draw(buffers.terrain,0,identity,1,mirrored?315:low?410:0);
     draw(buffers.westR17Art,0,identity,1,mirrored?315:low?410:0);
