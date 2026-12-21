@@ -23855,9 +23855,16 @@ function start(gl) {
     ]);
   }
 
-  function snapFreight(useCheckpoint) {
+  function savedFreightReturnPoint(rawStep) {
+    if(!Number.isInteger(rawStep))return null;
+    const matches=Object.values(freightRoutes).filter(route=>route.length===rawStep);
+    return matches.length===1?matches[0].at(-1):null;
+  }
+
+  function snapFreight(useCheckpoint,rawStep) {
     const key = jobStage('freight');
-    const from = useCheckpoint && freightRoutes[key]?.[district().freightStep-1] || freightNpc;
+    const checkpoint = key==='return'?savedFreightReturnPoint(rawStep):freightRoutes[key]?.[district().freightStep-1];
+    const from = useCheckpoint && checkpoint || freightNpc;
     const spawn = from === freightNpc ? safeSpawn(freightNpc.homeX,freightNpc.homeZ,regularBody) : from;
     Object.assign(freightNpc,{x:spawn.x,y:spawn.y,z:spawn.z,vx:0,vy:0,vz:0,grounded:true});
   }
@@ -34152,7 +34159,8 @@ function start(gl) {
       Object.assign(camera, { tx: player.x, tz: player.z, ty: player.y + 2.17, yaw: facing });
       if (data.night !== targetNight && [0,1].includes(data.night)) toggleNight();
       if(adventure.tide.stage==='boat') setTideStorm();
-      snapFreight(true);
+      // A delivered escort persists its completed flag count, not the route key.
+      snapFreight(true,data.adventure.world?.freightStep);
       spawnBounty();
       spawnEncounterQuests();
       setTrainingEnemy();
