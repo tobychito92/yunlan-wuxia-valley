@@ -2173,19 +2173,21 @@ const skiffDrillBuoys=Object.freeze([
   {x:1063,zOff:-6.4,code:'墨青'}, {x:1079,zOff:5.8,code:'杏黃'}
 ]);
 const skiffDrillEase=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-function skiffDrillStep(phase,axis,dt,net=canalWharfWidth){
+const skiffDrillBuoy=(i,reverse)=>skiffDrillBuoys[reverse?skiffDrillBuoys.length-1-i:i];
+function skiffDrillStep(phase,axis,dt,net=canalWharfWidth,reverse=false){
   if(!Number.isFinite(dt)||dt<=0)return phase;
   let {x,lane,steer,buoy,score,hit}=phase;
   dt=Math.min(.075,dt);
-  const oldX=x,desired=Math.max(-1,Math.min(1,Number(axis)||0))*8.6;
+  const oldX=x,desired=Math.max(-1,Math.min(1,Number(axis)||0))*(reverse?-8.6:8.6);
   steer+=(desired-steer)*(1-Math.exp(-dt*6.8));
-  x=Math.min(skiffDrillExitX,x+skiffDrillSpeed*dt);
+  x=reverse?Math.max(skiffDrillEntryX,x-skiffDrillSpeed*dt):Math.min(skiffDrillExitX,x+skiffDrillSpeed*dt);
   const depth=Math.min(11.9,Math.max(8.8,net(x)-4));
   const move=lane+steer*dt,oldLane=lane;
   lane=Math.max(-depth,Math.min(depth,move));
   if(move!==lane)steer*=.44;
-  while(buoy<skiffDrillBuoys.length&&x>=skiffDrillBuoys[buoy].x){
-    const target=skiffDrillBuoys[buoy],local=oldLane+(lane-oldLane)*Math.max(0,Math.min(1,(target.x-oldX)/Math.max(.00001,x-oldX)));
+  while(buoy<skiffDrillBuoys.length&&(reverse?x<=skiffDrillBuoy(buoy,true).x:x>=skiffDrillBuoys[buoy].x)){
+    const target=skiffDrillBuoy(buoy,reverse),direction=reverse?-1:1;
+    const local=oldLane+(lane-oldLane)*Math.max(0,Math.min(1,direction*(target.x-oldX)/Math.max(.00001,direction*(x-oldX))));
     hit=Math.abs(local-target.zOff)<=3.2;
     if(hit)score++;
     buoy++;
@@ -22710,20 +22712,22 @@ function start(gl) {
     m.hidden=!q;
     document.body.classList.toggle('skiff-running',Boolean(q));
     if(!q){skiffHudLast='';return;}
-    const now=q.motion.buoy,score=q.motion.score,next=skiffDrillBuoys[now];
+    const now=q.motion.buoy,score=q.motion.score,next=skiffDrillBuoy(now,q.reverse);
     const key=q.phase+'|'+now+'|'+score;
     if(key===skiffHudLast)return;
     skiffHudLast=key;
     byId('skiffBuoys').textContent=score+'／4 浮標';
+    byId('skiffLeave').textContent=q.reverse?'返東碼頭':'返回渡頭';
     byId('skiffCue').textContent=q.phase==='board'?'正在離岸 · 用左／右控制船頭':
       q.phase==='dock'?'已過最後水道 · 正在靠岸':
-      next?'下一個：'+next.code+'浮標 · '+(next.zOff<0?'靠左':'靠右'):'最後一段 · 小艇將自動靠岸';
+      next?'下一個：'+next.code+'浮標 · '+(next.zOff*(q.reverse?-1:1)<0?'靠左':'靠右'):'最後一段 · 小艇將自動靠岸';
   }
-  function beginSkiffDrill(){
-    if(skiffDrill||canalFerry.trip?.rider||!reachable(skiffDrillStart,2.75)||!canTravel()||inBattle())return false;
-    const motion={x:skiffDrillEntryX,lane:0,steer:0,buoy:0,score:0,hit:null};
-    skiffDockedX=skiffDrillEntryX;
-    skiffDrill={phase:'board',time:0,motion,entrance:[player.x,player.y,player.z]};
+  function beginSkiffDrill(westbound=false){
+    const reverse=westbound===true, dock=reverse?skiffDrillFinish:skiffDrillStart;
+    if(skiffDrill||canalFerry.trip?.rider||!reachable(dock,2.75)||!canTravel()||inBattle())return false;
+    const motion={x:dock.x,lane:0,steer:0,buoy:0,score:0,hit:null};
+    skiffDockedX=dock.x;
+    skiffDrill={phase:'board',time:0,motion,entrance:[player.x,player.y,player.z],reverse};
     clearControls();Object.assign(player,{grounded:true,vx:0,vy:0,vz:0,pace:0,meditating:false,attackTimer:0,dodgeTimer:0,swordDrawn:0});
     combat.guard=false;combat.cast=null;queuedAttack=null;queuedDefense=null;
     activePromptAction=null;byId('interactPrompt').classList.remove('show');
@@ -22732,14 +22736,19 @@ function start(gl) {
   }
   function finishSkiffDrill(won){
     if(!skiffDrill)return false;
-    const prior=skiffDrill,target=won?skiffDrillFinish:skiffDrillStart,score=prior.motion.score,best=district().skiffDrillBest;
-    if(won&&score>best)district().skiffDrillBest=score;
-    skiffDockedX=won?skiffDrillExitX:skiffDrillEntryX;
+    const prior=skiffDrill,score=prior.motion.score,best=district().skiffDrillBest;
+    const from=prior.reverse?skiffDrillFinish:skiffDrillStart, dest=prior.reverse?skiffDrillStart:skiffDrillFinish;
+    const target=won?dest:from;
+    if(won&&!prior.reverse&&score>best)district().skiffDrillBest=score;
+    skiffDockedX=target.x;
     skiffDrill=null;clearControls();
-    Object.assign(player,safeSpawn(target.x,target.z),{grounded:true,vx:0,vy:0,vz:0,facing:-Math.PI*.5,jumpsLeft:maxJumps()});
+    Object.assign(player,safeSpawn(target.x,target.z),{grounded:true,vx:0,vy:0,vz:0,facing:prior.reverse?Math.PI*.5:-Math.PI*.5,jumpsLeft:maxJumps()});
     Object.assign(camera,{tx:player.x,ty:player.y+2.17,tz:player.z});
     skiffDrillHud();syncTravelCompanion();
-    if(won)announce('試舟靠岸 · '+score+'／4 浮標'+(score>best?' · 新紀錄':''));
+    if(prior.reverse){
+      if(won)announce('返航靠岸 · '+score+'／4 浮標 · 東行紀錄不變');
+      else toast('已返回東碼頭 · 可再試');
+    }else if(won)announce('試舟靠岸 · '+score+'／4 浮標'+(score>best?' · 新紀錄':''));
     else toast('已返回試舟渡頭 · 可再試');
     saveAdventure();
     return true;
@@ -22749,7 +22758,8 @@ function start(gl) {
     const drift=phase==='board'?mix(17.7,0,skiffDrillEase((q.time-.33)/.55)):
       phase==='dock'?mix(q.motion.lane,17.7,skiffDrillEase(q.time/.67)):q?.motion.lane??17.7;
     const p=skiffDrillHullAt(q?.motion.x??skiffDockedX,drift);
-    return {...p,y:p.y+.024*Math.sin(worldTime*3.6),yaw:-Math.PI*.5+(q?.motion.steer??0)*.033,roll:(q?.motion.steer??0)*.007};
+    const steer=(q?.motion.steer??0)*(q?.reverse?-1:1);
+    return {...p,y:p.y+.024*Math.sin(worldTime*3.6),yaw:(q?.reverse?Math.PI*.5:-Math.PI*.5)+steer*.033,roll:steer*.007};
   }
   function stepSkiffDrill(dt){
     if(!skiffDrill||gameOver)return false;
@@ -22758,18 +22768,18 @@ function start(gl) {
     if(q.phase==='slide'){
       const axis=clamp(Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))+controls.dx,-1,1);
       const before=q.motion.buoy;
-      q.motion=skiffDrillStep(q.motion,axis,dt);
+      q.motion=skiffDrillStep(q.motion,axis,dt,canalWharfWidth,q.reverse);
       if(q.motion.buoy>before&&q.motion.hit)sfx.stoneNote(q.motion.buoy%2);
-      if(q.motion.x>=skiffDrillExitX){q.phase='dock';q.time=0;}
+      if(q.reverse?q.motion.x<=skiffDrillEntryX:q.motion.x>=skiffDrillExitX){q.phase='dock';q.time=0;}
     }
-    const pose=skiffDrillBoatPose(),target=skiffDrillFinish;
+    const pose=skiffDrillBoatPose(),target=q.reverse?skiffDrillStart:skiffDrillFinish;
     const onto=q.phase==='board'?skiffDrillEase(q.time/.44):1,off=q.phase==='dock'?skiffDrillEase((q.time-.53)/.35):0;
     const y=pose.y+.538;
     Object.assign(player,{x:mix(mix(q.entrance[0],pose.x,onto),target.x,off),y:mix(mix(q.entrance[1],y,onto),target.y,off),
       z:mix(mix(q.entrance[2],pose.z,onto),target.z,off),grounded:true,facing:pose.yaw,vx:0,vy:0,vz:0,pace:0});
     controls.jump=false;
     if(q.phase==='board'&&q.time>=skiffDrillClock){q.phase='slide';q.time=0;}
-    const cb=1-Math.exp(-dt*10),aim=-Math.PI*.5;
+    const cb=1-Math.exp(-dt*10),aim=q.reverse?Math.PI*.5:-Math.PI*.5;
     camera.tx=mix(camera.tx,player.x,cb);camera.tz=mix(camera.tz,player.z,cb);camera.ty=mix(camera.ty,player.y+1.87,cb);
     camera.yaw+=Math.atan2(Math.sin(aim-camera.yaw),Math.cos(aim-camera.yaw))*cb;
     if(q.phase==='dock'&&q.time>=skiffDrillClock)finishSkiffDrill(true);
@@ -22777,7 +22787,14 @@ function start(gl) {
     return true;
   }
   function skiffDrillPrompt(){
-    if(!inCanalRegion(player.x,player.z)||skiffDrill||trial||!reachable(skiffDrillStart,2.75)||!canTravel()||inBattle())return null;
+    if(!inCanalRegion(player.x,player.z)||skiffDrill||trial||!canTravel()||inBattle())return null;
+    if(!reachable(skiffDrillStart,2.75)){
+      if(!reachable(skiffDrillFinish,2.75))return null;
+      return ['試舟泊位 · 返航過浮標',()=>openJob('滄瀾試舟 · 西返四浮標',
+        '想試逆向，可以由東碼頭上艇。浮標次序同左右會倒轉；中唔中都可以靠返西邊渡頭，唔扣錢，亦唔改東行紀錄。',[
+          ['上船向西試舵',()=>beginSkiffDrill(true),false,'可照常行岸路；開船之後可按「返東碼頭」。']
+        ],'','routes')];
+    }
     const best=district().skiffDrillBest;
     return ['試舟渡頭 · 操舵過浮標',()=>openJob('滄瀾試舟 · 四浮標',
       '小艇離岸之後會一直向前。鍵盤 A／D 或左右鍵、手機向左／右推搖桿，輪流穿過兩色浮標。漏過都可以完成，唔扣錢。'+
@@ -34576,7 +34593,7 @@ function start(gl) {
 
   let stampUntil = 0, autosaveDue = 60;
   function adventureSnapshot() {
-    const safe = skiffDrill?skiffDrillStart:canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
+    const safe = skiffDrill?(skiffDrill.reverse?skiffDrillFinish:skiffDrillStart):canalFerry.trip?.rider?canalMoorings[canalFerry.trip.from]:player.grounded ? player : safeSpawn(player.x, player.z);
     const cloudSpringPosition=inCloudSpring(safe.x,safe.z)&&(!cloudSpringWet(safe.x,safe.z)||onCloudSpringSpan(safe.x,safe.z))?[safe.x,safe.z,player.facing]:null;
     const deckY=lakeArchiveUpperY(player.x,player.z);
     const mY=moonPierFoot(player.x,player.z)?moonPierY(player.z):null;
