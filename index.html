@@ -11829,7 +11829,7 @@ function start(gl) {
   let riceTrialMeshes;
   function buildRiceTrialBeds(){
     if(riceTrialMeshes)return riceTrialMeshes;
-    const base=new MeshData(),before=new MeshData(),after=new MeshData(),water=new MeshData(),
+    const base=new MeshData(),before=new MeshData(),after=new MeshData(),mouths=[],
       dry=rgb('96764e'),tilled=rgb('716550'),
       reach=(y,t)=>y+.030+t*.002;
     for(const [index,bed] of riceTrialBeds.entries()){
@@ -11859,17 +11859,23 @@ function start(gl) {
         }
       }
       function till(j,half,delta){return .33+j*delta<half*2-.14;}
-      // Narrow wet furrow runs from the existing canal toward the bed mouth.
-      const d=bed.z-.98;
-      for(let j=0;j<9;j++){
-        const a=riceRainAxis(d)+8.26+(bed.side-8.3)*j/9,b=riceRainAxis(d)+8.26+(bed.side-8.3)*(j+1)/9,
-          z=d+.50*j/9,zz=d+.50*(j+1)/9;
-        water.quad(ground(a,z-.11,reach(.018,j)),ground(b,zz-.11,reach(.018,j+1)),
-          ground(b,zz+.11,reach(.018,j+1)),ground(a,z+.11,reach(.018,j)),rgb('759e8e'),[0,1,0]);
-      }
+      // The same existing wet furrow, split by bed so the live water allotment can drive it.
+      const d=bed.z-.98,xMouth=riceRainAxis(d)+8.26,yMouth=riceRainHeight(xMouth,d),origin={x:xMouth,y:yMouth,z:d};
+      const local=(x,z,off)=>sub(ground(x,z,off),[origin.x,origin.y,origin.z]);
+      const levels=[.050,.081,.110].map(width=>{
+        const rill=new MeshData(),tint=rgb('759e8e');
+        for(let j=0;j<9;j++){
+          const a=xMouth+(bed.side-8.3)*j/9,b=xMouth+(bed.side-8.3)*(j+1)/9,
+            z=d+.50*j/9,zz=d+.50*(j+1)/9;
+          rill.quad(local(a,z-width,reach(.018,j)),local(b,zz-width,reach(.018,j+1)),
+            local(b,zz+width,reach(.018,j+1)),local(a,z+width,reach(.018,j)),tint,[0,1,0]);
+        }
+        return rill.upload();
+      });
+      mouths.push({origin,levels});
     }
     riceTrialMeshes={base:base.uploadTiles(15,true,true),dry:before.uploadTiles(15,true,true),
-      green:after.uploadTiles(15,true,true),flow:water.uploadTiles(15,true,true)};
+      green:after.uploadTiles(15,true,true),mouths};
     return riceTrialMeshes;
   }
   function drawRiceTrialBeds(){
@@ -11877,9 +11883,13 @@ function start(gl) {
     const parts=buildRiceTrialBeds(),watered=district().riceFlowDone;
     draw(parts.base,0,identity,1,48);
     draw(watered?parts.green:parts.dry,0,identity,1,39);
-    if(watered){
+    const d=district(),mask=d.riceFlowMask;
+    if((d.riceFlowStarted||d.riceFlowDone)&&mask){
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-      draw(parts.flow,21,identity,.74,40);
+      for(const [i,{origin,levels}] of parts.mouths.entries()){
+        const level=riceFlowLevel(mask,i);
+        if(level&&near(origin,40))draw(levels[level-1],21,model(origin.x,origin.y,origin.z),.74);
+      }
       gl.depthMask(true);gl.disable(gl.BLEND);
     }
   }
