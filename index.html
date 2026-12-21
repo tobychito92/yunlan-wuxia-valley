@@ -18355,7 +18355,7 @@ function start(gl) {
     return !active||mode!=='scenery'?0:key==='dusk'?1:key==='mist'?2:0;
   }
   function activeScenicMood(){return inspectView.active&&inspectView.mode==='scenery'?scenicMoodValue(true,'scenery',byId('inspectScenicMood').value):0;}
-  function setInspectAngle(mode) {
+  function setInspectAngle(mode,towerSide) {
     if(mode==='gait'&&!gateGaitPreview()){toast('場景安全同角色模型載妥後，先可以睇步態。');return;}
     const angle = inspectAngles[mode];
     byId('inspectGaitPicker').hidden=mode!=='gait';
@@ -18363,15 +18363,23 @@ function start(gl) {
     if(mode==='gait'){player.vx=player.vz=0;clearControls();}
     const towerView=mode==='scenery'&&outlandRegion(player.x,player.z)==='dansha'&&
       Math.abs(player.y-danshaTower.y1)<.19&&Math.abs(player.x-danshaTower.x)<3.30&&player.z>danshaTower.front;
-    Object.assign(inspectView,towerView?{mode,yaw:.065,pitch:.082,distance:5.8,towerView:true}:
-      {mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance,towerView:false});
+    let vista=null;
+    if(towerView&&(towerSide==='north'||towerSide==='south')){
+      // These are the original two rounded gateways in the 丹沙 scenery.
+      const z=towerSide==='north'?-80:90,x=danshaSpine(z),y=terrainHeight(x,z)+6.72;
+      const dx=player.x-x,dz=player.z-z;
+      vista={yaw:Math.atan2(dx,dz),pitch:Math.atan2(player.y+1.47-y,Math.hypot(dx,dz)),
+        label:towerSide==='north'?'北望紅沙':'南望赤雲'};
+    }
+    Object.assign(inspectView,towerView?{mode,yaw:vista?.yaw??.065,pitch:vista?.pitch??.082,distance:5.8,towerView:true,towerVista:Boolean(vista)}:
+      {mode,yaw:player.facing+angle.yaw,pitch:angle.pitch,distance:angle.distance,towerView:false,towerVista:false});
     for(const [key,entry] of Object.entries(inspectAngles)) {
       byId(entry.id).setAttribute('aria-pressed',String(key===mode));
     }
     const readout=byId('inspectGear');
     readout.setAttribute('aria-label',mode==='scenery'?'留影位置':mode==='gait'?'展示中嘅步態':'已裝備兵器');
     readout.textContent=mode==='gait'?gaitDisplayNames[currentGaitDisplay()]+' · 原地循環示範':mode==='scenery'
-      ?(outlandTitles[outlandRegion(player.x,player.z)]??byId('place').textContent)+' · 山水留影'
+      ?(vista?.label??outlandTitles[outlandRegion(player.x,player.z)]??byId('place').textContent)+' · 山水留影'
       :itemCatalog[adventure.rpg.equipped.weapon].name;
   }
 
@@ -28153,11 +28161,20 @@ function start(gl) {
     earnXp(12);showQuestReceipt('丹沙望風樓 · 存一景',0,12,'望到丹沙兩座風門，同南邊赤雲北坡。想留相可打開近看 → 山水。');
     saveAdventure();updateHud();return true;
   }
+  function openDanshaTowerVista(side){
+    if(!plateauUse()||!player.grounded||!reachable(danshaTowerDeck,2.42)||Math.abs(player.y-danshaTower.y1)>=.18)return false;
+    if(side!=='north'&&side!=='south')return false;
+    setInspect(true);
+    setInspectAngle('scenery',side);
+    return true;
+  }
   function danshaTowerPrompt(){
     if(!plateauUse())return null;
     if(reachable(danshaTowerDeck,2.42)&&Math.abs(player.y-danshaTower.y1)<.18)return ['望風樓 · 睇風門',()=>openJob(
-      danshaTowerDeck.name,'北面石拱通紅沙，南面返赤雲。上樓向南；落樓走返北面原本木梯。',district().danshaTowerSeen?[]:[
-        ['留低第一筆山景',finishDanshaTower]
+      danshaTowerDeck.name,'北面石拱通紅沙，南面返赤雲。上樓向南；落樓走返北面原本木梯。',[
+        ...(district().danshaTowerSeen?[]:[['留低第一筆山景',finishDanshaTower]]),
+        ['北望紅沙',()=>openDanshaTowerVista('north')],
+        ['南望赤雲',()=>openDanshaTowerVista('south')]
       ],'','cloudroute')];
     if(reachable(danshaTowerSign,2.32)&&player.y<danshaTower.y0+1)return ['望風樓 · 睇登樓牌',()=>openJob(
       '丹沙望風樓 · 木梯入口','沿木板一路行上去。觀景臺可以原地存檔，離開時行返北面木梯，唔使跳樓。',[
@@ -37474,6 +37491,10 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     event.preventDefault();
     if (validLock(lockedEnemy)) { cycleTarget(event.deltaY>0?1:-1); return; }
     const orbit = inspectView.active ? inspectView : camera;
+    if(inspectView.active&&inspectView.mode==='scenery'&&inspectView.towerView){
+      orbit.distance=clamp(orbit.distance+event.deltaY*.004,4.1,9.0);
+      return;
+    }
     orbit.distance = inspectView.active ? clamp(orbit.distance + event.deltaY * .004, 1.12, 3.1) : clamp(orbit.distance + event.deltaY * .012, 4.0, 15.5);
   }, { passive: false });
 
@@ -42344,11 +42365,13 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const yaw = camera.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
     const pitch = mix(camera.pitch, inspectView.pitch, t), cp = Math.cos(pitch);
     const [shakeX,shakeY]=cameraImpactOffset(worldTime,screenShake,playOptions.shake);
-    const inspection=inspectView.active&&inspectView.towerView?{height:1.47,side:.09}:inspectAngles[inspectView.mode]??inspectAngles.portrait;
+    const namedLookout=inspectView.active&&inspectView.towerView&&inspectView.towerVista;
+    const inspection=inspectView.active&&inspectView.towerView?{height:1.47,side:namedLookout?1.12:.09}:inspectAngles[inspectView.mode]??inspectAngles.portrait;
+    const framingYaw=namedLookout?yaw:player.facing;
     const castFrame=estuaryCasting?.61:0;
-    const target = [mix(camera.tx,player.x+Math.cos(player.facing)*inspection.side,t)+shakeX,
+    const target = [mix(camera.tx,player.x+Math.cos(framingYaw)*inspection.side,t)+shakeX,
       mix(mix(camera.ty,waterLevel+1.24,castFrame),player.y+inspection.height,t)+shakeY,
-      mix(mix(camera.tz,estuaryCastPoolZ+3.6,castFrame),player.z-Math.sin(player.facing)*inspection.side,t)];
+      mix(mix(camera.tz,estuaryCastPoolZ+3.6,castFrame),player.z-Math.sin(framingYaw)*inspection.side,t)];
     const dir = [Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp];
     const archiveMargin=Math.min(lakeArchive.w*.50-Math.abs(player.x-lakeArchive.x),lakeArchive.d*.50-Math.abs(player.z-lakeArchive.z));
     const archiveZoom=clamp(archiveMargin/1.2,0,1);
