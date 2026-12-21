@@ -22835,6 +22835,36 @@ function start(gl) {
     ]
   });
 
+  const canalFerryDeliveryLand=Object.freeze({
+    south:placeAt('南岸渡頭 · 岸上入口',canalFerryX,canalFerryZ+canalPierOuter+4.2),
+    north:placeAt('北岸渡頭 · 岸上出口',canalFerryX,canalFerryZ-canalPierOuter-6.2),
+    towpath:[
+      placeAt('北堤 · 石徑入口',990,711),
+      canalCompletedReturnPaths.north[3],canalCompletedReturnPaths.north[2],canalCompletedReturnPaths.north[1]
+    ]
+  });
+  function canalFerryDeliveryObjective(){
+    const {x,z}=player,side=z-canalChannel(x),points=canalFerryDeliveryLand;
+    const {south,north,towpath}=points,pierLine=Math.abs(x-canalFerryX);
+    if(side< -20.21){
+      // Clear the upper end of the ramp before turning to the slightly more inland path.
+      if(pierLine<5.6&&z>north.z+4.5)
+        return {...north,task:'北岸渡頭 · 沿木棧中央上岸'};
+      // From the centered ramp, keep to the existing higher north towpath.
+      if(x>=north.x-5.6&&side< -30&&!reachable(canalReceipt,2.8)){
+        const turn=towpath.find(point=>x<point.x-.85);
+        if(turn)return {...turn,task:'沿北岸石徑去福順行棧'};
+      }
+      return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+    }
+    const dock=canalMoorings[0];
+    // A direct diagonal to the low berth misses the top of the narrow ramp.
+    if(!reachable(dock,2.2)&&!(pierLine<.70&&z<=south.z+.85&&z>=dock.z-1))
+      return {...south,task:'南岸渡頭 · 先沿乾岸去木棧入口'};
+    const task=canalFerry.trip?'等南岸渡船靠岸':canalFerry.bank===0?'搭船去北岸':'未有船 · 去南岸招船';
+    return {...dock,task:'南岸渡頭 · '+task};
+  }
+
   function incomingCanalCargoObjective(stage){
     if(district().tracking!=='canalCargo'||!['open','inspect'].includes(stage)||player.y<waterLevel+.65)return null;
     const {x,z}=player,p=canalCompletedReturnPaths,off=z-canalChannel(x),bridgeX=Math.abs(x-canalBridgeX);
@@ -25601,6 +25631,7 @@ function start(gl) {
       const dryLead=incomingCanalCargoObjective(stage);if(dryLead)return dryLead;
       if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
       if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
+      if(stage==='deliver'&&district().canalDelivery==='ferry')return canalFerryDeliveryObjective();
       const onNorthboundBridge=stage==='deliver'&&district().canalDelivery==='bridge'
         &&Math.abs(player.x-canalBridgeX)<2.63&&player.z>canalBridgeNorth.z&&player.z<canalBridgeZ;
       if(!onNorthboundBridge&&player.z<canalChannel(player.x)-20.21)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
