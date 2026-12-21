@@ -22503,6 +22503,7 @@ function start(gl) {
   };
   function qingTeaRunPanel(){
     const stage=jobStage('qingTeaRun'),d=district(),route=qingTeaHosts[d.qingTeaTo];
+    if(stage==='done'&&Object.hasOwn(qingTeaHosts,d.qingTeaTo))return openJob(route.label+' · 舊口信',route.clue);
     if(stage==='done')return openJob('清風客棧 · 一壺茶','剩低嘅茶留喺壺入面，客棧照常開門。送茶嘅謝銀已記低。',[],'何掌櫃 · 清風客棧');
     if(stage==='carry'&&route)return openJob('清風客棧 · 茶已包好',
       '而家嗰壺茶要送去'+route.label+'。你行路又好、縮地又好，茶包都唔會散。',[
@@ -31675,6 +31676,7 @@ function start(gl) {
         resetPatrols();
       }],
       ...(adventure.phase!=='offer'&&jobStage('qingTeaRun')!=='done'?[[jobStage('qingTeaRun')==='carry'?'睇送茶路線':'清風 · 代送一壺茶',qingTeaRunPanel]]:[]),
+      ...(adventure.phase!=='offer'&&jobStage('qingTeaRun')==='done'&&Object.hasOwn(qingTeaHosts,district().qingTeaTo)?[['重讀熟客口信',qingTeaRunPanel]]:[]),
       ['聽說書 · 記南道奇遇',()=>openJob('說書人 · 南道兩車','由客棧沿官道南行，過咗歇馬棚右手有水溝。日間留意翻車藥販，入夜去南邊窄口可以幫鏢車分流。',[
         ['追蹤南道 · 落難藥販',()=>{
           if (jobStage('herbalist')==='done') return announce('你已經幫過藥販。');
