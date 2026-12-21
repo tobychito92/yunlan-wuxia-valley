@@ -24350,11 +24350,27 @@ function start(gl) {
     c.proven=true;saveAdventure();
     openQuayFlagCaseLook('葉三攤開抄簿：兩形齊全，次序掉轉。係碼頭陸面抄反，舟子無換旗。');return true;
   }
-  function flagCaseFinish(ending){
+  function flagCaseFinish(ending,order){
     const c=district().quayFlagCase;
-    if(!flagCaseLookHere()||!c?.proven||c.ending||!['public','quiet'].includes(ending))return false;
-    c.ending=ending;saveAdventure();updateHud();
-    openQuayFlagCaseLook();return true;
+    const here=ending==='public'?flagCaseYardHere():ending==='quiet'&&flagCaseLookHere();
+    if(!here||!c?.proven||c.ending)return false;
+    if(ending==='public'){
+      const source=quaySignalCases.find(q=>q.id===c.source);
+      if(!source)return false;
+      if(order!==source.shapes.join('|')){
+        openQuayFlagCaseYard('抄本倒序，未掛校旗。睇返原簿次序再揀。');
+        return false;
+      }
+    }
+    c.ending=ending;
+    const recorded=saveAdventure();
+    if(ending==='public'&&!recorded){
+      c.ending='';openQuayFlagCaseYard('未能存檔，校旗未掛。');return false;
+    }
+    updateHud();
+    if(ending==='public')openQuayFlagCaseYard('已用中樁掛起校旗。');
+    else openQuayFlagCaseLook();
+    return true;
   }
   function openQuayFlagCaseLook(note=''){
     if(!flagCaseLookHere())return;
@@ -24372,7 +24388,7 @@ function start(gl) {
         '葉三收起旗索，把勘誤夾入雙名簿。兩個值守對住真桅簽一筆先回旗，唔公開指邊間棧錯。今日班船照常走。',[],quayFlagCaseSpeaker,'quaySignals');return;
     }
     const finish=c.proven?[
-      ['掛校旗 · 開欄示眾',()=>flagCaseFinish('public'),false,'公開比較兩序，唔點名追究。'],
+      ['去東棚掛校旗',()=>announce('沿灰石路向東 · 到中間回旗樁揀原簿旗序'),false,'去中樁按真序掛旗，唔點名。'],
       ['立雙名簿 · 唔升旗',()=>flagCaseFinish('quiet'),false,'兩位旗手內部核對，碼頭外面唔張揚。']
     ]:[];
     const saw=c.clues&1;
@@ -24392,6 +24408,16 @@ function start(gl) {
     const c=district().quayFlagCase;
     if(!c)return;
     const source=quaySignalCases.find(q=>q.id===c.source);
+    if(c.proven&&!c.ending){
+      const order=source.shapes,copy=source.shapes.slice().reverse();
+      const orders=[order,copy].sort((a,b)=>['ring','point','tail'].indexOf(a[0])-['ring','point','tail'].indexOf(b[0]));
+      // The past case is pinned to its own boat, not the most recent signal round.
+      openJob('東棚回旗樁 · 公開校旗',
+        [note,'拉中樁嘅旗索，揀原簿次序。若要靜靜留冊，仍可返西面望桅臺。'].filter(Boolean).join(' '),
+        orders.map(seq=>[seq.map(k=>quayShapeNames[k]).join(' → '),()=>flagCaseFinish('public',seq.join('|'))]),
+        quayFlagCaseSpeaker,'quaySignals');
+      return;
+    }
     const sheet=source.shapes.slice().reverse().map(k=>quayShapeNames[k]).join(' → ');
     openJob('東棚回旗樁 · 濕繩原件',[note,c.ending==='public'?'赭邊校旗掛起，抄紙留喺開欄。':
       c.ending==='quiet'?'雙名簿放喺簷下，照舊封存兩張記錄。':
