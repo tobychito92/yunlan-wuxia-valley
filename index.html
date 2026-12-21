@@ -11204,6 +11204,12 @@ function start(gl) {
     for(const i of [0,1])if(bits&(1<<i))draw(a.active[i],5,identity,1,40);
   }
 
+  const shadowPaperOffset=slot=>slot*1.015;
+  function drawSolvedPaperBeat(q,beat){
+    const [x,y,z]=q.stage;
+    // Keep a solved cutout on its original stencil plane, just behind the moving cutout.
+    draw(q.puppets[beat.shape],0,model(x+shadowPaperOffset(beat.slot),y,z-.034));
+  }
   function drawShadowCourt(){
     if(Math.hypot(player.x-shadowCourtX,player.z-shadowCourtZ)>57)return;
     const q=shadowCourtArt??(shadowCourtArt=buildShadowCourtArt()),r=shadowCourtRun,d=district();
@@ -11211,14 +11217,13 @@ function start(gl) {
     if(!insideShadowCourt(player.x,player.z))draw(q.roof);
     const [x,y,z]=q.stage;
     if(r){
-      const beat=shadowCourtScenes[r.key].beats[r.at],a=beat.slot*1.015,
+      const beats=shadowCourtScenes[r.key].beats,beat=beats[r.at],a=shadowPaperOffset(beat.slot),
         v=clamp((player.x-shadowCourtX)*.62,-1.32,1.32),p=shadowCourtPad(beat.slot);
+      if(r.at===1)drawSolvedPaperBeat(q,beats[0]);
       draw(q.silhouettes[beat.shape],0,model(x+a,y,z));draw(q.puppets[beat.shape],0,model(x+v,y,z-.043,0,0,.073*Math.sin(worldTime*4.2)*(r.hold<.3)));
       draw(q.litPad,5,model(p.x,p.y+.067,p.z));
     }else if(d.shadowCourtLast){
-      const q0=shadowCourtScenes[d.shadowCourtLast];
-      draw(q.puppets[q0.beats[0].shape],0,model(x-.84,y,z-.031));
-      draw(q.puppets[q0.beats[1].shape],0,model(x+.81,y,z-.033));
+      for(const beat of shadowCourtScenes[d.shadowCourtLast].beats)drawSolvedPaperBeat(q,beat);
     }
   }
 
