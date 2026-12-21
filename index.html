@@ -23891,6 +23891,22 @@ function start(gl) {
     snapFreight(false);
   }
 
+  const freightRoadShoulder=placeAt('驗票處 · 棚柱東邊',17.70,65.66);
+
+  function freightRoadAim(key,goal){
+    if(key!=='road'||goal!==freightRoutes.road.at(-1))return goal;
+    const gatePostZ=wangMarketGeometry.stall[1]+2.04;
+    const rim=.145+regularBody.radius+.05;
+    const start=Math.max(freightNpc.z,gatePostZ-rim),end=Math.min(goal.z,gatePostZ+rim);
+    if(start>end||freightNpc.z>=goal.z)return goal;
+    const checks=Math.max(1,Math.ceil((end-start)/.04));
+    for(let i=0;i<=checks;i++){
+      const z=mix(start,end,i/checks),x=mix(freightNpc.x,goal.x,(z-freightNpc.z)/(goal.z-freightNpc.z));
+      if(blockedAt(x,groundAt(x,z,regularBody.radius),z,regularBody,false))return freightRoadShoulder;
+    }
+    return goal;
+  }
+
   function stepFreight(dt) {
     const key = jobStage('freight');
     const goals = freightRoutes[key];
@@ -23901,6 +23917,8 @@ function start(gl) {
       freightNpc.vx = freightNpc.vz = 0;
       return;
     }
+    const aim=freightRoadAim(key,goal);
+    if(aim!==goal){walkNpcTo(freightNpc,aim,4,dt,.28);return;}
     if (walkNpcTo(freightNpc,goal,4,dt) && near(goal,7)) {
       district().freightStep++;
       if (district().freightStep >= goals.length) {
@@ -23910,9 +23928,9 @@ function start(gl) {
     }
   }
 
-  function walkNpcTo(npc, goal, speed, dt) {
+  function walkNpcTo(npc, goal, speed, dt, arrive=.9) {
     const dx = goal.x-npc.x, dz=goal.z-npc.z, dist=Math.hypot(dx,dz);
-    if (dist < .9) { npc.vx = npc.vz = 0; return true; }
+    if (dist < arrive) { npc.vx = npc.vz = 0; return true; }
     npc.vx = dx/dist*speed;
     npc.vz = dz/dist*speed;
     npc.facing = Math.atan2(-dx,-dz);
@@ -25410,9 +25428,11 @@ function start(gl) {
         : { ...(missingDocks[lead] ?? dockKeeper),task: lead < 0 ? '向何伯問上游或下游' : '查問船伕阿水去向' };
     }
     if (key === 'freight' && hasJob(key)) {
-      const route = freightRoutes[jobStage(key)];
-      return { ...(near(freightNpc,14) && route?.[district().freightStep] || freightNpc),
-        task: route ? '護送方青 · 留喺附近等佢跟到路旗' : '就地向方青交護運票' };
+      const phase=jobStage(key),route=freightRoutes[phase];
+      const goal=near(freightNpc,14)?route?.[district().freightStep]:null;
+      const aim=goal?freightRoadAim(phase,goal):null;
+      return { ...(aim||freightNpc), task:aim&&aim!==goal?'沿棚柱東邊 · 跟方青去驗票'
+        : route ? '護送方青 · 留喺附近等佢跟到路旗' : '就地向方青交護運票' };
     }
     if (key === 'proof' && hasJob(key)) {
       const next = proofPosts.find((_,i)=>!district().proofSeen.includes(i));
