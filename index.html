@@ -11956,7 +11956,25 @@ function start(gl) {
       brass(m,xx,y+1.42,z+.21,t.motif,.80);
       return m.uploadTiles(12,true);
     });
-    return {base:base.uploadTiles(18,true),reliefs};
+    // Above the existing three inlays, the claimed scroll hangs from the stand.
+    const hungScroll=new MeshData(),paper=rgb('e5c783'),ink=rgb('43372a'),cord=rgb('8e5f3a');
+    const front=z+.188;
+    bevelBox(hungScroll,x,y+1.979,front,2.41,.588,.032,paper);
+    for(const h of [1.986,2.565]){
+      tube(hungScroll,[x-1.25,y+h,front],[x+1.25,y+h,front],.043,.043,wood,8);
+      for(const d of [-1,1])tube(hungScroll,[x+d*1.22,y+h,front],[x+d*1.29,y+h,front],.047,.040,gold,7);
+    }
+    for(const d of [-1,1]){
+      tube(hungScroll,[x+d*1.23,y+2.118,z+.026],[x+d*1.23,y+2.57,front],.026,.022,cord,6);
+      tube(hungScroll,[x+d*1.13,y+2.04,front+.026],[x+d*1.13,y+2.49,front+.026],.012,.012,cord,5);
+    }
+    for(const [i,t] of cliffRubbingDesign.entries()){
+      const lx=x+(i-1)*.73;
+      for(const [ax,ay,bx,by] of t.motif)
+        tube(hungScroll,[lx+ax*.73,y+2.073+ay*.73,front+.027],
+          [lx+bx*.73,y+2.073+by*.73,front+.027],.022,.022,ink,6);
+    }
+    return {base:base.uploadTiles(18,true),reliefs,hungScroll:hungScroll.upload()};
   })();
 
   const windRopeX=1040.0,windRopeZ=stoneGrottoAxis(windRopeX)-7.42;
@@ -41322,7 +41340,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     if(player.x>690&&player.x<940&&player.z>-120&&player.z<10){
       draw(pineRoadArt.ground,6);draw(pineRoadArt.stones,20);draw(pineRoadArt.timber,0);
     }
-    if(player.x>945&&player.x<1220&&player.z>-242&&player.z<-84){draw(stoneGrottoArt.ground,6);draw(stoneGrottoArt.stone,20);draw(stoneGrottoArt.timber,20);draw(cliffRubbingArt.base,20);for(let j=0;j<3;j++)if(district().cliffRubbingSet&(1<<j))draw(cliffRubbingArt.reliefs[j],6);}
+    if(player.x>945&&player.x<1220&&player.z>-242&&player.z<-84){draw(stoneGrottoArt.ground,6);draw(stoneGrottoArt.stone,20);draw(stoneGrottoArt.timber,20);draw(cliffRubbingArt.base,20);for(let j=0;j<3;j++)if(district().cliffRubbingSet&(1<<j))draw(cliffRubbingArt.reliefs[j],6);if(district().cliffRubbingDone&&near(cliffScrollStand,48)){draw(cliffRubbingArt.hungScroll,0);}}
     if(!mirrored&&inStoneGrotto(player.x,player.z))drawWindRope();
     if(Math.abs(player.x-934)<117&&player.z>208&&player.z<435){draw(riceRainArt.ground,6);draw(riceRainArt.props,20);draw(riceRainArt.water,21);drawRiceFlowControls();if(!mirrored)drawRicePress();}
     if(Math.abs(player.x-938)<110&&player.z>-432&&player.z<-220){
