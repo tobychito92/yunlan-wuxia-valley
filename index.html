@@ -10360,7 +10360,9 @@ function start(gl) {
     roof(wallX,y+5.06,z,1.53,5.02,1.20,rgb('745744'));
     seed=prior;
     return {land:land.uploadTiles(33,true),duneStone:duneStone.uploadTiles(34,true),
-      walls:walls.uploadTiles(27,true),timber:timber.uploadTiles(29,true),cloth:cloth.uploadTiles(31,true)};
+      walls:walls.uploadTiles(27,true),timber:timber.uploadTiles(29,true),cloth:cloth.uploadTiles(31,true),
+      // Existing outer arch crest, above its original roof and clear of the gate lane.
+      beaconSeat:Object.freeze([wallX,y+6.27,z])};
   }
 
   function buildBridgeThreshold(){
@@ -12771,6 +12773,36 @@ function start(gl) {
   })();
 
   const frontierArt=buildFrontierWindroad();
+  const frontierBeaconArt=(()=>{
+    const bowl=new MeshData(),flame=new MeshData(),[x,y,z]=frontierArt.beaconSeat;
+    const loc=(h)=>[0,h,0],iron=rgb('49392f'),rim=rgb('916245');
+    tube(bowl,loc(-.07),loc(.09),.22,.24,iron,10);
+    tube(bowl,loc(.08),loc(.33),.24,.47,iron,12);
+    tube(bowl,loc(.30),loc(.37),.47,.468,rim,12);
+    tube(flame,loc(.24),loc(.50),.29,.36,rgb('d85220'),10);
+    tube(flame,loc(.49),[.08,1.33,.02],.34,0,rgb('e37728'),10);
+    tube(flame,[-.085,.33,.08],[.19,1.21,.065],.23,0,rgb('f6b84d'),9);
+    tube(flame,[.12,.38,-.075],[-.16,1.03,-.074],.22,0,rgb('f39435'),8);
+    tube(flame,[.012,.38,.092],[.11,.99,.087],.14,0,rgb('ffd27a'),8);
+    const light=[x,y+.70,z,0];lanterns.push(light);
+    return {bowl:bowl.upload(),flame:flame.upload(),light,seat:[x,y,z]};
+  })();
+  function frontierBeaconStrength(){
+    const [x,,z]=frontierBeaconArt.seat,dx=player.x-x,dz=player.z-z;
+    return night>.42&&dx*dx+dz*dz<55*55&&inFrontierRegion(player.x,player.z)&&jobStage('frontierTorch')==='done'
+      ?smooth(.42,.83,night):0;
+  }
+  function syncFrontierBeaconLight(){
+    frontierBeaconArt.light[3]=frontierBeaconStrength()*1.48;
+  }
+  function drawFrontierBeacon(){
+    const [x,y,z]=frontierBeaconArt.seat,dx=player.x-x,dz=player.z-z;
+    if(dx*dx+dz*dz>=55*55)return;
+    draw(frontierBeaconArt.bowl,20,model(x,y,z,0));
+    const strength=frontierBeaconStrength();
+    if(strength>0)draw(frontierBeaconArt.flame,4,
+      model(x,y,z,worldTime*.18,0,.076*Math.sin(worldTime*4.6),.96+.06*Math.sin(worldTime*7.8)),strength);
+  }
   // Side-of-trail stone marks are distinct from the old valley's waypoint effects.
   const estuaryCastArt=(()=>{
     const mark=new MeshData(),net=new MeshData(),bank=new MeshData(),floatBody=new MeshData(),floatCap=new MeshData(),shoals=[];
@@ -41104,6 +41136,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       draw(frontierArt.walls,20,identity,1,low?149:0);
       draw(frontierArt.timber,0,identity,1,low?126:0);
       draw(frontierArt.cloth,0,identity,1,low?124:0);
+      if(!mirrored)drawFrontierBeacon();
       if(frontierLightActive()&&!activeHeroRig()?.fullBody){
         const facing=player.facing,point=[player.x+Math.cos(facing)*.29,player.y+1.20,player.z-Math.sin(facing)*.29];
         draw(frontierLampMesh,0,model(...point,facing,.046*Math.sin(worldTime*5.2),.066*Math.sin(worldTime*3.7)));
@@ -42153,6 +42186,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     if (!started) return;
     updateRegionAir(player.x,player.z,environmentDt);
     updateWorldVisual(player.x,player.z,environmentDt);
+    syncFrontierBeaconLight();
     if (Math.max(night,worldVisualLive.finish[1]) > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
       lampRefreshAt=worldTime+.22;
       syncHarborVowLights();syncBambooSignalLights();
