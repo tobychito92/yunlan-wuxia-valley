@@ -22865,6 +22865,21 @@ function start(gl) {
     return {...dock,task:'南岸渡頭 · '+task};
   }
 
+  function canalBridgeDeliveryTowpath(){
+    const {x,z,y}=player;
+    if(x<canalBridgeX-4.5||z>canalChannel(x)-32||y<=waterLevel+.65||reachable(canalReceipt,2.8))return null;
+    const [,last,turn,first]=canalCompletedReturnPaths.north;
+    const post=harborVowLanterns[1];
+    // The direct old line meets this optional quest's existing solid lantern post.
+    // A legacy stop on its west side can first step back onto the flagstones.
+    if(x>post.x-1.45&&x<post.x+.10&&z>post.fixtureZ-.79&&z<post.fixtureZ+1.48){
+      const px=post.x-.85,pz=mix(first.z,turn.z,(px-first.x)/(turn.x-first.x));
+      return {name:'北堤 · 燈柱外徑',x:px,y:walkY(px,pz),z:pz,task:'北堤 · 先返北面石徑，繞過燈柱'};
+    }
+    const next=x<first.x-.85?first:x<turn.x-.85?turn:x<last.x-.85?last:null;
+    return next?{...next,task:'沿北岸石徑去福順行棧'}:null;
+  }
+
   function incomingCanalCargoObjective(stage){
     if(district().tracking!=='canalCargo'||!['open','inspect'].includes(stage)||player.y<waterLevel+.65)return null;
     const {x,z}=player,p=canalCompletedReturnPaths,off=z-canalChannel(x),bridgeX=Math.abs(x-canalBridgeX);
@@ -25634,7 +25649,10 @@ function start(gl) {
       if(stage==='deliver'&&district().canalDelivery==='ferry')return canalFerryDeliveryObjective();
       const onNorthboundBridge=stage==='deliver'&&district().canalDelivery==='bridge'
         &&Math.abs(player.x-canalBridgeX)<2.63&&player.z>canalBridgeNorth.z&&player.z<canalBridgeZ;
-      if(!onNorthboundBridge&&player.z<canalChannel(player.x)-20.21)return {...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+      if(!onNorthboundBridge&&player.z<canalChannel(player.x)-20.21){
+        const towpath=stage==='deliver'&&district().canalDelivery==='bridge'&&canalBridgeDeliveryTowpath();
+        return towpath||{...canalReceipt,task:'送往福順行棧 · 北岸交貨'};
+      }
       if(district().canalDelivery==='ferry'){
         const task=canalFerry.trip?'等南岸渡船靠岸':canalFerry.bank===0?'搭船去北岸':'未有船 · 去南岸招船';
         return {...canalMoorings[0],task:'南岸渡頭 · '+task};
