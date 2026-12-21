@@ -24619,19 +24619,29 @@ function start(gl) {
     if(!mineFoundryHere(mineFoundryFire))return;
     const d=district(),q=mineFoundryRecipes[d.mineFoundryPlan];
     if(!q||!mineFoundryCanPay(q)){openMineFoundryFire();return;}
-    const taught=d.mineFoundryPlan==='shape'&&!d.steadyPolishKnown;
-    mineFoundryBin(q.cost)[q.cost]-=q.count;townState.silver-=q.fee;
-    mineFoundryBin(q.out)[q.out]+=q.yield;d.mineFoundryPlan='';
+    const input=mineFoundryBin(q.cost),output=mineFoundryBin(q.out);
+    const previousInput=input[q.cost],previousOutput=output[q.out],previousSilver=townState.silver;
+    const previousPlan=d.mineFoundryPlan,previousLesson=d.steadyPolishKnown;
+    const taught=previousPlan==='shape'&&!previousLesson;
+    input[q.cost]-=q.count;townState.silver-=q.fee;
+    output[q.out]+=q.yield;d.mineFoundryPlan='';
     if(taught)d.steadyPolishKnown=true;
+    if(!saveAdventure()){
+      // The journal deliberately refuses stale or unavailable writes. Do not show an unearned purchase.
+      input[q.cost]=previousInput;output[q.out]=previousOutput;townState.silver=previousSilver;
+      d.mineFoundryPlan=previousPlan;d.steadyPolishKnown=previousLesson;
+      openMineFoundryFire(true);
+      return;
+    }
     mineFoundryHotUntil=worldTime+2.6;
     spawnParticles(mineFoundryX-2.57,mineFoundryFire.y+.64,mineFoundryZ+.04,rgb('eca356'),18,2.1,.57,'spark');
     sfx.stoneNote(1);
-    saveAdventure();updateHud();
+    updateHud();
     openJob('青砂回爐場 · 完工',q.title+'完成。已扣 '+mineFoundryNames[q.cost]+' ×'+q.count+' 同 '+q.fee+' 銀，'+mineFoundryNames[q.out]+' ×'+q.yield+' 已入行囊。'+(taught?' 順道學成穩鋒磨法；喺行囊可用普通磨刀石準備。':''),[
       ['羅盤指向配料秤',mineFoundryTrack]
     ],'','mineFoundry');
   }
-  function openMineFoundryFire(){
+  function openMineFoundryFire(saveFailed=false){
     if(!mineFoundryHere(mineFoundryFire))return;
     const q=mineFoundryRecipes[district().mineFoundryPlan];
     if(!q){
@@ -24640,7 +24650,9 @@ function start(gl) {
       ],'','mineFoundry');return;
     }
     const ready=mineFoundryCanPay(q);
-    openJob('青砂回爐場 · 覆核回爐單',mineFoundryLine(q)+'。'+(ready?'開爐之後會即時交收，冇得取消。':'行囊材料或銀兩唔夠，或者成品格滿。未扣任何材料。'),[
+    const notice=saveFailed?'未能儲存，未扣材料同銀兩。本頁排單保留；可以再試，或者重新載入。':
+      ready?'開爐之後會即時交收，冇得取消。':'行囊材料或銀兩唔夠，或者成品格滿。未扣任何材料。';
+    openJob('青砂回爐場 · 覆核回爐單',mineFoundryLine(q)+'。'+notice,[
       ['確認開爐 · '+q.title,fireMineFoundry,!ready,mineFoundryLine(q)],
       ['取消排單',mineFoundryCancel,false,'未開爐，取消唔會扣料。']
     ],'','mineFoundry');
