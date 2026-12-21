@@ -25399,6 +25399,10 @@ function start(gl) {
     return direct;
   }
 
+  function activeRainCanopyTrack(key){
+    return key==='rainCanopy'&&jobStage('rainWalk')==='done'&&hasJob('rainCanopy');
+  }
+
   function worldObjective(key) {
     if(key==='bambooAwning')return bambooAwningObjective();
     if(key==='templeEcho')return templeEchoObjective();
@@ -25538,8 +25542,8 @@ function start(gl) {
       const place=stage==='ridge'?frostSignals[0]:stage==='sheltered'?frostSignals[1]:stage==='office'?frostOffice:frostNotice;
       return {...place,task:'關燈路簿 · '+place.name};
     }
-    if(key==='rainWalk'){
-      const stage=jobStage(key);
+    if(key==='rainWalk'||activeRainCanopyTrack(key)){
+      const stage=jobStage('rainWalk');
       if(!inRainRegion(player.x,player.z))return {...rainGateway,task:'南道竹坡 · 前往雨林苔谷'};
       if(stage==='done'){
         const canopy=jobStage('rainCanopy');
@@ -30014,6 +30018,8 @@ function start(gl) {
     if(courier)return courier;
     const watch=harborWatchObjective();if(watch)return watch;
     const key=district().tracking;
+    // Keep the chosen quest key; reuse the existing rainforest itineraries for its active canopy trial.
+    const trailKey=activeRainCanopyTrack(key)?'rainWalk':key;
     if(basinRun)return basinGoal('saltBasinTry');
     if((key==='fieldPatrol'||key==='snowFlags'||key==='plateauPigments')&&primary)return primary;
     if(cloudRun?.route.id==='mist-cloud')return cloudObjective();
@@ -30065,7 +30071,7 @@ function start(gl) {
     if(teaStoneWhere==='saltBasin')return {...basinGoal('saltBasinExit'),returnStory:key==='storyHome'};
     if(teaStoneWhere==='estuaryMarket')return {...estuaryMarketObjective('estuaryExit'),returnStory:key==='storyHome'};
     const caveRoad=stoneGrottoObjective(teaStoneWhere,key);if(caveRoad)return caveRoad;
-    const riceRainPath=riceRainObjective(teaStoneWhere,key);if(riceRainPath)return riceRainPath;
+    const riceRainPath=riceRainObjective(teaStoneWhere,trailKey);if(riceRainPath)return riceRainPath;
     const snowStepPath=snowStepObjective(teaStoneWhere,key);if(snowStepPath)return snowStepPath;
     const teaStonePath=teaStoneObjective(teaStoneWhere,key);if(teaStonePath)return teaStonePath;
     if(key==='grainTrade'||key==='trySkiff')return primary;
@@ -30075,10 +30081,10 @@ function start(gl) {
     if(key==='main'&&primary?.escortCue)return primary;
     const where=outlandRegion(player.x,player.z);
     if(key==='storyHome')return storyReturnPoint(where)??primary;
-    const trail=saltRouteObjective(where,key)??grainRouteObjective(where,key)??trailRouteObjective(where, key);
+    const trail=saltRouteObjective(where,key)??grainRouteObjective(where,trailKey)??trailRouteObjective(where,trailKey);
     if(trail)return trail;
     const districtRoute=excursionsByRegion[where];
-    const selectedRoute=excursionByJob[key];
+    const selectedRoute=excursionByJob[trailKey];
     if(districtRoute){
       if(key==='qingTeaRun'&&primary)return {...districtRoute.exit,task:'送清風茶 · 先由'+(districtRoute.exitLabel??'回谷門')+'返回舊谷'};
       if(selectedRoute&&selectedRoute!==districtRoute){
@@ -33962,7 +33968,7 @@ function start(gl) {
       saveAdventure();
       renderGuide();
     });
-    const clue = excursionByJob[world.tracking]||world.tracking==='springLetter'||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='duelFirst'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
+    const clue = activeRainCanopyTrack(world.tracking)||excursionByJob[world.tracking]||world.tracking==='springLetter'||world.tracking==='cloudSpring'||world.tracking==='cloudSpringExit'||world.tracking==='estuaryMarket'||world.tracking==='estuaryExit'||world.tracking==='estuaryView'||world.tracking==='cliffRubbings'||world.tracking==='stoneGrottoWest'||world.tracking==='stoneGrottoEast'||world.tracking==='canalWatch'||world.tracking==='riceFlow'||world.tracking==='duelReplay'||world.tracking==='duelFirst'||world.tracking==='riceRainNorth'||world.tracking==='riceRainSouth'||world.tracking==='snowStepNorth'||world.tracking==='snowStepSouth'||world.tracking==='teaStoneNorth'||world.tracking==='teaStoneSouth'||world.tracking==='pineCourier'||world.tracking==='pineWalk'||world.tracking==='pineReturn'?visibleRouteObjective():trackedObjective();
     const drills=document.createElement('ul');
     for(const [key,rules] of Object.entries(practiceChallenges)){
       const elapsed=world.practiceBests[key];
