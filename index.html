@@ -42553,7 +42553,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const archiveZoom=clamp(archiveMargin/1.2,0,1);
     const caveDistance=insideCloudfallCave(player.x,player.z)?Math.min(4.28,camera.distance):camera.distance;
     const normalDistance=mix(caveDistance,Math.min(caveDistance,3.18),archiveZoom);
-    const wantedEye=target.map((v, i) => v + dir[i] * mix(normalDistance * (slowMo>.12?.92:1), inspectView.distance, t));
+    const wantedEye=target.map((v, i) => v + dir[i] * mix(normalDistance * (playOptions.shake && slowMo > .12 ? .92 : 1), inspectView.distance, t));
     const boomGroup=t>.005||inspectView.active?'inspection':estuaryCasting?'cast':archiveZoom>.9?'archive':'world';
     const eye=softenCameraBoom(cameraBoom,target,wantedEye,cameraEye(target,wantedEye,cameraBoom),environmentDt,boomGroup);
     eye[1] = Math.max(eye[1], terrainHeight(eye[0], eye[2]) + .24, waterLevel + .55);
