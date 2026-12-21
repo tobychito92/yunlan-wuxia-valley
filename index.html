@@ -32023,7 +32023,10 @@ function start(gl) {
 
   function economyObjective() {
     const e=adventure.economy;
-    if (e.patrol) return {...patrolStops[e.patrol.stop],task:'巡城押鏢 · '+Math.ceil(e.patrol.left)+' 秒'};
+    if (e.patrol) {
+      const {stop,left}=e.patrol, next=patrolStops[stop];
+      return {...next,task:'巡城押鏢 · '+stop+'／'+patrolStops.length+' · '+next.name+' · '+Math.ceil(left)+' 秒'};
+    }
     const bounty=enemies.find(enemy=>enemy.kind==='bounty'&&enemy.alive);
     return bounty?{...bounty,task:'懸賞 · '+bounty.name}:null;
   }
@@ -32037,7 +32040,12 @@ function start(gl) {
     if (!patrol) return;
     patrol.left-=dt;
     if (patrol.left<=0) { economy.patrol=null; toast('巡城限時已過。'); saveAdventure(); }
-    else if (reachable(patrolStops[patrol.stop],2.75) && ++patrol.stop===patrolStops.length) {
+    else if (reachable(patrolStops[patrol.stop],2.75)) {
+      patrol.stop++;
+      if (patrol.stop<patrolStops.length) {
+        toast('巡城 '+patrol.stop+'／'+patrolStops.length+' · 下一站 '+patrolStops[patrol.stop].name);
+        return;
+      }
       economy.patrol=null; rewardMaterial('copper',3); rewardMaterial('ore',1); rewardMaterial('silver',40);
       earnXp(80); announce('巡城押鏢完成 · 40 銀'); saveAdventure();
     }
