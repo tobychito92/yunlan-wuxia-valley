@@ -24815,6 +24815,21 @@ function start(gl) {
       ledger.append(makeChoice('舊窯臺 · 對照轉運存根',openSealDispatchCounterfoil));
   }
 
+  const mineKilnUnloadSouth=Object.freeze([
+    placeAt('舊窯臺 · 東南石徑',-1092.1,259.65),
+    placeAt('舊窯臺 · 南面石坡',-1094.26,260.07),
+    placeAt('舊窯臺 · 南側交收位',-1096.659,258.84)
+  ]);
+  function mineCartUnloadApproach(){
+    if(district().tracking!=='mineCart'||reachable(mineKiln,3))return null;
+    const {x,y,z}=player,east=x-mineKiln.x,south=z-mineKiln.z;
+    if(east<.65||east>11.4||south< -2.6||south>7.8||y<mineKiln.y-1.7)return null;
+    // The original raised platform stops an eastward line to its central receipt.
+    // Reach its existing south stone approach before aiming at the host.
+    const i=x> -1092.95&&z<259.33?0:x> -1094.01?1:2;
+    return {...mineKilnUnloadSouth[i],task:i===0?'沿窯臺東面繞去南側':'由南面石坡行近交收位'};
+  }
+
   function mineRailPrompt(){
     const inside=inMineRegion(player.x,player.z);
     if(!inside&&!near(mineGateway,3.2))return null;
@@ -25633,7 +25648,7 @@ function start(gl) {
       if(!inMineRegion(player.x,player.z))return {...mineGateway,task:'劍塚南坡 · 從青砂路牌入礦谷'};
       const stage=jobStage(key);
       if(stage==='done')return {...mineArrival,task:'舊窯已收礦 · 回青砂寨回谷牌'};
-      if(stage==='unload')return {...mineKiln,task:'青旗礦車到站 · 去舊窯臺交單'};
+      if(stage==='unload')return mineCartUnloadApproach()??{...mineKiln,task:'青旗礦車到站 · 去舊窯臺交單'};
       if(stage==='track')return {...mineSwitch,task:mineCartTrip?'礦車滑行中 · 沿軌睇佢去邊':'去掰道扳桿 · 送青旗車去舊窯'};
       return {...mineForeman,task:'去煤火棚問伍掌窯 · 青旗礦車'};
     }
