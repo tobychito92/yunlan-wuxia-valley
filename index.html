@@ -23814,17 +23814,25 @@ function start(gl) {
   }
 
   function openDock() {
-    const options = [];
-    if (jobStage('missing') === 'open') options.push(['接下「渡口未歸」', () => setJob('missing','search')]);
-    if (jobStage('missing') === 'search') options.push(
+    const phase = jobStage('missing'), options = [];
+    if (phase === 'open') options.push(['接下「渡口未歸」', () => {
+      if (jobStage('missing') !== 'open') return;
+      setJob('missing','search');
+      openDock();
+    }]);
+    if (phase === 'search') options.push(
       ['問上游 · 竹影茶棚', () => setSeekLead(0)],
       ['問下游 · 舊纜樁', () => setSeekLead(1)]
     );
-    if (jobStage('missing') === 'return') options.push(['交代船伕去向', () => rewardJob('missing',22)]);
+    if (phase === 'return') options.push(['交代船伕去向', () => rewardJob('missing',22)]);
     if (district().dockPass) options.push(['持鏢旗去官道路棚', () => moveByRoute(freightRoutes.road.at(-1),'渡頭快線')]);
     options.push(['問淺灣釣座',()=>{district().tracking='shoreFishing';saveAdventure();announce('望川渡 · 羅盤已指向淺灣釣座');},
       false,'沿坡行到岸上竹竿同魚簍，唔使落水。']);
-    openJob('望川渡 · 何伯','未歸嘅係船伕阿水。茶棚有人見過佢借麻繩，但下游乾堤有人聽過敲纜樁。交代去向後，可向旁邊方青接護運。',options,'渡頭 · 何伯');
+    const copy = phase === 'done'
+      ? '口信已收到。阿水留喺舊纜樁等新繩。想接護運，可問旁邊方青。'
+      : phase === 'return' ? '你見到阿水喇？我喺度等緊佢嘅口信。'
+      : '未歸嘅係船伕阿水。茶棚有人見過佢借麻繩，但下游乾堤有人聽過敲纜樁。交代去向後，可向旁邊方青接護運。';
+    openJob('望川渡 · 何伯',copy,options,'渡頭 · 何伯');
   }
 
   function setSeekLead(index) {
