@@ -34632,6 +34632,8 @@ function start(gl) {
       if (!validSnapshot(data)) return false;
       const { picked, explored, defeated, ...persisted } = data.adventure;
       const restored = { ...createAdventure(), ...persisted, picked: new Set(picked), explored: new Set(explored), defeated: new Set(defeated) };
+      // The previous journal slot is the next backup; live inventory must not mutate it.
+      restored.bag = { ...restored.bag };
       restored.rpg=restoreRpg(data.adventure);
       restored.cycle=Number.isSafeInteger(restored.cycle)?clamp(restored.cycle,0,20):0;
       const lesson=data.adventure.tutorial;
