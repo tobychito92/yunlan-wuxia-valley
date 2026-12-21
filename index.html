@@ -21413,6 +21413,7 @@ function start(gl) {
       : candidates[(index+direction+candidates.length) % candidates.length];
     lockLost=0;
     byId('targetBtn').setAttribute('aria-pressed',String(Boolean(lockedEnemy)));
+    return Boolean(lockedEnemy);
   }
 
   function combatFloatAt(enemy,text,style='') {
@@ -37560,17 +37561,25 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       if ((event.code === 'KeyT' || event.code === 'Escape') && !event.repeat) { event.preventDefault(); toggleTp(); }
       return;
     }
+    if (event.code === 'Tab') {
+      // Let the browser navigate existing controls. The world only owns a real target cycle.
+      if (inspectView.active || gameOver || event.target?.closest?.(
+        'button,a[href],input,select,textarea,summary,[tabindex],[role="button"],[role="tab"],[contenteditable]:not([contenteditable="false"])'
+      )) return;
+      const handled = event.repeat ? validLock(lockedEnemy) : cycleTarget(event.shiftKey ? -1 : 1);
+      if (handled) event.preventDefault();
+      return;
+    }
     // A pointer can leave focus on a HUD button. While steering, Space is still lightness;
     // when stationary, Enter and Space retain native keyboard activation.
     if(event.code==='Space'&&event.target instanceof HTMLButtonElement){
       const moving=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(key=>keys.has(key));
       if(!moving||inspectView.active||!byId('hud').contains(event.target))return;
     }
-    const codes = ['KeyY', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyM', 'KeyT', 'KeyF', 'KeyN', 'KeyR', 'KeyC', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyG', 'KeyB', 'KeyU', 'KeyQ', 'KeyX', 'Digit1', 'Digit2', 'Escape', 'Tab', 'KeyV', 'Digit3', 'KeyI', 'KeyZ'];
+    const codes = ['KeyY', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyM', 'KeyT', 'KeyF', 'KeyN', 'KeyR', 'KeyC', 'KeyJ', 'KeyK', 'KeyL', 'KeyE', 'KeyG', 'KeyB', 'KeyU', 'KeyQ', 'KeyX', 'Digit1', 'Digit2', 'Escape', 'KeyV', 'Digit3', 'KeyI', 'KeyZ'];
     if (!codes.includes(event.code) || event.code === 'Escape' && !inspectView.active) return;
     event.preventDefault();
     if (!event.repeat) {
-      if (event.code === 'Tab' && !inspectView.active) { cycleTarget(event.shiftKey?-1:1); return; }
       if (event.code === 'KeyG') { toggleGuide(); return; }
       if (/^Digit[123]$/.test(event.code)) {
         if (!gameOver) chooseSchool(Object.keys(schools)[Number(event.code.at(-1))-1]);
