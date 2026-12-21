@@ -17678,7 +17678,7 @@ function start(gl) {
   function routeNeedleCue(target,x,y,z,yaw) {
     if(!target||target.statusOnly||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
     const dx=target.x-x,dz=target.z-z,d=Math.hypot(dx,dz);
-    if(d<(target.stoneGalleryWalk||target.stoneGongDetour||target.mapleDuelApproach ? .55 : 2.4)){
+    if(d<(target.stoneGalleryWalk||target.stoneGongDetour||target.mapleDuelApproach||target.incomingCargoDry ? .55 : 2.4)){
       const dy=Number.isFinite(target.y)?target.y-y:0;
       return {mode:dy>3.4?'rise':dy< -3.4?'fall':'close',rotation:0};
     }
@@ -22782,6 +22782,23 @@ function start(gl) {
     ]
   });
 
+  function incomingCanalCargoObjective(stage){
+    if(district().tracking!=='canalCargo'||!['open','inspect'].includes(stage)||player.y<waterLevel+.65)return null;
+    const {x,z}=player,p=canalCompletedReturnPaths,off=z-canalChannel(x),bridgeX=Math.abs(x-canalBridgeX);
+    const next=(point,task)=>({...point,task:'貨簿辨封 · '+task,incomingCargoDry:true});
+    // The Rainforest approach enters west of the north bridge foot. Use the
+    // authored center and original towpath, not a straight line to the south desk.
+    if(bridgeX<2.18&&z>=p.northFoot.z-1.16&&z<p.southFoot.z-.62)
+      return next(p.southFoot,'沿雙潮橋橋心過南岸');
+    if(x>=925&&x<=canalBridgeX+2.65&&z<=p.northFoot.z+12&&off< -27)
+      return next(p.northFoot,'沿北岸石徑到雙潮橋');
+    if(x<=canalBridgeX+2.65&&z>=p.southFoot.z-.62&&z<=808.1&&off>32.5){
+      const turn=p.south.find(point=>point.x>=949&&x>point.x+.44);
+      if(turn)return next(turn,'由南堤石徑去驗貨棧');
+    }
+    return null;
+  }
+
   function completedCanalReturnObjective(){
     if(jobStage('canalCargo')!=='done'||!inCanalRegion(player.x,player.z))return null;
     if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'渡船航行中 · 等靠岸'};
@@ -25523,6 +25540,7 @@ function start(gl) {
       const stage=jobStage('canalCargo');
       if(canalFerry.trip?.rider)return {...canalMoorings[canalFerry.trip.to],task:'渡船航行中 · 往'+canalMoorings[canalFerry.trip.to].name};
       if(stage==='done')return completedCanalReturnObjective();
+      const dryLead=incomingCanalCargoObjective(stage);if(dryLead)return dryLead;
       if(stage==='open')return {...canalDispatch,task:'貨簿辨封 · 到驗貨棧接委託'};
       if(stage==='inspect')return {...canalSeals[1],name:'驗貨棧 · 三箱查驗',task:'按貨簿查驗三箱，不靠羅盤代揀'};
       const onNorthboundBridge=stage==='deliver'&&district().canalDelivery==='bridge'
