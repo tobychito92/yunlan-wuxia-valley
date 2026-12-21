@@ -27805,6 +27805,7 @@ function start(gl) {
 
 
   const danGardenDesk=placeAt('石暖藥圃',danGardenX-.50,danGardenZ);
+  const danGardenTerrace=placeAt('石暖藥圃 · 露天藥床',danGardenX-1.28,danGardenZ+3.76);
   const danGardenCrops=Object.freeze({
     quick:{name:'止血草',kind:'herb',days:1,yield:3,mulch:0},
     cold:{name:'寒泉草',kind:'frost',days:2,yield:3,mulch:0},
@@ -27840,9 +27841,14 @@ function start(gl) {
     changePeriod(false,true);
     updateHud();openDanGarden();
   }
-  function pickDanGarden(){
+  function danGardenTerraceHere(){
+    // The southern wall ends before this garden bed; neither indoor reach nor a distant path can gather.
+    if(player.z<=danGardenZ+2.90||Math.abs(player.z-danGardenTerrace.z)>=1.80||Math.abs(player.x-danGardenTerrace.x)>=1.80)return false;
+    return plateauUse()&&!danshaTrial&&!windDummyRun&&outlandRegion(player.x,player.z)==='dansha'&&reachable(danGardenTerrace,1.80);
+  }
+  function pickDanGarden(terrace=false){
     const growth=danGardenGrowth();
-    if(!danGardenHere()||!growth||growth.remaining)return;
+    if(!(terrace?danGardenTerraceHere():danGardenHere())||!growth||growth.remaining)return;
     const {crop}=growth;
     district().danGardenPlot=null;
     adventure.bag[crop.kind]+=crop.yield;
@@ -27850,7 +27856,7 @@ function start(gl) {
       rgb(crop.kind==='herb'?'a2bf67':'9fd0c6'),12,2.5,.58);
     sfx.scroll();saveAdventure();updateHud();
     openJob('石暖藥圃 · 收成','收咗 '+supplies[crop.kind]+' ×'+crop.yield+'，入咗行囊。藥床而家可以再播種。',[
-      ['睇返藥床',openDanGarden]
+      ['睇返藥床',terrace?openDanGardenTerrace:openDanGarden]
     ],'','danGarden');
   }
   function openDanGarden(){
@@ -27871,8 +27877,18 @@ function start(gl) {
       ['用灰土暖種寒泉草',()=>plantDanGarden('ash'),adventure.bag.herb<1,'用 1 株止血草漚肥 · 1 個遊戲日收 2 株寒泉草。']
     ],'','danGarden');
   }
+  function openDanGardenTerrace(){
+    if(!danGardenTerraceHere())return;
+    const growth=danGardenGrowth(),ripe=growth&&growth.remaining===0;
+    const note=!growth?'藥床仲未種。要播種，沿西面石拱入石室。':ripe?
+      growth.crop.name+'已熟，喺藥床呢邊可收 '+growth.crop.yield+' 株。':
+      growth.crop.name+'仲要 '+growth.remaining+' 個遊戲日。想歇到清晨，要返石室。';
+    openJob(danGardenTerrace.name,note,ripe?[['收成入行囊',()=>pickDanGarden(true)]]:[],'','danGarden');
+  }
   function danGardenPrompt(){
-    return danGardenHere()?['石暖藥圃 · 睇藥床',openDanGarden]:null;
+    if(danGardenHere())return ['石暖藥圃 · 睇藥床',openDanGarden];
+    if(!danGardenTerraceHere())return null;
+    return [danGardenGrowth()?.remaining===0?'露天藥床 · 睇收成':'露天藥床 · 睇藥草',openDanGardenTerrace];
   }
 
   const danshaNorth=placeAt('紅沙南坡 · 丹沙口',danshaSpine(-283),-283);
