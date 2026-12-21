@@ -668,7 +668,9 @@ body:has(#enemyBar.show) #journeyCue{display:none}
   pointer-events:none;text-align:left}
 #shoreFishingHud[hidden]{display:none}
 #shoreFishingHud strong{font:700 15px/1.3 "PMingLiU",serif;letter-spacing:.13em}
-#shoreFishingCount{float:right;color:#e8be7d;font-size:13px}
+#shoreFishingHud .shore-fishing-top{display:flex;align-items:center;gap:8px}
+#shoreFishingCount{margin-inline-start:auto;color:#e8be7d;font-size:13px}
+#shoreFishingStop{pointer-events:auto;flex:none;min-width:44px;min-height:44px;padding:5px 8px;color:#fff0cf;border-color:#c39f60;background:#3b3927;font-size:12px}
 #shoreFishingNote{margin:4px 0 0;color:#f1e1bb;font-size:13px;line-height:1.35}
 #shoreFishingHud[data-phase="bite"]{border-color:#ffe5a1;background:linear-gradient(100deg,#745526f5,#3b382cf0)}
 #shoreFishingHud[data-phase="bite"] #shoreFishingNote{color:#fff8da;font-weight:800}
@@ -1356,7 +1358,7 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
   </aside>
 
   <aside id="shoreFishingHud" hidden aria-label="望川渡釣魚">
-    <strong>望川垂釣</strong><span id="shoreFishingCount" aria-label="釣獲數"></span>
+    <div class="shore-fishing-top"><strong>望川垂釣</strong><span id="shoreFishingCount" aria-label="釣獲數"></span><button id="shoreFishingStop" type="button" aria-label="收竿，留喺岸邊">收竿</button></div>
     <p id="shoreFishingNote" role="status"></p>
   </aside>
   <aside id="skiffHud" hidden aria-label="滄瀾試舟">
@@ -36399,6 +36401,7 @@ function start(gl) {
   bindTrials();
   byId('closeJob').addEventListener('click', () => jobDialog.close());
   byId('skiffLeave').addEventListener('click',()=>finishSkiffDrill(false));
+  byId('shoreFishingStop').addEventListener('click',()=>{if(shoreFishing)stopShoreFishing();});
   byId('saveGuide').addEventListener('click', () => {
     const saved=saveAdventure();
     const failure=storageUnavailable&&saveNotice===staleJournalNotice
