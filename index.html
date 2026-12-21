@@ -32558,13 +32558,18 @@ function start(gl) {
       progress.max=1.18;progress.value=r.held;progress.setAttribute('aria-label','連續圍守時間');return;
     }
     if(springWaveRun){
-      const r=springWaveRun,progress=byId('practiceProgress');
+      const r=springWaveRun,progress=byId('practiceProgress'),onMat=springWaveOnMat();
+      const first=springWaveRing(0),forward=onMat?-Math.cos(player.facing):0;
+      // Match the original untargeted wave origin and first-ring hit radius for the hint only.
+      const hitsFirst=forward>0&&Math.hypot(
+        player.x-Math.sin(player.facing)*(first.z-player.z)/forward-first.x,player.y+1.2-first.y)<=.77;
       const aligned=Math.abs(springWaveRing(1,worldTime+((springWaveZ[1]-springWaveMat.z)/22)).x-springWaveMat.x)<.68;
       view.hidden=false;view.setAttribute('aria-label','一氣穿雙環練習');
-      if(aligned&&springWaveOnMat())view.setAttribute('data-beat','ready');
+      if(hitsFirst&&aligned)view.setAttribute('data-beat','ready');
       byId('practiceLabel').textContent='一氣穿雙環 · '+r.shots+' 發';
       byId('practiceTime').textContent=Math.max(0,Math.ceil(50-(worldTime-r.started)))+' 秒';
-      byId('practiceCount').textContent=!springWaveOnMat()?'行到亭東發氣石':r.nearAt>worldTime?'前環已過 · 睇後環':aligned?'就位可放 · 向南出劍氣':'等後環擺近中線';
+      byId('practiceCount').textContent=!onMat?'行到亭東發氣石':r.nearAt>worldTime?'前環已過 · 睇後環':
+        forward<=0?'面向南面前環':!hitsFirst?'對準前環':aligned?'就位可放 · 向南出劍氣':'等後環擺近中線';
       progress.max=2;progress.value=r.nearAt>worldTime?1:0;progress.setAttribute('aria-label','同一發穿環進度');return;
     }
     if(windDummyRun){
