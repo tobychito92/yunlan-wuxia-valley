@@ -31572,6 +31572,15 @@ function start(gl) {
     return null;
   }
 
+  function mapleCaravanAftermathPrompt(){
+    const outcome=questStages('maple');
+    if((outcome!=='honor'&&outcome!=='trade')||!reachable(questPositions.maple[0],2.5))return null;
+    const reply=outcome==='honor'
+      ?'多得你擋住嗰兩個截路嘅，鐵箱冇拆，嗰箱鐵仲齊。返到埠，我會同夥計一齊點貨，再交畀等緊嘅人。'
+      :'車係過到，但原本嗰箱鐵唔齊喇。返到埠，我會攤開張貨單，照實同收貨人交代。';
+    return ['蘇伯 · 商隊後話',()=>openJob('紅楓古道 · 商隊後話',reply,[],'蘇伯')];
+  }
+
   function drawEncounterProps() {
     if (questStages('snow')==='gather') {
       const spot=questPositions.snow[1];
@@ -35769,7 +35778,7 @@ function start(gl) {
     const dockFlag=quaySignalPrompt();if(dockFlag)return dockFlag;
     const echo=templeEchoPrompt();if(echo)return echo;
     const foldedRoof=bambooAwningPrompt();if(foldedRoof)return foldedRoof;
-    return explorePrompt();
+    return explorePrompt()??mapleCaravanAftermathPrompt();
   }
 
   function renderGuide(message = '') {
