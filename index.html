@@ -12402,11 +12402,79 @@ function start(gl) {
     placeWeatherRoof(weatherRoofMap,x,y+2.74,z+.28,4.9,2.04,.80);
     return {base:m.deferStatic(),ember:fire.deferStatic()};
   })();
+  // A carved order reference above the fire-side eave, not inventory on the ground.
+  const mineFoundryDockets=Object.create(null);
+  function buildMineFoundryDocket(input,output){
+    const m=new MeshData(),wood=rgb('392820'),edge=rgb('93674a'),rail=rgb('64462f'),
+      brass=rgb('d6ae69'),paper=rgb('ebd5aa'),inset=rgb('322523');
+    const slab=(x,y,z,w,h,d,c)=>box(m,x,y,z,w,h,d,c);
+    bevelBox(m,0,-.31,0,.14,.62,1.34,wood);
+    for(const g of [-.29,.247])slab(.047,g,0,.072,.044,1.28,edge);
+    for(const z of [-.611,.611])slab(.047,-.285,z,.072,.572,.039,rail);
+    for(const z of [-.364,.364])slab(.073,-.213,z,.017,.423,.440,inset);
+    const knot=-.34;
+    for(const z of [-.47,.47]){
+      tube(m,[-.19,-.63,knot],[-.073,-.28,z],.042,.036,rail,7);
+      tube(m,[-.19,-.63,knot],[-.02,-.39,z],.027,.024,edge,7);
+      tube(m,[-.073,-.32,z],[-.055,-.222,z],.039,.036,brass,7);
+    }
+    function relief(profile,c,z=0,x=.092){
+      const p=profile.map(([u,v])=>[x,v,z+u]);
+      for(let i=1;i+1<p.length;i++)m.tri(p[0],p[i],p[i+1],c,[1,0,0]);
+    }
+    function stroke(a,b,width,c,z=0,x=.100){
+      const [u,y]=a,[v,g]=b,d=Math.hypot(v-u,g-y),i=(g-y)/d*width*.5,j=(u-v)/d*width*.5;
+      relief([[u+i,y+j],[u-i,y-j],[v-i,g-j],[v+i,g+j]],c,z,x);
+    }
+    for(const z of [-.565,.565])for(const y of [-.236,.234]){
+      const stud=Array.from({length:8},(_,j)=>[Math.cos(j*TAU/8)*.026,y+Math.sin(j*TAU/8)*.026]);
+      relief(stud,brass,z,.087);
+    }
+    for(const y of [-.22,.223])for(const z of [-.44,-.10,.23,.46])
+      stroke([-.05,y],[.051,y-.003],.009,rail,z,.091);
+    function emblem(key,z){
+      if(key==='ore'){
+        const face=[[-.190,-.087],[-.146,.053],[-.044,.184],[.063,.131],[.183,.017],[.098,-.147],[-.041,-.177]];
+        relief(face,paper,z);
+        relief([[-.156,-.078],[-.112,.060],[-.045,.154],[.044,.111],[.148,.013],[.074,-.118],[-.039,-.143]],
+          rgb('7f8586'),z,.096);
+        relief([[-.112,.060],[-.045,.154],[.044,.111],[.007,.004]],rgb('d8d8c8'),z,.101);
+        relief([[.007,.004],[.148,.013],[.074,-.118],[-.039,-.143]],rgb('535c5e'),z,.100);
+        stroke([-.153,-.080],[.007,.004],.032,rgb('434747'),z,.105);
+        stroke([.007,.004],[.036,.100],.025,rgb('434747'),z,.105);
+      }else if(key==='copper'){
+        const shape=[[-.190,-.069],[-.139,.097],[-.063,.130],[.075,.130],[.145,.093],[.193,-.069],[.138,-.123],[-.139,-.123]];
+        relief(shape,brass,z);
+        relief([[-.154,-.064],[-.111,.071],[-.052,.100],[.066,.100],[.114,.068],[.154,-.064],[.117,-.092],[-.114,-.092]],
+          rgb('be7353'),z,.097);
+        stroke([-.105,.042],[.105,.042],.031,paper,z,.102);
+        stroke([-.087,-.035],[.091,-.035],.040,rgb('582e26'),z,.102);
+        stroke([-.033,.003],[.033,.003],.032,rgb('552a26'),z,.103);
+      }else{
+        relief([[-.188,-.020],[-.153,.070],[.155,.074],[.183,.003],[.144,-.074],[-.151,-.071]],rgb('beb9a4'),z);
+        relief([[-.159,.069],[-.115,.155],[.169,.157],[.187,.090],[.140,.029],[-.142,.021]],paper,z,.096);
+        relief([[-.127,.075],[-.099,.126],[.154,.128],[.158,.088],[.122,.054],[-.121,.046]],
+          rgb('6f8f8d'),z,.102);
+        for(const k of [-.078,0,.078])
+          stroke([k-.017,.072],[k+.005,.115],.021,rgb('3c5558'),z,.106);
+        stroke([-.127,-.038],[.130,-.037],.023,rgb('555344'),z,.102);
+      }
+    }
+    emblem(input,.364);emblem(output,-.364);
+    relief([[.109,.022],[.109,-.025],[-.032,-.025],[-.032,-.085],[-.166,0],[-.032,.085],[-.032,.022]],brass,0,.101);
+    return m.deferStatic();
+  }
   let mineFoundryHotUntil=0;
   function drawMineFoundry(){
     if(Math.hypot(player.x-mineFoundryX,player.z-mineFoundryZ)>105)return;
     draw(mineFoundryArt.base);
     draw(mineFoundryArt.ember,5,identity,worldTime<mineFoundryHotUntil?1:.65);
+    const key=district().mineFoundryPlan;
+    if(!Object.hasOwn(mineFoundryRecipes,key))return;
+    const {cost,out}=mineFoundryRecipes[key];
+    const plate=mineFoundryDockets[key]??=(buildMineFoundryDocket(cost,out));
+    const y=mineLandHeight(mineFoundryX,mineFoundryZ);
+    draw(plate,0,model(mineFoundryX-2.91,y+3.58,mineFoundryZ+2.37));
   }
 
   const mineArt=buildMineBasin();
