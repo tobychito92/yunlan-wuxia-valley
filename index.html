@@ -22109,6 +22109,59 @@ function start(gl) {
   bevelBox(chestBase,0,.24,.337,.21,.21,.052,chestBrass);
   oval(chestBase,[0,.29,.37],[.061,.06,.032],chestGold,10,9);
   const chestBody=chestBase.upload(),chestLid=chestTop.upload();
+  // Optional physical evidence on the existing inspection-yard crates. Shape,
+  // not a success color: two lots share the lotus, and two share intact paper.
+  const canalInspectionEvidence=(()=>{
+    const border=rgb('8d7954'),back=rgb('4d4338'),field=rgb('54493c'),paper=rgb('e0c9a2'),ink=rgb('806850');
+    const mount=(x,which)=>{
+      const m=new MeshData();
+      // A low, multi-faced tag block sits on the lid; it has no collider.
+      bevelBox(m,x,.552,.035,.416,.055,.348,border);
+      bevelBox(m,x,.602,.035,.398,.282,.33,back);
+      const faces=[
+        [[0,0,1],(u,v)=>[x+u*.157,.742+v*.103,.204]],
+        [[0,0,-1],(u,v)=>[x-u*.157,.742+v*.103,-.134]],
+        [[1,0,0],(u,v)=>[x+.203,.742+v*.103,.035-u*.130]],
+        [[-1,0,0],(u,v)=>[x-.203,.742+v*.103,.035+u*.130]],
+        [[0,1,0],(u,v)=>[x+u*.157,.892,.035-v*.130]]
+      ];
+      for(const [normal,at] of faces){
+        const point=(uv)=>{const p=at(...uv);return p.map((v,i)=>v+.0025*normal[i]);};
+        const q=(c,a,b,d,e)=>m.quad(point(a),point(b),point(d),point(e),c,normal);
+        const tri=(c,a,b,d)=>m.tri(point(a),point(b),point(d),c,normal);
+        const bg=[[-1,-1],[1,-1],[1,1],[-1,1]].map(p=>at(...p));
+        m.quad(...bg,field,normal);
+        if(which==='lotus'){
+          q(paper,[-.84,-.44],[-.91,.19],[-.47,.17],[-.12,-.36]);
+          q(paper,[.12,-.36],[.47,.17],[.91,.19],[.84,-.44]);
+          q(paper,[0,-.37],[-.38,.20],[0,.86],[.38,.20]);
+          q(paper,[-.70,-.73],[.70,-.73],[.56,-.54],[-.56,-.54]);
+        }else if(which==='bird'){
+          q(paper,[-.87,.57],[-.82,-.15],[-.21,-.44],[.44,.22]);
+          q(paper,[-.29,-.28],[.15,-.56],[.61,.17],[.31,.50]);
+          tri(paper,[.25,.30],[.43,.77],[.72,.45]);
+          tri(paper,[.62,.47],[.96,.31],[.58,.25]);
+          tri(paper,[-.66,-.26],[-.87,-.63],[-.24,-.48]);
+          tri(paper,[.09,-.45],[.06,-.77],[.32,-.57]);
+          tri(ink,[.42,.52],[.54,.52],[.49,.37]);
+        }else if(which==='dry'){
+          q(paper,[-.82,-.57],[-.24,-.57],[-.24,.65],[-.82,.65]);
+          q(paper,[.24,-.57],[.82,-.57],[.82,.65],[.24,.65]);
+          q(paper,[-.82,.65],[-.24,.65],[-.30,.82],[-.76,.82]);
+          q(paper,[.24,.65],[.82,.65],[.76,.82],[.30,.82]);
+        }else{
+          q(paper,[-.83,-.57],[-.12,-.57],[-.18,.78],[-.83,.78]);
+          q(paper,[-.30,-.56],[.22,-.27],[.82,.68],[-.34,.68]);
+          tri(paper,[.12,-.27],[.59,-.30],[.78,.46]);
+          tri(paper,[.32,-.28],[.77,-.09],[.93,.06]);
+          q(ink,[-.77,-.52],[-.25,-.52],[-.41,-.22],[-.70,-.16]);
+          tri(ink,[.27,.56],[.50,.51],[.30,.22]);
+        }
+      }
+      return m.upload();
+    };
+    return {seal:[mount(-.24,'lotus'),mount(-.24,'bird')],paper:[mount(.24,'torn'),mount(.24,'dry')]};
+  })();
   const stoneData=new MeshData(), stoneTint=rgb('5c6867'), carving=rgb('a5b89c');
   bevelBox(stoneData,0,0,0,.85,.18,.56,stoneTint);
   bevelBox(stoneData,0,.16,0,.60,1.2,.24,stoneTint,.05);
@@ -24372,7 +24425,12 @@ function start(gl) {
         ['接下貨簿委託',()=>{district().tracking='canalCargo';setJob('canalCargo','inspect');}]
       ],'驗貨棧 · 章實')];
     if(stage==='inspect'){
-      const i=canalSeals.findIndex(p=>reachable(p,1.82));
+      let i=-1,best=Infinity;
+      for(const [index,p] of canalSeals.entries()){
+        if(!reachable(p,1.82))continue;
+        const distance=(p.x-player.x)**2+(p.z-player.z)**2;
+        if(distance<best){i=index;best=distance;}
+      }
       if(i>=0){
         const crate=canalSeals[i];
         return ['查驗 · '+crate.name,()=>openJob(crate.name,
@@ -41050,6 +41108,11 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       for(const [i,p] of crates.entries()){
         const matrix=model(p.x,p.y,p.z,.31+i*.43);
         draw(chestBody,0,matrix);draw(chestLid,0,model(p.x,p.y+.43,p.z,.31+i*.43));
+        if(freight==='inspect'&&near(p,22)){
+          const proof=model(p.x,p.y,p.z);
+          draw(canalInspectionEvidence.seal[i===1?1:0],0,proof);
+          draw(canalInspectionEvidence.paper[i===0?0:1],0,proof);
+        }
       }
     }
     if(!mirrored&&(inReedDelta(player.x,player.z)||inJadeLake(player.x,player.z)&&player.x>1832||inClayTerrace(player.x,player.z)&&player.x<2281))drawReedDelta(low?'low':'auto');
