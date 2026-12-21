@@ -32008,9 +32008,18 @@ function start(gl) {
     }
     byId('practiceCount').textContent=beat?.label??(practiceRun.hits+'／'+rules.target);
   }
+  function finishExpiredMaplePractice(){
+    const run=practiceRun;
+    if(!run||worldTime<=run.ends)return false;
+    const {name,target}=practiceChallenges[run.key];
+    practiceRun=null;
+    practiceUntil=0;
+    updatePracticeHud();
+    if(!gameOver)announce(name+' · 時間到 · '+run.hits+'／'+target);
+    return true;
+  }
   function scorePractice(hits,polearm,targetBits=0){
-    if(!practiceRun)return;
-    if(worldTime>practiceRun.ends){practiceRun=null;return;}
+    if(!practiceRun||finishExpiredMaplePractice())return;
     const {key,started}=practiceRun,rules=practiceChallenges[key];
     if(key==='doublePierce'&&(!polearm||hits<2))return;
     if(key==='drumBeat'){
@@ -41702,6 +41711,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const gatePosition=stoneGalleryGate.isOpen?.()?1:0;
     stoneGalleryGate.openAmount=mix(stoneGalleryGate.openAmount,gatePosition,1-Math.exp(-environmentDt*6.1));
     worldTime += environmentDt;
+    finishExpiredMaplePractice();
     stepShoreFishing(environmentDt);
     stepEstuaryCast(environmentDt);
     stepWeather(environmentDt);
