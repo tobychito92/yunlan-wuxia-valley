@@ -28088,12 +28088,13 @@ function start(gl) {
     announce(mode==='ridge'?'迎風線 · 等布尾垂下先過記號':'背石線 · 沿旗行，不用等風');
     return true;
   }
-  function closeDanshaTrial(message){
+  function closeDanshaTrial(message,persist=true){
     if(!danshaTrial)return false;
     danshaTrial=null;
     if(district().tracking==='danshaTrial')district().tracking='off';
     if(message)announce(message);
-    saveAdventure();updateHud();return true;
+    if(persist)saveAdventure();
+    updateHud();return true;
   }
   function stepDanshaTrial(dt){
     const a=danshaTrial;if(!a)return;
@@ -28119,7 +28120,8 @@ function start(gl) {
     const d=district(),millis=Math.max(3600,Math.round(a.elapsed*1000)),old=d.danshaTrials[a.mode]??0,
       best=!old||millis<old,prize=!Object.values(d.danshaTrials).some(v=>v>0),tag=a.mode==='ridge'?'迎風線':'背石線';
     if(best)d.danshaTrials[a.mode]=millis;
-    closeDanshaTrial('');
+    // Completion uses the existing final save below, after the score and prize agree.
+    closeDanshaTrial('',false);
     if(prize){townState.silver+=20;earnXp(22);}
     showQuestReceipt('丹沙試風 · '+tag,prize?20:0,prize?22:0,'用時 '+(millis/1000).toFixed(1)+' 秒'+(best?' · 新最佳':' · 舊最佳保留')+'。兩線分開記。');
     saveAdventure();
