@@ -13012,6 +13012,50 @@ function start(gl) {
   const riceArt=buildRiceTerraces();
   const stoneGround=bakeStoneBasin();
   const rainArt=buildRainHollow();
+  let frostShelterLedger=null;
+  function drawFrostShelterLedger(){
+    const x=933.57,z=-404.72;
+    if(!inFrostRegion(player.x,player.z)||Math.hypot(player.x-x,player.z-z)>23)return;
+    if(!frostShelterLedger){
+      const m=new MeshData(),cedar=rgb('654b36'),wood=rgb('96775a'),cloth=rgb('354b52');
+      const edge=rgb('ae9b72'),paper=rgb('e3d3a1'),pale=rgb('efddb5'),ink=rgb('8c7955'),seal=rgb('a7563e');
+      // Cradle rests on the original cedar bench, under the folded register.
+      bevelBox(m,.045,.051,0,.344,.10,.345,cedar);
+      for(const v of [-.127,.127]){
+        tube(m,[.102,.097,v],[.145,.63,v],.032,.026,wood,6);
+        tube(m,[-.107,.099,v],[.142,.611,v],.025,.024,cedar,6);
+      }
+      tube(m,[-.116,.130,-.289],[-.116,.130,.289],.022,.022,wood,6);
+      const face=(z,v,offset=0)=>{
+        const bend=(Math.abs(z)/.4)**1.5;
+        return [-.113+.282*v+.054*bend+offset,.16+.626*v+.029*bend,z];
+      };
+      const panel=(l,r,lo,hi,tint,off=0)=>m.quad(face(l,lo,off),face(r,lo,off),face(r,hi,off),face(l,hi,off),tint);
+      for(const side of [-1,1]){
+        const left=side<0?-.409:.010,right=side<0?-.010:.409;
+        panel(left-.016,right+.016,-.024,1.031,cloth,.036);
+        panel(left-.006,right+.006,-.010,1.011,edge,.019);
+        for(const v of [0,1]){
+          m.quad(face(left,v,.021),face(right,v,.021),face(right,v,-.002),face(left,v,-.002),edge);
+          tube(m,face(left,v,.013),face(right,v,.013),.006,.006,wood,4);
+        }
+        const margin=side<0?-.14:.14;
+        const center=(left+right)*.5;
+        panel(left,center,0,1,side<0?paper:pale);panel(center,right,0,1,side<0?pale:paper);
+        for(let j=0;j<5;j++){
+          const u=.182+j*.151,end=j===4?.709:.856;
+          const column=margin+side*.043*j;
+          panel(column-.005,column+.006,.180,end,ink,-.004);
+        }
+      }
+      // A restrained red book impression, never a highlighted pickup marker.
+      panel(.057,.148,.175,.329,seal,-.006);
+      panel(.090,.112,.198,.300,pale,-.010);
+      tube(m,face(-.006,-.021,-.004),face(-.006,1.020,-.004),.017,.013,cloth,6);
+      frostShelterLedger=m.deferStatic();
+    }
+    draw(frostShelterLedger,0,model(x,frostLandHeight(934.1,-405.3)+.278,z));
+  }
   const frostArt=buildFrostPass();
   function inEstuaryTail(){return estuaryMarketInside(player.x,player.z)&&player.x>1263;}
 
@@ -41665,6 +41709,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       draw(frostArt.trees,0,identity,1,mirrored?190:low?220:0);
       draw(frostArt.boughs,0,identity,1,mirrored?148:low?176:0);
       draw(frostArt.heritage,0,identity,1,low?180:0);
+      if(!mirrored)drawFrostShelterLedger();
       const progress=jobStage('frostPass'),chosen=district().frostRoute;
       if(['office','done'].includes(progress)&&chosen){
         const point=frostSignals[chosen==='ridge'?0:1],z=point.z-2;
