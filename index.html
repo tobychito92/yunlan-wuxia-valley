@@ -26869,8 +26869,8 @@ function start(gl) {
   const plateauRest=placeAt('丹霞望台 · 歇腳茶灶',-1488.73,plateauSafeRoad(-1488.73)+9.20);
   const plateauMainRoad=[plateauGate,plateauEast,...[-1185,-1210,-1244,-1277,-1300,-1325,-1350,-1370,-1395,-1426,-1452,-1476].map(x=>
     placeAt('赤雲台地 · 紅土驛徑',x,plateauSafeRoad(x))),plateauView];
-  function plateauUse(){
-    return started&&player.grounded&&!player.dead&&!trial&&canTravel()&&!inBattle()&&!adventure.vault.inside&&!teaSprint&&!cloudRun&&!practiceRun;
+  function plateauUse(continueAirborne=false){
+    return started&&(player.grounded||continueAirborne===true)&&!player.dead&&!trial&&canTravel()&&!inBattle()&&!adventure.vault.inside&&!teaSprint&&!cloudRun&&!practiceRun;
   }
 
   const springStation=placeAt('聽泉驛亭',...springPavilionXZ);
@@ -31421,8 +31421,8 @@ function start(gl) {
   const templeEchoPads=Object.fromEntries(Object.entries(templeEchoModes).map(([key,o])=>
     [key,placeAt('銅頁 · '+o.name,templeEchoX+o.pad[0],templeEchoZ+o.pad[1])]));
   let templeEchoRun=null;
-  const templeEchoHere=()=>player.x>templeEchoX-3.7&&player.x<templeEchoX+14&&
-    Math.abs(player.z-templeEchoZ)<7.3&&plateauUse();
+  const templeEchoHere=(continueAirborne=false)=>player.x>templeEchoX-3.7&&player.x<templeEchoX+14&&
+    Math.abs(player.z-templeEchoZ)<7.3&&plateauUse(continueAirborne);
   const templeEchoAt=key=>templeEchoPads[key];
   const templeEchoReady=r=>{
     const q=templeEchoModes[r.key];
@@ -31469,7 +31469,8 @@ function start(gl) {
   function stepTempleEcho(dt){
     const r=templeEchoRun;
     if(!r)return;
-    if(r.account!==district()||!templeEchoHere()){stopTempleEcho();updateHud();return;}
+    // An ordinary hop inside the gallery does not lose the active echo; start and catch still need solid ground.
+    if(r.account!==district()||!templeEchoHere(true)){stopTempleEcho();updateHud();return;}
     if(!Number.isFinite(dt)||dt<=0)return;
     const q=templeEchoModes[r.key],previous=r.time;
     r.time+=Math.min(dt,.1);
