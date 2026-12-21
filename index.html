@@ -17865,6 +17865,16 @@ function start(gl) {
     flares.push({ x, y, z, color, size, t: 0, dur });
   }
 
+  function meleeAnimationDuration(heavy,weapon,school,polearm,sabre,lunge,combo){
+    let duration=lunge?.34:heavy?.74*(weapon.heavyTempo??1):(combo===3?.38:.28)*(weapon.lightTempo??1);
+    if(polearm&&!lunge)duration=heavy?.83*(weapon.heavyTempo??1):combo===3?.46:.39;
+    if(!polearm)duration*=school.tempo;
+    if(sabre)duration*=heavy?1.08:.92;
+    if(polearm&&!heavy)duration*=weapon.lightTempo??1;
+    return duration;
+  }
+  const meleeHitFraction=heavy=>heavy?.46:.62;
+
   function triggerAttack(heavy = false) {
     if(skiffDrill)return;
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
@@ -17907,12 +17917,7 @@ function start(gl) {
     player.comboReset = 1.05;
     player.attackStyle=player.lunge?'lunge':player.polearm?'spear':heavy?'heavy':'sword';
     const weapon=itemCatalog[adventure.rpg.equipped.weapon];
-    player.attackDur=player.lunge?.34:heavy?.74*(weapon.heavyTempo??1):(player.combo===3?.38:.28)*(weapon.lightTempo??1);
-    if (player.polearm && !player.lunge) player.attackDur = heavy ? .83*(weapon.heavyTempo??1) : player.combo===3?.46:.39;
-
-    if (!player.polearm) player.attackDur*=school.tempo;
-    if(player.sabre) player.attackDur*=heavy?1.08:.92;
-    if(player.polearm&&!heavy) player.attackDur*=weapon.lightTempo??1;
+    player.attackDur=meleeAnimationDuration(heavy,weapon,school,player.polearm,player.sabre,player.lunge,player.combo);
     player.attackTimer = player.attackDur;
     if (!heavy) tutorialAction('sword');
     player.attackHitDone = false;
@@ -29082,6 +29087,32 @@ function start(gl) {
       opening=smooth(.105,.245,phase)*(1-smooth(.48,.62,phase));
     return {cycle,phase,opening,window:phase>.255&&phase<.485?'light':phase>.69&&phase<.925?'heavy':'none'};
   }
+  const windDummyReads=Object.freeze({
+    wait:{kind:'',badge:'wait',hint:'等轉牌',task:'等風偶轉牌'},
+    spent:{kind:'spent',badge:'spent',hint:'本拍已記',task:'本拍已記 · 等下一拍'},
+    closing:{kind:'closing',badge:'wait',hint:'等下一拍',task:'就收牌 · 等下一拍'},
+    light:{kind:'strike',badge:'light',hint:'宜輕斬',task:'一尖亮起 · 輕斬'},
+    heavy:{kind:'strike',badge:'heavy',hint:'宜重斬',task:'雙尖亮起 · 重斬'}
+  });
+  function windDummyInputLead(heavy){
+    const polearm=spearEquipped(),sabre=sabreEquipped(),school=polearm?schools.gale:currentSchool();
+    const chain=heavy?3:player.comboReset>0?((player.chain??player.combo)%school.lightChain)+1:1;
+    const combo=heavy?3:((chain-1)%3)+1,weapon=itemCatalog[adventure.rpg.equipped.weapon];
+    const duration=meleeAnimationDuration(heavy,weapon,school,polearm,sabre,!heavy&&counterTime<=0&&evasion>0,combo);
+    return duration*(1-meleeHitFraction(heavy));
+  }
+  function windDummyRead(run){
+    const beat=windDummyBeat(run.elapsed);
+    if(run.last===beat.cycle)return windDummyReads.spent;
+    if(beat.window!==run.key)return windDummyReads.wait;
+    // The actual melee hit resolves before this frame advances the lesson clock.
+    // Use its existing duration bound conservatively; do not change the scoring window.
+    const contact=windDummyBeat(run.elapsed+windDummyInputLead(run.key==='heavy'));
+    if(contact.cycle!==beat.cycle||contact.window!==run.key)return windDummyReads.closing;
+    if(!player.grounded||player.attackTimer>.09||player.dodgeTimer>0||combat.guard||combat.broken>0||combat.cast||inspectView.active)
+      return windDummyReads.wait;
+    return windDummyReads[run.key];
+  }
   function beginWindDummy(key){
     const rules=windDummyModes[key];
     if(!Object.hasOwn(windDummyModes,key)||!plateauUse()||!reachable(windDummyBoard,2.43)||danshaTrial||reedWatch)return false;
@@ -29135,7 +29166,7 @@ function start(gl) {
     if(!plateauUse()||!reachable(windDummyBoard,2.43))return null;
     const best=district().windDummyBests;
     const detail=k=>best[k]?'最佳 '+(best[k]/1000).toFixed(1)+' 秒':'未有紀錄';
-    return ['丹沙風偶 · 睇練招牌',()=>openJob('丹沙風偶 · 望牌出招','青面張開就輕斬；銅面合實就重斬。一拍只記一次，打錯可以等下一拍。',[
+    return ['丹沙風偶 · 睇練招牌',()=>openJob('丹沙風偶 · 望牌出招','青面睇一尖出輕斬；銅面睇雙尖出重斬。橫線要等，交叉即本拍已記。',[
       ['候空三斬',()=>beginWindDummy('light'),false,detail('light')],
       ['合牌兩破',()=>beginWindDummy('heavy'),false,detail('heavy')],
       ...(windDummyRun?[['停止今次練習',()=>stopWindDummy('已停練習')]]:[])
@@ -29144,8 +29175,7 @@ function start(gl) {
   function windDummyObjective(){
     if(outlandRegion(player.x,player.z)!=='dansha')return {...danshaObjective('dansha'),task:'入丹沙，去木偶練招'};
     if(!windDummyRun)return {...windDummyBoard,danshaLeg:true,task:'到風偶練招牌'};
-    const r=windDummyRun,beat=windDummyBeat(r.elapsed);
-    return {...windDummyPole,danshaLeg:true,task:beat.window===r.key?(r.key==='heavy'?'等銅面合實 · 重斬':'青面張開 · 輕斬'):'等風偶轉牌'};
+    return {...windDummyPole,danshaLeg:true,task:windDummyRead(windDummyRun).task};
   }
   const windDummyArt=(()=>{
     const body=new MeshData(),left=new MeshData(),right=new MeshData(),p=windDummyPole,
@@ -29168,12 +29198,37 @@ function start(gl) {
     bevelBox(body,q.x-.6,q.y+1.36,q.z,.59,.34,.14,wood,.12);
     return {body:body.uploadTiles(18,true,true),left:left.upload(),right:right.upload()};
   })();
+  const windDummyBeatBadges=(()=>{
+    const icons={
+      wait:[[-.17,0,.17,0]],
+      spent:[[-.15,-.14,.15,.14],[-.15,.14,.15,-.14]],
+      light:[[-.176,-.065,0,.116],[0,.116,.176,-.065]],
+      heavy:[[-.161,.012,0,.152],[0,.152,.161,.012],[-.161,-.126,0,.014],[0,.014,.161,-.126]]
+    };
+    return Object.fromEntries(Object.entries(icons).map(([key,strokes])=>{
+      const m=new MeshData(),frame=rgb('30251e'),bright=rgb(key==='spent'?'e6c39e':key==='wait'?'ddc791':'fff0c2');
+      bevelBox(m,0,0,0,.68,.54,.10,frame,.057);
+      for(const [ax,ay,bx,by] of strokes){
+        const length=Math.hypot(bx-ax,by-ay),dx=(ay-by)*.027/length,dy=(bx-ax)*.027/length;
+        for(const side of [-1,1]){
+          const z=side*.061,verts=[[ax+dx,ay+dy,z],[bx+dx,by+dy,z],[bx-dx,by-dy,z],[ax-dx,ay-dy,z]];
+          if(side<0)verts.reverse();
+          m.quad(...verts,bright,[0,0,side]);
+        }
+      }
+      return [key,m.upload()];
+    }));
+  })();
   function drawWindDummy(){
     const p=windDummyPole;if(Math.hypot(player.x-p.x,player.z-p.z)>85)return;
     const o=windDummyArt,a=windDummyBeat(windDummyRun?.elapsed??worldTime),root=model(p.x,p.y+1.04,p.z-.09,Math.PI*.5,0,0,1);
     draw(o.body,20);
     draw(o.left,0,multiply(root,model(.19,0,0,.12+1.10*a.opening,0,0,1)));
     draw(o.right,0,multiply(root,model(-.19,0,0,-.12-1.10*a.opening,0,0,1)));
+    if(windDummyRun){
+      const cue=windDummyRead(windDummyRun);
+      draw(windDummyBeatBadges[cue.badge],20,model(p.x-.072,p.y+2.24,p.z-.09,Math.PI*.5));
+    }
   }
 
   const reedRoofBoard=placeAt('白鷺飛簷 · 梯邊讀牌',reedRoofTrail.x0-.92,reedRoofTrail.center-1.04);
@@ -32451,7 +32506,13 @@ function start(gl) {
     return {...trainingPost,task:(activeMapleBeat()?.label??rules.name)+' · '+practiceRun.hits+'／'+rules.target+' · '+Math.ceil(practiceRun.ends-worldTime)+'秒'};
   }
   function updatePracticeHud(){
-    const view=byId('practiceHud');
+    const view=byId('practiceHud'),countLabel=byId('practiceCount');
+    const windRead=!fieldEncounter&&!springWaveRun&&windDummyRun?windDummyRead(windDummyRun):null;
+    const description=windRead&&(windRead.kind==='spent'||windRead.kind==='closing')?windRead.task:null;
+    if(countLabel.getAttribute('aria-description')!==description){
+      if(description)countLabel.setAttribute('aria-description',description);
+      else countLabel.removeAttribute('aria-description');
+    }
     view.removeAttribute?.('data-beat');
     if(fieldEncounter){
       const r=fieldEncounter,read=fieldEncounterRead(),progress=byId('practiceProgress');
@@ -32473,12 +32534,12 @@ function start(gl) {
       progress.max=2;progress.value=r.nearAt>worldTime?1:0;progress.setAttribute('aria-label','同一發穿環進度');return;
     }
     if(windDummyRun){
-      const r=windDummyRun,a=windDummyBeat(r.elapsed),rule=windDummyModes[r.key],pr=byId('practiceProgress');
+      const r=windDummyRun,read=windRead,rule=windDummyModes[r.key],pr=byId('practiceProgress');
       view.hidden=false;view.setAttribute('aria-label','丹沙風偶練習');
-      if(a.window===r.key)view.setAttribute('data-beat','strike');
+      if(read.kind)view.setAttribute('data-beat',read.kind);
       byId('practiceLabel').textContent=rule.title;
       byId('practiceTime').textContent=r.elapsed.toFixed(0)+' 秒';
-      byId('practiceCount').textContent=a.window===r.key?(r.key==='light'?'宜輕斬':'宜重斬'):'等轉牌';
+      byId('practiceCount').textContent=read.hint;
       pr.max=rule.target;pr.value=r.done;pr.setAttribute('aria-label','風偶命中進度');return;
     }
     if(harborWatchRun){
@@ -37668,7 +37729,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     if (hasManual('healing') && !inBattle() && !player.meditating) player.hp=Math.min(player.maxHp,player.hp+2.8*dt);
 
     // Resolve melee hit frame
-    if (player.attackTimer > 0 && !player.attackHitDone && player.attackTimer < player.attackDur * (player.heavyCut?.46:.62)) {
+    if (player.attackTimer > 0 && !player.attackHitDone && player.attackTimer < player.attackDur * meleeHitFraction(player.heavyCut)) {
       player.attackHitDone = true;
       const fx = -Math.sin(player.facing), fz = -Math.cos(player.facing);
       if (player.polearm && player.heavyCut) {
