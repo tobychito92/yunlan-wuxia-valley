@@ -22410,6 +22410,65 @@ function start(gl) {
   };
   const proofPosts = [placeAt('東市青釉箱 · 貨帖', 35, 447), cargoDesk];
   const lostCrate = placeAt('松樁 · 紅繩藥箱', 25, 186);
+  const pineToolCrate=placeAt('松樁 · 單箍工具箱',27.35,186.05);
+  const herbalistCrateSearch=placeAt('松樁 · 兩口木箱',26.15,186.25);
+  const herbalistCrateArt=(()=>{
+    const medicine=new MeshData(),tools=new MeshData(),warm=rgb('ad7040'),grain=rgb('ce9965'),shade=rgb('6b523a'),
+      dry=rgb('737063'),dark=rgb('4e514b'),pale=rgb('efe0a6'),red=rgb('d84e43'),redEdge=rgb('f78468'),iron=rgb('384345');
+    bevelBox(medicine,0,.300,0,1.04,.54,.70,warm,.050);
+    bevelBox(medicine,0,.600,0,1.11,.112,.76,grain,.038);
+    bevelBox(medicine,0,.068,0,1.04,.12,.72,shade,.030);
+    for(const x of [-.43,.43]){
+      bevelBox(medicine,x,.305,.344,.106,.47,.055,shade,.012);
+      bevelBox(medicine,x,.305,-.344,.106,.47,.055,shade,.012);
+    }
+    for(const y of [.18,.33,.48])for(const z of [-.354,.354])
+      tube(medicine,[-.44,y,z],[.44,y,z],.011,.011,shade,6);
+    // Two separated round ropes wrap across both faces, each with a raised double loop.
+    for(const x of [-.277,.277]){
+      const a=[x,.675,-.396],b=[x,.675,.396],c=[x,.090,.374],e=[x,.090,-.374];
+      for(const [p,q] of [[a,b],[b,c],[c,e],[e,a]])
+        tube(medicine,p,q,.034,.034,red,9);
+      for(const side of [-1,1]){
+        const z=side*.399,y=.379;
+        tube(medicine,[x-.072,y+.07,z],[x+.080,y-.04,z],.024,.020,redEdge,8);
+        tube(medicine,[x-.058,y-.06,z],[x+.073,y+.06,z],.023,.019,red,8);
+        bevelBox(medicine,x,y,z,.098,.073,.063,redEdge,.024);
+      }
+    }
+    for(const side of [-1,1]){
+      const z=side*.370;
+      bevelBox(medicine,0,.393,z,.180,.222,.020,pale,.008);
+      for(const y of [.359,.421])tube(medicine,[-.046,y,z+side*.014],[.045,y,z+side*.014],.010,.010,shade,7);
+    }
+    // Much lower and broader, with one flat band and a central square tool buckle.
+    bevelBox(tools,0,.190,0,1.28,.33,.66,dry,.039);
+    bevelBox(tools,0,.369,0,1.34,.086,.70,dark,.026);
+    for(const x of [-.505,.505])bevelBox(tools,x,.139,0,.13,.24,.68,shade,.028);
+    bevelBox(tools,0,.419,0,.129,.029,.71,pale,.005);
+    for(const z of [-.350,.350]){
+      bevelBox(tools,0,.220,z,.13,.36,.022,pale,.005);
+      bevelBox(tools,0,.216,z*1.054,.194,.152,.030,iron,.012);
+      bevelBox(tools,0,.216,z*1.111,.087,.064,.016,pale,.008);
+    }
+    return {medicine:medicine.upload(),tools:tools.upload()};
+  })();
+  function herbalistCrateLayout(){
+    if(!started||player.dead||trial||adventure.vault.inside)return [];
+    const stage=jobStage('herbalist');
+    if(stage==='crate')return [
+      {...lostCrate,kind:'medicine',carried:false,yaw:.18,s:1},
+      {...pineToolCrate,kind:'tools',carried:false,yaw:-.25,s:1}
+    ];
+    if(stage!=='return')return [];
+    const a=player.facing, sway=Math.min(Math.hypot(player.vx,player.vz)/7,1)*Math.sin(worldTime*6.2)*.035;
+    return [{kind:'medicine',carried:true,x:player.x-Math.cos(a)*.49+Math.sin(a)*.17,
+      y:player.y+.58+sway,z:player.z+Math.sin(a)*.49+Math.cos(a)*.17,yaw:a+.21,s:.59}];
+  }
+  function drawHerbalistCrates(){
+    for(const p of herbalistCrateLayout())if(p.carried||near(p,29))
+      draw(herbalistCrateArt[p.kind],0,model(p.x,p.y,p.z,p.yaw,0,p.carried?.08:0,p.s));
+  }
   const stoneGateway=placeAt('劍塚山口 · 石林裂谷',-107.5,57);
   const stoneArrival=placeAt('石林裂谷 · 回谷門',881.1,-196.7);
   const stoneClue=placeAt('石林裂谷 · 音牒',897,-206.5);
@@ -25459,7 +25518,7 @@ function start(gl) {
     }
     if (key === 'convoy' && jobStage(key) === 'flag') return {...convoySignal,task:'行去南面路肩 · 掛起分流旗'};
     if (key === 'herbalist' && jobStage(key) !== 'done') {
-      if (jobStage(key)==='crate') return {...lostCrate,task:'沿水溝到松樁搵紅繩藥箱'};
+      if (jobStage(key)==='crate') return {...herbalistCrateSearch,task:'沿水溝到松樁 · 認兩道繩結'};
       return {...herbalistPost,task:jobStage(key)==='return'?'將紅繩藥箱帶返俾藥販':'南道水溝 · 察看翻車藥販'};
     }
     return null;
@@ -30544,7 +30603,7 @@ function start(gl) {
     }
     if (district().marketRoute && reachable(proofPosts[0],2.5)) return ['抄貨路 · 走西市寄貨處',()=>moveByRoute(cargoDesk,'西市抄貨路')];
     if (district().marketRoute && reachable(cargoDesk,2.5)) return ['抄貨路 · 返回東市',()=>moveByRoute(proofPosts[0],'東市抄貨路')];
-    if (jobStage('herbalist') === 'crate' && reachable(lostCrate,2.8)) return ['松樁 · 取紅繩藥箱',()=>setJob('herbalist','return')];
+    const crate=herbalistCratePrompt();if(crate)return crate;
     if (!inBattle() && reachable(herbalistPost,2.8) && jobStage('herbalist') !== 'done') {
       return ['南道奇遇 · 落難藥販',openHerbalistEvent];
     }
@@ -30561,6 +30620,29 @@ function start(gl) {
     return null;
   }
 
+  const herbalistCrateReach=1.35;
+  function herbalistCrateHere(point){
+    return jobStage('herbalist')==='crate'&&reachable(point,herbalistCrateReach);
+  }
+  function liftHerbalistCrate(){
+    if(!herbalistCrateHere(lostCrate))return false;
+    setJob('herbalist','return');announce('已托起紅繩藥箱 · 沿乾岸返藥販');return true;
+  }
+  function herbalistCratePrompt(){
+    if(herbalistCrateHere(lostCrate))return ['松樁 · 查看雙結木箱',()=>{
+      if(!herbalistCrateHere(lostCrate))return;
+      openJob('松樁 · 雙結木箱','厚木箱上有兩道獨立繩結，蓋中央仲有窄藥籤。啱啱同藥販講嘅兩道紅繩對得上。',[
+        ['托起紅繩藥箱',liftHerbalistCrate]
+      ],'','routes');
+    }];
+    if(herbalistCrateHere(pineToolCrate))return ['松樁 · 查看單箍工具箱',()=>{
+      if(!herbalistCrateHere(pineToolCrate))return;
+      openJob('松樁 · 單箍工具箱','扁箱只得一條平布帶，扣上係方鐵牌，冇兩道繩結。係路工工具，唔係藥販嗰口。',[
+        ['擺返原位',()=>{}]
+      ],'','routes');
+    }];
+    return null;
+  }
   function openHerbalistEvent() {
     if (jobStage('herbalist')==='return') {
       openJob('南道 · 交回藥箱','你認得兩道紅繩。藥販清點過藥材，多謝你幫手。',[
@@ -30568,7 +30650,7 @@ function start(gl) {
       ]);
       return;
     }
-    openJob('南道 · 落難藥販','藥販車翻咗。可以交一株止血草幫佢包紮，或者用兩腳落斜坡幫手搵返跌咗嘅藥箱。',[
+    openJob('南道 · 落難藥販','藥販車翻咗。可以交一株止血草幫佢包紮，或者沿水溝搵返藥箱：厚木箱，兩道紅繩各有繩結。',[
       ['交一株止血草', ()=>{
         if (jobStage('herbalist') === 'done' || adventure.bag.herb < 1) return;
         adventure.bag.herb--;
@@ -36061,7 +36143,7 @@ function start(gl) {
     for (const point of regionMarkers) {
       if (near(point,30)) draw(fieldKit,0,model(point.x,point.y,point.z,.3));
     }
-    if (jobStage('herbalist')==='crate' && near(lostCrate,30)) draw(fieldKit,0,model(lostCrate.x,lostCrate.y,lostCrate.z,.3));
+    drawHerbalistCrates();
     if (jobStage('convoy')==='flag' && near(convoySignal,28)) draw(convoySignalRack,0,model(convoySignal.x,convoySignal.y,convoySignal.z,.32));
     if (near(freightNpc,40) && freightRoutes[jobStage('freight')]) draw(fieldKit,0,model(freightNpc.x,freightNpc.y+1,freightNpc.z+.32,freightNpc.facing,.1,0,.66));
     if (near(trainingPost,30)) {
