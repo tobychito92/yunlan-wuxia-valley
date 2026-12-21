@@ -30783,9 +30783,29 @@ function start(gl) {
     }
     return [m.upload(),banner.upload(),redBanner.upload()];
   })();
+  // A small earned notice tied to the existing southwest shelter post. No new solid or route.
+  const southTradeNoticeStand=placeAt('南道巡防臺 · 貨期牌讀位',47.2,184.64);
+  const southTradeNoticeEarned=()=>Boolean(district().roadLetters.bits&2);
+  const southTradeNoticeArt=(()=>{
+    const m=new MeshData(),x=48.20,z=183.815,y=terrainHeight(48.39,183.79)+1.67,
+      frame=rgb('533e30'),paper=rgb('e7c989'),ink=rgb('544437'),wax=rgb('a65340');
+    bevelBox(m,x,y,z,.12,.67,1.02,frame,.045);
+    bevelBox(m,x-.070,y+.008,z,.04,.55,.88,paper,.026);
+    for(let row=0;row<3;row++){
+      const h=y+.185-row*.153;
+      bevelBox(m,x-.096,h,z-.29,.014,.064,.075,ink,.008);
+      bevelBox(m,x-.096,h,z+.03,.014,.028,.43,ink,.006);
+      bevelBox(m,x-.096,h-.035,z+.02,.014,.022,.33,ink,.005);
+    }
+    bevelBox(m,x-.097,y-.205,z+.317,.016,.091,.091,wax,.012);
+    tube(m,[x+.03,y+.27,z-.43],[x+.17,y+.29,z-.08],.018,.018,frame,6);
+    tube(m,[x+.03,y-.25,z+.43],[x+.17,y-.25,z+.09],.018,.018,frame,6);
+    return m.upload();
+  })();
   function drawSouthPatrolBoard(){
     if(!near(southPatrolStart,90))return;
     draw(southPatrolMesh[0],0);draw(southPatrolMesh[southPatrolState().visits?2:1],0);
+    if(southTradeNoticeEarned())draw(southTradeNoticeArt,0);
   }
 
   const outerCampMeshes=new Map();
@@ -31412,6 +31432,18 @@ function start(gl) {
       ]:[['簽'+mode.title,signRoadLetter]]:[
         ['指去青篷交貨棚',()=>chooseLocalLead(d,'roadLetters','青篷兩封信')]
       ],'南道守臺人 · 鍾叔','windbook');
+  }
+
+  function southTradeNoticeHere(){
+    return southTradeNoticeEarned()&&plateauUse()&&!reachable(southPatrolBoard,2.50)&&reachable(southTradeNoticeStand,.96);
+  }
+  function southTradeNoticePrompt(){
+    return southTradeNoticeHere()?['睇三日貨期牌',()=>{
+      if(!southTradeNoticeHere())return;
+      const day=district().day;
+      openJob('南道巡防臺 · 三日貨期牌','價錢跟青篷每日牌價。 '+[0,1,2].map(i=>wangMarketBoardLine(day,i)).join(' '),
+        [],'','windbook');
+    }]:null;
   }
 
   function openWangMarketDesk(feedback=''){
@@ -36372,7 +36404,7 @@ function start(gl) {
     if(minePrompt)return minePrompt;
     const dispatchCounterfoil=sealDispatchCounterfoilPrompt();
     if(dispatchCounterfoil)return dispatchCounterfoil;
-    const trailPrompt=outerPatrolPrompt()??southPatrolPrompt()??pineCourierPrompt()??riceFlowPrompt()??clayTerracePrompt()??reedRoofPrompt()??reedCargoLinkPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
+    const trailPrompt=outerPatrolPrompt()??southPatrolPrompt()??southTradeNoticePrompt()??pineCourierPrompt()??riceFlowPrompt()??clayTerracePrompt()??reedRoofPrompt()??reedCargoLinkPrompt()??reedNightPrompt()??reedCasePrompt()??reedWatchPrompt()??reedDeltaPrompt()??windDummyPrompt()??danshaTowerPrompt()??danshaTrialPrompt()??danshaPrompt()??bambooReturnPrompt()??soundCavePrompt()??cloudfallBountyPrompt()??cloudfallLeapPrompt()??cloudfallPrompt()??mistTeaWayPrompt()??mistTeaContinuePrompt()??plateauPrompt()??moonFerryPrompt()??archivePrompt()??lakeGoPrompt()??jadeLakePrompt()??basinMarksPrompt()??springLetterPrompts()??cloudSpringSpanPrompt()??cloudSpringPrompt()??outerStampPrompt()??estuaryCastPrompt()??estuaryMarketPrompt()??cliffRubbingPrompt()??stoneGrottoPrompt()??riceRainPrompt()??snowStepPrompt()??teaStonePrompt()??grainTradeReceivePrompt()??saltScalePrompt()??saltRoadPrompt()??grainRoadPrompt()??wetTrailPrompt();
     if(trailPrompt)return trailPrompt;
     const teaDelivery=qingTeaDeliveryPrompt();if(teaDelivery)return teaDelivery;
     const intro=tutorialPrompt();
