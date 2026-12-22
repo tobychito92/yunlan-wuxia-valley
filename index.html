@@ -9070,6 +9070,24 @@ function start(gl) {
     return {ground:ground.uploadTiles(31),trees:trees.uploadTiles(24),boughs:boughs.uploadTiles(22),ridge:ridge.upload(),heritage:heritage.uploadTiles(19),beacon:beacon.upload()};
   }
 
+  // Give the north towpath salt-aged slate courses without moving any surface or seam outside the old tile.
+  function fushunSlateTile(m,A,B,C,D,tone,section,row){
+    const n=[0,1,0],slate=rgb('76857d'),ashlar=rgb('849088'),joint=rgb('5c665d');
+    const split=[.34,.59,.43,.67][(row+section)%4]+.012*Math.sin(row*1.7+section);
+    const half=.013, bands=[0,split-half,split+half,1],shade=.90+.13*Math.sin(row*.74+section)**2;
+    const edge=(a,b,t)=>t===0?a:t===1?b:a.map((c,k)=>mix(c,b[k],t));
+    for(let i=0;i<3;i++){
+      const g=bands[i],h=bands[i+1],c=(i===1?joint:(i===0?slate:ashlar)).map((v,k)=>mix(v,tone[k],i===1?.12:.24)*shade);
+      const d0=edge(A,C,g),d1=edge(A,C,h),b0=edge(B,C,g),b1=edge(B,C,h);
+      // Keep the diagonal A–C: no new triangle straddles the two original planes.
+      m.tri(d0,b0,b1,c,n);
+      if(h<1)m.tri(d0,b1,d1,c,n);
+      const a0=edge(A,D,g),a1=edge(A,D,h);
+      if(g>0)m.tri(a0,d0,d1,c,n);
+      m.tri(a0,d1,a1,c,n);
+    }
+  }
+
   function buildCanalHarbor(){
     const saved=seed,bank=new MeshData(),water=new MeshData(),masonry=new MeshData(),timber=new MeshData();
     const gateY=height(80.4,478.6);
@@ -9175,7 +9193,7 @@ function start(gl) {
     bevelBox(timber,xr,yr+.92,zr-5.61,.94,.30,.96,ochre);
     bevelBox(masonry,xr,yr+4.58,zr+3.31,.91,.73,.82,basalt);
     // Worn tracks run to the real approaches; flagstones hug the existing terrain.
-    function towpath(points,width,tone){
+    function towpath(points,width,tone,northFushun=false){
       for(let i=1;i<points.length;i++){
         const [ax,az]=points[i-1],[bx,bz]=points[i],len=Math.hypot(bx-ax,bz-az),steps=Math.ceil(len/1.25);
         const nx=(bz-az)/len,nz=(ax-bx)/len;
@@ -9187,6 +9205,7 @@ function start(gl) {
             return [x,canalHeight(x,z)+.022,z];
           };
           const color=scale(tone,.81+.24*Math.sin(i*.78+k*.96)**2);
+          if(northFushun&&i>=3){fushunSlateTile(masonry,corner(a,1),corner(b,1),corner(b,-1),corner(a,-1),color,i,k);continue;}
           masonry.quad(corner(a,1),corner(b,1),corner(b,-1),corner(a,-1),color,[0,1,0]);
         }
       }
@@ -9194,7 +9213,7 @@ function start(gl) {
     towpath([[909,canalChannel(909)+58],[929,canalChannel(929)+53],[949,canalChannel(945)+49],
       [968,canalChannel(968)+46],[982,cz+41],[cx,cz+span+1.3]],3.35,rgb('9a9680'));
     towpath([[cx,cz-span-1.5],[1002,cz-41],[1019,canalChannel(1019)-47],[1036,canalChannel(1035)-48],
-      [1066,canalChannel(1066)-51]],3.22,rgb('989580'));
+      [1066,canalChannel(1066)-51]],3.22,rgb('989580'),true);
     // Real tapered lapstrake hull with benches, ribs and dark interior, moored under the quay.
     function skiff(x,z,yaw,size){
       const dx=Math.cos(yaw),dz=Math.sin(yaw),vrings=[[-4.65,.08,.81],[-3.3,.78,.40],[-1.8,1.09,.25],[0,1.16,.23],
