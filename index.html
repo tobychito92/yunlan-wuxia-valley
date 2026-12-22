@@ -9703,6 +9703,39 @@ function start(gl) {
     }
   }
 
+  let mineAssayTablet=null;
+  function drawMineAssayTablet(){
+    const [,siteX,siteZ]=mineSiteData[2],x=siteX+.9,z=siteZ+.92;
+    if(Math.hypot(player.x-x,player.z-z)>18)return;
+    if(!mineAssayTablet){
+      const m=new MeshData(),stone=rgb('81796a'),edge=rgb('625b50'),iron=rgb('786c57'),patina=rgb('a18e72');
+      // Irregular split slate remained below the original wooden site label.
+      const outline=[[-.407,.485],[.308,.479],[.421,.555],[.440,1.345],[.365,1.482],[-.311,1.501],[-.420,1.393],[-.436,.597]];
+      const top=outline.map(([u,v])=>[u*.91+.046,.99+(v-.99)*.93,.164]),rim=outline.map(([u,v])=>[u+.046,v,.105]),
+        back=outline.map(([u,v])=>[u*.94+.046,.99+(v-.99)*.97,.022]);
+      for(let i=0;i<outline.length;i++){
+        const j=(i+1)%outline.length;
+        m.tri([.057,.991,.164],top[i],top[j],scale(stone,.93+.095*Math.sin(i*1.81)**2),[0,0,1]);
+        m.quad(top[i],rim[i],rim[j],top[j],scale(edge,.96+.18*Math.sin(i*2.77)**2));
+        m.quad(rim[i],back[i],back[j],rim[j],scale(edge,.80+.10*Math.sin(i*2.28)**2));
+        m.tri([.046,.99,.022],back[j],back[i],edge,[0,0,-1]);
+      }
+      // Iron straps meet the pine post on the back; restrained oxidation is not quest ink.
+      for(const y of [.60,1.25]){
+        bevelBox(m,.018,y,.013,.305,.091,.17,iron);
+      }
+      for(const [u,v] of [[-.30,.63],[.381,.668],[-.303,1.337],[.375,1.347]]){
+        tube(m,[u,v,.146],[u,v,.177],.037,.031,patina,6);
+      }
+      // Broad natural mottling, deliberately not a readable seal or a countable groove.
+      for(const [u,v,w,h] of [[-.28,.77,.23,.15],[-.20,1.16,.30,.12],[.092,.895,.28,.18]]){
+        m.quad([u,v,.165],[u+w*.31,v-h*.31,.165],[u+w,v+h*.26,.165],[u+w*.66,v+h,.165],scale(stone,.90+v*.033),[0,0,1]);
+      }
+      mineAssayTablet=m.deferStatic();
+    }
+    draw(mineAssayTablet,0,model(x,mineLandHeight(x,z),z,-.16));
+  }
+
   function buildMineBasin(){
     const saved=seed,ground=new MeshData(),rock=new MeshData(),timber=new MeshData(),metal=new MeshData();
     const shale=rgb('736751'),ironOre=rgb('604942'),gravel=rgb('aa9471'),wood=rgb('5f4b3f'),dark=rgb('4b3d31');
@@ -41562,6 +41595,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       draw(mineArt.metal,20,identity,1,low?129:0);
       draw(mineArt.rail,0,identity,1,low?135:0);
       if(!mirrored)drawMineFoundry();
+      if(!mirrored)drawMineAssayTablet();
       const state=mineCartState(),cart=mineRailPose(state.p,state.route),at=mineArt.leverAt;
       const root=model(cart.x,cart.y,cart.z,cart.yaw,cart.pitch);
       draw(mineArt.cart,0,root);
