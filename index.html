@@ -11585,6 +11585,41 @@ function start(gl) {
     colliderBox(x,grottoFloor(x,z)-.10,z,w,H+.10,d);
   }
   const shadowPlainBox=box;
+  // Recede only the original blank west faces to read as two structural shoulders.
+  // Every original corner stays fixed; all new points sit inside the original wall.
+  function recessShadowCourtWestShoulder(mesh, first, west, col, row) {
+    const v=mesh.vertices, stride=mesh.stride, tail=v.length;
+    if(stride!==9||(tail-first!==36*9&&tail-first!==132*9))return;
+    let f=-1;
+    for(let q=first;q<tail;q+=54) {
+      let westFace=true;
+      for(let k=0;k<54;k+=9)if(Math.abs(v[q+k]-west)>1e-7||v[q+k+3]!==-1||v[q+k+4]!==0||v[q+k+5]!==0)westFace=false;
+      if(!westFace)continue;
+      if(f>=0)return;
+      f=q;
+    }
+    if(f<0)return;
+    const corners=[0,9,18,45].map(k=>v.slice(f+k,f+k+3)).sort((a,b)=>a[1]-b[1]||a[2]-b[2]);
+    if(corners[0][1]!==corners[1][1]||corners[2][1]!==corners[3][1]||
+       corners[0][2]!==corners[2][2]||corners[1][2]!==corners[3][2]||
+       !(corners[3][1]-corners[0][1]>.21&&corners[3][2]-corners[0][2]>.36))return;
+    const grade=row===5?[.25,.63]:row===1?[.17,.45]:[.22,.52],
+      left=col===4||col===7,u=left?[0,...grade,1]:[0,1-grade[1],1-grade[0],1],
+      depth=left?[0,.132,.041,0]:[0,.041,.132,0];
+    const old=v.slice(f+6,f+9),shade=(hex,k)=>colorMix(old,rgb(hex),k),mixes=[
+      shade('64594c',.67),shade('795f49',.57),shade('a1977d',.61)
+    ];
+    const replacement=new MeshData(), at=(k,top)=>{
+      const lo=corners[top?2:0], hi=corners[top?3:1];
+      return [lo[0]+depth[k],lo[1],k===0?lo[2]:k===3?hi[2]:mix(lo[2],hi[2],u[k])];
+    };
+    for(let k=0;k<3;k++){
+      const color=mixes[left?k:2-k];
+      replacement.quad(at(k,false),at(k+1,false),at(k+1,true),at(k,true),color);
+    }
+    v.splice(f,54,...replacement.vertices);
+  }
+
   let shadowCourtArt=null;
   function buildShadowCourtArt(){
     const x=shadowCourtX,z=shadowCourtZ,y=grottoFloor(x,z),
@@ -11612,7 +11647,9 @@ function start(gl) {
       for(let i=0;i<10;i++)for(let j=0;j<7;j++){
         const b=-2.56+i*.535+.09*(j%2),g=h(a,b)-y,
           tone=scale(j===6?tile:stone,.70+.24*Math.sin(i*.73+j*1.43+a)**2);
+        const sideFaceStart=m.vertices.length;
         brick(a,g-.12+j*.395,b,.38,.383,.526,tone,i%3===0||j===6);
+        if(a===-3.45&&j>=1&&j<=5&&(i===4||i===5||i===7||i===8))recessShadowCourtWestShoulder(m,sideFaceStart,x+a-.19,i,j);
       }
       for(let i=0;i<8;i++){
         const b=-2.60+i*.73,f=h(a,b)-y;
