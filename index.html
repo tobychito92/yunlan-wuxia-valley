@@ -37983,9 +37983,33 @@ function start(gl) {
     setActiveRoute();
   }
 
-  function toggleMap() {
-    if (atlas.open) atlas.close();
-    else {
+  let atlasFocusOpener=null;
+  function restoreClosedAtlasFocus(opener){
+    // Let a browser's successful native focus restoration stand.
+    if(atlas.open||!atlas.contains(document.activeElement))return;
+    if(opener?.isConnected&&!opener.disabled&&!opener.closest('[hidden],[inert],dialog:not([open])')&&opener.getClientRects().length){
+      const style=getComputedStyle(opener);
+      if(style.display!=='none'&&style.visibility==='visible'&&Number(style.opacity)>0){
+        opener.focus({preventScroll:true});
+        if(!atlas.contains(document.activeElement))return;
+      }
+    }
+    // A permanent tabindex would change the game's existing Tab shortcut.
+    const temporary=canvas.getAttribute('tabindex')===null;
+    if(temporary)canvas.setAttribute('tabindex','-1');
+    try{canvas.focus({preventScroll:true});}
+    finally{if(temporary)canvas.removeAttribute('tabindex');}
+  }
+
+  function toggleMap(event) {
+    if (atlas.open) {
+      const opener=atlasFocusOpener;
+      atlasFocusOpener=null;
+      atlas.close();
+      restoreClosedAtlasFocus(opener);
+    } else {
+      const button=byId('mapBtn');
+      atlasFocusOpener=event?.currentTarget===button?button:null;
       clearControls();
       const road=pineMapAvailable()&&['pineWalk','pineReturn','pineCourier'].includes(district().tracking);
       setAtlasLayer(road?'pine':false); atlas.showModal();
