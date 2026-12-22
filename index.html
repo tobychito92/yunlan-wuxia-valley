@@ -6759,6 +6759,33 @@ function start(gl) {
     addBlenderMesh(lamps,'lantern_silk',x,y,z,size);
   }
 
+  // The old firing shelter keeps the shared Blender geometry; only its existing packed colors age differently.
+  function refinishOldKilnAppend(dest,first,x,y,z,w,h,d,roofSkin){
+    const out=dest.vertices,stride=dest.stride;
+    for(let i=first;i<out.length;i+=stride){
+      const mat=out[i+9],a=(out[i]-x)/w,b=(out[i+1]-y)/h,c=(out[i+2]-z)/d;
+      if(roofSkin?mat!==2&&mat!==6:mat!==2||b<2.5)continue;
+      const oldR=out[i+6],oldG=out[i+7],oldB=out[i+8],
+        relief=(oldR*.24+oldG*.63+oldB*.13-.39)*.57,
+        soot=roofSkin?smooth(.27,1.06,b)*(1-smooth(.14,.86,Math.abs(a+.20)))*.75:
+          smooth(2.70,3.26,b)*(1-smooth(.15,.92,Math.abs(a+.16)))*.42,
+        course=(.48+.52*Math.cos(c*17.5+a*.67))*.076,
+        weather=.043*Math.sin(a*11.2+c*3.3)+.022*Math.cos(c*9.7-a*4.9);
+      if(roofSkin&&mat===6){
+        // Broad firing passes and shadow-filled exposed tile rows, always subdued earth colours.
+        const light=relief+course+weather;
+        out[i+6]=clamp(mix(.689+light,.289+relief,soot),.18,.83);
+        out[i+7]=clamp(mix(.372+light*.66,.239+relief*.55,soot),.14,.65);
+        out[i+8]=clamp(mix(.253+light*.48,.199+relief*.43,soot),.12,.54);
+      }else{
+        const light=relief+weather;
+        out[i+6]=clamp(mix((roofSkin?.468:.531)+light,.251+relief,soot),.16,.75);
+        out[i+7]=clamp(mix((roofSkin?.329:.371)+light*.76,.221+relief*.52,soot),.13,.60);
+        out[i+8]=clamp(mix((roofSkin?.227:.267)+light*.60,.179+relief*.42,soot),.10,.50);
+      }
+    }
+  }
+
   function roof(x, y, z, w, d, h, glazed = palette.roof, qingfengSkin = false) {
     placeWeatherRoof(weatherRoofMap,x,y,z,w,d,h);
     const eaveColor=glazed===palette.roof?palette.edge:scale(glazed,1.19);
@@ -6816,7 +6843,9 @@ function start(gl) {
       for(let i=0;i<4*48;i++)jitter(.12);
       m.material=prior;
       const tint=x===-976?[.90,.89,.84]:x===-1098?[1.04,.93,.88]:[.91,.96,1.03];
+      const kilnRoofStart=mineWorkR15Art.vertices.length;
       addBlenderMesh(mineWorkR15Art,qingfengSkin,x,y,z,w,h,d,0,tint);
+      if(x===-1098&&z===255)refinishOldKilnAppend(mineWorkR15Art,kilnRoofStart,x,y,z,w,h,d,true);
       return;
     }
     if(qingfengSkin==='r14PineSlateRoof'&&(x===815&&z===-62||x===975&&z===-80)){
@@ -9814,7 +9843,9 @@ function start(gl) {
     function workedHouse(x,z,w,d,role,accent){
       const base=y(x,z);
       colliderBox(x,base-.205,z,w*2+.28,.37,d*2+.26,0,true);
+      const kilnShelterStart=mineWorkR15Art.vertices.length;
       addBlenderMesh(mineWorkR15Art,'r15QingshaShelter',x,base,z,w,1,d,0,role==='煤火棚'?[.94,.91,.89]:null);
+      if(x===-1098&&z===255)refinishOldKilnAppend(mineWorkR15Art,kilnShelterStart,x,base,z,w,1,d,false);
       for(const a of [-1,1])for(const b of [-1,1]){
         const px=x+a*(w-.30),pz=z+b*(d-.25);
         const bottom=Math.min(y(px,pz),base);
