@@ -9986,6 +9986,44 @@ function start(gl) {
 
   }
 
+  // First alcove only: retain the rock profile and colour its original folded stone on the existing batch.
+  function refinishInitialCoveVault(mesh, first) {
+    const out=mesh.vertices, stride=mesh.stride;
+    const shade=rgb('3b4a4c'), schist=rgb('637371'), limestone=rgb('a49a81'), iron=rgb('7b6754');
+    for(let i=first;i<out.length;i+=stride){
+      const x=out[i],y=out[i+1],z=out[i+2],axial=smooth(1203,1209,x)*(1-smooth(1222,1228,x));
+      if(axial<=0)continue;
+      const c=grottoChannel(x),span=grottoWidth(x),vault=(z-c)/span;
+      const h=y-grottoFloor(x,z), ny=out[i+4];
+      const fold=h*.74+vault*3.16+(x-1211)*.137+.42*Math.sin(vault*4.16+x*.15);
+      const seam=1-smooth(.11,.37,Math.abs(Math.sin(fold+.5)));
+      const chalk=smooth(-.53,.73,Math.sin(fold*.84-.71)+.19*Math.sin(vault*5.6+x*.22));
+      const ironWash=smooth(.28,.85,Math.sin(h*.55+(x-1214)*.34+vault*2.19))*.52;
+      const bed=colorMix(colorMix(schist,limestone,chalk),iron,ironWash*(.28+.41*chalk));
+      const recess=seam*.77+.09*Math.max(0,-ny);
+      const tone=colorMix(bed,shade,clamp(recess,0,.86));
+      const grain=.022*Math.sin(x*1.91+z*.61+y*.79)+.014*Math.cos(h*1.72+z*.42);
+      for(let n=0;n<3;n++)out[i+6+n]=mix(out[i+6+n],clamp(tone[n]+grain,.18,.75),axial*.92);
+    }
+  }
+
+  function refinishInitialCoveArch(mesh, first, x) {
+    const out=mesh.vertices, stride=mesh.stride,center=grottoChannel(x),span=grottoWidth(x);
+    const recess=rgb('574638'), body=rgb('968169'), rubbed=rgb('c4ad89');
+    for(let i=first;i<out.length;i+=stride){
+      const p=out[i],y=out[i+1],z=out[i+2],h=y-grottoFloor(x,z),ny=out[i+4];
+      const t=(z-center)/span;
+      const relief=(out[i+6]*.25+out[i+7]*.60+out[i+8]*.15-.38);
+      const shoulder=smooth(.30,1.0,Math.abs(t));
+      const polish=smooth(.37,.88,.61+.18*ny+.12*Math.sin(h*.65+4.4*t)+relief*.63);
+      const edge=colorMix(body,rubbed,polish*.71);
+      const inset=smooth(.71,.98,Math.abs(Math.cos(h*.95+t*.57+p*.11)))*.32;
+      const tone=colorMix(edge,recess,.10+inset+.13*shoulder);
+      const grit=.018*Math.sin(y*6.3+z*.28)+.013*Math.cos(y*.82+z*.76);
+      for(let k=0;k<3;k++)out[i+6+k]=clamp(tone[k]+relief*.18+grit,.19,.79);
+    }
+  }
+
   function buildGrottoArt(){
     const saved=seed,ground=new MeshData(),shell=new MeshData(),carving=new MeshData(),sockets=new MeshData();
     const stone=rgb('726659'),slate=rgb('514a42'),ruin=rgb('8d7f69'),gold=rgb('bca478'),plum=rgb('a07d62');
@@ -10012,6 +10050,7 @@ function start(gl) {
     };
     for(let i=0;i<xCount;i++){
       const xa=mix(from,to,i/xCount),xb=mix(from,to,(i+1)/xCount);
+      const initialCoveVaultStart=shell.vertices.length;
       for(let j=0;j<10;j++){
         const q=j/5-1,r=(j+1)/5-1,pts=[terrainV(xa,q),terrainV(xa,r),terrainV(xb,r),terrainV(xb,q)];
         for(const k of [0,1,2,0,2,3])ground.vertex(...pts[k]);
@@ -10026,6 +10065,7 @@ function start(gl) {
         const a=arc(xa,j), b=arc(xb,j);
         shell.quad(a,[a[0],grottoFloor(a[0],a[2])-.4,a[2]],[b[0],grottoFloor(b[0],b[2])-.4,b[2]],b,slate,[0,0,j===0?1:-1]);
       }
+      if(xb>1203&&xa<1228)refinishInitialCoveVault(shell,initialCoveVaultStart);
       const cx=(xa+xb)/2,c=grottoChannel(cx);
       const cap=colliderBox(cx,grottoFloor(cx,c)+7.2,c,xb-xa+.08,7,grottoWidth(cx)*2.14);
       cap.section=(ox,oz)=>{
@@ -10107,6 +10147,7 @@ function start(gl) {
     }
     // Chiselled supports frame the open room without blocking the centre trail.
     for(const x of [1188,1211,1257,1284]){
+      const initialCoveArchStart=carving.vertices.length;
       const c=grottoChannel(x),w=grottoWidth(x);
       for(const a of [-1,1]){
         const z=c+a*w*.835,y=grottoFloor(x,z),top=grottoCeiling(x,z)-.29;
@@ -10124,6 +10165,7 @@ function start(gl) {
         const p=[x,a[1]-.22,a[2]],q=[x,b[1]-.22,b[2]];
         tube(carving,p,q,.283,.282,scale(stone,.79+.14*Math.sin(j*1.44+x)**2),6);
       }
+      if(x===1211)refinishInitialCoveArch(carving,initialCoveArchStart,x);
     }
     for(let i=0;i<33;i++){
       const x=1182+i*4.04,z=grottoChannel(x)+.23*Math.sin(i*1.47),y=grottoFloor(x,z);
