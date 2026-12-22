@@ -10301,6 +10301,51 @@ function start(gl) {
     }
   }
 
+  // Pilgrim treads use the original planar top face. Narrow wear and mortar
+  // cuts are in its colour cells only; there is no change to walk or slope.
+  function chiselInitialCoveTreads(mesh, first, row, side){
+    const old=mesh.vertices,k=mesh.stride,face=first+18*k;
+    if(k!==9||old.length-first!==132*k||row<4||row>10)return;
+    const plane=old[face+1],norm=[0,1,0];
+    for(let j=0;j<6;j++){
+      const at=face+j*k;
+      if(old[at+1]!==plane||old[at+3]!==0||old[at+4]!==1||old[at+5]!==0)return;
+    }
+    const V=[0,1,2,5].map(j=>old.slice(face+j*k,face+j*k+3)),[a,b,c,d]=V;
+    const oldTone=old.slice(face+6,face+9);
+    const cuts=(row-4)%2===0?
+      [.286+.034*Math.sin(row*2.07+side*.8),.663+.043*Math.sin(row*1.77-side*.64)]:
+      [.438+.083*Math.sin(row*.96+side*1.07)];
+    const stops=[0,.5,1],fresh=new MeshData();
+    const slab=(t,s)=>{
+      if(t===0&&s===0)return a;
+      if(t===1&&s===0)return b;
+      if(t===1&&s===1)return c;
+      if(t===0&&s===1)return d;
+      return [a[0]+(b[0]-a[0])*t+(d[0]-a[0])*s,plane,a[2]+(b[2]-a[2])*t+(d[2]-a[2])*s];
+    };
+    const stone=[rgb('8b806d'),rgb('82786b'),rgb('958976'),rgb('8c8374')];
+    const routeStone=colorMix(oldTone,stone[(row*2+(side>0?1:0))%stone.length],.64);
+    const rules=stops.map((t,j)=>{
+      const data=[[0,0]];
+      for(const [i,s] of cuts.entries()){
+        const swell=(.027*Math.sin(row*1.13+side*.79+i*.44))*(t-.5)*2+(j===1?.018*Math.sin(row*.91+side*1.4-i*.91):0);
+        const width=.012+.0035*(.5+.5*Math.sin(row*1.23+i*2.11+j*.63+side*.82));
+        data.push([s+swell-width,1],[s+swell-.001,2],[s+swell+width*.79,0]);
+      }
+      data.push([1,-1]);return data;
+    });
+    for(let t=0;t<2;t++){
+      for(let s=0;s<rules[t].length-1;s++){
+        const [m,style]=rules[t][s],n=rules[t][s+1][0],u=rules[t+1][s][0],v=rules[t+1][s+1][0];
+        const tone=style===1?scale(oldTone,.61):style===2?scale(routeStone,.83):
+          scale(routeStone,.94+.062*Math.sin(row*.84+s*2.1+t*.77+side*.62));
+        fresh.quad(slab(stops[t],m),slab(stops[t+1],u),slab(stops[t+1],v),slab(stops[t],n),tone,norm);
+      }
+    }
+    old.splice(face,6*k,...fresh.vertices);
+  }
+
   function buildGrottoArt(){
     const saved=seed,ground=new MeshData(),shell=new MeshData(),carving=new MeshData(),sockets=new MeshData();
     const stone=rgb('726659'),slate=rgb('514a42'),ruin=rgb('8d7f69'),gold=rgb('bca478'),plum=rgb('a07d62');
@@ -10448,7 +10493,9 @@ function start(gl) {
       const x=1182+i*4.04,z=grottoChannel(x)+.23*Math.sin(i*1.47),y=grottoFloor(x,z);
       for(const a of [-1,1]){
         const c=scale(ruin,.84+.17*Math.sin(i*1.71+a)**2);
+        const causewayFaceStart=carving.vertices.length;
         bevelBox(carving,x,y-.009,z+a*.77,3.79,.034,1.46,c,.018*Math.sin(i*.91+a));
+        if(i>=4&&i<=10)chiselInitialCoveTreads(carving,causewayFaceStart,i,a);
       }
       if(i%3===1){
         const cx=x+.71,sz=grottoChannel(cx)+grottoWidth(cx)*.63*Math.sin(i*3.31),h=grottoCeiling(cx,sz);
