@@ -466,6 +466,13 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobChoices button{width:100%;text-align:left;min-height:44px;padding:8px 12px 8px 27px;position:relative;line-height:1.4}
 #jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
 #jobChoices button:disabled:before{background:#776f59}
+#jobDialog[data-kind="stoneEar"] #jobChoices{grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 11px 0;gap:6px}
+#jobDialog[data-kind="stoneEar"] .stone-ear-target{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:4px 9px;border:1px solid #a99c70;background:#2d453b;color:#fff0c9;line-height:1.3}
+#jobDialog[data-kind="stoneEar"] #jobChoices button{min-width:0;min-height:44px}
+#jobDialog[data-kind="stoneEar"] #jobChoices .stone-ear-answer{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-right:6px;white-space:nowrap}
+#jobDialog[data-kind="stoneEar"] .stone-ear-shape{flex:0 0 35px;width:35px;height:24px;fill:currentColor;pointer-events:none}
+#jobDialog[data-kind="stoneEar"] #jobChoices button:focus-visible{outline:2px solid #f7e3a8;outline-offset:1px}
 #jobPortrait:not([data-visible="true"]){display:none}
 #jobCharacterCard{float:left;display:grid;justify-items:center;width:94px;margin:13px 13px 6px 11px;padding:4px 4px 0;border:1px solid #b48d53;background:#3a3024;box-shadow:inset 0 0 0 2px #57432c,0 3px 12px #16160d8a}
 #jobCharacterCard[hidden]{display:none}
@@ -26074,6 +26081,75 @@ function start(gl) {
       story?'你將舊封紙貼住石印。三條線係後刻嘅，真印有一道暗槽。薄紙對住天光，仲見到「梵影」兩個字。洪師傅記得啱，但當年俾佢睇嘅已經係假印。石印原本嘅裝備照樣可以揀。':selection?'你已帶走「'+itemCatalog[selection].name+'」。另一印要留低；可以喺江湖錄嘅裝備頁換裝。':
         '碑上刻住：清者帶遠、厚者守山。選一枚帶走，另一枚留畀下一位過客；睇清楚數值先揀。',options,'','shipping');
   }
+  const stoneEarProfiles=Object.freeze([
+    {heights:[13,19],alt:'兩柱較高，第一柱稍矮'},
+    {heights:[7,4],alt:'兩柱較低，第二柱最矮'},
+    {heights:[10,14,10],alt:'三柱，中間較高，兩邊一樣'}
+  ]);
+  let stoneEarRound=0;
+  function stoneEarNeutralChoice(round){
+    return 2-(round%3);
+  }
+  function stoneEarStep(attempt,choice){
+    if(attempt.done||!Number.isInteger(choice)||choice<0||choice>=stoneEarProfiles.length)return null;
+    const match=choice===attempt.target;
+    return {target:attempt.target,done:match,feedback:match?'match':'retry'};
+  }
+  function stoneEarHere(){
+    return !trial&&!gameOver&&!player.dead&&player.grounded&&!adventure.vault.inside&&!isEscorting()&&!inBattle()&&
+      inStoneRegion(player.x,player.z)&&reachable(stoneClue,3.1)&&['open','listening','first','second','return'].includes(jobStage('stoneEcho'));
+  }
+  function stoneEarReturn(){
+    if(!stoneEarHere())return;
+    const clue=stoneEchoPrompt();
+    if(clue&&['察看回音碑','重讀回音碑'].includes(clue[0]))clue[1]();
+  }
+  function stoneEarShape(index){
+    const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');
+    s.setAttribute('viewBox','0 0 44 24');s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');
+    s.setAttribute('class','stone-ear-shape');
+    const heights=stoneEarProfiles[index].heights;
+    heights.forEach((h,i)=>{
+      const bar=document.createElementNS(ns,'rect');
+      bar.setAttribute('x',String((heights.length===3?5:11)+i*12));
+      bar.setAttribute('y',String(21-h));bar.setAttribute('width','8');bar.setAttribute('height',String(h));bar.setAttribute('rx','1');
+      s.append(bar);
+    });
+    return s;
+  }
+  function openStoneEar(attempt,feedback='',play=false){
+    if(!stoneEarHere())return;
+    const pick=index=>{
+      const next=stoneEarStep(attempt,index);if(!next)return;
+      attempt.done=next.done;
+      openStoneEar(attempt,next.feedback,next.done);
+    };
+    const copy=attempt.done?'啱喇，呢個就係「'+stoneEchoNames[attempt.target]+'」聲。辨聲只係練習，敲聲石進度不變。':
+      feedback==='retry'?'未合聲。比對柱嘅高度同段數，或者重播目標聲。':
+        '聽吓目標聲，再揀一個。唔開聲，都可以配對同一幅柱形。';
+    openJob('音牒 · 辨一聲',copy,attempt.done?[['返音牒',stoneEarReturn]]:[
+      ...stoneEchoNames.map((name,i)=>[name+'聲',()=>pick(i)]),
+      ['重播目標聲',()=>openStoneEar(attempt,feedback,true)],
+      ['返音牒',stoneEarReturn]
+    ],'','stoneEar');
+    const choices=byId('jobChoices');
+    if(!attempt.done)Array.from(choices.querySelectorAll('button')).slice(0,3).forEach((button,i)=>{
+      button.classList.add('stone-ear-answer');button.setAttribute('aria-label',stoneEchoNames[i]+'聲 · '+stoneEarProfiles[i].alt);
+      button.append(stoneEarShape(i));
+    });
+    const target=document.createElement('div');
+    target.className='stone-ear-target';target.setAttribute('role','img');
+    target.setAttribute('aria-label',(attempt.done?'已配對：':'目標聲形：')+stoneEarProfiles[attempt.target].alt);
+    target.append(document.createTextNode(attempt.done?'已配對':'目標聲形'),stoneEarShape(attempt.target));
+    choices.prepend(target);
+    if(play)sfx.stoneNote(attempt.target);
+  }
+  function beginStoneEar(){
+    if(!stoneEarHere())return;
+    const target=stoneEarNeutralChoice(stoneEarRound++);
+    openStoneEar({target,done:false},'',true);
+  }
+
   function stoneEchoPrompt(){
     if(trial||adventure.vault.inside||isEscorting()||inBattle())return null;
     const stage=jobStage('stoneEcho');
@@ -26092,7 +26168,8 @@ function start(gl) {
         firstLook?'先聞清聲探路，再以厚聲定步，最後響遠聲，石門先會應你。可以先聽一次；唔開聲都可跟石上嘅字。':
           '已接上 '+heard+'／'+stoneEchoNames.length+' 聲。敲聲石次序：'+stoneEchoNames.join(' → ')+'。重聽唔會清除進度。',[
           ...(firstLook?[['追蹤清、厚、遠',()=>{if(!district().sealWitness||!tracksSealStory())district().tracking='stoneEcho';setJob('stoneEcho','listening');}]]:[]),
-          ['聽三聲示範',()=>{stoneEchoNames.forEach((_,i)=>sfx.stoneNote(i,i*.55));toast('示範 · 清 → 厚 → 遠');}]
+          ['聽三聲示範',()=>{stoneEchoNames.forEach((_,i)=>sfx.stoneNote(i,i*.55));toast('示範 · 清 → 厚 → 遠');}],
+          ['試辨一聲',beginStoneEar]
         ])];
     }
     const replay=stage==='return'||stage==='done';
