@@ -18560,7 +18560,7 @@ function start(gl) {
   }
   const meleeHitFraction=heavy=>heavy?.46:.62;
 
-  function triggerAttack(heavy = false) {
+  function triggerAttack(heavy = false, buffered = false) {
     if(skiffDrill)return;
     if (!started || gameOver || inspectView.active || atlas.open || guideDialog.open || jobDialog.open
         || tpDialog.open || townDialog.open || player.dead || combat.guard || combat.broken > 0 || combat.cast || player.dodgeTimer > 0) return;
@@ -18604,6 +18604,7 @@ function start(gl) {
     const weapon=itemCatalog[adventure.rpg.equipped.weapon];
     player.attackDur=meleeAnimationDuration(heavy,weapon,school,player.polearm,player.sabre,player.lunge,player.combo);
     player.attackTimer = player.attackDur;
+    armIntroInterceptHeavy(buffered);
     if (!heavy) tutorialAction('sword');
     player.attackHitDone = false;
     player.swordDrawn = 4.2;
@@ -18861,6 +18862,7 @@ function start(gl) {
     const guardFaces = attacker && ((attacker.x-player.x)*-Math.sin(player.facing)+(attacker.z-player.z)*-Math.cos(player.facing))>=-.15;
     const guarding=combat.guard&&guardFaces&&!unblockable;
     if (attacker && !unblockable && (player.parryWindow>0 || guarding && combat.window>0)) {
+      if(attacker.kind==='tutorial'&&declineIntroEarlyParry(attacker))return;
       const qiBefore=player.qi;
       combat.window=0;
       combat.stamina=Math.min(combat.maxStamina,combat.stamina+12);
@@ -19005,6 +19007,7 @@ function start(gl) {
   }
 
   function clearControls() {
+    if(introIntercept)introIntercept.arm=0;
     player.heroLandTime=0;
     keys.clear();
     controls.jump = false;
@@ -19141,6 +19144,7 @@ function start(gl) {
     }
     if(shoreFishing)stopShoreFishing();
     if(springCircuit)stopSpringCircuit();
+    introIntercept=null;
     if(harborWatchRun)closeHarborWatch(false,true);
     practiceUntil=0;practiceRun=null;teaSprint=null;
     canalFerry.trip=null;canalFerry.bank=0;skiffDrill=null;skiffDockedX=skiffDrillEntryX;skiffDrillHud();heroReaction=null;
@@ -33791,6 +33795,16 @@ function start(gl) {
       const guard=touchMode?'按住「擋」':'按住 B';
       const ready=coach?.state==='windup'&&near(coach,coach.range+.7)&&Math.abs(player.y-coach.y)<2.1;
       const window=chosenDifficulty().guard*(adventure.martial.school==='circle'?1.35:1);
+      const mode=introInterceptFor(coach);
+      const cutKey=touchMode?'點「重」':'按 U';
+      if(mode&&!mode.cut){
+        if(ready&&introCanStartHeavy(mode)&&coach.stateTimer>windDummyInputLead(true)+.043)
+          return {...point,lessonTone:'now',task:'起手喇 · '+cutKey+'截手！'};
+        return {...point,lessonTone:worldTime<lessonRetryUntil?'retry':'wait',
+          task:worldTime<lessonRetryUntil?'截手未中 · 等下一刀。':combat.stamina<21?'等體力回復 · 再試截手。':'截手 · 睇白光起手先'+cutKey+'。'};
+      }
+      if(mode?.cut&&!ready&&worldTime>=lessonRetryUntil)
+        return {...point,lessonTone:'wait',task:touchMode?'截住咗 · 等金牌，再化或擋。':'截住咗 · 等金牌，再按 L 化勁或按住 B。'};
       if(ready&&coach.stateTimer<=window*.83&&coach.stateTimer>0)
         return {...point,lessonTone:'now',task:'而家'+guard+'！'};
       if(ready)return {...point,lessonTone:'wait',task:'試劍人起手 · 等金牌亮起先'+guard+'。'};
@@ -33806,6 +33820,7 @@ function start(gl) {
   }
 
   function updateLessonHud() {
+    if(introIntercept&&!introInterceptFor(introIntercept.coach))introIntercept=null;
     const cue=tutorialObjective();
     const pane=byId('introLesson'),copy=byId('introLessonText');
     const off=!cue||!started||gameOver;
@@ -33817,6 +33832,7 @@ function start(gl) {
   }
 
   function advanceTutorial(step) {
+    introIntercept=null;
     adventure.tutorial={step,moved:0,jumps:0};
     adventure.tutorialSword=false;
     lessonRetryUntil=0;lessonRetryEarly=false;
@@ -33826,6 +33842,7 @@ function start(gl) {
   }
 
   function setTrainingEnemy() {
+    introIntercept=null;
     enemies=enemies.filter(enemy=>enemy.kind!=='tutorial');
     if (adventure.tutorial.step!==3||!playOptions.hints) return;
     const goal=safeSpawn(introTarget.x+1.5,introTarget.z-.7);
@@ -33851,7 +33868,7 @@ function start(gl) {
         advanceTutorial(3);
       }
     }
-    if (action==='parry'&&lesson.step===3) advanceTutorial(4);
+    if (action==='parry'&&lesson.step===3&&(!introInterceptFor(introIntercept?.coach)||introIntercept.cut)) advanceTutorial(4);
   }
 
   function stepTutorial(input,dt) {
@@ -33889,8 +33906,85 @@ function start(gl) {
       '', 'routes');
   }
   function tutorialPrompt() {
+    if(adventure.tutorial.step===3){
+      const coach=enemies.find(e=>e.id==='lesson-rival'&&e.kind==='tutorial');
+      return introCoachReady(coach)?['渡頭試劍人 · 揀試招',()=>openIntroCoach(coach)]:null;
+    }
     if(adventure.tutorial.step<4||!canOpenFirstRoutes())return null;
     return ['初啟千里陣 · 揀第一站',openFirstRouteGuide];
+  }
+
+  // The optional second path lends no new stats, inventory, journal key or tutorial stage.
+  let introIntercept=null;
+  function introCoachEligible(coach){
+    return Boolean(coach?.id==='lesson-rival'&&coach.kind==='tutorial'&&started&&storyStarted&&
+      adventure.phase==='offer'&&adventure.tutorial.step===3&&district().tracking!=='off'&&
+      !trial&&!fieldEncounter&&!duelRematch&&!practiceRun&&!adventure.vault.inside&&playOptions.hints&&
+      !gameOver&&!player.dead&&near(introCreek,16)&&enemyPresent(coach));
+  }
+  function introCoachReady(coach){
+    return introCoachEligible(coach)&&!inspectView.active&&!guideDialog.open&&!jobDialog.open&&
+      !townDialog.open&&!trialDialog.open&&!atlas.open&&!tpDialog.open&&player.grounded&&coach.grounded&&
+      (coach.state==='idle'||coach.state==='chase')&&reachable(coach,3.48);
+  }
+  function openIntroCoach(coach){
+    if(!introCoachReady(coach))return;
+    const heavyKey=touchMode?'點「重」':'按 U';
+    const guardKeys=touchMode?'點「化」或按住「擋」':'按 L 或按住 B';
+    openJob('渡頭試劍人 · 揀試招','原本：等金牌亮，再'+guardKeys+
+      '。加練：白光一起就'+heavyKey+'截手，下一刀照舊化招。',[
+      ['練原本格擋',()=>{if(introCoachReady(coach)){introIntercept=null;updateLessonHud();}}],
+      ['加練 · 截手再化',()=>{if(introCoachReady(coach)){
+        introIntercept={coach,beat:0,arm:0,cut:false};updateLessonHud();
+      }}]
+    ],'渡頭試劍人');
+  }
+  function introInterceptFor(coach){
+    return introIntercept&&introIntercept.coach===coach&&introCoachEligible(coach)?introIntercept:null;
+  }
+  function declineIntroEarlyParry(coach){
+    const mode=introInterceptFor(coach);
+    if(!mode||mode.cut)return false;
+    // The wrong-order defense stays nonlethal, without repeatable qi, intent or counter rewards.
+    mode.arm=0;
+    player.parryWindow=combat.window=0;player.invuln=.45;
+    coach.state='chase';coach.stunTimer=Math.max(coach.stunTimer,.38);
+    armHeroReaction('parrycatch');sfx.parry();
+    lessonRetryUntil=worldTime+1.15;lessonRetryEarly=false;updateLessonHud();
+    return true;
+  }
+  function noteIntroInterceptWindup(coach){
+    const mode=introInterceptFor(coach);
+    if(mode&&!mode.cut){mode.beat++;mode.arm=0;}
+  }
+  function introCanStartHeavy(mode){
+    const {coach}=mode;
+    return !mode.cut&&mode.beat>0&&coach.state==='windup'&&coach.telegraphType==='slash'&&
+      player.grounded&&coach.grounded&&combat.stamina>=21&&!combat.guard&&!combat.cast&&
+      combat.broken<=0&&player.dodgeTimer<=0&&player.attackTimer<=.09;
+  }
+  function armIntroInterceptHeavy(buffered){
+    const mode=introInterceptFor(introIntercept?.coach);
+    if(!mode)return;
+    mode.arm=0;
+    const {coach}=mode;
+    if(buffered||mode.cut||mode.beat===0||!player.heavyCut||!player.grounded||!coach.grounded||
+       coach.state!=='windup'||coach.telegraphType!=='slash'||!near(coach,3.5)||
+       coach.stateTimer<=player.attackDur*(1-meleeHitFraction(true)))return;
+    mode.arm=mode.beat;
+  }
+  function resolveIntroIntercept(coach,dt){
+    const mode=introInterceptFor(coach);
+    // The game's actual strike overlap reaches here first. Refuse the frame
+    // where the enemy, which steps after the player, would already strike.
+    if(!mode||mode.cut||!mode.arm||mode.arm!==mode.beat||!player.heavyCut||!player.grounded||
+       !coach.grounded||coach.state!=='windup'||coach.telegraphType!=='slash'||coach.stateTimer<=dt)return false;
+    mode.arm=0;mode.cut=true;
+    coach.state='chase';coach.stateTimer=0;coach.attackCd=Math.max(coach.attackCd,.88);
+    coach.stunTimer=Math.max(coach.stunTimer,.38);
+    lessonRetryUntil=0;lessonRetryEarly=false;
+    announce('截手成立 · 下一刀照舊化招');updateLessonHud();
+    return true;
   }
 
   const masterRecordsKey='yunlan-wuxia-masters-v1';
@@ -38506,7 +38600,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     if (queuedAttack && player.attackTimer <= .09) {
       const next = queuedAttack;
       queuedAttack = null;
-      if (worldTime <= next.until) triggerAttack(next.heavy);
+      if (worldTime <= next.until) triggerAttack(next.heavy,true);
     }
     if (player.swordDrawn > 0) player.swordDrawn = Math.max(0, player.swordDrawn - dt);
     if (player.dodgeTimer > 0) player.dodgeTimer = Math.max(0, player.dodgeTimer - dt);
@@ -38572,6 +38666,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
           const facingDot = (dx * fx + dz * fz) / (d || 1);
           const strikeFits = player.polearm && !spearSweep ? facingDot > .64 && Math.abs(dx*fz-dz*fx)<1.02 : facingDot > (player.lunge ? .64 : .15) || d<1.4 || !player.lunge && (third || player.counterCut);
           if (strikeFits) {
+            if(introIntercept?.coach===e)resolveIntroIntercept(e,dt);
             const heavy = player.heavyCut || third || player.counterCut || player.airCut;
             const linked = player.breakLink && e === lastLightTarget;
             const crit=Math.random()<(derived.crit+(hasManual('lonely')&&player.hp<player.maxHp*.35?.35:0));
@@ -38872,6 +38967,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
             else if(e.id===duelId&&readingRun())e.stateTimer=(e.telegraphType==='nova'?1.09:.93)*difficulty.wind;
             e.stateTimer=normalPatrolWindup(e,e.stateTimer);
             e.windupDuration=e.stateTimer;
+            if(introIntercept?.coach===e)noteIntroInterceptWindup(e);
             e.aimY=player.y+1.12;
             e.aimDistance=dist;
             e.vx *= 0.2; e.vz *= 0.2;
