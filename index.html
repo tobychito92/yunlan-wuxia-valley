@@ -7722,6 +7722,79 @@ function start(gl) {
     for(let i=start;i<v.length;i+=northGateArt.stride)v[i+1]+=terrainHeight(v[i],v[i+2]);
   }
 
+  // The original North Gate lintel stays a single colliding block. Only the two
+  // inner visibility faces gain inset masonry; the old bevel silhouette is untouched.
+  function carveNorthGateLintel(mesh,first) {
+    const old=mesh.vertices,k=mesh.stride;
+    if(k!==9||old.length-first!==132*k)return;
+    const cuts=[
+      {at:12,n:[0,-1,0],axis:1,s:1,
+        rows:[0,.315,.665,1],
+        keys:[[0,.18,.40,.61,.82,1],[0,.11,.29,.45,.55,.71,.88,1],[0,.21,.395,.605,.79,1]],
+        colors:['81857c','878a7f','777d76','8d9083','7e847a'], trim:'69716a',joint:'4c5750'},
+      {at:30,n:[0,0,1],axis:2,s:-1,
+        rows:[0,.30,.665,1],
+        keys:[[0,.188,.40,.60,.811,1],[0,.145,.325,.445,.555,.675,.855,1],[0,.205,.38,.62,.795,1]],
+        colors:['929687','888d82','9a9a87','858a81','96988b'],trim:'7b7e72',joint:'505a52'}
+    ];
+    const finish=[];
+    for(const {at,n,axis,s,rows,keys,colors,trim,joint} of cuts){
+      const vAxis=3-axis, i0=first+at*k,face=Array.from({length:6},(_,i)=>old.slice(i0+i*k,i0+(i+1)*k));
+      const plane=face[0][axis];
+      if(face.some(p=>p[axis]!==plane||n.some((q,a)=>p[3+a]!==q)))return;
+      const x0=Math.min(...face.map(p=>p[0])),x1=Math.max(...face.map(p=>p[0]));
+      const y0=Math.min(...face.map(p=>p[vAxis])),y1=Math.max(...face.map(p=>p[vAxis]));
+      if(Math.abs(x1-x0-13.33)>1e-6||y1-y0<2.2)return;
+      const dim=x1-x0,rise=y1-y0,margin=axis===2?.13:.113,side=.178;
+      const dx=dim-2*side,dy=rise-2*margin,xa=x0+side,xb=x1-side,ya=y0+margin,yb=y1-margin;
+      if(!(dx>0&&dy>0))return;
+      const framing=rgb(trim),mortar=rgb(joint),recess=.044;
+      const m=new MeshData();
+      const p=(u,v,d)=>axis===2?[u,v,plane+s*d]:[u,plane+s*d,v];
+      const K=keys.map(row=>row.map((u,i)=>i===0?xa:i===row.length-1?xb:xa+u*dx));
+      const Y=rows.map((v,i)=>i===0?ya:i===rows.length-1?yb:ya+v*dy);
+      function fan(v,c){
+        const [a,b,d]=v[0],root=p(a,b,d);
+        for(let j=1;j<v.length-1;j++){
+          const [x,y,z]=v[j],[u,w,t]=v[j+1];
+          if((x-a)*(w-b)-(u-a)*(y-b)>1e-10)m.tri(root,p(x,y,z),p(u,w,t),c);
+        }
+      }
+      fan([[x0,y0,0],[x1,y0,0],...K[0].slice().reverse().map(x=>[x,ya,recess])],framing);
+      fan([[x1,y0,0],[x1,y1,0],...Y.slice().reverse().map(y=>[xb,y,recess])],framing);
+      fan([[x1,y1,0],[x0,y1,0],...K.at(-1).map(x=>[x,yb,recess])],framing);
+      fan([[x0,y1,0],[x0,y0,0],...Y.map(y=>[xa,y,recess])],framing);
+      const ordered=(lo,hi,neighbor)=>[lo,...(neighbor||[]).filter(q=>q>lo+1e-9&&q<hi-1e-9),hi];
+      const inset=(poly,l,r,b,t,du,dv,depth)=>poly.map(([u,v])=>[
+        l+du+(u-l)*(1-2*du/(r-l)),b+dv+(v-b)*(1-2*dv/(t-b)),depth]);
+      function strip(a,b,c){
+        for(let j=0;j<a.length;j++){
+          const u=(j+1)%a.length;
+          m.quad(p(...a[j]),p(...a[u]),p(...b[u]),p(...b[j]),c);
+        }
+      }
+      for(let j=0;j<K.length;j++)for(let i=0;i<K[j].length-1;i++){
+        const l=K[j][i],r=K[j][i+1],b=Y[j],t=Y[j+1];
+        const outer=[
+          ...ordered(l,r,K[j-1]).map(x=>[x,b,recess]),
+          ...ordered(l,r,K[j+1]).reverse().map(x=>[x,t,recess])
+        ];
+        const seat=inset(outer,l,r,b,t,.037,.049,recess);
+        const cap=inset(outer,l,r,b,t,.066,.077,.003+.004*((i+2*j)%3));
+        const index=axis===2&&j===1&&i===3?2:(i*2+j*3)%colors.length;
+        const stone=rgb(colors[index]);
+        strip(outer,seat,mortar);
+        strip(seat,cap,scale(stone,.78));
+        // A center fan uses every cut point on the edges, even along a cut-key.
+        const center=[(l+r)*.5,(b+t)*.5,cap[0][2]];
+        for(let u=0;u<cap.length;u++)m.tri(p(...center),p(...cap[u]),p(...cap[(u+1)%cap.length]),stone);
+      }
+      finish.push([i0,m.vertices]);
+    }
+    // Later face first: the two offsets are measured in the exact old primitive.
+    for(const [i,faces] of finish.reverse())old.splice(i,6*k,...faces);
+  }
+
   function buildCanglanCity(cx, cz) {
     const y = height(cx, cz);
     const wallStone = rgb('646b68'), warmPlaster = rgb('dfd0b0');
@@ -7759,7 +7832,9 @@ function start(gl) {
       }
     }
     // Gate bridge lintel above the 11m walk-through tunnel
+    const originalLintelFirst=dressedStone.vertices.length;
     structure(dressedStone, cx, y + 4.8, northZ, 13.5, 2.4, wallT + 0.6, wallStone);
+    if(cx===0&&cz===440&&northZ===372)carveNorthGateLintel(dressedStone,originalLintelFirst);
     // South, West, East Walls
     structure(dressedStone, cx, y - 0.8, southZ, halfW * 2 + 4, wallH + 0.8, wallT, wallStone);
     const westGateZ=450;
