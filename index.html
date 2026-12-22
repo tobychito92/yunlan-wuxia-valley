@@ -9404,6 +9404,42 @@ function start(gl) {
     v.splice(i,6*k,...m.vertices);
   }
 
+  // A sheltered oak frame sits below the existing glazed shell. The original
+  // posts take the long wall plates; the transverse ties never mark an opening.
+  function buildReturnGateTruss(timber,x,y,z){
+    const timberCore=rgb('76583f'),wallPlate=rgb('644634'),agedSoffit=rgb('5a4132');
+    const p=(a,b,c)=>[x+a,y+b,z+c];
+    const horizontal=(a,b,c,w,h,d,tone)=>box(timber,...p(a,b,c),w,h,d,tone);
+    function inclined(a,b,w,h,tone){
+      const axis=norm(sub(b,a)),vertical=[0,axis[2],-axis[1]],core=a.map((n,j)=>(n+b[j])*.5);
+      const ring=o=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([s,t])=>
+        o.map((n,j)=>n+(j===0?s*w*.5:0)+vertical[j]*t*h*.5));
+      const [A,B]=[ring(a),ring(b)];
+      const face=(points,light)=>{
+        const centre=points[0].map((_,j)=>points.reduce((n,P)=>n+P[j],0)*.25);
+        if(dot(cross(sub(points[1],points[0]),sub(points[2],points[0])),sub(centre,core))<0)points.reverse();
+        timber.quad(...points,scale(tone,light));
+      };
+      face(A,.82);face(B,.91);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        face([A[i],A[j],B[j],B[i]],[.96,.83,.74,.91][i]);
+      }
+    }
+    for(const sign of [-1,1]){
+      horizontal(0,3.57,sign*3.46,10.84,.18,.23,wallPlate);
+      horizontal(.25,3.982,sign*2.30,7.20,.177,.152,agedSoffit);
+    }
+    // Shorter raised frames at both hip ends stay below the roof's true pitch.
+    for(const [i,[a,head]] of [[-3.25,4.52],[.25,4.94],[3.78,4.40]].entries()){
+      const floorTone=scale(timberCore,[.97,1.07,.91][i]);
+      horizontal(a,3.66,0,.291,.181,6.98,floorTone);
+      horizontal(a,head-.144,0,.234,.141,1.71,wallPlate);
+      for(const sign of [-1,1])
+        inclined(p(a,3.802,sign*3.42),p(a,head,sign*.78),.219,.142,floorTone);
+    }
+  }
+
   function buildCanalHarbor(){
     const saved=seed,bank=new MeshData(),water=new MeshData(),masonry=new MeshData(),timber=new MeshData();
     const gateY=height(80.4,478.6);
@@ -9488,6 +9524,7 @@ function start(gl) {
         }
         lantern(x+a*2.46,y+2.94,z+sides*(d+.25),.82);
       }
+      if(x===904&&z===canalChannel(904)+63&&title==='回城門'&&sides===-1)buildReturnGateTruss(timber,x,y,z);
       roof(x,y+3.88,z,w+.61,d+.55,1.63,detail,harborFinish?'r13HarborRoof':false);
       if(sides>0)signboard(title,x,y+3.45,z+d-.01,2.69,.46);
       for(let i=0;i<5;i++){
