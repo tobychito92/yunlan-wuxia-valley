@@ -9349,6 +9349,50 @@ function start(gl) {
     v.splice(first,6*k,...m.vertices);
   }
 
+  // Follow the old quay boards around the inside corner. The existing post
+  // covers the turn; neither this finish nor the high plate is a door.
+  function lineReturnCorner(mesh,start,floor) {
+    const v=mesh.vertices,k=mesh.stride,i=start+24*k;
+    if(k!==9||v.length-start!==132*k)return;
+    const rim=Array.from({length:6},(_,j)=>v.slice(i+j*k,i+(j+1)*k));
+    const Z=rim[0][2],X=rim.map(p=>-p[0]),Y=rim.map(p=>p[1]);
+    const u0=Math.min(...X),u1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+    if(Math.abs(Z-820.27306590192)>1e-7||rim.some(p=>p[2]!==Z||p[5]!==-1||p[3]||p[4])||
+       Math.abs(u1-u0-11.5216)>1e-7||Math.abs(y1-y0-3.5316)>1e-7)return;
+    const lo=floor+.3508,hi=y1-.03,a=u0+.044,b=u1-.044;
+    const plaster=rim[0].slice(6,9);
+    const colors=['705742','83664d','675545','473b31','94785a','79624b','a08260','65503f','857059'].map(rgb);
+    const rows=[
+      [0,0,2],[.118,0,6],[.146,.014,3],[.164,.022,3],[.187,.003,4],
+      [.390,.003,0],[.407,.017,3],[.428,.021,3],[.453,.002,1],
+      [.649,.002,2],[.667,.018,3],[.692,.017,3],[.716,.001,4],
+      [.903,.001,5],[.926,.021,3],[.949,.014,2],[.964,0,6],
+      [1.089,0,0],[1.121,.010,-1]
+    ].map(([h,d,c])=>[lo+h,d,c]);
+    // Pearl-gray limewash between the rails, a single continuous head plate
+    // below the eave. The narrow worn lip is lighter than its end-grain.
+    rows.push([floor+2.83,0,3],[floor+2.855,.010,6],[floor+2.879,0,7],
+              [floor+3.075,0,8],[floor+3.111,.008,3],[floor+3.135,.017,7],
+              [floor+3.16,0,-1],[hi,0,-1]);
+    const m=new MeshData(),p=(u,y,d)=>[-u,y,Z+d];
+    function border(P){
+      const [u,y,d]=P[0],q=p(u,y,d);
+      for(let j=1;j<P.length-1;j++){
+        const [s,t,e]=P[j],[r,f,g]=P[j+1];
+        if((s-u)*(f-y)-(r-u)*(t-y)>1e-12)m.tri(q,p(s,t,e),p(r,f,g),plaster);
+      }
+    }
+    border([[u0,y0,0],[u1,y0,0],[b,lo,0],[a,lo,0]]);
+    border([[u1,y0,0],[u1,y1,0],...rows.slice().reverse().map(([y,d])=>[b,y,d])]);
+    border([[u1,y1,0],[u0,y1,0],[a,hi,0],[b,hi,0]]);
+    border([[u0,y1,0],[u0,y0,0],...rows.map(([y,d])=>[a,y,d])]);
+    for(let j=0;j<rows.length-1;j++){
+      const [y,d,c]=rows[j],[h,e]=rows[j+1];
+      m.quad(p(a,y,d),p(b,y,d),p(b,h,e),p(a,h,e),c<0?plaster:colors[c]);
+    }
+    v.splice(i,6*k,...m.vertices);
+  }
+
   function buildCanalHarbor(){
     const saved=seed,bank=new MeshData(),water=new MeshData(),masonry=new MeshData(),timber=new MeshData();
     const gateY=height(80.4,478.6);
@@ -9413,7 +9457,9 @@ function start(gl) {
         addBlenderMesh(outerHarborR13Art,'r13HarborShell',x,y,z,1,1,1,sides<0?Math.PI:0);
       }else{
         footing(masonry,x,y-.17,z,w*2+.69,.48,d*2+.40,basalt);
+        const cornerFaceStart=masonry.vertices.length;
         structure(masonry,x,y+.29,z-sides*d,w*2,3.61,.28,sand);
+        if(x===904&&z===canalChannel(904)+63&&title==='回城門'&&sides===-1)lineReturnCorner(masonry,cornerFaceStart,y);
       }
       for(const a of [-1,1]){
         const px=x+a*3.36;
