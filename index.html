@@ -7423,6 +7423,54 @@ function start(gl) {
     gl.depthMask(true);gl.disable(gl.BLEND);
   }
 
+  // The original Qingfeng street aperture stays open. This timber only dresses
+  // its solid head and the flanking view of the inn's actual interior back wall.
+  function buildQingTeaRoomFront(mesh,x,y,z){
+    const restore=mesh.material,aged=rgb('805343'),endgrain=rgb('9d7757'),
+      shade=rgb('523b32'),rear=rgb('77634c'),rail=rgb('8d6c4d');
+    const face=(x0,x1,h0,h1,plane,d0,d1,color)=>{
+      mesh.quad([x+x0,y+h0,z+plane+d0],[x+x1,y+h0,z+plane+d0],
+        [x+x1,y+h1,z+plane+d1],[x+x0,y+h1,z+plane+d1],color);
+    };
+    const mold=(x0,x1,h0,h1,plane,tone)=>{
+      const dh=h1-h0;
+      const a=[h0,h0+dh*.22,h0+dh*.42,h0+dh*.78,h1],d=[.006,.019,.045,.043,.008];
+      for(let i=0;i<4;i++)face(x0,x1,a[i],a[i+1],plane,d[i],d[i+1],scale(tone,[.73,.87,1.03,1.14][i]));
+    };
+    const front=3.814,rearWall=-3.466;
+    mesh.material=5;
+    // Three joined load-bearing spans, continuous rails at the old height.
+    // The original plaque and its carved glazed surround sit in front untouched.
+    for(const [a,b,k] of [[-5.57,-2.25,.94],[-2.25,2.27,1.00],[2.27,5.57,.91]]){
+      mold(a,b,3.245,3.556,front,scale(aged,k));
+      mold(a,b,3.170,3.241,front,shade);
+      mold(a,b,3.565,3.664,front,scale(endgrain,k));
+    }
+    for(const [x0,lean] of [[-2.25,1],[2.27,-1]]){
+      // Thin exposed half-lap notch, no hardware or painted navigational marks.
+      face(x0-.036,x0+.036,3.245,3.381,front,.047,.047,scale(shade,lean>0?.86:.92));
+      face(x0-.023,x0+.023,3.381,3.512,front,.047,.047,scale(shade,.97));
+    }
+    for(const sign of [-1,1]){
+      const lo=sign<0?-5.52:3.02,hi=sign<0?-2.365:5.52;
+      const cuts=[0,.154,.321,.512,.659,.824,1].map(t=>mix(lo,hi,sign<0?t:1-t)).sort((a,b)=>a-b);
+      // Solid panelled backing beside (not covering) the stocked center.
+      // Unlike glazing or a doorway there are no outlines that continue to the floor.
+      for(const [a,b,c] of [[.352,.443,shade],[.478,.563,rail],[1.714,1.925,rail]])
+        mold(lo,hi,a,b,rearWall,c);
+      for(let i=0;i<6;i++){
+        const l=cuts[i]+.016,r=cuts[i+1]-.016,st=scale(rear,[.96,1.04,.87,1.01,.92,.98][i]);
+        face(l,r,.558,1.236,rearWall,.019,.023,st);
+        face(l,r,1.236,1.722,rearWall,.023,.021,scale(st,.93));
+      }
+      for(const p of cuts.slice(1,-1)){
+        face(p-.023,p+.023,.562,1.722,rearWall,.040,.040,shade);
+        face(p+.023,p+.048,.562,1.722,rearWall,.040,.019,scale(rear,.90));
+      }
+    }
+    mesh.material=restore;
+  }
+
   // Region 4: 南域 · 清風客棧古鎮 (32, 138)
   function buildQinfengTown(cx, cz) {
     const y = height(cx, cz);
@@ -7457,6 +7505,7 @@ function start(gl) {
     structure(worldData,ix,y+.10,iz-2.35,4.4,.81,.95,palette.wood);
     for(let i=-2;i<=2;i++)goodsJar(ix+i*.67,y+.91,iz-2.38,.19,rgb(i%2?'946749':'697c67'));
     dressInnTea(ix,y,iz);
+    if(cx===32&&cz===138)buildQingTeaRoomFront(qingArt,ix,y,iz);
     roof(ix, y + 3.65, iz, 6.8, 4.7, 1.7,palette.roof,true);
     structure(worldData, ix, y + 4.6, iz, 8.8, 2.7, 5.6, scale(palette.white, 0.94));
     for(const a of [-1,1])
