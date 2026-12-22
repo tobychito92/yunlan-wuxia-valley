@@ -466,6 +466,12 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobChoices button{width:100%;text-align:left;min-height:44px;padding:8px 12px 8px 27px;position:relative;line-height:1.4}
 #jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
 #jobChoices button:disabled:before{background:#776f59}
+#jobDialog[data-qing-inn-claim] > #jobScroll{flex:1 1 auto}
+#jobDialog[data-qing-inn-claim] > #jobChoices{flex:0 0 auto;grid-template-columns:minmax(0,1fr);gap:5px;margin:7px 11px 0;padding-top:7px}
+#jobDialog[data-qing-inn-claim] > #jobChoices button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:2px 8px;min-height:44px;min-width:0;padding:6px 11px 6px 26px;font-size:14px;line-height:1.25}
+#jobDialog[data-qing-inn-claim] > #jobChoices .job-choice-detail{margin-top:0;color:#f4dfaf;font-size:12px;line-height:1.3}
+#jobDialog[data-qing-inn-claim] > #jobChoices button:focus-visible{outline:2px solid #f7e3a8;outline-offset:-3px}
 #jobDialog[data-kind="stoneEar"] #jobChoices{grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 11px 0;gap:6px}
 #jobDialog[data-kind="stoneEar"] .stone-ear-target{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:4px 9px;border:1px solid #a99c70;background:#2d453b;color:#fff0c9;line-height:1.3}
@@ -19122,12 +19128,16 @@ function start(gl) {
   }
 
   const scrollRewardXp=26;
-  function collectScroll(page) {
-    if (page.collected) return;
+  function applyScrollGrant(page,quiet=false) {
+    if (page.collected) return false;
     page.collected = true;
     page.unlocked = true;
-    earnXp(scrollRewardXp);
+    earnXp(scrollRewardXp,quiet);
     recalculateStats(true);
+    return true;
+  }
+
+  function showScrollGrant(page) {
     const [name] = techniques[page.index];
     spawnParticles(page.x, (page.y ?? walkY(page.x, page.z)) + 1.2, page.z, rgb('ffe499'), 28, 5.5, .9);
     sfx.scroll();
@@ -19135,6 +19145,11 @@ function start(gl) {
       ? '劍譜重圓 · 前往承天宮開啟終章'
       : '尋得《' + page.name + '》 · 學會' + name);
     updateHud();
+  }
+
+  function collectScroll(page) {
+    if(!applyScrollGrant(page))return;
+    showScrollGrant(page);
     saveAdventure();
   }
 
@@ -35664,7 +35679,12 @@ function start(gl) {
     derived = result;
   }
 
-  function earnXp(amount) {
+  function showLevelAdvance(level) {
+    toast('修為提升 · Lv.' + level + ' · 江湖錄可分配武學點');
+    sfx.heal();
+  }
+
+  function earnXp(amount,quiet=false) {
     adventure.xp += amount;
     const before = adventure.level;
     while (adventure.xp >= levelCost()) {
@@ -35674,8 +35694,7 @@ function start(gl) {
     }
     if (adventure.level > before) {
       recalculateStats(true);
-      toast('修為提升 · Lv.' + adventure.level + ' · 江湖錄可分配武學點');
-      sfx.heal();
+      if(!quiet)showLevelAdvance(adventure.level);
     }
   }
 
@@ -37287,6 +37306,7 @@ function start(gl) {
   }
 
   function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
+    qingInnChoiceLayout(false);
     const identity=started&&speaker?conversationName(speaker):'';
     conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook'||kind==='mistTeaTalk'||kind==='reedWild'||kind==='clayBook'||kind==='wangMarket')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
@@ -37318,6 +37338,94 @@ function start(gl) {
     byId('jobScroll').scrollTop=0;
   }
 
+  function qingInnChoiceLayout(active) {
+    if(!active&&!jobDialog.hasAttribute('data-qing-inn-claim'))return;
+    const scroll=byId('jobScroll'),choices=byId('jobChoices');
+    if(active){
+      if(choices.parentElement!==jobDialog)scroll.after(choices);
+      jobDialog.setAttribute('data-qing-inn-claim','');
+      scroll.setAttribute('aria-label','對話內容');
+      choices.setAttribute('role','group');
+      choices.setAttribute('aria-label','結案獎勵選擇');
+      return;
+    }
+    if(choices.parentElement===jobDialog)scroll.append(choices);
+    choices.removeAttribute('role');
+    choices.removeAttribute('aria-label');
+    scroll.setAttribute('aria-label','對話內容及選項');
+    jobDialog.removeAttribute('data-qing-inn-claim');
+  }
+
+  const qingInnRewardChoices=Object.freeze({cash:{silver:36,bandage:0},supply:{silver:20,bandage:1}});
+  function qingInnClaimContext(){
+    return {owner:adventure,slot:saveJournal.active,revision:journalRevision};
+  }
+  function qingInnClaimOpen(context){
+    if(context?.owner!==adventure||context.slot!==saveJournal.active||context.revision!==journalRevision||
+      !safeToSave()||!player.grounded||!reachable(contacts.inn,3.6)||gameOver||journalDamaged||storageUnavailable||
+      fieldEncounter||moonFerry.trip?.rider||basinRun||trial||duelRematch||harborWatchRun||estuaryCasting||switchingSlot)return false;
+    try{return (localStorage.getItem(journalKey)??null)===journalRevision;}catch{return false;}
+  }
+  function claimQingInnReward(choice,context){
+    if(adventure.phase!=='return'||!Object.hasOwn(qingInnRewardChoices,choice))return false;
+    if(!qingInnClaimOpen(context)){
+      toast('未有領取。請重新載入存檔，或者喺客棧安全位置再試。');
+      return false;
+    }
+    const {silver,bandage}=qingInnRewardChoices[choice],bag=adventure.bag,owned=adventure.rpg.owned,
+      page=scrolls[1],firstPage=!page.collected,newSword=!owned.includes('bridgeBlade'),storyXp=64;
+    if(!Number.isSafeInteger(townState.silver+silver)||!Number.isSafeInteger(bag.bandage+bandage)){
+      toast('未有領取，銀兩或者行囊已滿。');return false;
+    }
+
+    // Stage the complete original award. Nothing is shown until the unchanged
+    // journal compare-and-save has accepted the first complete snapshot.
+    const old={phase:adventure.phase,xp:adventure.xp,level:adventure.level,points:adventure.points,
+      silver:townState.silver,bandage:bag.bandage,owned:owned.length,collected:page.collected,unlocked:page.unlocked,
+      hp:player.hp,qi:player.qi,maxHp:player.maxHp,maxQi:player.maxQi,atk:player.atk,
+      stamina:combat.stamina,maxStamina:combat.maxStamina,derived};
+    let storyLevel=adventure.level,committed=false;
+    try{
+      adventure.phase='done';
+      townState.silver+=silver;bag.bandage+=bandage;
+      if(newSword)owned.push('bridgeBlade');
+      earnXp(storyXp,true);
+      storyLevel=adventure.level;
+      if(firstPage)applyScrollGrant(page,true);
+      committed=saveAdventure();
+    }catch{}
+    if(!committed){
+      Object.assign(adventure,{phase:old.phase,xp:old.xp,level:old.level,points:old.points});
+      townState.silver=old.silver;bag.bandage=old.bandage;owned.length=old.owned;
+      page.collected=old.collected;page.unlocked=old.unlocked;
+      Object.assign(player,{hp:old.hp,qi:old.qi,maxHp:old.maxHp,maxQi:old.maxQi,atk:old.atk});
+      Object.assign(combat,{stamina:old.stamina,maxStamina:old.maxStamina});
+      derived=old.derived;
+      toast('未有領取，存檔無法寫入。請重新載入再試。');
+      return false;
+    }
+
+    syncTravelCompanion();
+    if(newSword){toast('取得裝備 · '+itemCatalog.bridgeBlade.name);sfx.scroll();}
+    if(storyLevel>old.level)showLevelAdvance(storyLevel);
+    if(firstPage&&adventure.level>storyLevel)showLevelAdvance(adventure.level);
+    if(firstPage)showScrollGrant(page);
+    clearTimeout(toastTimer);
+    byId('toast').classList.remove('show');
+    const next=scrolls.every(s=>s.collected)
+      ? '劍譜已齊，往承天宮向裴文正交代。'
+      : jobStage('teaRoad')==='done'?'你已到過聽松驛。驛丞仍留住相同缺角印嘅副本。':'一紙封山 · 去茶馬古道問聽松驛丞。佢見過同一枚缺角印。';
+    showQuestReceipt(firstQuest,silver,storyXp+(firstPage?scrollRewardXp:0),(bandage?'止血散 ×1 已放入行囊。':'')+next);
+    // The original new-scroll path has a second save; the already-known
+    // scroll path has only the first. A failure here can't unpay that award.
+    if(firstPage){
+      let copied=false;
+      try{copied=saveAdventure();}catch{}
+      if(!copied)toast('副本未能更新。請重新載入核對，唔好重領。');
+    }
+    return true;
+  }
+
   function advanceInn() {
     if (adventure.phase === 'offer') {
       openJob(firstQuest, '阿禾話今日一定要把藥送過橋。今朝藥袋返到客棧，人就冇返。袋口打過官印，右下角缺咗一截。回龍橋已封，想避開哨兵就行橋西舊石徑。', [
@@ -37326,25 +37434,12 @@ function start(gl) {
       return;
     }
     if (adventure.phase === 'return') {
+      const claim=qingInnClaimContext();
       openJob(firstQuest, '阿禾已經平安返到山下。佢話嗰個官印唔止見過一次：上月有人用同一枚缺角印，叫聽松驛扣起一車藥。呢張藥方同《回龍》係佢師父留低嘅；至於嗰車藥，我諗有人唔想我哋查。', [
-        ['領取藥方同劍譜', () => {
-          if (adventure.phase !== 'return') return;
-          adventure.phase = 'done';
-          syncTravelCompanion();
-          const silver=36, storyXp=64, page=scrolls[1], firstPage=!page.collected;
-          townState.silver += silver;
-          grantGear('bridgeBlade');
-          earnXp(storyXp);
-          collectScroll(page);
-          clearTimeout(toastTimer);
-          byId('toast').classList.remove('show');
-          const next=scrolls.every(s=>s.collected)
-            ? '劍譜已齊，往承天宮向裴文正交代。'
-            : jobStage('teaRoad')==='done'?'你已到過聽松驛。驛丞仍留住相同缺角印嘅副本。':'一紙封山 · 去茶馬古道問聽松驛丞。佢見過同一枚缺角印。';
-          showQuestReceipt(firstQuest,silver,storyXp+(firstPage?scrollRewardXp:0),next);
-          saveAdventure();
-        }]
+        ['領取藥方同劍譜',()=>claimQingInnReward('cash',claim),false,'照領 36 銀'],
+        ['改領旅途補給',()=>claimQingInnReward('supply',claim),false,'20 銀 ＋ 止血散 ×1']
       ]);
+      qingInnChoiceLayout(true);
     }
   }
 
@@ -38223,6 +38318,7 @@ function start(gl) {
   bindOptions();
   bindTrials();
   byId('closeJob').addEventListener('click', () => jobDialog.close());
+  jobDialog.addEventListener('close',()=>{if(!jobDialog.open)qingInnChoiceLayout(false);});
   byId('skiffLeave').addEventListener('click',()=>finishSkiffDrill(false));
   byId('shoreFishingStop').addEventListener('click',()=>{if(shoreFishing)stopShoreFishing();});
   byId('saveGuide').addEventListener('click', () => {
