@@ -11227,6 +11227,30 @@ function start(gl) {
     }
   }
 
+  let grottoBellStriker=null;
+  function drawGrottoBellStriker(bellBase){
+    if(Math.hypot(player.x-grottoBell.x,player.z-grottoBell.z)>24)return;
+    if(!grottoBellStriker){
+      const m=new MeshData(),cedar=rgb('886341'),end=rgb('b1895e'),beam=rgb('614c3c'),hemp=rgb('b3a083'),bound=rgb('796a50');
+      // A mortised head-tree carries two stationary hemp bridles. The original bell alone can swing.
+      tube(m,[0,2.285,.11],[0,2.285,-1.79],.076,.057,beam,8);
+      tube(m,[-.66,2.14,.02],[0,2.279,-.80],.052,.041,beam,6);
+      tube(m,[.66,2.14,.02],[0,2.279,-.80],.052,.041,beam,6);
+      // End grain faces the outer aisle; the worn nose faces the old bronze skirt without touching it.
+      tube(m,[0,1.02,-.575],[0,1.02,-1.945],.127,.146,cedar,10);
+      tube(m,[0,1.02,-1.945],[0,1.02,-1.975],.146,.126,end,10);
+      tube(m,[0,1.02,-.594],[0,1.02,-.559],.128,.111,end,10);
+      for(const z of [-.811,-1.661]){
+        for(const side of [-1,1]){
+          tube(m,[side*.026,2.285,z],[side*.123,1.046,z],.023,.022,hemp,6);
+        }
+        tube(m,[0,1.02,z-.035],[0,1.02,z+.035],.148,.148,bound,10);
+      }
+      grottoBellStriker=m.deferStatic();
+    }
+    draw(grottoBellStriker,0,bellBase);
+  }
+
   const grottoArt=buildGrottoArt();
   const trailArt=buildWetTrail();
   const pineRoadArt=(()=>{
@@ -41590,6 +41614,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       }
       const bellBase=model(grottoBell.x+.78,grottoBell.y,grottoBell.z-.26,.42);
       draw(grottoArt.bellFrame,0,bellBase);
+      if(!mirrored)drawGrottoBellStriker(bellBase);
       const pivot=multiply(model(0,2.09,0,0,0,grottoBellSwing(worldTime-grottoBellAt)),model(0,-2.09,0));
       draw(grottoArt.bellBody,14,multiply(bellBase,pivot));
     }
