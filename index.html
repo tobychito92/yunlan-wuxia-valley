@@ -8852,6 +8852,51 @@ function start(gl) {
     return {ground:mesh.uploadTiles(32),leaf:stoneLeaf.upload(),gallery:gallery.upload(),imprints:imprints.map(m=>m.upload()),gateX,gateY,gateZ};
   }
 
+  // Weathered North Mouth banyan. Every rib stays within its old faceted
+  // trunk or buttress tube; the original two walk volumes are not remodeled.
+  function sculptNorthMouthBanyan(mesh,a,b,r0,r1,old,sides,style,key){
+    const axis=norm(sub(b,a)),e=norm(cross(axis,Math.abs(axis[1])>.94?[1,0,0]:[0,1,0])),f=norm(cross(axis,e));
+    const count=sides*2,levels=[0,1];
+    const bark=rgb(style===0?'78654d':'71624a'),well=rgb(style===0?'463c31':'424a34'),moss=rgb('616747');
+    const directions=Array.from({length:count},(_,i)=>{
+      const edge=i>>1,u=edge*TAU/sides,v=(edge+1)*TAU/sides;
+      const A=e.map((x,j)=>x*Math.cos(u)+f[j]*Math.sin(u)),B=e.map((x,j)=>x*Math.cos(v)+f[j]*Math.sin(v));
+      // Interpolate *inside* the existing n-gon before carving weathered seams.
+      return i%2?A.map((x,j)=>(x+B[j])*.5):A;
+    });
+    const ribs=levels.map((t,k)=>directions.map((d,j)=>{
+      const radius=mix(r0,r1,t),grain=Math.sin(j*2.14+key*.73+t*1.18);
+      const cut=j%2===1,flute=cut?.65+.082*grain:.955+.029*grain;
+      const shoulder=style===0?1:1-.115*Math.max(0,Math.abs(dot(d,e))-.31)*(style===1?(1-.37*t):1);
+      // End-ring shoulders remain conservative and the lowest roots taper into their original rocks/soil.
+      return a.map((x,i)=>mix(x,b[i],t)+radius*d[i]*flute*shoulder);
+    }));
+    const tone=(j,row)=>{
+      const raised=j%2===0,noise=.5+.5*Math.sin(j*1.55+key*.43+row*.75);
+      const wood=colorMix(old,bark,.70+.16*noise);
+      const under=colorMix(well,old,.28+.20*noise);
+      const nearSoil=style===0?(key<21?.23*(1-row):0):.58;
+      return colorMix(raised?wood:under,moss,nearSoil*(raised?.55+.32*noise:.27));
+    };
+    const emit=(a,b,c,x,y,z)=>{
+      const n=norm(cross(sub(b,a),sub(c,a)));
+      mesh.vertex(a,n,x);mesh.vertex(b,n,y);mesh.vertex(c,n,z);
+    };
+    // Keep every original angular ridge and both cross sections. The
+    // old mid-ring was only subpixel at the normal entry camera. Interpolate
+    // its earlier pair of finishes across the surviving two end rings.
+    for(let j=0;j<count;j++){
+      const k=(j+1)%count,from=tone(j,0);
+      const [a,z,b,d]=[ribs[0][j],ribs[0][k],ribs[1][k],ribs[1][j]];
+      if(style===2){mesh.quad(a,z,b,d,from);continue;}
+      const to=tone(j,1);
+      emit(a,z,b,from,from,to);
+      emit(a,b,d,from,to,to);
+    }
+    const end=ribs.at(-1);
+    for(let i=0;i<count;i++)mesh.tri(b,end[i],end[(i+1)%count],colorMix(old,bark,.38));
+  }
+
   function buildRainHollow(){
     const memorySeed=seed,land=new MeshData(),trees=new MeshData(),canopyLeaves=new MeshData(true),plants=new MeshData(),water=new MeshData(),falls=new MeshData();
     const moss=rgb('526c47'),soil=rgb('8f805a'),mulch=rgb('374e39'),banks=rgb('67776a'),bark=rgb('594b35');
@@ -8884,10 +8929,12 @@ function start(gl) {
     }
 
     function banyan(x,z,h,r,i){
+      const mouthPair=(x===927&&z===416&&i===3)||(x===954&&z===417&&i===6);
       const y=rainLandHeight(x,z),bend=Math.sin(i*2.36)*1.15;
       const shade=rgb('3f674a'),mid=rgb('5f8455'),tip=rgb('7b955b');
       const trunkBase=[[x,y-.24,z],[x-.10,y+h*.29,z+.11],[x+bend*.43,y+h*.58,z-.37],[x+bend,y+h*.82,z+.18]];
       for(let k=1;k<trunkBase.length;k++)
+        if(mouthPair)sculptNorthMouthBanyan(trees,trunkBase[k-1],trunkBase[k],r*(1.1-k*.27),r*(.86-k*.20),scale(bark,.81+k*.078),9,0,18+k+i*.61);else
         tube(trees,trunkBase[k-1],trunkBase[k],r*(1.1-k*.27),r*(.86-k*.20),scale(bark,.81+k*.078),9);
       colliderBox(x,y-.27,z,r*1.32,h*.83,r*1.32);
       for(let k=0;k<7;k++){
@@ -8895,7 +8942,9 @@ function start(gl) {
         const from=[x+dx*.12,y+1.29,z+dz*.11];
         const mid=[x+dx*(r+.73),y+.27,z+dz*(r+.73)];
         const fx=x+dx*(r+1.87),fz=z+dz*(r+1.87),end=[fx,rainLandHeight(fx,fz)+.044,fz];
+        if(mouthPair)sculptNorthMouthBanyan(trees,from,mid,r*.42,.32,bark,7,1,k+i*.77);else
         tube(trees,from,mid,r*.42,.32,bark,7);
+        if(mouthPair)sculptNorthMouthBanyan(trees,mid,end,.31,.034,scale(bark,.86),7,2,k+i*.77);else
         tube(trees,mid,end,.31,.034,scale(bark,.86),7);
       }
       for(let k=0;k<7;k++){
