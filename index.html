@@ -333,6 +333,15 @@ body.touchmode #questPin{max-width:min(56vw,224px);overflow:hidden;text-overflow
 #tQi{grid-column:3;grid-row:2}
 #tAttack{grid-column:4;grid-row:2;width:54px;height:54px}
 #tHeavy{grid-column:4;grid-row:3;background:#572c24cc}
+/* Keep the whole grid cell available to touch; the round seal is paint only. */
+.touchmode .touch-actions #tDeflect{grid-column:3;grid-row:3;min-width:44px;min-height:44px;position:relative;
+  isolation:isolate;pointer-events:auto;touch-action:none;appearance:none;border:0;border-radius:0;background:none;box-shadow:none;transform:none}
+.touchmode .touch-actions #tDeflect::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  border:1px solid #efcd9894;border-radius:50%;background:radial-gradient(circle at 35% 20%,#6a5b38e0,#263026e8 75%);
+  box-shadow:inset 0 0 0 2px #201e15cc,0 2px 6px #09100b84;transition:transform .08s,border-color .16s}
+.touchmode .touch-actions #tDeflect:hover::before{border-color:#e8c791}
+.touchmode .touch-actions #tDeflect:focus-visible{outline:2px solid #f6d99f;outline-offset:1px}
+.touchmode .touch-actions #tDeflect:active::before{transform:scale(.97)}
 #tSkill1.cooling,#tSkill2.cooling{opacity:.68}
 @media(max-width:535px){
   #guideSkills{grid-template-columns:1fr}
@@ -1493,6 +1502,7 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
       <button id="tAttack" aria-label="揮劍連斬">斬</button>
       <button id="tHeavy" type="button" aria-label="蓄勢重斬">重</button>
       <button id="tGuard" type="button" aria-label="按住格擋" aria-pressed="false">擋</button>
+      <button id="tDeflect" type="button" aria-label="點按化勁，耗六體力" title="化勁 · 點按，耗 6 體力">化</button>
       <button id="tSkill1" type="button" aria-label="武技一">竹</button>
       <button id="tSkill2" type="button" aria-label="武技二">霧</button>
     </div>
@@ -38362,6 +38372,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     tQi: triggerQiWave,
     tUltimate: ultimate,
     tDodge: triggerDodge,
+    tDeflect: deflect,
     tMedicine: drinkQuick,
     tHeal: triggerMeditate
   };
