@@ -17133,7 +17133,38 @@ function start(gl) {
   addTownNpc(132,-97,-.28,'monk','雲隱禪寺 · 無相');
   addTownNpc(0,477,.05,'guard','城主府 · 路正');
   addTownNpc(-41,441,1.2,'merchant','黑市 · 邢三');
-  function crowdAccessories(costume,role,cloth,lining,build){
+  // He Qingfeng's three-quarter apron: two physically folded panels and a short tucked side tie.
+  function fitQingfengWorkApron(costume, torso, build) {
+    const indigo=rgb('405b66'), worn=rgb('657f89'), dark=rgb('36505c'), facing=rgb('a28d69'), tie=rgb('8b7661');
+    const fit=(y,a,allow,pleat)=>{
+      const [rx,rz,cz]=profileAt(torso,y),sa=Math.sin(a),ca=Math.cos(a);
+      return [sa*(rx*build+allow+pleat),y,cz-ca*(rz*build+.79*allow+.69*pleat)];
+    };
+    const fold=(v,u,panel)=>{
+      const y0=panel?.581+.022*u+.014*Math.sin(Math.PI*u):.624+.020*Math.cos((u-.72)*Math.PI*1.22);
+      const y=mix(y0,panel?1.143:1.134,v);
+      const a=panel?mix(-1.83+.22*v,-.39+.22*v,u):mix(-1.53+.14*v,1.67-.19*v,u);
+      const slack=.037+.029*(1-v)**1.34+(panel?.026:0);
+      const pleat=(1-v)*(.014*Math.cos(a*9.10+v*.77)+.008*Math.sin(a*14.2-v*1.4));
+      return fit(y,a,slack,pleat);
+    };
+    const shade=(p,v,u)=>colorMix(dark,indigo,.57+.18*Math.sin(u*11.1+v*1.8)+.14*Math.cos(v*.8+u*15.8));
+    const foldShade=(p,v,u)=>colorMix(indigo,worn,.51+.25*Math.sin(u*9.25+v*.6)+.16*Math.cos(u*4.8+v*3.15));
+    smoothSurface(costume,8,12,(v,u)=>fold(v,u,false),shade,false);
+    smoothSurface(costume,7,8,(v,u)=>fold(v,u,true),foldShade,false);
+    // Exposed folded selvage uses the same pose and runoff, avoiding a loose ribbon near legs.
+    smoothSurface(costume,1,8,(v,u)=>{
+      const p=fold(.067*v,u,true);
+      const theta=mix(-1.83,-.39,u);p[0]+=.006*Math.sin(theta);p[2]-=.006*Math.cos(theta);return p;
+    },facing,false);
+    smoothSurface(costume,4,5,(v,u)=>{
+      const a=mix(-1.83-.061*(1-v),-1.33-.19*(1-v),u);
+      const y=mix(.968+.060*u,1.145-.035*u,v);
+      return fit(y,a,.075+.010*Math.sin(v*Math.PI),.009*Math.sin(u*Math.PI));
+    },(p,v,u)=>colorMix(dark,tie,.49+.24*Math.cos(v*3.2+u*2.13)),false);
+  }
+
+  function crowdAccessories(costume,role,cloth,lining,build,namedInnTorso=null){
     const copper=rgb('9e7951'), dark=rgb('40362d');
     if(role==='herbalYouth'){
       const strap=rgb('927c59'),bag=rgb('635442'),paper=rgb('c5b496');
@@ -17148,6 +17179,7 @@ function start(gl) {
       oval(costume,[.12,1.198,-.151],[.054,.066,.038],scale(lining,.83),8,13);
     }else if(role==='qingHost'){
       const flap=scale(cloth,.77),thread=rgb('bc9b75'),ink=rgb('613f44');
+      if(namedInnTorso)fitQingfengWorkApron(costume,namedInnTorso,build);else
       tailored(costume,[[.70,.264*build,.195],[.91,.255*build,.198],[1.10,.213*build,.166],[1.26,.190*build,.153]],flap,.011,11,22);
       cord(costume,[[-.146,1.627,-.124],[-.165,1.51,-.152],[-.117,1.396,-.158],[-.029,1.31,-.158],[.161,1.269,-.139]],
         [.014,.015,.014,.013,.009],thread,7);
@@ -17607,7 +17639,7 @@ function start(gl) {
     }else if(['banker','courier','tailor','doctor'].includes(person.role)){
       oval(costume,[.157,1.151,.037],[.048,.075,.041],lining,8,12);
     }
-    crowdAccessories(costume,person.role,fabric,lining,build);
+    crowdAccessories(costume,person.role,fabric,lining,build,heQingfeng?torso:null);
     if(person.role==='duelMaster'){
       const dark=rgb('3e302d'),thread=rgb('bf7360'),bronze=rgb('bd9263'),gold=rgb('e0bc82');
       // Hand-set diagonal silk binding, not a rigid breast plate.
