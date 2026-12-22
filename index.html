@@ -8894,6 +8894,41 @@ function start(gl) {
     return {land:land.uploadTiles(30,true),canopy:trees.uploadTiles(26,true),leafDetail:canopyLeaves.uploadTiles(24,true),plants:plants.uploadTiles(20,true),water:water.uploadTiles(25,true),falls:falls.upload()};
   }
 
+  // South-wind shelter only: repaint the original mesh spans without changing the roof, supports or weather.
+  function refinishSouthWindShelter(mesh, first, end, x, y, z, surface) {
+    const out=mesh.vertices, stride=mesh.stride;
+    const cold=rgb('30454f'), slate=rgb('59717b'), frost=rgb('b9cbc9');
+    const cedarShade=rgb('513825'), cedarFace=rgb('a66f45');
+    const screenFoot=rgb('514f49'), screenFace=rgb('a59c84');
+    for(let i=first;i<end;i+=stride){
+      if(surface==='roof'&&out[i+9]!==6)continue;
+      const u=out[i]-x, h=out[i+1]-y, v=out[i+2]-z;
+      const nx=out[i+3], ny=out[i+4], nz=out[i+5];
+      const light=(out[i+6]*.24+out[i+7]*.63+out[i+8]*.13-.37);
+      let base, shade;
+      if(surface==='roof'){
+        const a=u/2.93, b=v/2.32, shell=Math.max(Math.abs(a),Math.abs(b));
+        const wind=.16*Math.sin(a*3.8+b*4.1)+.12*Math.cos(a*6.3-b*2.2);
+        const shoulder=smooth(.09,.7,1-shell+wind);
+        const face=smooth(.25,.84,ny);
+        const ice=(.13+.72*shoulder)*face;
+        const course=.75+.25*Math.cos((1-shell)*18.6+.72*a);
+        base=colorMix(colorMix(cold,slate,.30+.66*face),frost,ice);
+        shade=.043*(course-.55)+light*.30;
+      }else if(surface==='screen'){
+        const washed=smooth(.20,1.75,h+.16*Math.sin(u*1.8));
+        base=colorMix(screenFoot,screenFace,washed);
+        shade=light*.20+.033*ny+.016*Math.cos(u*3.1+h*1.4)-.022*Math.abs(nx);
+      }else{
+        const grain=.08*Math.sin(h*2.7+nx*8+nz*3)+.08*Math.cos(u*4.4-v*3.7+h*.8);
+        const dry=surface==='bench'?.74+.12*ny:.52+.14*nx+.16*ny+.14*smooth(.15,2.4,h);
+        base=colorMix(cedarShade,cedarFace,clamp(dry+grain,.14,.99));
+        shade=light*.45+.012*Math.cos(h*4.1+u*2.1);
+      }
+      for(let c=0;c<3;c++)out[i+6+c]=clamp(base[c]+shade*[1,.88,.77][c],0,.86);
+    }
+  }
+
   function buildFrostPass(){
     const saved=seed,ground=new MeshData(),trees=new MeshData(),boughs=new MeshData(),ridge=new MeshData(),heritage=new MeshData(),beacon=new MeshData();
     const drift=rgb('a9b5b5'),ice=rgb('7f98a1'),rock=rgb('626975'),snow=rgb('d0d5cf');
@@ -9043,13 +9078,21 @@ function start(gl) {
     for(let i=0;i<1008;i++)random();
     signboard('望旗臺',tx,ty+2.85,tz+2.01,2.19,.49);
     const sx=934.1,sz=-405.3,sy=frostLandHeight(sx,sz);
+    const southWindSupportsStart=heritage.vertices.length;
     for(const a of [-1,1])for(const b of [-1,1]){
       const x=sx+a*2.1,z=sz+b*1.73,y=frostLandHeight(x,z);
       post(heritage,[x,y,z],[x,sy+2.92,z],.132,.091,cedar,8);
     }
+    const southWindRoofStart=worldData.vertices.length;
     roof(sx,sy+2.82,sz,2.93,2.32,1.06,rgb('53636b'));
+    refinishSouthWindShelter(worldData,southWindRoofStart,worldData.vertices.length,sx,sy+2.82,sz,'roof');
+    const southWindScreenStart=heritage.vertices.length;
     bevelBox(heritage,sx,sy+.14,sz-1.38,3.64,1.71,.14,rgb('8b8b7d'));
+    const southWindBenchStart=heritage.vertices.length;
     bevelBox(heritage,sx,sy+.038,sz+.58,2.31,.48,.39,cedar);
+    refinishSouthWindShelter(heritage,southWindSupportsStart,southWindScreenStart,sx,sy,sz,'cedar');
+    refinishSouthWindShelter(heritage,southWindScreenStart,southWindBenchStart,sx,sy,sz,'screen');
+    refinishSouthWindShelter(heritage,southWindBenchStart,heritage.vertices.length,sx,sy,sz,'bench');
     lantern(sx+1.08,sy+2.29,sz+1.82,.72);
     signboard('南風棚',sx,sy+2.58,sz+1.76,2.09,.39);
     for(const [caption,x,z] of [['回谷門',881,-427],['北脊／南棚',899.5,-429.1],['風火燈',931,-459],['護風燈',930.7,-409.72]]){
