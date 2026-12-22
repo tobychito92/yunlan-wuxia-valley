@@ -895,6 +895,22 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
  body.touchmode.compact-hud:not(.large-controls) #routeStack{top:max(137px,calc(env(safe-area-inset-top) + 132px))}
  body.touchmode.compact-hud #routeStack #journeyCue:not(:has(#frontierHud:not([hidden]))) #journeyChapter{letter-spacing:.07em}
 }
+#shadowCourtSwatch[hidden]{display:none!important}
+#routeStack:has(#shadowCourtSwatch:not([hidden])) #banner:empty{display:none}
+#shadowCourtSwatch{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:160px;height:52px;margin:0;display:grid;place-items:center;
+  box-sizing:border-box;pointer-events:none;user-select:none;border:1px solid #775733;border-radius:2px;background:#f0d4a2;
+  box-shadow:inset 0 0 0 2px #b78b576b,0 4px 10px #100d0870}
+#shadowCourtSwatch svg{width:100%;height:100%;pointer-events:none}
+#shadowSwatchLive{fill:#30413b}
+#shadowSwatchKeyline,#shadowSwatchStencil{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#shadowSwatchKeyline{stroke:#fff6df;stroke-width:2.8px}
+#shadowSwatchStencil{stroke:#473124;stroke-width:1.4px;stroke-dasharray:2.8px 1.6px}
+body:has(#jobDialog[open],#guideDialog[open],#atlas[open],#tpDialog[open],#townDialog[open],#trialDialog[open]) #shadowCourtSwatch{display:none}
+@media(max-width:700px) and (orientation:portrait){
+  #routeStack #compass:has(#shadowCourtSwatch:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 7px}
+  #routeStack #shadowCourtSwatch{position:static;transform:none;grid-column:1/-1;justify-self:center}
+}
+/* end solo shadow swatch */
 #routeStack{display:contents}
 @media(max-width:700px) and (orientation:portrait){
   #routeStack{position:absolute;top:max(154px,calc(env(safe-area-inset-top) + 147px));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
@@ -1383,7 +1399,11 @@ details.patrol-ledger{margin:9px 0 12px;padding:7px 11px;border:1px solid #917c5
       <path class="bearing-close" d="m10 5 5 5-5 5-5-5Z" fill="currentColor"/>
       <path class="bearing-rise" d="m6 11 4-4 4 4M6 15l4-4 4 4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
       <path class="bearing-fall" d="m6 5 4 4 4-4m-8 4 4 4 4-4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg></span><span id="compassHint">最近殘篇 · 西北</span></div>
+    </svg></span><span id="compassHint">最近殘篇 · 西北</span>
+    <span id="shadowCourtSwatch" hidden role="img" aria-label="影樣：虛線係紙幕輪廓，實影跟住你行">
+      <svg viewBox="-2.25 -.6 4.5 1.2" aria-hidden="true" focusable="false">
+        <path id="shadowSwatchLive"/><path id="shadowSwatchKeyline"/><path id="shadowSwatchStencil"/>
+      </svg></span></div>
   <aside id="journeyCue" aria-label="江湖下一步" hidden>
     <div class="journey-rail">
       <div id="journeyChapter" class="journey-seal"></div>
@@ -11707,7 +11727,7 @@ function start(gl) {
       litPad.quad(P(t,.83),P(u,.83),P(u,1),P(t,1),amber,[0,1,0]);
     }
     return {walls:m.upload(),roof:cap.upload(),paper:paper.upload(),marks:glyphs.upload(),
-      puppets,silhouettes,litPad:litPad.upload(),stage:[x,y+1.40,z+frameZ-.045]};
+      puppets,silhouettes,litPad:litPad.upload(),stage:[x,y+1.40,z+frameZ-.045],outlines};
   }
   // The arch wall is already solid; these small reliefs sit well off the traveled centre.
   const grottoFriezeSites=[{x:1193.3,side:-1,motif:'reed'},{x:1221.6,side:1,motif:'torch'}].map(p=>({
@@ -11783,6 +11803,25 @@ function start(gl) {
   }
 
   const shadowPaperOffset=slot=>slot*1.015;
+  const shadowPaperLive=x=>clamp((x-shadowCourtX)*.62,-1.32,1.32);
+  let shadowSwatchShape='',shadowSwatchOffset=NaN;
+  function syncShadowCourtSwatch(paused){
+    const card=byId('shadowCourtSwatch');
+    if(paused||inspectView.active||gameOver||!shadowCourtArt||!shadowCourtRun?.solo||!soloShadowCourtActive()){
+      if(!card.hidden)card.hidden=true;
+      return;
+    }
+    const r=shadowCourtRun,beat=shadowCourtScenes[r.key].beats[r.at],live=byId('shadowSwatchLive');
+    if(shadowSwatchShape!==beat.shape){
+      const path=shadowCourtArt.outlines[beat.shape].map(points=>points.map(([x,y],i)=>(i?'L':'M')+(-x)+' '+(-y)).join('')+'Z').join('');
+      for(const node of [live,byId('shadowSwatchKeyline'),byId('shadowSwatchStencil')])node.setAttribute('d',path);
+      shadowSwatchShape=beat.shape;
+    }
+    // Match the room paper's entrance-facing view, not compass or pad positions.
+    const offset=Math.round(-1000*clamp(shadowPaperLive(player.x)-shadowPaperOffset(beat.slot),-1.30,1.30));
+    if(offset!==shadowSwatchOffset){live.setAttribute('transform','translate('+offset/1000+' 0)');shadowSwatchOffset=offset;}
+    if(card.hidden)card.hidden=false;
+  }
   function drawSolvedPaperBeat(q,beat){
     const [x,y,z]=q.stage;
     // Keep a solved cutout on its original stencil plane, just behind the moving cutout.
@@ -11794,12 +11833,12 @@ function start(gl) {
     draw(q.walls);draw(q.paper,5);draw(q.marks);
     if(!insideShadowCourt(player.x,player.z))draw(q.roof);
     const [x,y,z]=q.stage;
-    if(r){
+    if(r&&(!r.solo||soloShadowCourtActive())){
       const beats=shadowCourtScenes[r.key].beats,beat=beats[r.at],a=shadowPaperOffset(beat.slot),
-        v=clamp((player.x-shadowCourtX)*.62,-1.32,1.32),p=shadowCourtPad(beat.slot);
+        v=shadowPaperLive(player.x),p=shadowCourtPad(beat.slot);
       if(r.at===1)drawSolvedPaperBeat(q,beats[0]);
       draw(q.silhouettes[beat.shape],0,model(x+a,y,z));draw(q.puppets[beat.shape],0,model(x+v,y,z-.043,0,0,.073*Math.sin(worldTime*4.2)*(r.hold<.3)));
-      draw(q.litPad,5,model(p.x,p.y+.067,p.z));
+      if(!r.solo)draw(q.litPad,5,model(p.x,p.y+.067,p.z));
     }else if(d.shadowCourtLast){
       for(const beat of shadowCourtScenes[d.shadowCourtLast].beats)drawSolvedPaperBeat(q,beat);
     }
@@ -20186,7 +20225,8 @@ function start(gl) {
     if (!ctx) return;
     const w = map.width, h = map.height;
     const region=outlandRegion(player.x,player.z);
-    const task=visibleRouteObjective();
+    const route=visibleRouteObjective(true);
+    const task=route?.shadowCourtSolo?shadowCourtDesk:route;
     const localTarget=region&&task&&outlandRegion(task.x,task.z)===region?task:
       region==='wettrail'&&task?.trailLeg?{...task,z:clamp(task.z,519.5,650.5)}:null;
     byId('atlasLandmarkLabel').textContent=region?'沿路地標':'已到地標';
@@ -24174,8 +24214,17 @@ function start(gl) {
   function shadowCourtHere(){
     return insideShadowCourt(player.x,player.z)&&outlandRegion(player.x,player.z)==='grotto'&&plateauUse();
   }
+  function soloShadowCourtActive(){
+    const r=shadowCourtRun;
+    return r?.solo&&r.account===district()&&shadowCourtHere();
+  }
   function shadowCourtObjective(){
-    if(shadowCourtRun){
+    if(soloShadowCourtActive()){
+      const r=shadowCourtRun;
+      const cue=r.hold>0?'疊啱 · 企定':r.at?'第一幕啱位／合埋第二幕':'疊住影樣虛線';
+      return {name:'梵影紙幕房',shadowCourtSolo:true,statusOnly:true,task:'獨演 '+r.at+'／2 · '+cue};
+    }
+    if(shadowCourtRun&&!shadowCourtRun.solo){
       const beat=shadowCourtScenes[shadowCourtRun.key].beats[shadowCourtRun.at];
       return {...shadowCourtPad(beat.slot),task:'行到'+shadowCourtSide(beat.slot)+' · 投影穩定先入場'};
     }
@@ -24185,16 +24234,30 @@ function start(gl) {
     return insideShadowCourt(player.x,player.z)?{...shadowCourtDesk,task:'睇紙幕房舊事'}:
       {...shadowCourtDoor,task:'由主徑向南，行入紙幕房石門'};
   }
-  function beginShadowCourt(key){
+  function beginShadowCourt(key,solo=false){
     if(!shadowCourtHere()||!reachable(shadowCourtDesk,1.8)||shadowCourtRun||!Object.hasOwn(shadowCourtScenes,key))return;
     const d=district(),prior=d.tracking==='shadowCourt'?'main':d.tracking;
-    shadowCourtRun={account:d,key,at:0,hold:0,prior};
-    d.tracking='shadowCourt';camera.yaw=Math.PI;camera.pitch=.15;
-    updateHud();announce('跟地面光圈行位 · 企定就會上影');
+    if(solo&&(key!=='river'||d.shadowCourtBits&shadowCourtScenes.river.bit))return;
+    shadowCourtRun={account:d,key,at:0,hold:0,prior,solo};
+    if(!solo)d.tracking='shadowCourt';
+    camera.yaw=Math.PI;camera.pitch=.15;
+    updateHud();
+    if(solo){
+      // Solo copy now uses its compass status; supersede any previous banner as before.
+      const banner=byId('banner');
+      clearTimeout(bannerTimer);banner.textContent='';banner.classList.remove('show');
+    }else announce('跟地面光圈行位 · 企定就會上影');
   }
   function stopShadowCourt(){
     const r=shadowCourtRun;shadowCourtRun=null;
-    if(r?.account===district()&&district().tracking==='shadowCourt')district().tracking=r.prior;
+    if(r?.solo)byId('shadowCourtSwatch').hidden=true;
+    if(r?.account===district()&&!r.solo&&district().tracking==='shadowCourt')district().tracking=r.prior;
+  }
+  function finishSoloShadowChoice(r,guided){
+    if(r!==shadowCourtRun||!soloShadowCourtActive()||!reachable(shadowCourtDesk,1.8))return;
+    stopShadowCourt();
+    if(guided)beginShadowCourt('river');
+    else updateHud();
   }
   function showShadowCourt(key,completed=false){
     const d=district(),q=shadowCourtScenes[key];
@@ -24221,12 +24284,19 @@ function start(gl) {
     r.hold+=Math.min(dt,.1);
     if(r.hold<.86)return;
     if(r.at===1){finishShadowCourt(r);return;}
-    r.at++;r.hold=0;updateHud();sfx.stoneNote(0);announce('第一幕啱位 · 去下一個光圈');
+    r.at++;r.hold=0;updateHud();sfx.stoneNote(0);
+    if(!r.solo)announce('第一幕啱位 · 去下一個光圈');
   }
   function openShadowCourt(){
     if(!shadowCourtHere()||!reachable(shadowCourtDesk,1.8))return;
     const d=district(),r=shadowCourtRun;
     if(r){
+      if(r.solo){
+        openJob('梵影紙幕房 · 獨演','移動剪影，疊住紙幕輪廓；啱位就企定。想重新跟指引，可以由第一幕再試。',[
+          ['改用光圈 · 由第一幕開始',()=>finishSoloShadowChoice(r,true)],
+          ['收起影偶',()=>finishSoloShadowChoice(r,false)]
+        ],'','grottoShadow');return;
+      }
       openJob('梵影紙幕房 · 練影',shadowCourtScenes[r.key].beats[r.at].hint+'。想另揀舊事，可以先收起影偶。',[
         ['收起影偶',()=>{stopShadowCourt();saveAdventure();updateHud();}]
       ],'','grottoShadow');return;
@@ -24237,7 +24307,10 @@ function start(gl) {
         return ['演 · '+q.name,()=>beginShadowCourt(key),false,d.shadowCourtBits&q.bit?'可以重演':'未合影'];
       }),
       ...Object.keys(shadowCourtScenes).filter(key=>d.shadowCourtBits&shadowCourtScenes[key].bit).map(key=>
-        ['換幕 · '+shadowCourtScenes[key].name,()=>{district().shadowCourtLast=key;saveAdventure();showShadowCourt(key);},d.shadowCourtLast===key,'換房內留影，唔使重演。'])
+        ['換幕 · '+shadowCourtScenes[key].name,()=>{district().shadowCourtLast=key;saveAdventure();showShadowCourt(key);},d.shadowCourtLast===key,'換房內留影，唔使重演。']),
+      ...(d.shadowCourtBits&shadowCourtScenes.river.bit?[]:[
+        ['試獨演 · 沙渡白鷺',()=>beginShadowCourt('river',true),false,'移動剪影疊住影樣虛線輪廓；唔顯示光圈，返門邊可轉返引導。']
+      ])
     ],'','grottoShadow');
   }
   function shadowCourtPrompt(){
@@ -31182,8 +31255,9 @@ function start(gl) {
     return {...primary,task:nearDojo?'同陸衡講嘢 · 可揀開始切磋':fastTravel?'去搵陸衡 · 可先傳送望川渡':'去紅楓演武場搵陸衡',
       mapleDuelLead:true};
   }
-  function visibleRouteObjective(){
+  function visibleRouteObjective(keepMapRoute=false){
     const field=fieldEncounterPath();if(field)return field;
+    if(!keepMapRoute&&soloShadowCourtActive())return shadowCourtObjective();
     const primary=trackedObjective();
     if(trial||adventure.vault.inside)return primary;
     if(primary?.sealFoodAudit)return primary;
@@ -43371,6 +43445,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       Object.assign(renderBudget,{level:0,bad:0,good:0,cool:requested==='auto'?1.2:0,hitches:0,safe:false});
     }
     const pausedScene=jobDialog.open?'dialogue':atlas.open||tpDialog.open||townDialog.open||guideDialog.open||trialDialog.open?'panel':'';
+    syncShadowCourtSwatch(pausedScene);
     const forcePresent=Boolean(photoRequested||inspectView.active||inspectView.blend>.005);
     tuneRenderBudget(renderBudget,frameSeconds,requested==='auto'&&landing.hidden&&!photoRequested&&!pausedScene);
     if(!menuBackgroundDraw(menuBackgroundClock,pausedScene,now,canvas.clientWidth,canvas.clientHeight,forcePresent)){
