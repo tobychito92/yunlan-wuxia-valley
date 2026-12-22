@@ -7888,6 +7888,54 @@ function start(gl) {
     for(const [i,faces] of finish.reverse())old.splice(i,6*k,...faces);
   }
 
+  // Recessed cut ashlar on the old inward East Water Gate lintel face alone.
+  // Same original stone, silhouette, bevel, underside, opening and depth pass.
+  function carveEastWaterLintel(m,begin,x,y,z){
+    const p=x-5.27*.5,l=z-6.415,r=z+6.415,b=y+4.815,t=y+6.965,k=m.stride,v=m.vertices;
+    if(x!==72||z!==474||k!==9||v.length-begin!==132*k)return;
+    const face=v.slice(begin,begin+54),old=[[b,l],[t,l],[t,r],[b,l],[t,r],[b,r]];
+    const co=face.slice(6,9);
+    if(old.some(([Y,Z],i)=>Math.abs(face[i*k]-p)>1e-9||Math.abs(face[i*k+1]-Y)>1e-9||Math.abs(face[i*k+2]-Z)>1e-9||
+      face[i*k+3]!==-1||face[i*k+4]!==0||face[i*k+5]!==0||co.some((n,j)=>face[i*k+6+j]!==n)))return;
+    const a=l+.44,h=r-1.32,mk=(U,V,D)=>[p+D,b+V,U],finish=new MeshData();
+    const emit=(a,b,c,d,q)=>{
+      // Existing west-face winding plus geometric outward normals on the cut bevels.
+      for(const [u,v,w] of [[a,b,c],[a,c,d]])finish.tri(u,v,w,scale(co,q),norm(scale(cross(sub(v,u),sub(w,u)),-1)));
+    };
+    const seam=.102,z0=.492,z1=1.735;
+    function course(rows){
+      for(let i=0;i<rows.length-1;i++){
+        const [Y,P,c]=rows[i],[Z,Q]=rows[i+1];
+        const edge=(d)=>[[l,0],[a,d],[h,d],[r,0]];const low=edge(P),high=edge(Q);
+        for(let j=0;j<3;j++){
+          const u=low[j],v=high[j],w=high[j+1],s=low[j+1];
+          emit(mk(u[0],Y,u[1]),mk(v[0],Z,v[1]),mk(w[0],Z,w[1]),mk(s[0],Y,s[1]),j===1?c:.985);
+        }
+      }
+    }
+    // Broad lower bearing bed; varying bevel rather than painted grooves.
+    course([[0,0,1],[.125,0,.955],[.233,.039,.90],[.355,.019,.984],[z0,seam,.888]]);
+    const B=[a,z-4.83,z-3.15,z-.66,z+.74,z+3.10,z+4.35,h],T=[a,z-4.94,z-3.08,z-1.17,z+1.22,z+3.00,z+4.45,h];
+    for(let i=0;i<7;i++){
+      const footL=B[i],footR=B[i+1],headL=T[i],headR=T[i+1];
+      const cut=i===3?.148:.112+i%3*.012,joint=i===3?.118:.099+i%2*.017;
+      const L=side=>footL*(1-side)+headL*side,R=side=>footR*(1-side)+headR*side;
+      const l1=.135+i%2*.025,l2=.866-i%3*.020,yp=z0+(z1-z0)*l1,yq=z0+(z1-z0)*l2;
+      const A=[mk(footL,z0,seam),mk(headL,z1,seam),mk(headR,z1,seam),mk(footR,z0,seam)];
+      const inset=[.024,.012,.031,.008,.028,.016,.032][i];
+      const C=[mk(L(l1)+cut,yp,inset),mk(L(l2)+joint,yq,inset),mk(R(l2)-cut,yq,inset),mk(R(l1)-joint,yp,inset)];
+      const tone=[.986,1.026,.976,1.074,.998,1.034,.988][i];
+      for(let j=0;j<4;j++){
+        const n=(j+1)%4;emit(A[j],A[n],C[n],C[j],tone*[.928,.955,.905,.863][j]);
+      }
+      emit(...C,tone);
+    }
+    emit(mk(l,z0,0),mk(l,z1,0),mk(a,z1,seam),mk(a,z0,seam),.987);
+    emit(mk(h,z0,seam),mk(h,z1,seam),mk(r,z1,0),mk(r,z0,0),.983);
+    course([[z1,seam,.904],[1.849,.020,1.045],[1.955,.028,1.009],[2.029,0,.989],[2.15,0,1]]);
+    v.splice(begin,54,...finish.vertices);
+  }
+
   function buildCanglanCity(cx, cz) {
     const y = height(cx, cz);
     const wallStone = rgb('646b68'), warmPlaster = rgb('dfd0b0');
@@ -7958,7 +8006,9 @@ function start(gl) {
     const eastGateZ=474, gap=6.2;
     for(const [a,b] of [[northZ,eastGateZ-gap],[eastGateZ+gap,southZ]])
       structure(dressedStone,eastX,y-.8,(a+b)*.5,wallT,wallH+.8,b-a,wallStone);
+    const eastLintelBegin=dressedStone.vertices.length;
     structure(dressedStone,eastX,y+4.73,eastGateZ,wallT+1.07,2.32,13.0,wallStone);
+    if(cx===0&&cz===440)carveEastWaterLintel(dressedStone,eastLintelBegin,eastX,y,eastGateZ);
     structure(worldData,eastX,y+7.03,eastGateZ,6.14,2.55,15.25,palette.red);
     roof(eastX,y+9.58,eastGateZ,4.64,8.83,2.23);
     addBlenderMesh(palaceR12Art,'r12CityEave',eastX,y,eastGateZ,1,1.5,1);
