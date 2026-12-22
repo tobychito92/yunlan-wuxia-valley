@@ -693,6 +693,7 @@ body.touchmode #frontierHud{right:9px;top:89px;width:min(138px,40vw)}
 #strollQuick[aria-pressed="true"]{background:linear-gradient(120deg,#58432e,#3f3428);color:#f8ddb3;border-color:#d3a56a}
 .trial-mode .top #strollQuick,.inspecting .top #strollQuick{display:none}
 body.touchmode .top #strollQuick{letter-spacing:.06em}
+body.touchmode .top #strollQuick[data-watch-pace]{min-width:44px;min-height:44px}
 @media(min-width:741px) and (max-width:1160px){body:not(.touchmode) .top{max-width:min(35vw,345px)}}
 .brand-head{display:contents}
 #compactQuick{display:none}
@@ -701,7 +702,7 @@ body.touchmode .top #strollQuick{letter-spacing:.06em}
   body.touchmode .brand-head h1{min-width:0}
   body.touchmode #compactQuick{display:block;pointer-events:auto;flex:none;max-width:64px;min-width:44px;min-height:44px;
     padding:4px 6px;border:1px solid #a89263;background:#233c31;color:#f7e4b5;font-size:12px;letter-spacing:.05em}
-  body.touchmode.compact-hud .top :is(#soundBtn,#light,#inspect,#strollQuick){display:none}
+  body.touchmode.compact-hud .top :is(#soundBtn,#light,#inspect,#strollQuick:not([data-watch-pace])){display:none}
   body.touchmode.compact-hud .brand-head{justify-content:flex-end;min-height:17px;margin-bottom:1px}
   body.touchmode.compact-hud .brand-head #compactQuick{min-height:44px;margin-top:-5px;margin-bottom:-5px}
 }
@@ -21897,7 +21898,7 @@ function start(gl) {
     byId('compactQuick').setAttribute('aria-pressed',String(playOptions.compactHud));
     byId('compactQuick').textContent=playOptions.compactHud?'完整':'精簡';
     byId('strollMode').checked=playOptions.strollMode;
-    byId('strollQuick').setAttribute('aria-pressed',String(playOptions.strollMode));
+    updateWatchPaceButton();
     byId('graphicsMode').value = playOptions.graphics;
     byId('wangchuanLook').value = playOptions.wangchuanLook;
     byId('bigButtons').checked = playOptions.largeButtons;
@@ -21933,8 +21934,24 @@ function start(gl) {
     byId('optionsPanel').scrollIntoView?.({block:'start'});
   }
 
+  function updateWatchPaceButton(){
+    const button=byId('strollQuick'),watch=harborWatchRun?.key==='water'?harborWatchRun:null;
+    const label=watch?'巡更收步（Y）':'慢行賞景（Y）';
+    button.toggleAttribute('data-watch-pace',Boolean(watch));
+    button.textContent=watch?(watch.quiet?'收步：開':'收步：關'):'慢行';
+    button.setAttribute('aria-pressed',String(watch?watch.quiet:playOptions.strollMode));
+    button.setAttribute('aria-label',label);
+    button.title=label;
+  }
   function toggleStrollPreference(){
-    if(inspectView.active||trial||teaSprint||cloudRun||practiceRun||harborWatchRun)return false;
+    if(inspectView.active||trial||teaSprint||cloudRun||practiceRun)return false;
+    if(harborWatchRun){
+      if(harborWatchRun.key!=='water'||!started||gameOver||player.dead||!player.grounded||
+         inBattle()||guideDialog.open||jobDialog.open||townDialog.open||trialDialog.open||atlas.open||tpDialog.open)return false;
+      harborWatchRun.quiet=!harborWatchRun.quiet;
+      updateWatchPaceButton();
+      return true;
+    }
     playOptions.strollMode=!playOptions.strollMode;
     byId('strollMode').checked=playOptions.strollMode;
     byId('strollQuick').setAttribute('aria-pressed',String(playOptions.strollMode));
@@ -23775,7 +23792,7 @@ function start(gl) {
   const harborWatchPost=watchAt('北堤巡更 · 更牌',913.5,48.1);
   const harborWatchFinish=watchAt('望潮界碑 · 收更',966,51.2);
   const harborWatchRoutes={
-    water:{name:'近岸線',copy:'轉過兩個照燈位。燈照過嚟會累積暴露；企定等走燈，或者把握空檔直過。',points:[
+    water:{name:'近岸線',copy:'過兩個燈位：照住行得快先會累積暴露。可以企定、用「收步」（Y）慢行，或者等走燈先跑。疾跑或跳移唔會收步。',points:[
       watchAt('近岸 · 第一口',926,47.7),watchAt('近岸 · 第二口',946,48.0),harborWatchFinish]},
     shed:{name:'背棚線',copy:'北邊背棚較遠，但唔會入照燈圈。跟旁邊木樁去收更碑。',points:[
       watchAt('背棚 · 轉角',924.8,64.7),watchAt('背棚 · 倒榕',945.5,65.1),
@@ -23801,7 +23818,8 @@ function start(gl) {
   function startHarborWatch(key){
     if(!Object.hasOwn(harborWatchRoutes,key)||!canStartHarborWatch())return false;
     const place=harborWatchPost;
-    harborWatchRun={key,started:worldTime,index:0,heat:0,resets:0,last:place,nextCue:-1};
+    harborWatchRun={key,started:worldTime,index:0,heat:0,resets:0,last:place,nextCue:-1,quiet:false};
+    updateWatchPaceButton();
     clearControls();
     announce('巡更開始 · '+harborWatchRoutes[key].name);updateHud();
     return true;
@@ -23810,6 +23828,7 @@ function start(gl) {
     const play=harborWatchRun;
     if(!play)return;
     harborWatchRun=null;
+    updateWatchPaceButton();
     const name=harborWatchRoutes[play.key].name,time=Math.max(1,Math.round((worldTime-play.started)*1000));
     if(finished){
       const records=district().harborWatchBests,fastest=!records[play.key]||time<records[play.key];
@@ -33260,7 +33279,12 @@ function start(gl) {
       byId('practiceTime').textContent=Math.floor(Math.max(0,worldTime-run.started))+' 秒';
       progress.max=rule.points.length;progress.value=run.index;
       progress.setAttribute('aria-label','巡更已過路印');
-      byId('practiceCount').textContent=beam?.phase==='lit'?'燈照緊 · 企定':beam?.phase==='ready'?'就嚟照 · 準備停':'行 · '+run.index+'/'+rule.points.length;
+      const lightCue=beam?.phase==='lit'?'燈照緊 · 企定':beam?.phase==='ready'?'就嚟照 · 準備停':'行 · '+run.index+'/'+rule.points.length;
+      const pace=Math.hypot(player.vx,player.vz);
+      byId('practiceCount').textContent=!run.quiet?lightCue:!player.grounded?'未落地':
+        pace>2.25?'仍過快 · 企定':keys.has('ShiftLeft')||keys.has('ShiftRight')?'加速中':
+        beam?.phase==='lit'&&beam.d<6.4?(pace>.15?'燈照緊 · 慢步':'燈照緊 · 已停'):
+        pace>.15?'收步中':'已收步';
       return;
     }
     if(duelRematch){
@@ -38537,8 +38561,10 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const nx = (ax * c + az * s) / movement, nz = (-ax * s + az * c) / movement;
     const sprintKey=keys.has('ShiftLeft')||keys.has('ShiftRight');
     const strolling=playOptions.strollMode&&!sprintKey&&!trial&&!teaSprint&&!cloudRun&&!practiceRun&&!harborWatchRun&&!inBattle();
-    player.strollStep=strolling;
-    const touching=touchMode&&!strolling&&!locked&&stickPointer!==null;
+    const quietWatchStep=harborWatchRun?.key==='water'&&harborWatchRun.quiet&&
+      !sprintKey&&player.grounded&&!controls.jump&&!inBattle();
+    player.strollStep=strolling||quietWatchStep;
+    const touching=touchMode&&!strolling&&!quietWatchStep&&!locked&&stickPointer!==null;
     const stickForce=touching?Math.hypot(controls.dx,controls.dy):0;
     const wasRush=controls.rushHold>=.228;
     controls.rushHold=nextTouchRush(controls.rushHold,stickForce,dt,touching);
@@ -38547,7 +38573,8 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const running=sprintKey||touchRush;
     const wading = height(player.x, player.z) < waterLevel - .1 && walkY(player.x, player.z) < waterLevel;
     townState.roadTime=Math.max(0,townState.roadTime-dt);
-    const speed = (running ? 23.5*(townState.roadTime>0?1.15:1) : strolling ? strollWorldPace : 7.0) * (wading ? .68 : 1) * derived.move * (combat.guard?.42:combat.broken>0?.6:1);
+    const ordinarySpeed = (running ? 23.5*(townState.roadTime>0?1.15:1) : strolling ? strollWorldPace : 7.0) * (wading ? .68 : 1) * derived.move * (combat.guard?.42:combat.broken>0?.6:1);
+    const speed = quietWatchStep ? Math.min(1.8,ordinarySpeed) : ordinarySpeed;
 
     if (controls.jump && !locked && !combat.guard && combat.broken<=0 && player.jumpsLeft > 0) {
       player.meditating = false;
