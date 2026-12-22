@@ -9303,6 +9303,52 @@ function start(gl) {
     }
   }
 
+  // The return warehouse keeps its original solid wall and route. Only the
+  // inside east wall face receives a low continuous recessed wood lining.
+  function lineReturnGateEastWall(mesh,first) {
+    const v=mesh.vertices,k=mesh.stride;
+    if(k!==9||v.length-first!==132*k)return;
+    const rim=Array.from({length:6},(_,i)=>v.slice(first+i*k,first+(i+1)*k));
+    const X=rim[0][0];
+    if(Math.abs(X-909.525)>1e-7||rim.some(p=>p[0]!==X||p[3]!==-1||p[4]!==0||p[5]!==0))return;
+    const y0=Math.min(...rim.map(p=>p[1])),y1=Math.max(...rim.map(p=>p[1]));
+    const z0=Math.min(...rim.map(p=>p[2])),z1=Math.max(...rim.map(p=>p[2]));
+    if(Math.abs(y1-y0-3.2344)>1e-7||Math.abs(z1-z0-7.2844)>1e-7)return;
+    const a=z0+.091,b=z1-.091,n=a+.47*(b-a),lo=y0+.033,hi=y1-.029;
+    const plaster=rim[0].slice(6,9);
+    const colors=['705742','83664d','675545','473b31','94785a','79624b','a08260'].map(rgb);
+    // Faced oak boards above a lower kick and three real shallow rain joints.
+    // Joints are closed recesses, not handles, framed openings or player cues.
+    const levels=[
+      [0,0,2],[.118,0,6],[.146,.017,3],[.164,.026,3],[.187,.004,4],
+      [.390,.004,0],[.407,.020,3],[.428,.025,3],[.453,.002,1],
+      [.649,.002,2],[.667,.022,3],[.692,.020,3],[.716,.001,4],
+      [.903,.001,5],[.926,.024,3],[.949,.017,2],[.964,0,6],
+      [1.089,0,0],[1.121,.012,-1],[hi-lo,0,-1]
+    ].map(([y,d,c])=>[lo+y,d,c]);
+    const p=(z,y,d)=>[X+d,y,z],m=new MeshData();
+    const part=(z0,z1,j,t)=>{
+      const [y,d,c]=levels[j],[b,e]=levels[j+1];
+      const wood=c<0?plaster:scale(colors[c],t);
+      m.quad(p(z0,y,d),p(z1,y,d),p(z1,b,e),p(z0,b,e),wood);
+    };
+    function frame(P){
+      const [z,y,d]=P[0],a=p(z,y,d);
+      for(let i=1;i<P.length-1;i++){
+        const [s,t,u]=P[i],[r,f,j]=P[i+1];
+        if((s-z)*(f-y)-(r-z)*(t-y)>1e-12)m.tri(a,p(s,t,u),p(r,f,j),plaster);
+      }
+    }
+    frame([[z0,y0,0],[z1,y0,0],[b,lo,0],[n,lo,0],[a,lo,0]]);
+    frame([[z1,y0,0],[z1,y1,0],...levels.slice().reverse().map(([y,d])=>[b,y,d])]);
+    frame([[z1,y1,0],[z0,y1,0],[a,hi,0],[n,hi,0],[b,hi,0]]);
+    frame([[z0,y1,0],[z0,y0,0],...levels.map(([y,d])=>[a,y,d])]);
+    for(let j=0;j<levels.length-1;j++){
+      part(a,n,j,1.007);part(n,b,j,.97);
+    }
+    v.splice(first,6*k,...m.vertices);
+  }
+
   function buildCanalHarbor(){
     const saved=seed,bank=new MeshData(),water=new MeshData(),masonry=new MeshData(),timber=new MeshData();
     const gateY=height(80.4,478.6);
@@ -9376,7 +9422,9 @@ function start(gl) {
           for(const b of [-1,1])trunk([x+a*(w-.38),y+.30,z+b*(d-.21)],[x+a*(w-.38),y+3.77,z+b*(d-.21)],.13);
           colliderBox(px,y+.33,z+sides*(d-.23),3.45,2.39,.16,0);
         }else{
+          const eastWallFaceStart=masonry.vertices.length;
           structure(masonry,x+a*(w-.14),y+.28,z,.27,3.31,d*2,sand);
+          if(x===904&&z===canalChannel(904)+63&&title==='回城門'&&sides===-1&&a===1)lineReturnGateEastWall(masonry,eastWallFaceStart);
           for(const b of [-1,1])post(timber,[x+a*(w-.38),y+.30,z+b*(d-.21)],[x+a*(w-.38),y+3.77,z+b*(d-.21)],.13,.09,brown,8);
           structure(timber,px,y+.33,z+sides*(d-.23),3.45,2.39,.16,scale(brown,.82));
           for(let j=0;j<8;j++)bevelBox(timber,px-1.40+j*.398,y+.36,z+sides*(d-.12),.329,2.35,.11,scale(ochre,.71+.24*Math.sin(j*2.91)**2));
