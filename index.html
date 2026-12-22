@@ -7592,6 +7592,52 @@ function start(gl) {
   // === ULTRA-DETAILED ANCIENT CHINESE WUXIA CITY: 滄瀾古城 (Center 0, 440) ===
   const cityForgePos = { x: -38, z: 424 };
   const cityTavernPos = { x: 38, z: 426 };
+  // Work on the author-exported individual stone parts, not a height or screen-space wash.
+  function refinishDrumTowerPackedParts(mesh, first) {
+    const out=mesh.vertices, stride=mesh.stride;
+    if(stride!==9||(out.length-first)!==2460*stride)return;
+    const solids=[0,36,540,576,612,648,1140,1176,1212,1248,1722,1758,1794,1830,2316,2352,2388,2424];
+    const solidOrder=new Map(solids.map((at,k)=>[at,k]));
+    const luminance=p=>out[p+6]*.25+out[p+7]*.60+out[p+8]*.15;
+    const mortar=luminance(first);
+    const parts=[];
+    let fullFaces=0,cutChips=0;
+    for(let at=0;at<2460;){
+      const idx=solidOrder.get(at),count=idx===undefined?6:36, p=first+at*stride;
+      let low=Infinity,high=-Infinity;
+      for(let j=0;j<count;j++){const h=out[p+j*stride+1];low=Math.min(h,low);high=Math.max(h,high);}
+      const size=high-low;
+      if(idx!==undefined){
+        // First solid is the existing recessed mortar core; next is the cap, then four molded side parts per face.
+        const group=idx<2?idx:2+((idx-2)%4);
+        if(idx===0?size<3.50:idx===1?size<.27:group===3?size<.135||size>.17:group===4?size>.05:size<.092||size>.18)return;
+        parts.push({p,count,group});
+      }else if(size>.42){
+        if(size>.57||luminance(p)<mortar)return;
+        parts.push({p,count,group:6});fullFaces++;
+      }else{
+        if(size>.032)return;
+        cutChips++;
+      }
+      at+=count;
+    }
+    if(fullFaces!==274||cutChips!==28||parts.length!==292)return;
+    // Preserve the original nested joint/chip colours and dark sill fillet. Never reverse old stone-face ordering.
+    const crown=[.103,.081,.056], basal=[.002,.018,.036], dressed=[.082,.068,.047], raised=[.091,.066,.044];
+    for(const {p,count,group} of parts) {
+      if(group===0||group===4)continue;
+      const band=group===1?crown:group===2?basal:group===3?dressed:raised;
+      const delta=(luminance(p)-mortar)*.43;
+      for(let j=0;j<count;j++){
+        const i=p+j*stride;
+        for(let c=0;c<3;c++){
+          const add=group===6?delta*[1.12,1.0,.68][c]+[.004,0,-.002][c]:band[c];
+          out[i+6+c]=clamp(out[i+6+c]+add,0,.84);
+        }
+      }
+    }
+  }
+
   function stillWater(x,y,z,w,d){
     const a=[x-w*.5,y,z-d*.5],b=[x+w*.5,y,z-d*.5],c=[x+w*.5,y,z+d*.5],e=[x-w*.5,y,z+d*.5];
     poolWater.quad(a,e,c,b,palette.jade,[0,1,0]);
@@ -7818,7 +7864,9 @@ function start(gl) {
     colliderBox(dtx, y - 0.2, dtz, 14.5, 3.6, 14.5, 0);
     colliderBox(dtx, y + 3.4, dtz, 15.2, 0.32, 15.2, 0);
     colliderBox(dtx, y + 3.7, dtz, 10.6, 3.9, 10.6, 0);
+    const drumTowerAshlarFirst=dressedStone.vertices.length;
     addBlenderMesh(dressedStone,'r11TowerAshlar',dtx,y,dtz);
+    if(dtx===0&&dtz===446)refinishDrumTowerPackedParts(dressedStone,drumTowerAshlarFirst);
     addBlenderMesh(canglanTowerArt,'r11TowerTimber',dtx,y+8,dtz);
     roof(dtx, y + 7.55, dtz, 7.8, 7.8, 2.2, palette.roof,'r11TowerGlaze');
     colliderBox(dtx, y + 9.0, dtz, 7.6, 3.2, 7.6, 0);
