@@ -113,6 +113,7 @@ kbd{display:inline-block;background:#172927c4;border:1px solid var(--line);color
 #interactPrompt{position:absolute;bottom:136px;left:50%;transform:translateX(-50%);padding:8px 18px;background:#132825e8;border:1px solid #e8c79188;color:#ffecc4;font-size:13px;letter-spacing:.14em;opacity:0;transition:opacity .2s;pointer-events:auto;cursor:pointer;box-shadow:0 8px 24px #06101288}
 #interactPrompt:not(.show){visibility:hidden;pointer-events:none}
 #interactPrompt.show{opacity:1}
+body.touchmode #interactPrompt[data-road-traveler]{display:grid;place-items:center;box-sizing:border-box;min-width:44px;min-height:44px}
 .tp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .tp-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 13px;text-align:left;background:#10211fd9;border:1px solid #f0d9aa40}
 .tp-item:hover{background:#234039;border-color:#e8c791}
@@ -33528,6 +33529,54 @@ function start(gl) {
       task:(cloudRun.route.id==='mist-cloud'?'踩穩石臺 ':'踏雲 ')+cloudRun.gate+'／3 · '+Math.ceil(cloudRun.left)+' 秒'};
   }
 
+  function canAnswerRoadTraveler() {
+    return safeToSave()&&canTravel()&&player.grounded&&!player.attackTimer&&!player.dodgeTimer&&!inspectView.active&&
+      !jobDialog.open&&!guideDialog.open&&!townDialog.open&&!atlas.open&&!tpDialog.open&&!trialDialog.open&&
+      !adventure.exploration.road.includes(1)&&near(roadEvents[1],3.4);
+  }
+
+  function answerRoadTraveler(help,owner,slot) {
+    if(adventure!==owner||saveJournal.active!==slot||!canAnswerRoadTraveler()||(help&&!adventure.bag.bandage))return false;
+    const a=adventure,d=district(),road=a.exploration.road;
+    const prior=help?{
+      bandage:a.bag.bandage,crafted:d.craftedBandage,copper:a.economy.materials.copper,alignment:a.jianghu.alignment,
+      xp:a.xp,level:a.level,points:a.points,hp:player.hp,qi:player.qi,stamina:combat.stamina
+    }:null;
+    road.push(1);
+    if(help){
+      a.bag.bandage--;reconcileCraftedBandage();
+      rewardMaterial('copper',2);a.jianghu.alignment=clamp(a.jianghu.alignment+5,-100,100);
+      earnXp(42,true);
+    }
+    if(!saveAdventure()){
+      road.pop();
+      if(prior){
+        const leveled=a.level!==prior.level;
+        a.bag.bandage=prior.bandage;d.craftedBandage=prior.crafted;a.economy.materials.copper=prior.copper;
+        a.jianghu.alignment=prior.alignment;a.xp=prior.xp;a.level=prior.level;a.points=prior.points;
+        if(leveled)recalculateStats();
+        player.hp=prior.hp;player.qi=prior.qi;combat.stamina=prior.stamina;
+      }
+      updateHud();
+      toast(saveNotice===staleJournalNotice?staleJournalNotice:'未能記錄選擇 · 冇扣止血散，可以再嚟。');
+      return false;
+    }
+    if(prior&&adventure.level>prior.level)showLevelAdvance(adventure.level);
+    updateHud();
+    return true;
+  }
+
+  function openRoadTraveler() {
+    if(!canAnswerRoadTraveler())return;
+    const owner=adventure,slot=saveJournal.active,hasBandage=adventure.bag.bandage>0;
+    openJob('官道 · 負傷旅人','一名旅人靠住路牌歇腳，腳邊留低幾點血。'+
+      (hasBandage?'可以留一包止血散，或者留返自己用。':'手上冇止血散。')+
+      '關閉可以遲啲返；結束相遇後就唔可以再幫。',[
+        ['留一包止血散',()=>answerRoadTraveler(true,owner,slot),!hasBandage],
+        ['唔留藥 · 結束相遇',()=>answerRoadTraveler(false,owner,slot)]
+      ]);
+  }
+
   function explorePrompt() {
     const attempt=cloudRun?.route?.id==='mist-cloud'?cloudRun:null;
     if(attempt&&reachable(attempt.route,2.8))return ['霧嶺踏石 · 繼續或取消',()=>openJob('霧嶺踏石 · 計時中',
@@ -33547,7 +33596,7 @@ function start(gl) {
         (best?'\n個人最佳：'+cloudSeconds(best)+' · '+cloudRank(route,best):'\n成功完成即得首通獎勵。');
       openJob(route.name,copy,[['開始計時',()=>{cloudRun={route,gate:0,left:route.time,airborne:false};announce('踏雲 · '+route.name);if(route.id==='mist-cloud')updateHud();}]]);
     }];
-    return null;
+    return canAnswerRoadTraveler()?['同負傷旅人講嘢',openRoadTraveler]:null;
   }
 
   function stepExploration(dt) {
@@ -33569,25 +33618,13 @@ function start(gl) {
       }
     }
     if (jobDialog.open || inBattle() || player.attackTimer || isEscorting()) return;
-    const index=roadEvents.findIndex((point,i)=>!adventure.exploration.road.includes(i)&&near(point,3.4));
+    const index=roadEvents.findIndex((point,i)=>i!==1&&!adventure.exploration.road.includes(i)&&near(point,3.4));
     if (index<0) return;
     adventure.exploration.road.push(index);
-    if (index===1) {
-      openJob('官道 · 負傷旅人','一名旅人靠住路牌歇腳，腳邊留低幾點血。',[
-        ['留一包止血散',()=>{
-          if (!adventure.bag.bandage) return;
-          adventure.bag.bandage--; reconcileCraftedBandage();
-          rewardMaterial('copper',2); adventure.jianghu.alignment=clamp(adventure.jianghu.alignment+5,-100,100);
-          earnXp(42); saveAdventure();
-        },!adventure.bag.bandage],
-        ['繼續前行',()=>{}]
-      ]);
-    } else {
-      const point=roadEvents[index], spawn=safeSpawn(point.x+4.5,point.z-3);
-      const def={id:'road-hazard-'+index,style:index===0?'raider':'spearman',name:'官道伏匪',point:spawn,hp:82};
-      enemies.push(makeEncounterEnemy(def,'road-event'));
-      announce('官道遇伏 · 留意身後');
-    }
+    const point=roadEvents[index], spawn=safeSpawn(point.x+4.5,point.z-3);
+    const def={id:'road-hazard-'+index,style:index===0?'raider':'spearman',name:'官道伏匪',point:spawn,hp:82};
+    enemies.push(makeEncounterEnemy(def,'road-event'));
+    announce('官道遇伏 · 留意身後');
     saveAdventure();
   }
 
@@ -39324,6 +39361,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const nearWaystone = waystones.some(w => Math.hypot(player.x - w.x, player.z - w.z) < 4.5);
     const nearForge = !inBattle() && reachable(forge,4.8);
     const questAction = started && !gameOver && !inspectView.active ? questPrompt() : null;
+    promptEl.toggleAttribute('data-road-traveler',questAction?.[1]===openRoadTraveler);
     if (questAction) {
       promptEl.textContent = (touchMode ? '' : '[F] ') + questAction[0];
       promptEl.classList.add('show');
