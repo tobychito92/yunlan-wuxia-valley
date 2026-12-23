@@ -22374,14 +22374,14 @@ function start(gl) {
     return enemy && enemyPresent(enemy) && near(enemy,limit) && Math.abs(enemy.y-player.y)<9;
   }
 
-  function cycleTarget(direction=1,releaseSoleTouch=false) {
+  function cycleTarget(direction=1,releaseSole=false) {
     if (!started || gameOver || inspectView.active || guideDialog.open || jobDialog.open || townDialog.open || tpDialog.open || atlas.open) return;
     const candidates = enemies.filter(enemy => validLock(enemy,22)
       && clearAttackLine(player.x,player.y+1.55,player.z,enemy.x,enemy.y+1.45,enemy.z)
       && (!lockedEnemy ? ((player.x-enemy.x)*Math.sin(camera.yaw)+(player.z-enemy.z)*Math.cos(camera.yaw)) > -1 : true))
       .sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
     const index = candidates.indexOf(lockedEnemy);
-    lockedEnemy = releaseSoleTouch&&index===0&&candidates.length===1 ? null
+    lockedEnemy = releaseSole&&index===0&&candidates.length===1 ? null
       : index < 0 ? candidates[direction > 0 ? 0 : candidates.length-1] ?? null
       : candidates[(index+direction+candidates.length) % candidates.length];
     lockLost=0;
@@ -38502,7 +38502,7 @@ function start(gl) {
     byId('jianghuTrack').setAttribute('aria-expanded',String(!jianghuFolded));
     updateHud();
   });
-  byId('targetBtn').addEventListener('click',event=>cycleTarget(1,touchMode&&(!event.pointerType||event.pointerType==='touch')));
+  byId('targetBtn').addEventListener('click',()=>cycleTarget(1,true));
   byId('tpBtn').addEventListener('click', toggleTp);
   byId('guideBtn').addEventListener('click', toggleGuide);
   byId('closeGuide').addEventListener('click', toggleGuide);
