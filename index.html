@@ -23698,20 +23698,32 @@ function start(gl) {
   const skiffDrillFinish=placeAt('試舟泊位 · 東碼頭',skiffDrillExitX,skiffDrillPierZ(skiffDrillExitX)-.16);
   let skiffDrill=null,skiffHudLast='',skiffDockedX=skiffDrillEntryX;
   const skiffDrillClock=.88;
+  function skiffRudderCue(q,next){
+    const m=q.motion,dir=q.reverse?-1:1;
+    const left=Math.max(0,(next.x-m.x)*dir/skiffDrillSpeed);
+    // Read-only forecast: releasing follows the original steer decay (6.8/s).
+    const drift=m.steer*(-Math.expm1(-6.8*left))/6.8;
+    const gap=(next.zOff-m.lane-drift)*dir;
+    const coast=q.rudderCue?.buoy===m.buoy&&q.rudderCue.axis===0;
+    const axis=Math.abs(gap)<=(coast?2.10:1.75)?0:Math.sign(gap);
+    if(q.rudderCue?.buoy!==m.buoy||q.rudderCue.axis!==axis)q.rudderCue={buoy:m.buoy,axis};
+    return axis;
+  }
   function skiffDrillHud(){
     const q=skiffDrill,m=byId('skiffHud');
     m.hidden=!q;
     document.body.classList.toggle('skiff-running',Boolean(q));
     if(!q){skiffHudLast='';return;}
     const now=q.motion.buoy,score=q.motion.score,next=skiffDrillBuoy(now,q.reverse);
-    const key=q.phase+'|'+now+'|'+score;
+    const axis=q.phase==='slide'&&next?skiffRudderCue(q,next):null;
+    const key=q.phase+'|'+now+'|'+score+'|'+axis;
     if(key===skiffHudLast)return;
     skiffHudLast=key;
     byId('skiffBuoys').textContent=score+'／4 浮標';
     byId('skiffLeave').textContent=q.reverse?'返東碼頭':'返回渡頭';
     byId('skiffCue').textContent=q.phase==='board'?'正在離岸 · 用左／右控制船頭':
       q.phase==='dock'?'已過最後水道 · 正在靠岸':
-      next?'下一個：'+next.code+'浮標 · '+(next.zOff*(q.reverse?-1:1)<0?'靠左':'靠右'):'最後一段 · 小艇將自動靠岸';
+      next?next.code+'浮標 · '+(axis===0?'放手沿線':axis<0?'向左修舵':'向右修舵'):'最後一段 · 小艇將自動靠岸';
   }
   function beginSkiffDrill(westbound=false){
     const reverse=westbound===true, dock=reverse?skiffDrillFinish:skiffDrillStart;
