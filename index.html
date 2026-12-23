@@ -25287,6 +25287,13 @@ function start(gl) {
     return false;
   }
 
+  function canCiteNightCargoProof() {
+    const d=district();
+    return targetNight && d.nightCargo===d.day && jobStage('proof')==='inspect' &&
+      d.proofSeen.length===1 && d.proofSeen[0]===0 &&
+      !trial && !gameOver && !player.dead && player.grounded && !inBattle() && reachable(herbTrader,3);
+  }
+
   function openProof() {
     if (jobStage('proof') === 'open') {
       openJob('東市 · 兩張貨帖','日間藥攤話青釉箱來自東門，夜貨帳卻寫住西倉。睇清楚箱同帳有咩記號，再返藥攤答。',[
@@ -25295,14 +25302,20 @@ function start(gl) {
       return;
     }
     const ready = district().proofSeen.length === 2;
-    openJob('東市 · 核對證詞',ready ? '東市箱底係三點漆，西市簿寫「三點漆轉西倉」。應該信邊條送貨路？' : '由鼓樓廣場向南、望東市藥攤前嘅青釉箱，再去朱雀大街西面寄貨處翻貨帖。夜晚亦可以喺鑼旁搵到抄本。',ready ? [
+    const canCite = !ready && canCiteNightCargoProof();
+    const copy = ready ? '東市箱底係三點漆，西市簿寫「三點漆轉西倉」。應該信邊條送貨路？' : '由鼓樓廣場向南、望東市藥攤前嘅青釉箱，再去朱雀大街西面寄貨處翻貨帖。夜晚亦可以喺鑼旁搵到抄本。';
+    openJob('東市 · 核對證詞',copy+(canCite?' 今晚嘅抄本已喺手，可以引用，或者照舊去西市對正簿。':''),ready ? [
       ['東門直入', () => announce('三點漆同西倉記錄對得上，再核對一次。')],
       ['經西倉轉運', () => {
         if (jobStage('proof') === 'done') return;
         district().marketRoute = true;
         rewardJob('proof',28,'proof');
       }]
-    ] : []);
+    ] : canCite ? [['引用今晚嘅夜貨抄本',()=>{
+      if(!canCiteNightCargoProof())return;
+      readProof(1);
+      openProof();
+    }]] : []);
   }
 
   function readProof(index) {
