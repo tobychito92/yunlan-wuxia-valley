@@ -38885,8 +38885,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       if (event.code === 'KeyR') { ultimate(); return; }
       if (event.code === 'KeyC' || event.code === 'Escape') { setInspect(!inspectView.active); return; }
       if (event.code === 'KeyB') {
-        if (!inBattle()&&!player.attackTimer&&!trial) { toggleGuide(); changeGuideTab('skills'); }
-        else { combat.keyboard=true; setGuard(true); }
+        if (!inspectView.active) { combat.keyboard=true; setGuard(true); }
         return;
       }
       if(event.code==='KeyY'&&!inspectView.active){
