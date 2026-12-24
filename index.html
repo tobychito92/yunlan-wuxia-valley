@@ -1347,6 +1347,7 @@ body:has(#jobDialog[open],#guideDialog[open],#atlas[open],#tpDialog[open],#townD
       <button id="startBtn" type="button" disabled aria-describedby="landingBootText">開始新篇章</button>
       <button id="loadStory" type="button" disabled aria-haspopup="dialog">載入遊戲</button>
       <button id="landingOptions" type="button" disabled aria-haspopup="dialog">設定</button>
+      <button id="landingTrials" type="button" disabled aria-haspopup="dialog" aria-controls="trialDialog">輸入挑戰碼</button>
     </nav>
     <div id="landingBoot" class="landing-boot" role="status">
       <span class="landing-boot-mark" aria-hidden="true">啟</span>
@@ -34803,6 +34804,22 @@ function start(gl) {
   }
 
   function bindTrials() {
+    const titleTrialButton=byId('landingTrials');
+    let openedFromTitle=false;
+    titleTrialButton.addEventListener('click',()=>{
+      if(started||!landingReady||landing.hidden||failure.textContent||graphicsInterrupted||trialDialog.open)return;
+      openTrials();
+      if(!trialDialog.open)return;
+      openedFromTitle=true;
+      byId('trialCode').focus?.({preventScroll:true});
+    });
+    trialDialog.addEventListener('close',()=>{
+      if(!openedFromTitle)return;
+      openedFromTitle=false;
+      if(started||landing.hidden)return;
+      byId('trialCode').value='';
+      if(!graphicsInterrupted)titleTrialButton.focus?.({preventScroll:true});
+    });
     byId('openTrials').addEventListener('click',()=>openTrials());
     byId('trialExitBar').addEventListener('click',()=>{
       if (!trial) return;
@@ -39123,6 +39140,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     clearControls();
     sfx.ambient(false,false,targetNight); updateForestAudio(false);
     byId('hud').inert=true; startButton.disabled=true; loadButton.disabled=true;
+    byId('landingTrials').disabled=true;
     byId('recoveryStatus').textContent=saved?
       '已記低你嘅安全位置同進度。可以試用低畫質重開，或者保留原本設定。':
       (started?(saveJournal.slots[saveJournal.active]?'保留咗上一個存檔。未存嘅進度會由嗰份紀錄接續。':'未能記低今次進度，冇改動任何存檔。'):
@@ -44091,6 +44109,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     byId('landingBoot').hidden=true;
     startButton.removeAttribute('aria-describedby');
     loadButton.disabled = false;
+    byId('landingTrials').disabled = false;
   }
   startButton.disabled = false;
 }
