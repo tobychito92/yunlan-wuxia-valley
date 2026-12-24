@@ -38971,7 +38971,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       }
       if (event.code === 'KeyU') { triggerAttack(true); return; }
       if (event.code === 'KeyI') { toggleGuide(); changeGuideTab('bag'); return; }
-      if (event.code === 'KeyQ') { drinkQuick(); return; }
+      if (event.code === 'KeyQ') { if (!inspectView.active) drinkQuick(); return; }
       if (event.code === 'KeyZ' || event.code === 'KeyX') { activateSkill(event.code==='KeyZ'?0:1); return; }
       if (event.code === 'KeyJ') { triggerAttack(); return; }
       if (event.code === 'KeyK') { triggerQiWave(); return; }
