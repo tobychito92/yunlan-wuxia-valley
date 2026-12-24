@@ -38944,6 +38944,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     }
     // A pointer can leave focus on a HUD button. While steering, Space is still lightness;
     // when stationary, Enter and Space retain native keyboard activation.
+    if(event.code==='Space'&&event.defaultPrevented&&event.target===byId('interactPrompt'))return;
     if(event.code==='Space'&&event.target instanceof HTMLButtonElement){
       const moving=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(key=>keys.has(key));
       if(!moving||inspectView.active||!byId('hud').contains(event.target))return;
