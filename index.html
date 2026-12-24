@@ -391,6 +391,7 @@ body.touchmode #questPin{max-width:min(56vw,224px);overflow:hidden;text-overflow
   .touchmode #playHint{top:52px;max-width:52vw}
   .touchmode .touch-actions{bottom:max(9px,env(safe-area-inset-bottom))}
   .touchmode #interactPrompt{bottom:max(10px,env(safe-area-inset-bottom));max-width:39vw}
+  body.touchmode:not(.inspecting) #interactPrompt.show:has(> .waystone-touch-label){min-height:44px;box-sizing:border-box;display:grid;place-items:center}
 }
 
 #worldJournal h3{margin:14px 0 5px}
@@ -39399,7 +39400,14 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       promptEl.classList.add('show');
       activePromptAction = smithMenu;
     } else if (nearWaystone) {
-      promptEl.textContent = '[F] 啟動千里傳送陣';
+      if (touchMode) {
+        if (promptEl.firstElementChild?.className !== 'waystone-touch-label') {
+          const label = document.createElement('span');
+          label.className = 'waystone-touch-label';
+          label.textContent = '點按開啟傳送選單';
+          promptEl.replaceChildren(label);
+        }
+      } else promptEl.textContent = '[F] 啟動千里傳送陣';
       promptEl.classList.add('show');
       activePromptAction = toggleTp;
     } else {
