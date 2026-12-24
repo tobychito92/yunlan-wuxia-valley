@@ -113,7 +113,7 @@ kbd{display:inline-block;background:#172927c4;border:1px solid var(--line);color
 #interactPrompt{position:absolute;bottom:136px;left:50%;transform:translateX(-50%);padding:8px 18px;background:#132825e8;border:1px solid #e8c79188;color:#ffecc4;font-size:13px;letter-spacing:.14em;opacity:0;transition:opacity .2s;pointer-events:auto;cursor:pointer;box-shadow:0 8px 24px #06101288}
 #interactPrompt:not(.show){visibility:hidden;pointer-events:none}
 #interactPrompt.show{opacity:1}
-body.touchmode #interactPrompt[data-road-traveler]{display:grid;place-items:center;box-sizing:border-box;min-width:44px;min-height:44px}
+body.touchmode #interactPrompt[data-road-traveler]{display:grid;place-items:center;box-sizing:border-box;min-width:44px;min-height:44px}@media(orientation:landscape) and (max-width:960px) and (max-height:460px){body.touchmode #interactPrompt[data-inn-rest]{min-width:44px;min-height:44px}}
 .tp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .tp-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 13px;text-align:left;background:#10211fd9;border:1px solid #f0d9aa40}
 .tp-item:hover{background:#234039;border-color:#e8c791}
@@ -21056,8 +21056,8 @@ function start(gl) {
     }
     totalDefeated = enemies.filter(enemy => !enemy.alive).length;
     recalculateStats(true);
-    saveAdventure();
-    announce('歇腳回氣 · 野外巡隊已重新集結');
+    const saved=saveAdventure();
+    announce(saved?'歇腳回氣 · 野外巡隊已重新集結':'已歇腳並轉時段 · 未能儲存，原有存檔冇被覆蓋');
   }
 
   function skillUnlocked(key) {
@@ -32755,7 +32755,7 @@ function start(gl) {
       shortOnMedicine() ? '封貨後，醫館暫停對外出售止血散。你可以製一包捐俾館內，或者去鏢局補給。' : '今日坐診。自製止血散可以捐入醫館，熟客亦可以免費看診。',options);
   }
 
-  function changePeriod(night,advanceDate=false) {
+  function changePeriod(night,advanceDate=false,commit=true) {
     if (trial||adventure.vault.inside) return toast('離開當前關卡先可以轉時段。');
     if (Boolean(night)===Boolean(targetNight)) return;
     const dawn = targetNight && !night;
@@ -32765,6 +32765,7 @@ function start(gl) {
       district().restocks = {};
     }
     syncSchedule();
+    if(!commit)return true;
     saveAdventure();
   }
 
@@ -32777,8 +32778,7 @@ function start(gl) {
         announce('補給完成 · 時段不變');
       }],
       [targetNight ? '歇到天明 · 巡隊刷新' : '等到入夜 · 巡隊刷新',()=>{
-        changePeriod(!targetNight,true);
-        resetPatrols();
+        if(changePeriod(!targetNight,true,false))resetPatrols();
       }],
       ...(adventure.phase!=='offer'&&jobStage('qingTeaRun')!=='done'?[[jobStage('qingTeaRun')==='carry'?'睇送茶路線':'清風 · 代送一壺茶',qingTeaRunPanel]]:[]),
       ...(adventure.phase!=='offer'&&jobStage('qingTeaRun')==='done'&&Object.hasOwn(qingTeaHosts,district().qingTeaTo)?[['重讀熟客口信',qingTeaRunPanel]]:[]),
@@ -39361,7 +39361,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     const nearWaystone = waystones.some(w => Math.hypot(player.x - w.x, player.z - w.z) < 4.5);
     const nearForge = !inBattle() && reachable(forge,4.8);
     const questAction = started && !gameOver && !inspectView.active ? questPrompt() : null;
-    promptEl.toggleAttribute('data-road-traveler',questAction?.[1]===openRoadTraveler);
+    promptEl.toggleAttribute('data-road-traveler',questAction?.[1]===openRoadTraveler);promptEl.toggleAttribute('data-inn-rest',questAction?.[1]===openRest);
     if (questAction) {
       promptEl.textContent = (touchMode ? '' : '[F] ') + questAction[0];
       promptEl.classList.add('show');
