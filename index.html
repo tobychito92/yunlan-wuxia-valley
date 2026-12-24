@@ -508,6 +508,9 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 .job-choice-detail{display:block;color:#e4d4af;font-size:.82em;font-weight:400;margin-top:4px}
 @media(max-width:520px){#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices{grid-template-columns:1fr}#jobDialog:is([data-kind="routes"],[data-kind="shipping"]) #jobChoices button{min-height:70px;padding-top:10px;padding-bottom:10px}}
 
+@media (pointer:coarse) and (orientation:landscape) and (min-width:660px) and (max-width:960px) and (min-height:375px) and (max-height:430px){
+ #jobDialog[open][data-kind="routes"] #jobChoices:has(>button[data-yun-early-route-cards])>button{min-height:64px;padding-block:7px;}
+}
 #guideDialog[open]{display:flex;flex-direction:column;overflow:hidden}
 #guideDialog>.maphead,#guideDialog>#guideTabs{flex:none}
 #guideDialog #closeGuide{min-height:44px}
@@ -34364,6 +34367,7 @@ function start(gl) {
       }),['沿官道步行去清風客棧',startFirstInnWalk,false,'唔會傳送；沿途有羅盤指引。'],
       ...(early?[['留喺望川渡繼續練習',()=>{},false,'原有教學進度保留。']]:[])],
       '', 'routes');
+    if(adventure.tutorial.step<3)byId('jobChoices').firstElementChild?.setAttribute('data-yun-early-route-cards','');
   }
   function tutorialPrompt() {
     if(adventure.tutorial.step===3){
