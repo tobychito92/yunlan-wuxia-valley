@@ -38231,13 +38231,16 @@ function start(gl) {
   }
 
   const tpDialog = byId('tpDialog');
-  function teleportToSpot(idx) {
+  function teleportToSpot(idx, fromWaypointList = false) {
     if (!canTravel()) { toast('完成護送或對決後先可以傳送'); return; }
     const s = spots[idx];
     if (!s) return;
     Object.assign(player, safeSpawn(s.x, s.z + (s.safeZone ? 2 : 0)),
       { vx: 0, vy: 0, vz: 0, grounded: true, jumpsLeft: maxJumps(), dodgeTimer: 0, attackTimer: 0 });
-    clearControls();
+    if (fromWaypointList && inspectView.active) {
+      setInspect(false);
+      inspectView.blend = 0;
+    } else clearControls();
     if(springCircuit)stopSpringCircuit();
     lockedEnemy=null; cloudRun=null; practiceUntil=0; practiceRun=null;teaSprint=null;
     camera.tx = player.x; camera.tz = player.z; camera.ty = player.y + 2.17;
@@ -38267,7 +38270,7 @@ function start(gl) {
       btn.className = 'tp-item' + (unlocked ? '' : ' locked');
       btn.innerHTML = `<strong>${s.name}</strong><span>${unlocked ? (s.desc || '已啟用傳送陣') : '未踏足 · 探索後解鎖'}</span>`;
       btn.addEventListener('click', () => {
-        if (unlocked) teleportToSpot(idx);
+        if (unlocked) teleportToSpot(idx, true);
         else toast('請先親身踏足此地以啟用傳送陣');
       });
       boxEl.appendChild(btn);
