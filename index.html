@@ -38127,8 +38127,9 @@ function start(gl) {
       if (shortage && value === undefined) btn.disabled = true;
       btn.addEventListener('click',()=>{
         if(value==='route'){townDialog.close();toggleTp();return;}
+        const storedBefore=townState.stored;
         const message = Object.hasOwn(recipes, value) ? craftSupply(value) : buyTownService(service.id,value);
-        saveAdventure();
+        if(service.id!=='bank'||townState.stored!==storedBefore)saveAdventure();
         renderTownDialog(service,message);
       });
       choices.appendChild(btn);
