@@ -19019,6 +19019,7 @@ function start(gl) {
     if (combat.guard || combat.broken>0 || combat.cast || player.attackTimer>.12 || guideDialog.open || jobDialog.open || tpDialog.open || townDialog.open) return;
     const danger = inBattle();
     if (danger) { toast('強敵近身，難以靜心調息'); return; }
+    if (!player.meditating && !player.grounded) return toast('落地先可以調息。');
     player.meditating = !player.meditating;
     if (player.meditating) {
       breakthrough();
