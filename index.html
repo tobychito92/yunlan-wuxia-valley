@@ -38953,7 +38953,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       }
       if (event.code === 'KeyM') { toggleMap(); return; }
       if (event.code === 'KeyT') { toggleTp(); return; }
-      if (event.code === 'KeyF') { if (!tryExecution() && activePromptAction) activePromptAction(); return; }
+      if (event.code === 'KeyF') { if (!inspectView.active && !tryExecution() && activePromptAction) activePromptAction(); return; }
       if (event.code === 'KeyN') { changePeriod(!targetNight); return; }
       if (event.code === 'KeyR') { ultimate(); return; }
       if (event.code === 'KeyC' || event.code === 'Escape') { setInspect(!inspectView.active); return; }
