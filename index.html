@@ -18702,6 +18702,21 @@ function start(gl) {
     const notch=((Math.round(turn*slots/TAU)%slots)+slots)%slots;
     return {mode:'seek',rotation:notch*360/slots};
   }
+  const northGateInnSetts=Object.freeze({name:'先過滄瀾北門',x:0,y:3.2,z:375.1});
+  let northGateInnCueHeld=false;
+  function northGateInnCompass(target,x,y,z,grounded,eligible,held) {
+    if (!eligible || !grounded || !target || target.statusOnly ||
+        target.name!=='清風客棧 · 何掌櫃' || target.task!=='到清風客棧向何掌櫃打聽藥童' ||
+        !Number.isFinite(x+y+z+target.x+target.z) ||
+        Math.abs(x)>10 || Math.abs(y-3.2)>.16 || z>381) return null;
+    // Check only the remaining, capsule-inflated span of the existing north wall.
+    const front=374.10+playerBody.radius, back=369.90-playerBody.radius;
+    if (z<=back || target.z>=back) return null;
+    const dx=target.x-x, dz=z-target.z;
+    const near=x+dx*(z-Math.min(front,z))/dz, far=x+dx*(z-back)/dz;
+    const reach=Math.max(Math.abs(near),Math.abs(far)), clear=6-playerBody.radius;
+    return reach>clear || (held && reach>clear-.30) ? northGateInnSetts : null;
+  }
   let lastRouteNeedle='';
   function updateRouteNeedle(target){
     const next=trial||!playOptions.hints||inspectView.active?null:routeNeedleCue(target,player.x,player.y,player.z,camera.yaw);
@@ -18756,6 +18771,10 @@ function start(gl) {
     const camYaw = ((camera.yaw % TAU) + TAU) % TAU;
     const dirs = ['北', '西北', '西', '西南', '南', '東南', '東', '東北'];
     byId('compassDir').textContent = dirs[Math.round(camYaw / (TAU / 8)) % 8];
+    const gateHint=northGateInnCompass(nearSc,player.x,player.y,player.z,player.grounded,
+      adventure.phase==='offer'&&district().tracking==='main'&&playOptions.hints&&!trial&&!inspectView.active,northGateInnCueHeld);
+    northGateInnCueHeld=Boolean(gateHint);
+    if(gateHint){nearSc=gateHint;nearD=Math.hypot(gateHint.x-player.x,gateHint.z-player.z);}
     const bearing=updateRouteNeedle(nearSc);
     if (nearSc?.statusOnly) {
       byId('compassHint').textContent=nearSc.task;
