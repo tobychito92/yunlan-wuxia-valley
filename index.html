@@ -35688,7 +35688,7 @@ function start(gl) {
     if (medicineObjective()) choices.push(['case','滄瀾假藥案']);
     for (const [key,job] of Object.entries(worldJobs)) if (hasJob(key) || key==='herbalist' && world.tracking===key && jobStage(key)!=='done') choices.push([key,job.title]);
     for(const {key,name} of excursionRoutes)if(!hasJob(key))choices.push([key,worldJobs[key]?.title??name]);
-    const newTrackLabel={ricePress:'石渠舂米棚 · 踏碓打穀',outerPatrol:'附近巡旗 · 查巡隊',reedRoofs:'白鷺飛簷 · 四印',windDummy:'丹沙風偶 · 練招',reedCase:'白鷺失簿 · 查證',reedWatch:'白鷺影譜 · 觀鷺台',reedDelta:'白鷺汊 · 下埠木簿',reedDeltaExit:'白鷺汊返青湖',danshaTower:'丹沙望風樓 · 觀景臺',danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
+    const newTrackLabel={wangMarket:'望川南埠墟',ricePress:'石渠舂米棚 · 踏碓打穀',outerPatrol:'附近巡旗 · 查巡隊',reedRoofs:'白鷺飛簷 · 四印',windDummy:'丹沙風偶 · 練招',reedCase:'白鷺失簿 · 查證',reedWatch:'白鷺影譜 · 觀鷺台',reedDelta:'白鷺汊 · 下埠木簿',reedDeltaExit:'白鷺汊返青湖',danshaTower:'丹沙望風樓 · 觀景臺',danshaTrial:'丹沙試風亭 · 兩線',dansha:'丹沙風峽 · 三風記',danshaToNorth:'丹沙向北去紅沙',danshaToSouth:'丹沙向南去赤雲',
       soundCave:'瀑側石音窟',bambooReturn:'墨竹古棧 · 舊窯手札',bambooEastRide:'由墨竹往青砂',bambooWestRide:'由墨竹往雲瀑',
       cloudfallPads:'雲瀑三臺',cloudfallBounty:'繞鷹臺盾衛',mistTeaTasting:'雲茶三席'};
     const circuitLoan=Boolean(springCircuit&&world.tracking==='springPavilion');
