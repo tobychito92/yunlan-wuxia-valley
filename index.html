@@ -266,6 +266,8 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #guideTechniques{padding-left:1.2em}
 #guideQuest{color:#fff0c7}
 #guideMessage{color:#a8e5c4;min-height:1.55em}
+.freight-exit-cue{color:#ffe5a8;border-inline-start:3px solid #d8aa61;padding:.4em .65em;margin:.6em 0 .3em;background:#302717;font-weight:700}
+body.touchmode .freight-exit-cue + button[data-freight-abandon]{min-width:44px;min-height:44px}
 .guide-choices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .guide-choices button,#saveGuide{padding:8px 10px;font-size:13px}
 .guide-choices button:disabled{opacity:.52;cursor:default}
@@ -19432,6 +19434,22 @@ function start(gl) {
     },'image/png');
   }
 
+  function openFreightExitGuide(){
+    closeSettingsPanel();
+    byId('home').focus({preventScroll:true});
+    toggleGuide();
+    if(!guideDialog.open)return;
+    if(activeGuideTab!=='quest')changeGuideTab('quest');
+    const action=byId('worldJournal').querySelector('[data-freight-abandon]');
+    if(!action)return;
+    const cue=rpgElement('p','護運未完成。想繼續就關閉江湖錄；想離開先暫放委託，可返方青重接。','freight-exit-cue');
+    cue.tabIndex=-1;
+    action.before(cue);
+    cue.scrollIntoView({block:'center',inline:'nearest'});
+    // Keep keyboard focus on the explanation, not a live stop action.
+    cue.focus({preventScroll:true});
+  }
+
   function openJourneyHome(){
     if(fieldEncounter){
       openJob('歸途 · 引陣試哨','收陣即還原原有氣血同內力。', [['停止試哨',()=>finishFieldEncounter('leave')]],'','windbook');
@@ -19439,6 +19457,10 @@ function start(gl) {
     }
     if(!started||gameOver||player.dead)return;
     if(!canTravel()||inBattle()){
+      if(player.grounded&&freightRoutes[jobStage('freight')]&&canTravel(true)&&!inBattle()&&!inspectView.active&&
+        !guideDialog.open&&!atlas.open&&!tpDialog.open&&!townDialog.open&&!jobDialog.open&&!trialDialog.open){
+        openFreightExitGuide();return;
+      }
       toast('而家未可以離開。先完成當前行程，或者離開戰鬥。');return;
     }
     const running=[cloudRun?.route?.name,
@@ -35735,8 +35757,11 @@ function start(gl) {
     if(qingfengRecord)for(const [i,clue] of qingfengClues.entries()){
       if(world.qingfengClues&(1<<i))qingfengRecord.appendChild(rpgElement('li',clue.name+' · '+clue.copy));
     }
-    const openJobs = Object.keys(worldJobs).filter(key=>hasJob(key)).map(key=>
-      makeChoice('暫放「'+worldJobs[key].title+'」',()=>{abandonSide(key); renderGuide('可返原委託人重接。');}));
+    const openJobs = Object.keys(worldJobs).filter(key=>hasJob(key)).map(key=>{
+      const action=makeChoice('暫放「'+worldJobs[key].title+'」',()=>{abandonSide(key); renderGuide('可返原委託人重接。');});
+      if(key==='freight')action.dataset.freightAbandon='';
+      return action;
+    });
     const reputation = Object.entries(trustReasons).filter(([key])=>world.trust[key]).map(([,value])=>value[2]);
 
     const vaultLead=!adventure.vault.claimed&&(adventure.verdict||jobStage('proof')==='done'||adventure.palace==='done')
@@ -35882,7 +35907,7 @@ function start(gl) {
   const inBattle = () => enemies.some(enemy => enemyPresent(enemy) && near(enemy, 9)
     && Math.abs(player.y - enemy.y) < 2 && !['idle', 'return'].includes(enemy.state));
   const isEscorting = () => adventure.phase === 'escort' || adventure.merchant === 'following';
-  const canTravel = () => !fieldEncounter&&!moonFerry.trip?.rider && !basinRun && !estuaryCasting && !harborWatchRun && !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && !freightRoutes[jobStage('freight')] && !isEscorting() && !duelInProgress() && adventure.palace !== 'active';
+  const canTravel = (freightGuideOnly=false) => !fieldEncounter&&!moonFerry.trip?.rider && !basinRun && !estuaryCasting && !harborWatchRun && !skiffDrill && !canalFerry.trip?.rider && !tideCheckpoint() && !trial && !adventure.vault.inside && !gameOver && (freightGuideOnly===true||!freightRoutes[jobStage('freight')]) && !isEscorting() && !duelInProgress() && adventure.palace !== 'active';
   const chapterGuardsCleared = () => enemies.filter(enemy => enemy.group === 1).every(enemy => !enemy.alive);
   const companion = () => adventure.phase === 'escort' ? contacts.apprentice
     : adventure.merchant === 'following' ? contacts.merchant : null;
