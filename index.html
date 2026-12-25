@@ -23458,7 +23458,7 @@ function start(gl) {
   function stepShoreFishing(dt){
     const q=shoreFishing;if(!q)return;
     if(!shoreFishAllowed(4.05)){stopShoreFishing();return;}
-    if(jobDialog.open||atlas.open||guideDialog.open||townDialog.open||tpDialog.open)return;
+    if(inspectView.active||jobDialog.open||atlas.open||guideDialog.open||townDialog.open||tpDialog.open)return;
     q.time+=Math.max(0,dt);
     const p=shoreFishPhase(q);
     if(p==='late'){castShoreLine(q.caught,q.attempt+1,'魚游走咗 · 可以再試。');return;}
