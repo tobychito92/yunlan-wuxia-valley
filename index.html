@@ -264,6 +264,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #guideDialog p,#jobDialog p{margin:8px 0;line-height:1.62}
 #guideNotes,#guideBag,#guideTechniques{font-size:13px;color:var(--muted);line-height:1.6}
 #guideTechniques{padding-left:1.2em}
+#guidePane-quest > [data-wang-herb-route]{display:block;min-width:44px;min-height:44px;margin:0 0 7px}
 #guideQuest{color:#fff0c7}
 #guideMessage{color:#a8e5c4;min-height:1.55em}
 .freight-exit-cue{color:#ffe5a8;border-inline-start:3px solid #d8aa61;padding:.4em .65em;margin:.6em 0 .3em;background:#302717;font-weight:700}
@@ -18696,7 +18697,7 @@ function start(gl) {
   function routeNeedleCue(target,x,y,z,yaw) {
     if(!target||target.statusOnly||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
     const dx=target.x-x,dz=target.z-z,d=Math.hypot(dx,dz);
-    if(d<(target.stoneGalleryWalk||target.stoneGongDetour||target.mapleDuelApproach||target.incomingCargoDry ? .55 : 2.4)){
+    if(d<(target.stoneGalleryWalk||target.stoneGongDetour||target.mapleDuelApproach||target.incomingCargoDry||target.wangHerbDetour ? .55 : 2.4)){
       const dy=Number.isFinite(target.y)?target.y-y:0;
       return {mode:dy>3.4?'rise':dy< -3.4?'fall':'close',rotation:0};
     }
@@ -18780,6 +18781,8 @@ function start(gl) {
       adventure.phase==='offer'&&district().tracking==='main'&&playOptions.hints&&!trial&&!inspectView.active,northGateInnCueHeld);
     northGateInnCueHeld=Boolean(gateHint);
     if(gateHint){nearSc=gateHint;nearD=Math.hypot(gateHint.x-player.x,gateHint.z-player.z);}
+    const herbGuide=wangHerbCompass(district());
+    if(herbGuide){nearSc=herbGuide;nearD=Math.hypot(herbGuide.x-player.x,herbGuide.z-player.z);}
     const bearing=updateRouteNeedle(nearSc);
     if (nearSc?.statusOnly) {
       byId('compassHint').textContent=nearSc.task;
@@ -23374,6 +23377,65 @@ function start(gl) {
   const wangHerbNote=placeAt('渡口藥箋',8.0,29.0);
   const wangHerbBox=placeAt('淺灣青布藥匣',shoreFishSpot.x+4.6,shoreFishSpot.z+1.2);
   const wangHerbCopy='由渡口沿水邊行去淺灣釣座，再往東行幾步。見到繫住青布嘅石座，就係留藥嘅地方。';
+  // Optional local compass loan from the known dock note; never part of a snapshot.
+  let wangHerbGuide=null;
+  const wangHerbGuideBend=Object.freeze({x:20.45,z:28.18,name:'乾岸轉彎'});
+  const wangHerbGuideApproach=Object.freeze({x:18.93,z:16.40,name:'淺灣青布藥匣'});
+  function isWangHerbGuideLocal(){
+    return player.x>=6.2&&player.x<=22.15&&player.z>=14.55&&player.z<=31.75;
+  }
+  function currentWangHerbGuide(world){
+    const aim=wangHerbGuide;
+    if(aim&&(aim.adventure!==adventure||aim.world!==world||aim.track!==world.tracking||
+      aim.follow!==world.routeFollow||world.wangHerbCache!==1||!started||gameOver||!isWangHerbGuideLocal()))
+      wangHerbGuide=null;
+    return wangHerbGuide;
+  }
+  function wangHerbGuideArrival(){
+    return reachable(wangHerbBox,2.12)&&!shoreFishAllowed(2.7);
+  }
+  function wangHerbGuideGoal(aim){
+    const {x,y,z}=player;
+    const north=aim?.north||(x>=19.70&&z<=29.25)||(x>=18.60&&z<=25.80);
+    const target=north?wangHerbGuideApproach:wangHerbGuideBend;
+    const last=aim?.probe;
+    if(last?.target===target&&Math.hypot(x-last.x,z-last.z)<=.38&&Math.abs(y-last.y)<.20)
+      return last.goal;
+    const floor=shoreBankWalkLine(target.x,target.z);
+    const goal=floor===null?null:{...target,y:floor,wangHerbDetour:true};
+    if(aim){
+      if(north&&goal)aim.north=true;
+      aim.probe={target,x,y,z,goal};
+    }
+    return goal;
+  }
+  function wangHerbCompass(world){
+    const aim=currentWangHerbGuide(world);
+    if(!aim||inspectView.active||!canWangHerbTrail()||!canTravel())return null;
+    if(wangHerbGuideArrival()){wangHerbGuide=null;return null;}
+    return wangHerbGuideGoal(aim);
+  }
+  function wangHerbGuideControl(world){
+    if(world.wangHerbCache!==1)return null;
+    const aim=currentWangHerbGuide(world);
+    const startHere=()=>!inspectView.active&&isWangHerbGuideLocal()&&canWangHerbTrail()&&canTravel()&&
+      !wangHerbGuideArrival()&&wangHerbGuideGoal(null)!==null;
+    if(!aim&&!startHere())return null;
+    const button=makeChoice(aim?'停止指路':'沿乾岸尋藥匣',()=>{
+      // Revalidate at activation; a visible old row cannot start after a load or a claim.
+      if(world!==district()||world.wangHerbCache!==1)return;
+      if(currentWangHerbGuide(world))wangHerbGuide=null;
+      else {
+        if(!startHere())return;
+        wangHerbGuide={adventure,world,track:world.tracking,follow:world.routeFollow,north:false,probe:null};
+      }
+      if(guideDialog.open)guideDialog.close();
+      updateHud();
+    });
+    button.dataset.wangHerbRoute='';
+    return button;
+  }
+
   let wangHerbArt=null;
   function drawWangHerbTrail(){
     if(!near(wangHerbNote,38))return;
@@ -35702,6 +35764,13 @@ function start(gl) {
   function renderWorldGuide() {
     const world = district();
     const section = byId('worldJournal');
+    const pane=byId('guidePane-quest');
+    const oldHerbGuide=pane.querySelector(':scope > [data-wang-herb-route]');
+    const herbGuide=wangHerbGuideControl(world);
+    if(oldHerbGuide){
+      if(herbGuide)oldHerbGuide.replaceWith(herbGuide);
+      else oldHerbGuide.remove();
+    }else if(herbGuide)pane.prepend(herbGuide);
     const select = document.createElement('select');
     select.setAttribute('aria-label','羅盤追蹤');
     const choices = [[world.tracking==='storyHome'?'storyHome':'main','主線'],['off','關閉追蹤'],['training','紅楓練招'],['skywalk','踏雲試煉']];
