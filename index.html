@@ -470,6 +470,9 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #jobChoices button{width:100%;text-align:left;min-height:44px;padding:8px 12px 8px 27px;position:relative;line-height:1.4}
 #jobChoices button:before{content:'';position:absolute;left:11px;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#c69e65}
 #jobChoices button:disabled:before{background:#776f59}
+#jobDialog[data-qing-inn-offer-actions] > #jobChoices{flex:0 0 auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:3px 11px 7px;padding-top:7px}
+#jobDialog[data-qing-inn-offer-actions] > #jobScroll{flex:1 1 auto}
+#jobDialog[data-qing-inn-rest-from-offer] #jobChoices:not(:empty){padding-top:5px}
 #jobDialog[data-qing-inn-claim] > #jobScroll{flex:1 1 auto}
 #jobDialog[data-qing-inn-claim] > #jobChoices{flex:0 0 auto;grid-template-columns:minmax(0,1fr);gap:5px;margin:7px 11px 0;padding-top:7px}
 #jobDialog[data-qing-inn-claim] > #jobChoices button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
@@ -32839,6 +32842,10 @@ function start(gl) {
     ]);
   }
 
+  function qingInnRestAvailable() {
+    return reachable(contacts.inn,3.6) && !inBattle() && !isEscorting() && !hasJob('freight');
+  }
+
   function dailyPrompt() {
     syncSchedule();
     if (reachable(herbTrader,3)) {
@@ -32852,7 +32859,7 @@ function start(gl) {
     if (reachable(ferryman,3) && !adventure.medicine.passage) {
       return ['梁伯 · 渡口消息',()=>openJob('舟人 · 梁伯',targetNight?'夜晚我喺北岸理纜。聽朝返南岸。':'今日泊南岸。柳巷有熟人，口風要緊。')];
     }
-    if (reachable(contacts.inn,3.6) && !inBattle() && !isEscorting() && !hasJob('freight')) return ['清風客棧 · 歇腳同聽書',openRest];
+    if (qingInnRestAvailable()) return ['清風客棧 · 歇腳同聽書',openRest];
     return null;
   }
 
@@ -37601,8 +37608,10 @@ function start(gl) {
     frame.hidden=!panel;svg.innerHTML=panel?.art??'';byId('jobRouteStamp').textContent=panel?.stamp??'';
   }
 
-  function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info') {
+  function openJob(title, copy, options = [], speaker = '', kind = speaker ? 'talk' : 'info', innLayout = '') {
     qingInnChoiceLayout(false);
+    qingInnOfferView = innLayout;
+    syncQingInnOfferActions();
     const identity=started&&speaker?conversationName(speaker):'';
     conversationFacingTarget=identity&&(kind==='talk'||kind==='tea'||kind==='dojo'||kind==='harborvow'||kind==='estuary-net'||kind==='lake-go'||kind==='ferrypass'||kind==='windbook'||kind==='mistTeaTalk'||kind==='reedWild'||kind==='clayBook'||kind==='wangMarket')&&!trial&&!inBattle()
       ?cityNpcs.find(n=>conversationName(n.name)===identity&&reachable(n,4.40))??null:null;
@@ -37633,6 +37642,32 @@ function start(gl) {
     if (!jobDialog.open) jobDialog.showModal();
     byId('jobScroll').scrollTop=0;
   }
+
+  const qingInnOfferViewport = matchMedia('(min-width:560px) and (max-width:950px) and (max-height:460px) and (orientation:landscape)');
+  let qingInnOfferView = '';
+  function syncQingInnOfferActions() {
+    const view = touchMode && qingInnOfferViewport.matches ? qingInnOfferView : '';
+    jobDialog.toggleAttribute('data-qing-inn-rest-from-offer',view === 'rest');
+    const dock = view === 'offer';
+    if (dock === jobDialog.hasAttribute('data-qing-inn-offer-actions')) return;
+    const scroll = byId('jobScroll'), choices = byId('jobChoices');
+    const focused = choices.contains(document.activeElement) ? document.activeElement : null;
+    if (dock) {
+      scroll.before(choices);
+      jobDialog.setAttribute('data-qing-inn-offer-actions','');
+      scroll.setAttribute('aria-label','對話內容');
+      choices.setAttribute('role','group');
+      choices.setAttribute('aria-label','委託選項');
+    } else {
+      scroll.append(choices);
+      jobDialog.removeAttribute('data-qing-inn-offer-actions');
+      scroll.setAttribute('aria-label','對話內容及選項');
+      choices.removeAttribute('role');
+      choices.removeAttribute('aria-label');
+    }
+    if (jobDialog.open) focused?.focus({preventScroll:true});
+  }
+  qingInnOfferViewport.addEventListener('change',syncQingInnOfferActions);
 
   function qingInnChoiceLayout(active) {
     if(!active&&!jobDialog.hasAttribute('data-qing-inn-claim'))return;
@@ -37724,9 +37759,17 @@ function start(gl) {
 
   function advanceInn() {
     if (adventure.phase === 'offer') {
+      const canRest = qingInnRestAvailable();
       openJob(firstQuest, '阿禾話今日一定要把藥送過橋。今朝藥袋返到客棧，人就冇返。袋口打過官印，右下角缺咗一截。回龍橋已封，想避開哨兵就行橋西舊石徑。', [
-        ['接下委託', () => setChapter('bridge', '已接委託 · 往回龍橋打聽', 10)]
-      ],'何掌櫃 · 清風客棧');
+        ['接下委託', () => setChapter('bridge', '已接委託 · 往回龍橋打聽', 10)],
+        ...(canRest ? [['歇腳同聽書', () => {
+          if (adventure.phase === 'offer' && qingInnRestAvailable()) {
+            openRest();
+            qingInnOfferView = 'rest';
+            syncQingInnOfferActions();
+          }
+        }, false, '唔使接委託。']] : [])
+      ],'何掌櫃 · 清風客棧','talk',canRest ? 'offer' : '');
       return;
     }
     if (adventure.phase === 'return') {
@@ -38618,7 +38661,12 @@ function start(gl) {
   bindOptions();
   bindTrials();
   byId('closeJob').addEventListener('click', () => jobDialog.close());
-  jobDialog.addEventListener('close',()=>{if(!jobDialog.open)qingInnChoiceLayout(false);});
+  jobDialog.addEventListener('close',()=>{
+    if(jobDialog.open)return;
+    qingInnChoiceLayout(false);
+    qingInnOfferView='';
+    syncQingInnOfferActions();
+  });
   byId('skiffLeave').addEventListener('click',()=>finishSkiffDrill(false));
   byId('shoreFishingStop').addEventListener('click',()=>{if(shoreFishing)stopShoreFishing();});
   byId('saveGuide').addEventListener('click', () => {
