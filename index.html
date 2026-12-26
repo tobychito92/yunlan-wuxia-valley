@@ -33221,11 +33221,13 @@ function start(gl) {
   function openTavern(message='') {
     const economy=adventure.economy;
     const unmarked=nextTellerRumor(economy);
+    const fullyRested=()=>player.hp>=player.maxHp&&player.qi>=player.maxQi&&combat.stamina>=combat.maxStamina;
     openJob('醉仙樓 · 說書人',message||'風聲從來有來路。一壺茶暖身，幾文錢也可問到新去處。',[
       ['飲茶回氣血 · 10 銀',()=>{
         if (townState.silver<10) return openTavern('銀兩不足。');
+        if (fullyRested()) return openTavern('狀態充足，毋須補給。');
         townState.silver-=10; recalculateStats(true); saveAdventure(); openTavern('氣血同內力已回滿。');
-      }],
+      },fullyRested()],
       ['打聽江湖傳聞 · 8 銀',()=>{
         if (townState.silver<8) return openTavern('銀兩不足。');
         if (!unmarked) return openTavern('近日未有新傳聞。');
