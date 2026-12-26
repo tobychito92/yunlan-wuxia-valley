@@ -33020,6 +33020,8 @@ function start(gl) {
     }
     value.bounty=Object.hasOwn(bounties,raw?.bounty)?raw.bounty:'';
     value.rumor=typeof raw?.rumor==='string'?raw.rumor.slice(0,60):'';
+    const rumorBought=Array.isArray(raw?.rumorBought)?[...new Set(raw.rumorBought.filter(validTellerRumorId))]:[];
+    if(rumorBought.length)value.rumorBought=rumorBought;
     if (Array.isArray(raw?.drops)) value.drops=raw.drops.filter(drop=>drop&&Number.isFinite(drop.x)&&Number.isFinite(drop.z)
       && (Object.hasOwn(forgeGoods,drop.item)||Object.hasOwn(supplies,drop.item)||drop.item==='silver')
       && Number.isInteger(drop.count)&&drop.count>0&&drop.count<100).slice(0,48);
@@ -33131,9 +33133,25 @@ function start(gl) {
       .filter(point=>!near(point,15));
   }
 
+  function validTellerRumorId(id){
+    return typeof id==='string'&&(secretChests.some(point=>point.id===id)||insightStones.some(point=>point.id===id)||
+      id.startsWith('quest-')&&Object.hasOwn(jianghuQuests,id.slice(6)));
+  }
+
+  function boughtTellerRumors(economy){
+    const known=new Set(economy.rumorBought);
+    if(validTellerRumorId(economy.rumor))known.add(economy.rumor);
+    return known;
+  }
+
+  function nextTellerRumor(economy){
+    const known=boughtTellerRumors(economy);
+    return rumorCandidates().find(point=>!known.has(point.id));
+  }
+
   function openTavern(message='') {
-    const rumors=rumorCandidates();
-    const unmarked=rumors.find(point=>point.id!==adventure.economy.rumor);
+    const economy=adventure.economy;
+    const unmarked=nextTellerRumor(economy);
     openJob('醉仙樓 · 說書人',message||'風聲從來有來路。一壺茶暖身，幾文錢也可問到新去處。',[
       ['飲茶回氣血 · 10 銀',()=>{
         if (townState.silver<10) return openTavern('銀兩不足。');
@@ -33142,7 +33160,12 @@ function start(gl) {
       ['打聽江湖傳聞 · 8 銀',()=>{
         if (townState.silver<8) return openTavern('銀兩不足。');
         if (!unmarked) return openTavern('近日未有新傳聞。');
-        townState.silver-=8; adventure.economy.rumor=unmarked.id;
+        if(economy!==adventure.economy||nextTellerRumor(economy)?.id!==unmarked.id)
+          return openTavern('呢條傳聞已唔係新消息，未有收費。');
+        const known=boughtTellerRumors(economy);
+        known.add(unmarked.id);
+        townState.silver-=8; economy.rumor=unmarked.id;
+        economy.rumorBought=[...known];
         saveAdventure(); openTavern('已在地圖標記 · '+unmarked.name);
       },!unmarked]
     ]);
