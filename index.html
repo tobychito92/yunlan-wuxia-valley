@@ -728,6 +728,9 @@ body.touchmode #frontierHud{right:9px;top:89px;width:min(138px,40vw)}
 body.touchmode .top #strollQuick{letter-spacing:.06em}
 body.touchmode .top #strollQuick[data-watch-pace]{min-width:44px;min-height:44px}
 @media(min-width:741px) and (max-width:1160px){body:not(.touchmode) .top{max-width:min(35vw,345px)}}
+@media (min-width:961px) and (max-width:1160px) and (orientation:landscape) and (pointer:fine){
+  body:not(.touchmode):not(.trial-mode):not(.inspecting) #stampNotice{top:max(108px,calc(env(safe-area-inset-top) + 88px))}
+}
 .brand-head{display:contents}
 #compactQuick{display:none}
 @media(max-width:700px) and (orientation:portrait){
