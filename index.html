@@ -21937,11 +21937,13 @@ function start(gl) {
   function renderInventory() {
     byId('guideWallet').textContent=walletText();
     const filters={ all:'全部', materials:'素材', medicine:'丹藥', gear:'裝備', quest:'任務物' };
-    byId('guideFilter').replaceChildren(...Object.entries(filters).map(([id,label])=>{
+    const filterBar=byId('guideFilter');
+    if(!filterBar.firstElementChild)filterBar.replaceChildren(...Object.entries(filters).map(([id,label])=>{
       const button=makeChoice(label,()=>{inventoryFilter=id;renderGuide();});
-      button.setAttribute('aria-pressed',String(id===inventoryFilter));
+      button.dataset.bagFilter=id;
       return button;
     }));
+    for(const button of filterBar.children)button.setAttribute('aria-pressed',String(button.dataset.bagFilter===inventoryFilter));
     const contents=Object.entries(supplies).filter(([key])=>
       inventoryFilter==='all'||inventoryFilter===(Object.hasOwn(recipes,key)?'medicine':'materials')).map(([key,label])=>{
       const node=rpgElement('div','','rpg-row loot-row');
