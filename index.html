@@ -37762,7 +37762,7 @@ function start(gl) {
   function syncQingInnOfferActions() {
     const view = touchMode && qingInnOfferViewport.matches ? qingInnOfferView : '';
     jobDialog.toggleAttribute('data-qing-inn-rest-from-offer',view === 'rest');
-    const dock = view === 'offer';
+    const dock = qingInnOfferViewport.matches && qingInnOfferView === 'offer';
     if (dock === jobDialog.hasAttribute('data-qing-inn-offer-actions')) return;
     const scroll = byId('jobScroll'), choices = byId('jobChoices');
     const focused = choices.contains(document.activeElement) ? document.activeElement : null;
