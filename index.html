@@ -86,6 +86,10 @@ kbd{display:inline-block;background:#172927c4;border:1px solid var(--line);color
 
 #banner{position:absolute;top:21%;left:50%;width:max-content;max-width:90%;text-align:center;transform:translate(-50%,-8px);padding:9px 26px;background:linear-gradient(90deg,transparent,#142b29e6 18%,#142b29e6 82%,transparent);border-top:1px solid #e5c58a78;border-bottom:1px solid #e5c58a78;color:#ffe8ba;opacity:0;transition:opacity .35s,transform .35s;font:600 16px/1.4 "Noto Serif CJK TC","Songti TC",serif;letter-spacing:.18em}
 #banner.show{opacity:1;transform:translate(-50%,0)}
+@media (orientation:landscape) and (pointer:coarse) and (min-width:640px) and (max-width:700px) and (min-height:365px) and (max-height:400px){
+  #banner[data-bridge-arrival]{--bridge-arrival-safe-top:env(safe-area-inset-top,0px);--bridge-arrival-safe-right:env(safe-area-inset-right,0px);--bridge-arrival-safe-bottom:env(safe-area-inset-bottom,0px);--bridge-arrival-safe-left:env(safe-area-inset-left,0px)}
+  #banner[data-bridge-arrival-lift].show{top:calc(var(--bridge-arrival-safe-top) + 6px);transform:translate(-50%,0);}
+}
 #questSeal{position:absolute;z-index:5;top:clamp(98px,24vh,240px);left:50%;transform:translateX(-50%);pointer-events:none;
  width:min(480px,calc(100% - 28px));display:grid;grid-template-columns:56px minmax(0,1fr);gap:11px;padding:13px 15px;
  color:#ffedc4;background:radial-gradient(ellipse at 14% 5%,#765d39 0,#333b2e 45%,#16251f 92%);
@@ -199,6 +203,7 @@ dialog::backdrop{background:#09181890;backdrop-filter:blur(3px)}
 #combatIntent[hidden]{display:none}
 #combatIntent[data-kind="nova"]{color:#ffba9b;border-color:#fa9878;background:linear-gradient(165deg,#492825f6,#29191ce9)}
 #combatIntent[data-kind="opening"]{color:#c1f7d5;border-color:#8dd6b7}
+#combatIntent[data-parry="ready"]{color:#fff9dd;border-color:#fff1ad;background:linear-gradient(165deg,#624a28fa,#302116f5);box-shadow:0 0 0 1px #f2d58d75,0 2px 12px #111b16b0}
 #combatIntent svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 #combatIntent svg path{display:none}
 #combatIntent:is([data-kind="slash"],[data-kind="thrust"]) .intent-guard,
@@ -18832,12 +18837,53 @@ function start(gl) {
     totalDefeated = 0;
   }
 
-  function announce(value) {
+  function announce(value, bridgeArrival = false) {
     const node = byId('banner');
+    if (node.hasAttribute('data-bridge-arrival-lift')) node.removeAttribute('data-bridge-arrival-lift');
+    node.toggleAttribute('data-bridge-arrival',bridgeArrival);
     node.textContent = value;
     node.classList.add('show');
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => node.classList.remove('show'), 2600);
+  }
+
+  const bridgeArrivalCompact=matchMedia('(orientation:landscape) and (pointer:coarse) and (min-width:640px) and (max-width:700px) and (min-height:365px) and (max-height:400px)');
+  function syncBridgeArrivalBanner() {
+    const banner=byId('banner');
+    if(!banner.hasAttribute('data-bridge-arrival'))return false;
+    const badge=byId('combatIntent'), lift=on=>{
+      if(banner.hasAttribute('data-bridge-arrival-lift')!==on)banner.toggleAttribute('data-bridge-arrival-lift',on);
+      return on;
+    };
+    if(!bridgeArrivalCompact.matches||!document.body.classList.contains('touchmode')||!banner.classList.contains('show')||
+      !badge||badge.hidden||!['slash','thrust'].includes(badge.dataset.kind))return lift(false);
+    const style=getComputedStyle(banner), whole=byId('hud').getBoundingClientRect(), b=banner.getBoundingClientRect(), c=badge.getBoundingClientRect();
+    if(style.visibility!=='visible'||style.display==='none'||+style.opacity<=.05||
+      whole.left!==0||whole.top!==0||whole.right!==innerWidth||whole.bottom!==innerHeight||
+      ![b.left,b.right,b.height,c.left,c.top,c.right,c.bottom].every(Number.isFinite)||!(b.right>b.left&&b.height>0&&c.right>c.left&&c.bottom>c.top))
+      return lift(false);
+    const used=r=>[r.left,r.top,r.right,r.bottom], touches=(a,d,g=1)=>
+      a[0]<d[2]+g&&a[2]>d[0]-g&&a[1]<d[3]+g&&a[3]>d[1]-g;
+    const originalTop=innerHeight*.21;
+    // Original show transform settles from -8px to 0; test its whole swept band even while the new lane is active.
+    if(!touches([b.left,originalTop-8,b.right,originalTop+b.height],used(c),0))return lift(false);
+    const [t,r,d,l]=['top','right','bottom','left'].map(side=>{
+      const value=style.getPropertyValue('--bridge-arrival-safe-'+side).trim();
+      return /^\d+(?:\.\d+)?px$/.test(value)?Number.parseFloat(value):NaN;
+    });
+    if(![t,r,d,l].every(Number.isFinite))return lift(false);
+    const top=t+6, target=[b.left,top,b.right,top+b.height];
+    if(target[0]<l+1||target[2]>innerWidth-r-1||target[1]<t+1||target[3]>innerHeight-d-1||touches(target,used(c)))
+      return lift(false);
+    const peers=document.querySelectorAll('.brand,.top,.touch-actions,#stick,#compass,#journeyCue,#introLesson,#playHint,#interactPrompt,#enemyBar,#frontierHud,#practiceHud,#questSeal,#bossIntro,#toast,#stampNotice,#skiffHud,#shoreFishingHud,#shadowCourtSwatch,#jianghuTrack,#mistTeaHud,#combatFloat > span,#lockMark,#questPin');
+    for(const node of peers){
+      if(node.hidden)continue;
+      const q=node.getBoundingClientRect();
+      if(q.width<=0||q.height<=0||!touches(target,used(q)))continue;
+      const s=getComputedStyle(node);
+      if(s.display!=='none'&&s.visibility==='visible'&&+s.opacity>.05)return lift(false);
+    }
+    return lift(true);
   }
 
   function toast(value) {
@@ -22630,9 +22676,27 @@ function start(gl) {
     return null;
   }
   const combatIntentNode=byId('combatIntent'), combatIntentText=byId('combatIntentText'), combatIntentFill=byId('combatIntentFill');
+  function ordinaryGuardMoment(e,kind) {
+    if(!playOptions.hints||jobDialog.open||trialDialog.open||trial||duelRematch||practiceRun||fieldEncounter||skiffDrill||
+       adventure.vault.inside||isEscorting()||e.boss||e.kind||e.tideDrill||e.id===duelId||
+       (kind!=='slash'&&kind!=='thrust')||!e.grounded||!player.grounded||e.stunTimer>0||e.poise<=0||
+       combat.guard||combat.broken>0||combat.stamina<5||combat.cast||player.dodgeTimer>0||
+       player.attackTimer>.10||player.parryWindow>0||player.invuln>0)return false;
+    const difficulty=chosenDifficulty();
+    // Keep the original tutorial's late window, after the original attack direction locks.
+    const window=difficulty.guard*(adventure.martial.school==='circle'?1.35:1);
+    if(!(e.stateTimer>0&&e.stateTimer<=window*.83&&e.stateTimer<=difficulty.turnLock))return false;
+    const x=e.x-player.x,z=e.z-player.z,d=Math.hypot(x,z);
+    if(d>e.range+.75||Math.abs(e.y-player.y)>=2.2||-x*Math.sin(player.facing)-z*Math.cos(player.facing)<-.15)return false;
+    if(d>=1.1&&(x*Math.sin(e.facing)+z*Math.cos(e.facing))/(d||1)<(kind==='thrust'?.82:.35))return false;
+    return clearAttackLine(e.x,e.y+1.18,e.z,player.x,player.y+1.18,player.z);
+  }
+  function clearGuardMoment(){
+    if(combatIntentNode.dataset.parry)delete combatIntentNode.dataset.parry;
+  }
   function updateCombatIntent(place,eye,forward,right,up,tx,ty){
     if(!started||gameOver||player.dead||inspectView.active||guideDialog.open||townDialog.open||atlas.open||tpDialog.open){
-      combatIntentNode.hidden=true; return;
+      combatIntentNode.hidden=true;clearGuardMoment();return;
     }
     let picked=null, response=null;
     for(const e of enemies){
@@ -22644,12 +22708,15 @@ function start(gl) {
       if(!clearAttackLine(player.x,player.y+1.4,player.z,e.x,e.y+1.4,e.z))continue;
       picked=e;response=cue;
     }
-    if(!picked){combatIntentNode.hidden=true;return;}
+    if(!picked){combatIntentNode.hidden=true;clearGuardMoment();return;}
     place(combatIntentNode,picked.x,picked.y+(picked.boss?3.35:2.75),picked.z);
-    if(combatIntentNode.dataset.kind!==response.kind){
-      combatIntentNode.dataset.kind=response.kind;
-      combatIntentText.textContent=response.label;
-    }
+    if(combatIntentNode.dataset.kind!==response.kind)combatIntentNode.dataset.kind=response.kind;
+    const ready=!combatIntentNode.hidden&&ordinaryGuardMoment(picked,response.kind);
+    if(ready){
+      if(combatIntentNode.dataset.parry!=='ready')combatIntentNode.dataset.parry='ready';
+    }else clearGuardMoment();
+    const label=ready?'而家擋':response.label;
+    if(combatIntentText.textContent!==label)combatIntentText.textContent=label;
     combatIntentFill.style.transform='scaleX('+response.progress.toFixed(2)+')';
   }
   function updateCombatProjection(eye,forward,right,up,tx,ty) {
@@ -22662,6 +22729,7 @@ function start(gl) {
       node.style.left=(px*100)+'%'; node.style.top=(py*100)+'%';
     };
     updateCombatIntent(place,eye,forward,right,up,tx,ty);
+    syncBridgeArrivalBanner();
     const marker=byId('lockMark');
     marker.hidden=true;
     if (validLock(lockedEnemy)) {
@@ -39834,7 +39902,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
           if(firstVisit)announce('初訪 · '+spots[found].name);
         } else if (found > 0) {
           const sc = scrolls[spots[found].scrollIndex];
-          if (sc && !sc.collected) announce(`${spots[found].name} · 強敵盤踞`);
+          if (sc && !sc.collected) announce(`${spots[found].name} · 強敵盤踞`,spots[found].name==='回龍橋');
           else if (firstVisit) announce('初訪 · ' + spots[found].name);
         }
       }
