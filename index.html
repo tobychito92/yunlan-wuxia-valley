@@ -7052,6 +7052,63 @@ function start(gl) {
   }
 
   function pavilion() {
+    function framedWall(m, x, base, z, w, h, d, plaster) {
+      const size = [w * 1.64, h * .95, d * 1.65], front = z + size[2] * .5, prior = m.material;
+      const l = x - w * .60, r = x + w * .60, low = base + h * .126, high = base + h * .755;
+      const rect = (l, b, r, t, z) => [[l,b,z],[r,b,z],[r,t,z],[l,t,z]];
+      const coarse = rect(l, low, r, high, front);
+      const ring = (a, b, colors) => {
+        for (let i=0;i<4;i++) { const j=(i+1)%4; m.quad(a[i],a[j],b[j],b[i],colors[i]); }
+      };
+      // Keep exactly the original bevel and all other faces of the masonry shell.
+      bevelBox({
+        tri(...args) { m.tri(...args); },
+        quad(a,b,c,d,color,n) {
+          if(n[2]===1 && n[0]===0 && n[1]===0 && a[2]===front && b[2]===front && c[2]===front && d[2]===front)
+            ring([a,b,c,d],coarse,[color,color,color,color]);
+          else m.quad(a,b,c,d,color,n);
+        }
+      },x,base,z,...size,plaster);
+      colliderBox(x,base,z,...size);
+
+      const stone = colorMix(palette.rock,palette.white,.47);
+      const timber = colorMix(palette.redLight,palette.gold,.19);
+      const oak = colorMix(palette.wood,palette.redLight,.25);
+      const soot = scale(colorMix(palette.wood,palette.darkRock,.31),.49);
+      const board = (a,b,c,d,mat,color) => { m.material=mat; m.quad(a,b,c,d,color); };
+      const shoulder = rect(l+w*.015,low+h*.026,r-w*.015,high-h*.015,front+.095);
+      const throat = rect(x-w*.535,base+h*.193,x+w*.535,base+h*.674,front+.072);
+      // Two return widths make a real stepped stone sill and a thicker load-bearing timber lintel.
+      for (let i=0;i<4;i++) {
+        const j=(i+1)%4, edged=[scale(stone,.63),oak,timber,scale(oak,.89)], bevel=[stone,timber,scale(oak,.88),scale(timber,1.06)];
+        board(coarse[i],coarse[j],shoulder[j],shoulder[i],i===0?3:5,edged[i]);
+        board(shoulder[i],shoulder[j],throat[j],throat[i],i===0?3:5,bevel[i]);
+      }
+      const b = throat[0][1], t = throat[2][1], f = front+.072;
+      const midL=x-w*.053,midR=x+w*.053;
+      m.material=5;
+      m.quad(...rect(midL,b,midR,t,f),timber);
+      for (const [a,bx] of [[throat[0][0],midL],[midR,throat[1][0]]]) {
+        const rim=rect(a,b,bx,t,f);
+        const inset=rect(a+w*.014,b+h*.025,bx-w*.014,t-h*.027,front-.273);
+        board(rim[0],rim[1],inset[1],inset[0],3,scale(stone,.74));
+        for(let i=1;i<4;i++) {
+          const j=(i+1)%4;
+          board(rim[i],rim[j],inset[j],inset[i],5,scale(oak,[0,1,.64,.92][i]));
+        }
+        m.quad(...inset,soot);
+        // Upper privacy grille is held by the jambs and one rail, above the broad open-looking lower shutters.
+        const railY=base+h*.555, inside=front-.216;
+        const across=(f-inside)/(f-inset[0][2]), rL=mix(a,inset[0][0],across), rR=mix(bx,inset[1][0],across);
+        m.quad(...rect(rL,railY,rR,railY+h*.038,inside),scale(timber,.85));
+        for(const u of [.272,.5,.728]){
+          const q=mix(rL,rR,u), k=w*(u===.5?.021:.012), cap=mix(t,inset[2][1],(f-inside+.043)/(f-inset[0][2]));
+          m.quad([q-k,railY+h*.038,inside],[q+k,railY+h*.038,inside],
+            [q+k*.73,cap,inside-.043],[q-k*.73,cap,inside-.043],scale(oak,u===.5?1.32:1.16));
+        }
+      }
+      m.material=prior;
+    }
     const x = platformX, z = platformZ, y = platformY;
     footing(dressedStone, x, y - 1.25, z, 12.8, 1.25, 9.6, palette.rock);
     footing(dressedStone, x, y - .14, z, 13.1, .16, 9.9, palette.white);
@@ -7069,10 +7126,14 @@ function start(gl) {
     for (const [i, l] of levels.entries()) {
       const { w, d, h } = l;
       structure(worldData, x, floor, z, w * 1.98, .18, d * 1.98, palette.wood);
-      structure(worldData, x, floor + .13, z, w * 1.64, h * .95, d * 1.65, scale(palette.white, .90 - i * .045));
-      structure(worldData, x, floor + .15, z + d * .825 + .014, w * .76, h * .65, .07, scale(palette.wood, .63));
-      for (let j = -3; j <= 3; j++) structure(worldData, x + j * w * .107, floor + .28, z + d * .825 + .071, .058, h * .57, .041, palette.gold);
-      structure(worldData, x, floor + h * .43, z + d * .825 + .073, w * .72, .05, .05, palette.red);
+      const fitted=i===1||i===2, plaster=scale(palette.white,.90-i*.045);
+      if(fitted) framedWall(worldData,x,floor+.13,z,w,h,d,plaster);
+      else structure(worldData,x,floor+.13,z,w*1.64,h*.95,d*1.65,plaster);
+      // The old front set still owns its original collision profile on the two fitted storeys.
+      const face=(a,b,c,w,h,d,color)=>fitted?colliderBox(a,b,c,w,h,d):structure(worldData,a,b,c,w,h,d,color);
+      face(x, floor + .15, z + d * .825 + .014, w * .76, h * .65, .07, scale(palette.wood, .63));
+      for (let j = -3; j <= 3; j++) face(x + j * w * .107, floor + .28, z + d * .825 + .071, .058, h * .57, .041, palette.gold);
+      face(x, floor + h * .43, z + d * .825 + .073, w * .72, .05, .05, palette.red);
       for (const sign of [-1, 1]) {
         for (const along of [-1, -.5, .5, 1]) {
           structure(worldData, x + along * w * .93, floor, z + sign * d * .88, .22, h, .22, palette.redLight);
