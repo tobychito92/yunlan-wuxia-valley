@@ -25459,8 +25459,8 @@ function start(gl) {
       openDock();
     }]);
     if (phase === 'search') options.push(
-      ['問上游 · 竹影茶棚', () => setSeekLead(0)],
-      ['問下游 · 舊纜樁', () => setSeekLead(1)]
+      ['問上游 · 竹影茶棚', () => setSeekLead(0,true)],
+      ['問下游 · 舊纜樁', () => setSeekLead(1,true)]
     );
     if (phase === 'return') options.push(['交代船伕去向', () => rewardJob('missing',22)]);
     if (district().dockPass) options.push(['持鏢旗去官道路棚', () => moveByRoute(freightRoutes.road.at(-1),'渡頭快線')]);
@@ -25473,11 +25473,32 @@ function start(gl) {
     openJob('望川渡 · 何伯',copy,options,'渡頭 · 何伯');
   }
 
-  function setSeekLead(index) {
-    district().seekLead = index;
-    district().tracking = 'missing';
+  function dockLeadSavedCheckpoint() {
+    if (!safeToSave() || journalDamaged || storageUnavailable || moonFerry.trip?.rider ||
+        basinRun || duelRematch || harborWatchRun || estuaryCasting) return false;
+    try {
+      const journal = saveJournal, slot = journal.active, revision = journalRevision;
+      if (journal.version !== 3 || !Number.isInteger(slot) || slot < 0 || slot >= slotCount ||
+          typeof revision !== 'string' || localStorage.getItem(journalKey) !== revision ||
+          JSON.stringify(journal) !== revision) return false;
+      const saved = journal.slots[slot];
+      if (saved?.version !== 3 || !Number.isSafeInteger(saved.timestamp) || !validSnapshot(saved)) return false;
+      const {timestamp: oldStamp, ...oldContent} = saved;
+      const {timestamp: newStamp, ...newContent} = adventureSnapshot();
+      return Number.isSafeInteger(newStamp) && JSON.stringify(oldContent) === JSON.stringify(newContent) &&
+        saveJournal === journal && journal.active === slot && journal.slots[slot] === saved &&
+        journalRevision === revision && localStorage.getItem(journalKey) === revision;
+    } catch { return false; }
+  }
+
+  function setSeekLead(index, reviewingDockLead = false) {
+    const world = district();
+    const review = reviewingDockLead === true && jobStage('missing') === 'search' &&
+      world.seekLead === index && world.tracking === 'missing';
+    world.seekLead = index;
+    world.tracking = 'missing';
     announce(index === 0 ? '竹影茶棚 · 問借繩嘅人' : '渡口下游 · 找刻有水紋嘅舊纜樁');
-    saveAdventure();
+    if (!review || !dockLeadSavedCheckpoint()) saveAdventure();
   }
 
   function findBoatman(index) {
