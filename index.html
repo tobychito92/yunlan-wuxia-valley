@@ -526,6 +526,12 @@ dialog button:hover,dialog button[aria-pressed=true],.top>button:hover{backgroun
 #guideDialog[open]{display:flex;flex-direction:column;overflow:hidden}
 #guideDialog>.maphead,#guideDialog>#guideTabs{flex:none}
 #guideDialog #closeGuide{min-height:44px}
+@media (pointer:coarse) and (orientation:landscape) and (min-width:660px) and (max-width:960px) and (min-height:375px) and (max-height:430px){
+ #guideDialog>.maphead>#openOptions{min-width:44px;min-height:44px;margin-inline-start:auto}
+ #guideDialog #optionsPanel>.options-heading>#replayHints{min-width:44px;min-height:44px;margin-inline-start:auto}
+ #guideDialog #optionsPanel>#optionsFeedback{margin:0;color:#dbceb0;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+ #guideDialog #optionsPanel>#optionsFeedback:not(:empty){margin-bottom:8px}
+}
 #guideScroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
   scrollbar-color:#a68b59 #282d27;padding:0 2px 3px;scroll-padding-block:7px}
 #guideScroll:focus-visible{outline:1px solid #c7a976;outline-offset:-1px}
@@ -22536,6 +22542,7 @@ function start(gl) {
   function closeSettingsPanel() {
     byId('optionsPanel').hidden = true;
     byId('savePanel').hidden = true;
+    syncGuideSettingsDock();
   }
 
   function openOptions() {
@@ -22547,8 +22554,9 @@ function start(gl) {
         guideDialog.showModal();
       }
     }
-    closeSettingsPanel();
+    byId('savePanel').hidden = true;
     byId('optionsPanel').hidden = false;
+    syncGuideSettingsDock();
     applyOptions();
     byId('optionsPanel').scrollIntoView?.({block:'start'});
   }
@@ -22578,7 +22586,36 @@ function start(gl) {
     toast(playOptions.strollMode?'慢行賞景 · 已開啟':'慢行賞景 · 已關閉');
     return true;
   }
+  let syncGuideSettingsDock = () => {};
+  function bindGuideSettingsDock() {
+    const media=matchMedia('(pointer:coarse) and (orientation:landscape) and (min-width:660px) and (max-width:960px) and (min-height:375px) and (max-height:430px)');
+    const button=byId('openOptions'),close=byId('closeGuide');
+    const footer=button.parentNode,homeNext=button.nextSibling,header=close.parentNode;
+    const panel=byId('optionsPanel'),replay=byId('replayHints'),feedback=byId('optionsFeedback');
+    const heading=panel.querySelector('.options-heading'),clusters=panel.querySelector('.options-clusters');
+    const replayHome=replay.parentNode,replayNext=replay.nextSibling;
+    const feedbackHome=feedback.parentNode,feedbackNext=feedback.nextSibling;
+    const move=(node,parent,before,canRefocus)=>{
+      if(node.parentNode===parent)return;
+      const refocus=canRefocus&&guideDialog.open&&document.activeElement===node;
+      parent.insertBefore(node,before);
+      if(refocus&&document.activeElement!==node)node.focus({preventScroll:true});
+    };
+    const sync=()=>{
+      const dock=media.matches&&touchMode&&started&&!gameOver&&guideDialog.open&&!guideDialog.hasAttribute('data-title-settings');
+      move(button,dock?header:footer,dock?close:homeNext,true);
+      const firstView=dock&&!panel.hidden;
+      move(feedback,firstView?panel:feedbackHome,firstView?clusters:feedbackNext,false);
+      move(replay,firstView?heading:replayHome,firstView?null:replayNext,!panel.hidden);
+    };
+    if(media.addEventListener)media.addEventListener('change',sync);
+    else media.addListener?.(sync);
+    guideDialog.addEventListener('close',sync);
+    return sync;
+  }
+
   function bindOptions() {
+    syncGuideSettingsDock=bindGuideSettingsDock();
     byId('strollQuick').addEventListener('click',toggleStrollPreference);
     byId('compactQuick').addEventListener('click',()=>{
       if(!started||gameOver||player.dead||guideDialog.open||jobDialog.open)return;
@@ -22593,9 +22630,9 @@ function start(gl) {
     byId('difficultyChoice').addEventListener('change',()=>{setDifficulty(byId('difficultyChoice').value); applyOptions();});
     byId('replayHints').addEventListener('click', () => {
       seenHints.clear();
-      if (started && !trial) advanceTutorial(0);
-      showHint('start', touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功');
-      byId('optionsFeedback').textContent = '提示已重設。完整招式操作見下方。';
+      const message = touchMode ? '左手移動 · 右手跳躍、格擋同出招' : 'WASD 移動 · F 對話 · Space 輕功';
+      showHint('start', message);
+      byId('optionsFeedback').textContent = '操作提示：' + message;
     });
     for(const id of Object.keys(optionRanges))byId(id).addEventListener('input',()=>showOptionValue(id));
     for (const id of ['graphicsMode', 'bigButtons', 'cameraShake', 'showHints', 'invertCamera', 'compactHud', 'strollMode', ...Object.keys(optionRanges)]) {
@@ -38315,11 +38352,15 @@ function start(gl) {
   }
 
   function toggleGuide() {
-    if (guideDialog.open) guideDialog.close();
+    if (guideDialog.open) {
+      guideDialog.close();
+      syncGuideSettingsDock();
+    }
     else if (!gameOver && started) {
       clearControls();
       renderGuide();
       guideDialog.showModal();
+      syncGuideSettingsDock();
       byId('guideScroll').scrollTop=0;
     }
   }
