@@ -5617,7 +5617,7 @@ function start(gl) {
     return Math.max(ground, supportAt(x, z, ceiling, { radius: .15, tall: 2.18 }, true));
   }
 
-  function safeSpawn(x, z, body = playerBody) {
+  function safeSpawn(x, z, body = playerBody, allowFallback = true) {
     for (let r = 0; r <= 8; r += .5) {
       const count = r ? 16 : 1;
       for (let i = 0; i < count; i++) {
@@ -5626,7 +5626,7 @@ function start(gl) {
         if (!blockedAt(px, y, pz, body)) return { x: px, y, z: pz };
       }
     }
-    return { x: 1, y: walkY(1, 26), z: 26 };
+    return allowFallback ? { x: 1, y: walkY(1, 26), z: 26 } : null;
   }
 
   function restoreWestBridgeFooting(version, loadedPosition, savedPosition) {
@@ -34685,13 +34685,13 @@ function start(gl) {
     if(cue&&copy.textContent!==cue.task)copy.textContent=cue.task;
   }
 
-  function advanceTutorial(step) {
+  function advanceTutorial(step, saveNow = true) {
     introIntercept=null;
     adventure.tutorial={step,moved:0,jumps:0};
     adventure.tutorialSword=false;
     lessonRetryUntil=0;lessonRetryEarly=false;
     setTrainingEnemy();
-    saveAdventure();
+    if(saveNow)saveAdventure();
     updateHud();
   }
 
@@ -34749,11 +34749,7 @@ function start(gl) {
         if(index<0)return [];
         return [[label,()=>{
           if(!canOpenFirstRoutes())return;
-          district().tracking='main';
-          advanceTutorial(5);
-          visited.add(index);adventure.explored.add(index);
-          district().firstRoadWalk=false;
-          teleportToSpot(index);
+          teleportToSpot(index, false, true);
         },false,i===0?'最快開始劇情。':'自由遊歷，稍後可以返清風接主線。']];
       }),['沿官道步行去清風客棧',startFirstInnWalk,false,'唔會傳送；沿途有羅盤指引。'],
       ...(early?[['留喺望川渡繼續練習',()=>{},false,'原有教學進度保留。']]:[])],
@@ -38667,11 +38663,20 @@ function start(gl) {
   }
 
   const tpDialog = byId('tpDialog');
-  function teleportToSpot(idx, fromWaypointList = false) {
+  function teleportToSpot(idx, fromWaypointList = false, firstRoute = false) {
     if (!canTravel()) { toast('完成護送或對決後先可以傳送'); return; }
     const s = spots[idx];
     if (!s) return;
-    Object.assign(player, safeSpawn(s.x, s.z + (s.safeZone ? 2 : 0)),
+    const arrival = safeSpawn(s.x, s.z + (s.safeZone ? 2 : 0), playerBody, !firstRoute);
+    if (!arrival) { toast('未搵到安全落腳點，請稍後再試。'); return; }
+    if (firstRoute) {
+      // The destination unlock and lesson reset belong to the single arrival checkpoint below.
+      district().tracking='main';
+      advanceTutorial(5, false);
+      visited.add(idx);adventure.explored.add(idx);
+      district().firstRoadWalk=false;
+    }
+    Object.assign(player, arrival,
       { vx: 0, vy: 0, vz: 0, grounded: true, jumpsLeft: maxJumps(), dodgeTimer: 0, attackTimer: 0 });
     if (fromWaypointList && inspectView.active) {
       setInspect(false);
