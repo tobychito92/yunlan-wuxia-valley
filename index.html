@@ -1100,6 +1100,12 @@ body:has(#jobDialog[open],#guideDialog[open],#atlas[open],#tpDialog[open],#townD
 .yun-start-options button:nth-child(3) .yun-start-seal{background:#406870}
 .yun-start-body{min-width:0;display:grid;gap:4px;max-width:100%}
 .yun-start-body strong{font-size:14px;line-height:1.2}.yun-start-body small{line-height:1.27;font-size:11.5px;color:#decbb0;overflow-wrap:anywhere}
+@media (pointer:coarse) and (orientation:landscape) and (min-width:660px) and (max-width:960px) and (min-height:375px) and (max-height:430px){
+ body.touchmode #guidePane-quest>[data-journey-empty-local]{display:flex;align-items:center;text-align:left;gap:8px;width:100%;min-height:59px;padding:7px 9px;margin:0 0 7px;background:linear-gradient(115deg,#2a3934,#242a25);border:1px solid #a7895f96;color:#f0dfb7}
+ body.touchmode #guidePane-quest>[data-journey-empty-local]:focus-visible{outline:2px solid #f4ddb2;outline-offset:-2px}
+ body.touchmode #guidePane-quest>[data-journey-empty-local] .yun-start-seal{background:#536741}
+ body.touchmode #guidePane-quest:has(>[data-journey-empty-local]) .yun-start-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:625px){
  .yun-start-guide{padding:10px}.yun-start-options{grid-template-columns:1fr;gap:5px}
  .yun-start-options button{min-height:49px;padding:5px 8px}
@@ -22454,6 +22460,7 @@ function start(gl) {
     byId('openSaves').addEventListener('click', () => {
       closeSettingsPanel();
       byId('savePanel').hidden = false;
+      syncGuideJourneyShortDock();
       renderSaveSlots();
       byId('savePanel').scrollIntoView?.({block:'start'});
     });
@@ -22586,6 +22593,7 @@ function start(gl) {
     toast(playOptions.strollMode?'慢行賞景 · 已開啟':'慢行賞景 · 已關閉');
     return true;
   }
+  let syncGuideJourneyShortDock = () => {};
   let syncGuideSettingsDock = () => {};
   function bindGuideSettingsDock() {
     const media=matchMedia('(pointer:coarse) and (orientation:landscape) and (min-width:660px) and (max-width:960px) and (min-height:375px) and (max-height:430px)');
@@ -22601,12 +22609,28 @@ function start(gl) {
       parent.insertBefore(node,before);
       if(refocus&&document.activeElement!==node)node.focus({preventScroll:true});
     };
+    let shortHome=null;
+    syncGuideJourneyShortDock=(allow=true)=>{
+      const pane=byId('guidePane-quest'),quest=byId('guideQuest');
+      const show=allow&&media.matches&&touchMode&&started&&!gameOver&&guideDialog.open&&!guideDialog.hasAttribute('data-title-settings')&&activeGuideTab==='quest'&&!pane.hidden&&panel.hidden&&byId('savePanel').hidden;
+      if(!show){
+        if(shortHome){const {node,parent,next}=shortHome;shortHome=null;move(node,parent,next,true);}
+        return;
+      }
+      if(shortHome)return;
+      const parent=byId('worldJournal').querySelector(':scope > .yun-start-guide > .yun-start-options');
+      const node=parent?.querySelector(':scope > [data-journey-empty-local]');
+      if(!node)return;
+      shortHome={node,parent,next:node.nextSibling};
+      move(node,pane,quest.nextSibling,true);
+    };
     const sync=()=>{
       const dock=media.matches&&touchMode&&started&&!gameOver&&guideDialog.open&&!guideDialog.hasAttribute('data-title-settings');
       move(button,dock?header:footer,dock?close:homeNext,true);
       const firstView=dock&&!panel.hidden;
       move(feedback,firstView?panel:feedbackHome,firstView?clusters:feedbackNext,false);
       move(replay,firstView?heading:replayHome,firstView?null:replayNext,!panel.hidden);
+      syncGuideJourneyShortDock();
     };
     if(media.addEventListener)media.addEventListener('change',sync);
     else media.addListener?.(sync);
@@ -35774,8 +35798,7 @@ function start(gl) {
     const area=outlandRegion(player.x,player.z),rows=nearbyTrailLeads(area,world);
     const targeted=journeyLocalPick(area,world),fresh=rows.find(q=>q.key===targeted)??
       rows.find(q=>!q.badge.startsWith('已完成')&&!q.badge.startsWith('已交')&&!q.badge.startsWith('今日已交課'))??rows[0];
-    const local=fresh??(!area?{key:'shoreFishing',title:'望川渡淺灣試釣',copy:'到淺灣釣座，等浮標沉落水再收線。'}:
-      {key:'storyHome',title:'跟地圖返有委託嘅路口',copy:'先沿步行接駁揀下一站。'});
+    const local=fresh??(area?{key:'storyHome',title:'跟地圖返有委託嘅路口',copy:'先沿步行接駁揀下一站。'}:null);
     const quest=currentObjective();
     const chapter=adventure.phase==='offer'?'聽何掌櫃講回龍橋案':quest?.task||'續返目前主線';
     const suggested=area==='bambooReturn'||area==='cloudfall'?'cloudWalk':area==='reedDelta'?'reedLoop':area==='jadeLake'?'qinghu':
@@ -35795,7 +35818,13 @@ function start(gl) {
       b.appendChild(icon);b.appendChild(body);list.appendChild(b);return b;
     }
     card('story','卷','跟主線',chapter,()=>chooseLocalLead(world,home,chapter));
-    card('local','近','做附近一件事',local.title,()=>chooseLocalLead(world,local.key,local.title));
+    if(local)card('local','近','做附近一件事',local.title,()=>chooseLocalLead(world,local.key,local.title));
+    else card('local','遊','揀一件短局','附近暫無推薦 · 睇茶餘短局',()=>{
+      const board=byId('worldJournal').querySelector?.(':scope > .short-activity-board');
+      const choice=board?.querySelector?.('button:not(:disabled)');
+      if(!choice)return;
+      choice.scrollIntoView?.({block:'center',inline:'nearest'});choice.focus?.({preventScroll:true});
+    }).setAttribute('data-journey-empty-local','');
     card('tour','路','揀一段遊程',suggested==='cloudWalk'?'推薦：雲瀑回山':suggested==='qinghu'?'推薦：青湖半日':suggested==='reedLoop'?'推薦：白鷺四景':
       suggested==='danshaTour'?'推薦：丹沙看風':suggested==='west'?'推薦：西隅風土':'由行腳札揀故事、山水或修練',()=>{
       const deck=byId('worldJournal').querySelector?.('.yun-itinerary');
@@ -36161,6 +36190,7 @@ function start(gl) {
     const sealLedger=renderSealCaseLedger(world);
     addSealDispatchCounterfoilToLedger(sealLedger,world);
     addSealHarborReceiptToLedger(sealLedger,world);
+    syncGuideJourneyShortDock(false);
     section.replaceChildren(renderJourneyQuickStart(world),...(sealLedger?[sealLedger]:[]),...(nearby?[nearby]:[]),...(recap?[recap]:[]),...(patrolNews?[patrolNews]:[]),renderLandmarkAtlas(world),renderItinerary(world),renderTravelFolio(world),rpgElement('h3','揀你嘅江湖路'),renderAdventurePaths(),renderShortActivityBoard(world),
       rpgElement('h3','遠遊手札'),renderExcursionLedger(world.tracking),
       rpgElement('h3','羅盤追蹤'),select,
@@ -38348,6 +38378,7 @@ function start(gl) {
     byId('guideNotes').textContent = [chapterNote,...sideNotes,'俠義 '+adventure.jianghu.alignment, ...adventure.exploration.titles.map(key=>namedBosses[key].title)].join('｜');
     renderRpgPanels(message);
     if (activeGuideTab === 'quest') renderWorldGuide();
+    syncGuideJourneyShortDock();
     if (!byId('savePanel').hidden) renderSaveSlots();
   }
 
