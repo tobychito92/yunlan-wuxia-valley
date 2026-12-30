@@ -3964,7 +3964,139 @@ function start(gl) {
     return p;
   }
 
-  const world = program(vertexSource, fragmentSource), sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
+  // Receiver-local practical lamps. Optional shader: old world / City shaders remain the fallback.
+  const cityFixtureGLSL=`
+  uniform vec4 uCityFixtureLamp[12],uCityFixtureBoxLo[16],uCityFixtureBoxHi[16],uCityFixturePostA[6],uCityFixturePostB[6];
+  uniform int uCityFixtureReady,uCityFixtureLegacyMask;
+  float cityFixtureBoxVis(vec3 p,vec3 q,int i){
+    vec3 ray=q-p;
+    vec3 safeRay=vec3(abs(ray.x)<.000001?.000001:ray.x,abs(ray.y)<.000001?.000001:ray.y,abs(ray.z)<.000001?.000001:ray.z);
+    vec3 a=(uCityFixtureBoxLo[i].xyz-p)/safeRay,b=(uCityFixtureBoxHi[i].xyz-p)/safeRay;
+    vec3 enter=min(a,b),leave=max(a,b);
+    float t0=max(max(enter.x,enter.y),max(enter.z,.001));
+    float t1=min(min(leave.x,leave.y),min(leave.z,.988));
+    // Thin grazing intersections soften; a substantial opaque interior fully blocks.
+    vec3 span=uCityFixtureBoxHi[i].xyz-uCityFixtureBoxLo[i].xyz;
+    float softness=clamp(min(span.x,min(span.y,span.z))*.45,.025,.19);
+    return 1.-smoothstep(.004,softness,max(0.,t1-t0)*length(ray));
+  }
+  float cityFixturePostVis(vec3 p,vec3 q,int i){
+    vec3 axis=uCityFixturePostB[i].xyz-uCityFixturePostA[i].xyz;
+    float radius=uCityFixturePostA[i].w,axisLen=length(axis);
+    if(axisLen<.000001)return 1.;
+    // Keep the rounded analytic core inside the original finite post, not protruding into its silk emitter.
+    vec3 trim=axis*(min(radius,axisLen*.24)/axisLen);
+    vec3 s=q-p,t=axis-trim*2.,r=p-(uCityFixturePostA[i].xyz+trim);
+    float aa=dot(s,s),ee=dot(t,t),bb=dot(s,t),cc=dot(s,r),ff=dot(t,r);
+    if(aa<.000001||ee<.000001)return 1.;
+    float den=aa*ee-bb*bb;
+    float u=den>.000001?clamp((bb*ff-cc*ee)/den,.001,.988):.001;
+    float v=(bb*u+ff)/ee;
+    if(v<0.){v=0.;u=clamp(-cc/aa,.001,.988);}
+    else if(v>1.){v=1.;u=clamp((bb-cc)/aa,.001,.988);}
+    float d=length(r+u*s-v*t);
+    return smoothstep(max(.002,radius-.034),radius+.034,d);
+  }
+  float cityFixtureVisibility(vec3 p,vec3 q,int lamp){
+    float vis=1.;
+    if(lamp<4){for(int j=0;j<4;j++)vis=min(vis,cityFixtureBoxVis(p,q,j));}
+    else if(lamp<6){
+      for(int j=4;j<11;j++)vis=min(vis,cityFixtureBoxVis(p,q,j));
+      for(int j=0;j<2;j++)vis=min(vis,cityFixturePostVis(p,q,j));
+    }else if(lamp<8){for(int j=11;j<16;j++)vis=min(vis,cityFixtureBoxVis(p,q,j));}
+    else vis=cityFixturePostVis(p,q,lamp-6);
+    return vis;
+  }
+  float cityFixtureAreaVisibility(vec3 p,vec4 lamp,int i){
+    float vis=cityFixtureVisibility(p,lamp.xyz,i);
+    // Only the tall avenue fixtures require a finite silk emitter around their own pole.
+    // .205 is inside the original silk at local height .24 (radius > .216 in all directions).
+    if(i>=8){
+      vec3 center=lamp.xyz;vec3 tangent=vec3(center.z-p.z,0.,p.x-center.x);
+      float t2=dot(tangent,tangent);
+      tangent=(t2>.000001?tangent*inversesqrt(t2):vec3(1.,0.,0.))*(.205*lamp.w);
+      vis=(vis+cityFixtureVisibility(p,lamp.xyz+tangent,i)+cityFixtureVisibility(p,lamp.xyz-tangent,i))/3.;
+    }
+    return vis;
+  }
+  `;
+  const cityFixtureReceiverGLSL=`
+    // Opaque original world geometry only; moving models, signs, water, silk and effects keep their old paths.
+    bool localCityReceiver=uCityFixtureReady==1&&uAlpha==1.&&(uMode==0.||uMode==6.||uMode==8.||uMode==20.||uMode==41.)
+      &&abs(vPos.x)<18.5&&vPos.z>356.&&vPos.z<435.&&vPos.y>-3.&&vPos.y<22.&&distance(vPos,vLocal)<.01&&dot(vNormal,vNormal)>.000001;
+    float cityFixtureSpecular=0.;
+    if(lampPower>.025&&dist<58.&&uMode!=4.&&uMode!=5.){
+      float lamps=0.;
+      for(int i=0;i<12;i++){
+        // The same original fixture can be in the nearest list or be receiver-local, but never both on this surface.
+        if(localCityReceiver&&(uCityFixtureLegacyMask&(1<<i))!=0)continue;
+        vec3 ray=uLanterns[i].xyz-vPos;
+        float range=5.6*uLanterns[i].w, d2=dot(ray,ray);
+        float spread=max(0.,1.-d2/(.001+range*range));
+        if(spread>0.) lamps+=spread*spread*(.16+.84*max(0.,dot(n,normalize(ray))))/(.71+.28*d2);
+      }
+      ambient+=vec3(1.03,.42,.09)*lamps*lampPower*(1.-smoothstep(41.,58.,dist));
+    }
+    if(localCityReceiver&&lampPower>.025){
+      vec3 geom=normalize(vNormal);
+      float localDiffuse=0.;
+      for(int i=0;i<12;i++){
+        vec4 source=uCityFixtureLamp[i];
+        vec3 ray=source.xyz-vPos;
+        float range=5.6*source.w,d2=dot(ray,ray);
+        if(source.w<=0.||d2<.000001||d2>=range*range)continue;
+        vec3 L=ray*inversesqrt(d2);
+        float front=smoothstep(0.,.14,dot(geom,L));
+        if(front<=0.)continue;
+        float vis=cityFixtureAreaVisibility(vPos+geom*.075,source,i);
+        if(vis<=0.)continue;
+        float spread=max(0.,1.-d2/(.001+range*range));
+        float energy=spread*spread/(.71+.28*d2)*front*vis;
+        localDiffuse+=energy*(.10+.90*max(0.,dot(n,L)));
+        vec3 H=L+view;float h2=dot(H,H);
+        if(h2>.000001)cityFixtureSpecular+=energy*pow(max(0.,dot(n,H*inversesqrt(h2))),mix(76.,14.,roughness))*(1.-roughness);
+      }
+      // A finite amber practical light adds to the untouched cool sky/sun; no emissive mesh or global grade change.
+      ambient+=vec3(1.03,.48,.17)*min(localDiffuse,1.25)*lampPower;
+      cityFixtureSpecular=min(cityFixtureSpecular,.55)*lampPower;
+    }
+  `;
+  function cityFixtureReplace(s,a,b){
+    const i=s.indexOf(a);
+    if(i<0||s.indexOf(a,i+a.length)>=0)throw Error('City receiver shader anchor');
+    return s.slice(0,i)+b+s.slice(i+a.length);
+  }
+  function cityFixtureFragment(s){
+    const lampDecl='uniform vec4 uLanterns[12],uHandheldLantern,uBridgeWake;';
+    const start='    if(lampPower>.025&&dist<58.&&uMode!=4.&&uMode!=5.){';
+    const end='    if(uHandheldLantern.w>0.&&uMode!=4.&&uMode!=5.)';
+    const a=s.indexOf(start),b=s.indexOf(end);
+    if(a<0||b<=a||s.indexOf(start,a+1)>=0||s.indexOf(end,b+1)>=0)throw Error('City receiver lamp block');
+    let q=s.slice(0,a)+cityFixtureReceiverGLSL+s.slice(b);
+    q=cityFixtureReplace(q,lampDecl,lampDecl+'\n'+cityFixtureGLSL);
+    q=cityFixtureReplace(q,'    if(coat>.001){','    col+=vec3(1.03,.58,.26)*cityFixtureSpecular*.18*mix(vec3(1.),albedo,.30);\n    if(coat>.001){');
+    return q;
+  }
+  function cityFixtureUniforms(g,p){
+    const u={ready:g.getUniformLocation(p,'uCityFixtureReady'),mask:g.getUniformLocation(p,'uCityFixtureLegacyMask'),
+      lamp:g.getUniformLocation(p,'uCityFixtureLamp[0]'),lo:g.getUniformLocation(p,'uCityFixtureBoxLo[0]'),hi:g.getUniformLocation(p,'uCityFixtureBoxHi[0]'),
+      postA:g.getUniformLocation(p,'uCityFixturePostA[0]'),postB:g.getUniformLocation(p,'uCityFixturePostB[0]')};
+    return Object.values(u).every(x=>x!==null)?{...u,uploaded:false}:null;
+  }
+  function cityFixtureOptionalProgram(g,v,f,allowed,fallback){
+    const r={program:null,shaders:[],textures:[],vao:null,buffer:null};
+    try{
+      if(allowed&&!g.isContextLost()&&g.getParameter(g.MAX_FRAGMENT_UNIFORM_VECTORS)>=128){
+        const p=cityLink(g,v,cityFixtureFragment(f),r),u=cityFixtureUniforms(g,p);
+        if(!u)throw Error('City receiver uniform admission');
+        return {program:p,fixture:u};
+      }
+    }catch{cityDrop(g,r);}
+    return {program:fallback(),fixture:null};
+  }
+
+  const worldLightingProgram=cityFixtureOptionalProgram(gl,vertexSource,fragmentSource,true,()=>program(vertexSource,fragmentSource));
+  const world = worldLightingProgram.program, sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
   const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood RiverDusk ArtFog ArtLight ArtWater ArtFinish ArtGround ReedAxis Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
   const lanternUniform = gl.getUniformLocation(world, 'uLanterns[0]');
@@ -6468,6 +6600,83 @@ const blenderAssets = __YunlanGP2_2e5110e5_takeData("__YunlanGP2_2e5110e5_blende
 
   const groundData = new MeshData(), worldData = new MeshData(true), foliage = new MeshData(), lamps = new MeshData(true), bridgeDeck = new MeshData(), leafMesh = new MeshData(true);
   const lanterns = [];
+  const cityFixtureGroups=['gate','arch','bridge','avenue'];
+  const cityFixtureAuthor={lamps:{gate:[],arch:[],bridge:[],avenue:[]},boxes:{gate:[],arch:[],bridge:[]},posts:{arch:[],avenue:[]},bad:false};
+  const cityFixtureNear=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-6;
+  function cityFixtureMark(group){
+    const p=lanterns.at(-1),r=cityFixtureAuthor.lamps[group];
+    if(!r||!Array.isArray(p)||p.length!==4||!p.every(Number.isFinite)||p[3]<=0||cityFixtureGroups.some(k=>cityFixtureAuthor.lamps[k].includes(p)))cityFixtureAuthor.bad=true;
+    else r.push(p);
+  }
+  function cityFixtureFind(x,z,test){
+    const a=Array.from(new Set(collidersNear(x,z,0))).filter(test);
+    if(a.length!==1){cityFixtureAuthor.bad=true;return null;}
+    return a[0];
+  }
+  function cityFixtureBox(group,x,y,z,w,h,d,floor=false){
+    const q=cityFixtureFind(x,z,c=>c.kind==='box'&&c.floor===floor&&[c.x,c.bottom,c.z,c.rx,c.top,c.rz,c.s,c.k].every((v,i)=>cityFixtureNear(v,[x,y,z,w*.5,y+h,d*.5,0,1][i])));
+    if(!q||!cityFixtureAuthor.boxes[group]||cityFixtureAuthor.boxes[group].includes(q))cityFixtureAuthor.bad=true;
+    else cityFixtureAuthor.boxes[group].push(q);
+  }
+  function cityFixturePost(group,a,b,r){
+    const q=cityFixtureFind((a[0]+b[0])*.5,(a[2]+b[2])*.5,c=>c.kind==='trunk'&&cityFixtureNear(c.r,r)&&c.a.every((v,i)=>cityFixtureNear(v,a[i]))&&c.b.every((v,i)=>cityFixtureNear(v,b[i])));
+    if(!q||!cityFixtureAuthor.posts[group]||cityFixtureAuthor.posts[group].includes(q))cityFixtureAuthor.bad=true;
+    else cityFixtureAuthor.posts[group].push(q);
+  }
+  function cityFixturePack(){
+    const A=cityFixtureAuthor;
+    if(A.bad||cityFixtureGroups.some((k,i)=>A.lamps[k].length!==[4,2,2,4][i])||
+      A.boxes.gate.length!==4||A.boxes.arch.length!==7||A.boxes.bridge.length!==3||
+      A.posts.arch.length!==2||A.posts.avenue.length!==4)return null;
+    const refs=cityFixtureGroups.flatMap(k=>A.lamps[k]);
+    if(new Set(refs).size!==12||refs.some(p=>!lanterns.includes(p)||p.length!==4||!p.every(Number.isFinite)||p[3]<=0||Math.abs(p[0])>9||p[2]<369||p[2]>423||p[1]<3||p[1]>9))return null;
+    const lo=[],hi=[],postA=[],postB=[];
+    const core=(a,b)=>{
+      const inset=a.map((x,i)=>Math.min(.045,(b[i]-x)*.12));
+      if(a.concat(b).some(x=>!Number.isFinite(x))||b.some((x,i)=>x<=a[i]||inset[i]<=0))return false;
+      lo.push(...a.map((x,i)=>x+inset[i]),0);hi.push(...b.map((x,i)=>x-inset[i]),0);return true;
+    };
+    const box=c=>core([c.x-c.rx,c.bottom,c.z-c.rz],[c.x+c.rx,c.top,c.z+c.rz]);
+    if(!A.boxes.gate.every(box)||!A.boxes.arch.every(box))return null;
+    const slab=A.boxes.bridge[0],rails=A.boxes.bridge.slice(1);
+    if(!slab.floor||!box(slab)||rails.some(c=>c.floor||!cityFixtureNear(c.rx,.08)||!cityFixtureNear(c.rz,4.6)))return null;
+    // Full collision rails have open carved bays. Shadow only the original mesh's narrow continuous beam cores.
+    for(const c of rails){
+      const y=c.bottom-.35;
+      if(!core([c.x-.036,y+1.10,c.z-c.rz],[c.x+.036,y+1.18,c.z+c.rz])||
+         !core([c.x-.029,y+.665,c.z-c.rz],[c.x+.029,y+.705,c.z+c.rz]))return null;
+    }
+    if(lo.length!==64||hi.length!==64)return null;
+    const posts=A.posts.arch.concat(A.posts.avenue);
+    for(const c of posts){
+      if(!c.a.concat(c.b,[c.r]).every(Number.isFinite)||!(c.r>0)||Math.hypot(...c.b.map((v,i)=>v-c.a[i]))<.1)return null;
+      postA.push(...c.a,c.r);postB.push(...c.b,0);
+    }
+    if(postA.length!==24||postB.length!==24)return null;
+    return {refs:new Set(refs),lamp:new Float32Array(refs.flat()),lo:new Float32Array(lo),hi:new Float32Array(hi),
+      postA:new Float32Array(postA),postB:new Float32Array(postB)};
+  }
+  function cityFixtureMask(list,pack){
+    let mask=0;
+    if(pack)for(let i=0;i<Math.min(12,list.length);i++)if(pack.refs.has(list[i]))mask|=1<<i;
+    return mask;
+  }
+  function cityFixtureUpload(g,u){
+    if(!u)return;
+    if(!cityFixturePacked){g.uniform1i(u.ready,0);return;}
+    if(!u.uploaded){
+      g.uniform4fv(u.lamp,cityFixturePacked.lamp);g.uniform4fv(u.lo,cityFixturePacked.lo);g.uniform4fv(u.hi,cityFixturePacked.hi);
+      g.uniform4fv(u.postA,cityFixturePacked.postA);g.uniform4fv(u.postB,cityFixturePacked.postB);
+      u.uploaded=true;
+    }
+    g.uniform1i(u.mask,cityFixtureLegacyMask);g.uniform1i(u.ready,1);
+  }
+  function cityFixtureTravelJump(previous,x,z){
+    const inCity=(a,b)=>Math.abs(a)<77&&b>342&&b<524;
+    return previous!==null&&Number.isFinite(x)&&Number.isFinite(z)&&
+      (inCity(x,z)||inCity(previous[0],previous[1]))&&
+      (x-previous[0])**2+(z-previous[1])**2>65**2;
+  }
   const blenderWorldDetails = new MeshData(true);
   const qingArt = new MeshData(true);
   const qingMarket = new MeshData(true);
@@ -6627,7 +6836,9 @@ function cityCreateGpu(g,state,payload,vSrc,fSrc,names){
   if(!cityCapable(g)||g.getError()!==g.NO_ERROR||g.getParameter(g.PIXEL_UNPACK_BUFFER_BINDING)!==null||
     g.getParameter(g.UNPACK_ALIGNMENT)!==4||g.getParameter(g.UNPACK_ROW_LENGTH)!==0||g.getParameter(g.UNPACK_SKIP_ROWS)!==0||g.getParameter(g.UNPACK_SKIP_PIXELS)!==0)throw Error('city unpack admission');
   q=cityCapture(g);
-  const p=cityLink(g,vSrc,cityFragment(fSrc),resources),u=Object.fromEntries((names+' CityBaseHeight CityNormalRM').split(' ').map(k=>[k,g.getUniformLocation(p,'u'+k)])),L=g.getUniformLocation(p,'uLanterns[0]');
+  const fragment=cityFragment(fSrc),linked=cityFixtureOptionalProgram(g,vSrc,fragment,Boolean(worldLightingProgram.fixture),()=>cityLink(g,vSrc,fragment,resources));
+  const p=linked.program,u=Object.fromEntries((names+' CityBaseHeight CityNormalRM').split(' ').map(k=>[k,g.getUniformLocation(p,'u'+k)])),L=g.getUniformLocation(p,'uLanterns[0]');
+  resources.program=p;u.CityFixture=linked.fixture;
   if(u.CityBaseHeight===null||u.CityNormalRM===null||u.ViewProj===null||u.Model===null||u.Mode===null||L===null)throw Error('city uniform admission');
   const mesh=new MeshData(true);cityDecodeRows(cityBytes(payload.shrine),1096,[3.5,state.y[0],429.5],mesh);cityDecodeRows(cityBytes(payload.rim),458,[0,state.y[1],426],mesh);
   const part=cityPackedPart(g,mesh,resources);
@@ -6653,6 +6864,7 @@ function cityApplyView(W,L,v){
     gl.uniformMatrix4fv(W.LightMatrix, false, lighting.matrix);
     gl.uniform3fv(W.Eye, eye); gl.uniform3fv(W.Sun, sunDirection); gl.uniform4fv(W.OutlandAir,air);
     gl.uniform4fv(L, lanternLocations);
+     cityFixtureUpload(gl,W.CityFixture);
     gl.uniform4fv(W.HandheldLantern,handheldLanternLight);
     const bridgeFoamNear=Math.hypot(player.x-bridgeX,player.z-bridgeZ)<63;
     gl.uniform4f(W.BridgeWake,bridgeX,bridgeZ,.89,Number(!mirrored&&bridgeFoamNear));
@@ -7556,13 +7768,20 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
     for(const a of [-1,1]){
       const px=x+a*2.17;
       colliderBox(px,y-.46,z,.91,.66,.91,0);
+      if(x===0&&z===394)cityFixtureBox('arch',px,y-.46,z,.91,.66,.91);
       trunk([px,y,z],[px-a*.058,y+3.73,z],.27);
+      if(x===0&&z===394)cityFixturePost('arch',[px,y,z],[px-a*.058,y+3.73,z],.27);
       colliderBox(px,y+2.87,z,.65,.22,.65,0);
+      if(x===0&&z===394)cityFixtureBox('arch',px,y+2.87,z,.65,.22,.65);
       lantern(px+a*.73,y+2.31,z,.73);
+      if(x===0&&z===394)cityFixtureMark('arch');
     }
     colliderBox(x,y+3.05,z,6.0,.22,.40,0);
+    if(x===0&&z===394)cityFixtureBox('arch',x,y+3.05,z,6.0,.22,.40);
     colliderBox(x,y+3.62,z,5.7,.43,.58,0);
+    if(x===0&&z===394)cityFixtureBox('arch',x,y+3.62,z,5.7,.43,.58);
     colliderBox(x,y+3.08,z,.70,.53,.29,0);
+    if(x===0&&z===394)cityFixtureBox('arch',x,y+3.08,z,.70,.53,.29);
     gateRecord('arch-timber',x===0&&z===394,y,()=>addBlenderMesh(canglanArchArt,'r9ArchTimber',x,y,z));
     addBlenderMesh(canglanArchArt,'r9ArchPlinth',x,y,z);
     for(const front of [-1,1])
@@ -8391,6 +8610,7 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
     for(const side of [-1,1]){
       const m=dressedStone,v=m.vertices,k=m.stride,begin=v.length;
       structure(m,cx+side*39,y-.8,northZ,66,wallH+.8,wallT,wallStone);
+      if(cx===0&&cz===440)cityFixtureBox('gate',cx+side*39,y-.8,northZ,66,wallH+.8,wallT);
       if(k!==9||!blenderAssets.meshes.r38NorthGateFirstBay)continue;
       // Only these two flat faces; retain original bevels, solids and opening.
       for(const sign of [1,-1]){
@@ -8418,6 +8638,7 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
     // Gate bridge lintel above the 11m walk-through tunnel
     const originalLintelFirst=dressedStone.vertices.length;
     structure(dressedStone, cx, y + 4.8, northZ, 13.5, 2.4, wallT + 0.6, wallStone);
+    if(cx===0&&cz===440)cityFixtureBox('gate',cx,y+4.8,northZ,13.5,2.4,wallT+.6);
     if(cx===0&&cz===440&&northZ===372)carveNorthGateLintel(dressedStone,originalLintelFirst);
     // South, West, East Walls
     structure(dressedStone, cx, y - 0.8, southZ, halfW * 2 + 4, wallH + 0.8, wallT, wallStone);
@@ -8473,6 +8694,7 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
     }
     // Monumental North Gatehouse (北城門樓)
     gateRecord('gate-body',cx===0&&cz===440&&northZ===372,y,()=>structure(worldData, cx, y + wallH + 0.3, northZ, 18.5, 4.2, 7.2, palette.red));
+    if(cx===0&&cz===440)cityFixtureBox('gate',cx,y+wallH+.3,northZ,18.5,4.2,7.2);
     // Keep all seven original upper pier blockers; only their north-facing skin changes.
     for(let j=-3;j<=3;j++)colliderBox(cx+j*2.5,y+wallH+.3,northZ-3.7,.32,4.1,.32,0);
     gateRecord('gate-north-frame',cx===0&&cz===440&&northZ===372,y,()=>addBlenderMesh(northGateArt,'r8GateTimber',cx,y+wallH+.3,northZ-3.7));
@@ -8481,7 +8703,9 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
     gateRecord('gate-roof',cx===0&&cz===440&&northZ===372,y,()=>roof(cx, y + wallH + 4.4, northZ, 11.4, 5.2, 2.8));
     for (const sx of [-1, 1]) {
       lantern(cx + sx * 6.8, y + 4.1, northZ - 2.6, 1.25);
+      if(cx===0&&cz===440)cityFixtureMark('gate');
       lantern(cx + sx * 6.8, y + 4.1, northZ + 2.6, 1.25);
+      if(cx===0&&cz===440)cityFixtureMark('gate');
       // Stone guardian lions outside North Gate
       guardianLion(cx+sx*8.2,y,northZ-6.2,sx,true);
       skipOvoidSamples(8,5);
@@ -8509,13 +8733,15 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
       if(bx===0){
         // Central bridge only: exact slab collider from footing(); the Blender stone is draw-only.
         colliderBox(cx, y - 0.1, canalZ, 8.2, 0.48, 9.6, 0, true);
+        if(cx===0&&cz===440)cityFixtureBox('bridge',cx,y-.1,canalZ,8.2,.48,9.6,true);
         addBlenderMesh(dressedStone,'r10CanalAshlar',cx,y,canalZ);
         addBlenderMesh(canglanCanalRail,'r10CanalRail',cx,y,canalZ);
       } else footing(dressedStone, cx + bx, y - 0.1, canalZ, 8.2, 0.48, 9.6, palette.white);
       for (const s of [-1, 1]) {
-        if(bx===0)colliderBox(cx + s * 3.8, y + 0.35, canalZ, .16, .95, 9.2);
+        if(bx===0){colliderBox(cx + s * 3.8, y + 0.35, canalZ, .16, .95, 9.2);if(cx===0&&cz===440)cityFixtureBox('bridge',cx+s*3.8,y+.35,canalZ,.16,.95,9.2);}
         else rail(cx + bx + s * 3.8, canalZ, y + 0.35, 9.2, false);
         lantern(cx + bx + s * 3.8, y + 1.3, canalZ - 4.4, 0.75);
+        if(cx===0&&cz===440&&bx===0)cityFixtureMark('bridge');
       }
     }
 
@@ -8667,7 +8893,10 @@ function cityDepthParts(){const c=cityAuthoredState,old=!c.split?[]:c.status==='
       for (const s of [-1, 1]) {
         const px = cx + s * 8.6;
         post(worldData, [px, y, z], [px, y + 3.2, z], 0.12, 0.10, palette.red, 5);
+        const receiverLamp=cx===0&&cz===440&&(z===northZ+14||z===northZ+50);
+        if(receiverLamp)cityFixturePost('avenue',[px,y,z],[px,y+3.2,z],.12);
         lantern(px, y + 3.1, z, 0.78);
+        if(receiverLamp)cityFixtureMark('avenue');
       }
     }
 
@@ -41291,6 +41520,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     gl.uniformMatrix4fv(wu.LightMatrix, false, lighting.matrix);
     gl.uniform3fv(wu.Eye, eye); gl.uniform3fv(wu.Sun, sunDirection); gl.uniform4fv(wu.OutlandAir,air);
     gl.uniform4fv(lanternUniform, lanternLocations);
+     cityFixtureUpload(gl,worldLightingProgram.fixture);
     gl.uniform4fv(wu.HandheldLantern,handheldLanternLight);
     const bridgeFoamNear=Math.hypot(player.x-bridgeX,player.z-bridgeZ)<63;
     gl.uniform4f(wu.BridgeWake,bridgeX,bridgeZ,.89,Number(!mirrored&&bridgeFoamNear));
@@ -44517,6 +44747,8 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
   const renderBudget={level:0,bad:0,good:0,cool:0,hitches:0,safe:false};
   const lanternLocations = new Float32Array(48);
   lanternLocations.set(lanterns.slice(0, 12).flat());
+  const cityFixturePacked=cityFixturePack();
+  let cityFixtureLegacyMask=cityFixtureMask(lanterns.slice(0,12),cityFixturePacked),cityFixtureLampFocus=null;
   const emptyTexture = firstTexture();
   const leafAtlas = buildLeafAtlas();
   const signage = buildSignAtlas();
@@ -44706,10 +44938,11 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     updateRegionAir(player.x,player.z,environmentDt);
     updateWorldVisual(player.x,player.z,environmentDt);
     syncFrontierBeaconLight();
-    if (Math.max(night,worldVisualLive.finish[1]) > 0.02 && lanterns.length > 12 && worldTime>=lampRefreshAt) {
+    if (Math.max(night,worldVisualLive.finish[1]) > 0.02 && lanterns.length > 12 && (worldTime>=lampRefreshAt||cityFixtureTravelJump(cityFixtureLampFocus,player.x,player.z))) {
       lampRefreshAt=worldTime+.22;
       syncHarborVowLights();syncBambooSignalLights();
       const nearest=nearestActiveLanterns(lanterns,player.x,player.z,12);
+      cityFixtureLampFocus=[player.x,player.z];cityFixtureLegacyMask=cityFixtureMask(nearest,cityFixturePacked);
       if(nearest.length<12)lanternLocations.fill(0);
       for(let i=0;i<nearest.length;i++)lanternLocations.set(nearest[i],i*4);
     }
