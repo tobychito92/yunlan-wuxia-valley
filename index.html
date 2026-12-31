@@ -4095,7 +4095,199 @@ function start(gl) {
     return {program:fallback(),fixture:null};
   }
 
-  const worldLightingProgram=cityFixtureOptionalProgram(gl,vertexSource,fragmentSource,true,()=>program(vertexSource,fragmentSource));
+  // Existing City plaza jade and two existing avenue practicals. No new mesh, sampler or grade.
+  const cityForecourtSharedGLSL=`
+  uniform vec4 uCityForecourtJade;
+  float cityForecourtBoxVis(vec3 p,vec3 q,vec3 lo,vec3 hi){
+    vec3 ray=q-p;
+    if((abs(ray.x)<.000001&&(p.x<lo.x||p.x>hi.x))||
+       (abs(ray.y)<.000001&&(p.y<lo.y||p.y>hi.y))||
+       (abs(ray.z)<.000001&&(p.z<lo.z||p.z>hi.z)))return 1.;
+    vec3 safeRay=vec3(abs(ray.x)<.000001?.000001:ray.x,abs(ray.y)<.000001?.000001:ray.y,abs(ray.z)<.000001?.000001:ray.z);
+    vec3 a=(lo-p)/safeRay,b=(hi-p)/safeRay;
+    vec3 enter=min(a,b),leave=max(a,b),span=hi-lo;
+    float t0=max(max(enter.x,enter.y),max(enter.z,.001));
+    float t1=min(min(leave.x,leave.y),min(leave.z,.988));
+    float soften=clamp(min(span.x,min(span.y,span.z))*.45,.018,.16);
+    return 1.-smoothstep(.003,soften,max(0.,t1-t0)*length(ray));
+  }
+  float cityForecourtSolidVisibility(vec3 p,vec3 q){
+    // Five conservative cores inside both original fallback and actual carved forecourt stone.
+    // The jade saddle is open; never invent an opaque cover over its gaps.
+    vec3 b=uCityForecourtJade.xyz-vec3(0.,2.95,0.);
+    float k=cityForecourtBoxVis(p,q,b+vec3(-1.08,-.115,-1.08),b+vec3(1.08,.075,1.08));
+    k=min(k,cityForecourtBoxVis(p,q,b+vec3(-.80,.157,-.80),b+vec3(.80,.286,.80)));
+    k=min(k,cityForecourtBoxVis(p,q,b+vec3(-.48,.350,-.48),b+vec3(.48,.438,.48)));
+    k=min(k,cityForecourtBoxVis(p,q,b+vec3(-.135,.44,-.135),b+vec3(.135,2.48,.135)));
+    vec3 basin=b+vec3(-3.5,0.,-3.5);
+    return min(k,cityForecourtBoxVis(p,q,basin+vec3(-3.95,-.01,-2.1),basin+vec3(3.95,.13,2.1)));
+  }
+  float cityForecourtJadeVis(vec3 p,vec3 center){
+    vec3 tangent=vec3(center.z-p.z,0.,p.x-center.x);
+    float d2=dot(tangent,tangent);
+    tangent=(d2>.000001?tangent*inversesqrt(d2):vec3(1.,0.,0.))*.16;
+    return (cityForecourtSolidVisibility(p,center)+cityForecourtSolidVisibility(p,center+tangent)+cityForecourtSolidVisibility(p,center-tangent))/3.;
+  }
+  float cityForecourtJadeLight(vec3 p,vec3 geom,float night){
+    if(uCityForecourtJade.w<.5||p.y<2.92||p.y>8.5)return 0.;
+    float heightWeight=smoothstep(2.92,3.12,p.y)*(1.-smoothstep(7.8,8.5,p.y));
+    vec3 ray=uCityForecourtJade.xyz-p;
+    float d2=dot(ray,ray),reach=8.2;
+    // Existing glowing jade is not its own receiver; finite soft falloff and no artificial contour glow.
+    if(d2<=.25||d2>=reach*reach)return 0.;
+    vec3 L=ray*inversesqrt(d2);
+    float front=smoothstep(0.,.14,dot(geom,L));
+    if(front<=0.)return 0.;
+    float vis=cityForecourtJadeVis(p+geom*.055,uCityForecourtJade.xyz);
+    float spread=max(0.,1.-d2/(reach*reach));
+    return min(.68,spread*spread/(.76+.17*d2))*front*vis*heightWeight*smoothstep(.50,.80,sqrt(d2))*mix(.10,.96,smoothstep(0.,.95,night));
+  }
+  float cityForecourtWarmWindow(vec3 p){
+    return (1.-smoothstep(12.7,14.4,abs(p.x)))*smoothstep(414.,416.,p.z)*(1.-smoothstep(429.,431.,p.z))
+      *smoothstep(2.9,3.1,p.y)*(1.-smoothstep(8.,8.5,p.y));
+  }
+  float cityForecourtWarmReach(float size,vec3 p){
+    return mix(5.6,8.4,cityForecourtWarmWindow(p))*size;
+  }
+  `;
+  const cityForecourtWorldWarmGLSL=`
+  float cityForecourtWorldWarmAreaVisibility(vec3 p,vec4 lamp,int i){
+    vec3 center=lamp.xyz,tangent=vec3(center.z-p.z,0.,p.x-center.x);
+    float t2=dot(tangent,tangent);
+    tangent=(t2>.000001?tangent*inversesqrt(t2):vec3(1.,0.,0.))*(.205*lamp.w);
+    float a=cityFixturePostVis(p,center,i-6)*cityForecourtSolidVisibility(p,center);
+    float b=cityFixturePostVis(p,center+tangent,i-6)*cityForecourtSolidVisibility(p,center+tangent);
+    float c=cityFixturePostVis(p,center-tangent,i-6)*cityForecourtSolidVisibility(p,center-tangent);
+    return (a+b+c)/3.;
+  }
+  `;
+  const cityForecourtActorGLSL=`
+  uniform vec4 uCityForecourtWarmLamp[2],uCityForecourtWarmPostA[2],uCityForecourtWarmPostB[2];
+  uniform int uCityForecourtWarmMask;
+  float cityForecourtWarmPostVis(vec3 p,vec3 q,int i){
+    vec3 axis=uCityForecourtWarmPostB[i].xyz-uCityForecourtWarmPostA[i].xyz;
+    float radius=uCityForecourtWarmPostA[i].w,axisLen=length(axis);
+    if(axisLen<.000001)return 1.;
+    vec3 trim=axis*(min(radius,axisLen*.24)/axisLen);
+    vec3 s=q-p,t=axis-trim*2.,r=p-(uCityForecourtWarmPostA[i].xyz+trim);
+    float aa=dot(s,s),ee=dot(t,t),bb=dot(s,t),cc=dot(s,r),ff=dot(t,r);
+    if(aa<.000001||ee<.000001)return 1.;
+    float den=aa*ee-bb*bb;
+    float u=den>.000001?clamp((bb*ff-cc*ee)/den,.001,.988):.001;
+    float v=(bb*u+ff)/ee;
+    if(v<0.){v=0.;u=clamp(-cc/aa,.001,.988);}
+    else if(v>1.){v=1.;u=clamp((bb-cc)/aa,.001,.988);}
+    return smoothstep(max(.002,radius-.034),radius+.034,length(r+u*s-v*t));
+  }
+  float cityForecourtWarmAreaVisibility(vec3 p,vec4 lamp,int i){
+    vec3 center=lamp.xyz,tangent=vec3(center.z-p.z,0.,p.x-center.x);
+    float t2=dot(tangent,tangent);
+    tangent=(t2>.000001?tangent*inversesqrt(t2):vec3(1.,0.,0.))*(.205*lamp.w);
+    float a=cityForecourtWarmPostVis(p,center,i)*cityForecourtSolidVisibility(p,center);
+    float b=cityForecourtWarmPostVis(p,center+tangent,i)*cityForecourtSolidVisibility(p,center+tangent);
+    float c=cityForecourtWarmPostVis(p,center-tangent,i)*cityForecourtSolidVisibility(p,center-tangent);
+    return (a+b+c)/3.;
+  }
+  `;
+  const cityForecourtActorDirectGLSL=`
+  vec3 cityForecourtDirectBRDF(vec3 base,float metal,float rough,vec3 f0,vec3 n,vec3 v,float nv,vec3 lamp,vec3 radiant){
+    float facing=max(0.,dot(n,lamp));
+    if(facing<=0.)return vec3(0.);
+    vec3 h=unitOr(lamp+v,n);
+    vec3 lf=fresnelSchlick(dot(v,h),f0);
+    vec3 ls=distributionGGX(max(dot(n,h),0.),rough)*smithGGX(nv,facing,rough)*lf;
+    return (base*(1.-metal)*(1.-lf)/PI+ls)*radiant*facing;
+  }
+  `;
+  function cityForecourtWorldFragment(f){
+    let q=cityFixtureFragment(f);
+    q=cityFixtureReplace(q,cityFixtureGLSL,cityFixtureGLSL+'\n'+cityForecourtSharedGLSL+'\n'+cityForecourtWorldWarmGLSL);
+    q=cityFixtureReplace(q,'        float range=5.6*source.w,d2=dot(ray,ray);',
+      '        float range=i>=10&&uCityForecourtJade.w>.5?cityForecourtWarmReach(source.w,vPos):5.6*source.w,d2=dot(ray,ray);');
+    q=cityFixtureReplace(q,'        float vis=cityFixtureAreaVisibility(vPos+geom*.075,source,i);',
+      '        float vis=cityFixtureAreaVisibility(vPos+geom*.075,source,i);\n        if(i>=10&&uCityForecourtJade.w>.5){float w=cityForecourtWarmWindow(vPos);if(w>0.)vis=mix(vis,cityForecourtWorldWarmAreaVisibility(vPos+geom*.075,source,i),w);}');
+    const jade=`
+    float cityForecourtJadeSpec=0.;
+    if(uCityFixtureReady==1&&uCityForecourtJade.w>.5&&uAlpha==1.&&(uMode==0.||uMode==6.||uMode==8.||uMode==20.||uMode==41.)
+      &&distance(vPos,vLocal)<.01&&dot(vNormal,vNormal)>.000001){
+      vec3 geom=normalize(vNormal);
+      float energy=cityForecourtJadeLight(vPos,geom,uNight);
+      if(energy>0.){
+        vec3 L=normalize(uCityForecourtJade.xyz-vPos);
+        ambient+=vec3(.20,.98,1.16)*energy*(.12+.88*max(0.,dot(n,L)));
+        vec3 H=L+view;float h2=dot(H,H);
+        if(h2>.000001)cityForecourtJadeSpec=energy*pow(max(0.,dot(n,H*inversesqrt(h2))),mix(76.,14.,roughness))*(1.-roughness);
+      }
+    }
+    `;
+    const anchor='    if(uHandheldLantern.w>0.&&uMode!=4.&&uMode!=5.)';
+    q=cityFixtureReplace(q,anchor,jade+anchor);
+    const col='    col+=vec3(1.03,.58,.26)*cityFixtureSpecular*.18*mix(vec3(1.),albedo,.30);';
+    q=cityFixtureReplace(q,col,col+'\n    col+=vec3(.20,.90,1.18)*cityForecourtJadeSpec*.27*mix(vec3(1.),albedo,.35);');
+    return q;
+  }
+  function cityForecourtCharacterFragment(f){
+    const decl='uniform vec4 uCharacterLights[4],uHandheldLantern;';
+    let q=cityFixtureReplace(f,decl,decl+'\n'+cityForecourtSharedGLSL+'\n'+cityForecourtActorGLSL);
+    q=cityFixtureReplace(q,'  void main(){',cityForecourtActorDirectGLSL+'\n  void main(){');
+    const anchor='    float lightHour=max(uNight,uArtFinish.y*.76);';
+    q=cityFixtureReplace(q,anchor,anchor+`
+    bool cityForecourtActorReceiver=uCityForecourtJade.w>.5&&uAlphaMode!=2;
+    float cityForecourtActorWarm=cityForecourtActorReceiver?cityForecourtWarmWindow(vPbrPosition):0.;
+    vec3 cityForecourtGeom=!front&&!uLegacy&&uDoubleSided?-geom:geom;`);
+    const old='        color+=(base*(1.-metallic)*(1.-lf)/PI+ls)*vec3(3.1,1.58,.72)*facing*attenuation*attenuation*lightHour;';
+    q=cityFixtureReplace(q,old,`        float oldWeight=(uCityForecourtWarmMask&(1<<i))!=0?1.-cityForecourtActorWarm:1.;
+        color+=(base*(1.-metallic)*(1.-lf)/PI+ls)*vec3(3.1,1.58,.72)*facing*attenuation*attenuation*lightHour*oldWeight;`);
+    const local=`
+    if(cityForecourtActorReceiver){
+      float jade=cityForecourtJadeLight(vPbrPosition,cityForecourtGeom,uNight);
+      if(jade>0.){
+        vec3 L=unitOr(uCityForecourtJade.xyz-vPbrPosition,n);
+        color+=cityForecourtDirectBRDF(base,metallic,roughness,f0,n,v,nv,L,vec3(.85,4.8,5.4)*jade);
+      }
+      if(cityForecourtActorWarm>0.&&lightHour>.025)for(int i=0;i<2;i++){
+        vec4 s=uCityForecourtWarmLamp[i];vec3 ray=s.xyz-vPbrPosition;
+        float d2=dot(ray,ray),reach=cityForecourtWarmReach(s.w,vPbrPosition);
+        if(s.w<=0.||d2<.000001||d2>=reach*reach)continue;
+        vec3 L=ray*inversesqrt(d2);
+        float facingGate=smoothstep(0.,.14,dot(cityForecourtGeom,L));
+        if(facingGate<=0.)continue;
+        float vis=cityForecourtWarmAreaVisibility(vPbrPosition+cityForecourtGeom*.055,s,i);
+        float spread=max(0.,1.-d2/(.001+reach*reach));
+        float energy=min(.95,spread*spread/(.71+.28*d2))*facingGate*vis*cityForecourtActorWarm*lightHour;
+        if(energy>0.)color+=cityForecourtDirectBRDF(base,metallic,roughness,f0,n,v,nv,L,vec3(4.2,2.08,.82)*energy);
+      }
+    }
+    `;
+    return cityFixtureReplace(q,'    if(uHandheldLantern.w>0.){',local+'    if(uHandheldLantern.w>0.){');
+  }
+  function cityForecourtOptionalWorld(g,v,f,allowed,fallback){
+    const r={program:null,shaders:[],textures:[],vao:null,buffer:null};
+    try{
+      if(allowed&&!g.isContextLost()&&g.getParameter(g.MAX_FRAGMENT_UNIFORM_VECTORS)>=128){
+        const p=cityLink(g,v,cityForecourtWorldFragment(f),r),fixture=cityFixtureUniforms(g,p),forecourt=g.getUniformLocation(p,'uCityForecourtJade');
+        if(!fixture||forecourt===null)throw Error('City forecourt world uniform admission');
+        fixture.forecourt=forecourt;
+        return {program:p,fixture};
+      }
+    }catch{cityDrop(g,r);}
+    return fallback();
+  }
+  function cityForecourtOptionalCharacter(g,v,f,allowed,fallback){
+    const r={program:null,shaders:[],textures:[],vao:null,buffer:null};
+    try{
+      if(allowed&&!g.isContextLost()&&g.getParameter(g.MAX_FRAGMENT_UNIFORM_VECTORS)>=128){
+        const p=cityLink(g,v,cityForecourtCharacterFragment(f),r);
+        const u={jade:g.getUniformLocation(p,'uCityForecourtJade'),lamp:g.getUniformLocation(p,'uCityForecourtWarmLamp[0]'),
+          postA:g.getUniformLocation(p,'uCityForecourtWarmPostA[0]'),postB:g.getUniformLocation(p,'uCityForecourtWarmPostB[0]'),mask:g.getUniformLocation(p,'uCityForecourtWarmMask')};
+        if(Object.values(u).some(x=>x===null))throw Error('City forecourt character uniform admission');
+        return {program:p,forecourt:{...u,uploaded:false}};
+      }
+    }catch{cityDrop(g,r);}
+    return {program:fallback(),forecourt:null};
+  }
+
+  const worldLightingProgram=cityForecourtOptionalWorld(gl,vertexSource,fragmentSource,true,()=>cityFixtureOptionalProgram(gl,vertexSource,fragmentSource,true,()=>program(vertexSource,fragmentSource)));
   const world = worldLightingProgram.program, sky = program(skyVertex, skyFragment), depthProgram = program(depthVertex, depthFragment);
   const uniforms = (p, names) => Object.fromEntries(names.split(' ').map(name => [name, gl.getUniformLocation(p, 'u' + name)]));
   const wu = uniforms(world, 'ViewProj Model Eye Sun Time Night ScenicMood RiverDusk ArtFog ArtLight ArtWater ArtFinish ArtGround ReedAxis Mode Alpha Clip LightMatrix Shadow ShadowReady HeroShadow HeroShadowMatrix HeroShadowCenter HeroShadowStrength Reflection ReflectionReady Viewport LeafAtlas SignAtlas RobeTint Finish Economy Rain Hdr OutlandAir LinearOutput HandheldLantern ClothGust BridgeWake');
@@ -6663,6 +6855,7 @@ const blenderAssets = __YunlanGP2_2e5110e5_takeData("__YunlanGP2_2e5110e5_blende
   }
   function cityFixtureUpload(g,u){
     if(!u)return;
+    cityForecourtUploadWorld(g,u.forecourt);
     if(!cityFixturePacked){g.uniform1i(u.ready,0);return;}
     if(!u.uploaded){
       g.uniform4fv(u.lamp,cityFixturePacked.lamp);g.uniform4fv(u.lo,cityFixturePacked.lo);g.uniform4fv(u.hi,cityFixturePacked.hi);
@@ -6677,6 +6870,39 @@ const blenderAssets = __YunlanGP2_2e5110e5_takeData("__YunlanGP2_2e5110e5_blende
       (inCity(x,z)||inCity(previous[0],previous[1]))&&
       (x-previous[0])**2+(z-previous[1])**2>65**2;
   }
+  function cityForecourtPack(waystones,fixture,author){
+    if(!fixture||!author||!Array.isArray(author.lamps?.avenue)||author.lamps.avenue.length!==4||!Array.isArray(waystones))return null;
+    const stones=waystones.filter(w=>w&&w.x===3.5&&w.z===429.5);
+    if(stones.length!==1||!cityFixtureNear(stones[0].y,3.2))return null;
+    const refs=author.lamps.avenue.slice(2);
+    if(refs.length!==2||new Set(refs).size!==2||refs.some((r,i)=>!fixture.refs.has(r)||r.length!==4||
+      !r.every(Number.isFinite)||!r.every((x,j)=>Math.abs(x-fixture.lamp[(10+i)*4+j])<.00001)||
+      ![r[0],r[1],r[2],r[3]].every((x,j)=>cityFixtureNear(x,[(i===0?-1:1)*8.6,6.4872,422,.78][j]))))return null;
+    const postA=fixture.postA.slice(16,24),postB=fixture.postB.slice(16,24);
+    if(postA.length!==8||postB.length!==8||refs.some((r,i)=>![postA[i*4],postA[i*4+1],postA[i*4+2],postA[i*4+3],postB[i*4],postB[i*4+1],postB[i*4+2],postB[i*4+3]]
+      .every((x,j)=>Math.abs(x-[r[0],3.2,r[2],.12,r[0],6.4,r[2],0][j])<.00001)))return null;
+    return {jade:new Float32Array([stones[0].x,stones[0].y+2.95,stones[0].z,1]),refs:new Set(refs),
+      lamp:new Float32Array(refs.flat()),postA,postB};
+  }
+  function cityForecourtMask(list,pack){
+    let m=0;
+    if(pack)for(let i=0;i<Math.min(4,list.length);i++)if(pack.refs.has(list[i]))m|=1<<i;
+    return m;
+  }
+  function cityForecourtUploadWorld(g,u){
+    if(u!=null)g.uniform4fv(u,cityForecourtPacked?cityForecourtPacked.jade:[0,0,0,0]);
+  }
+  function cityForecourtUploadCharacter(g,u){
+    if(!u)return;
+    const p=cityForecourtPacked;
+    if(!p){g.uniform4fv(u.jade,[0,0,0,0]);g.uniform1i(u.mask,0);return;}
+    if(!u.uploaded){
+      g.uniform4fv(u.jade,p.jade);g.uniform4fv(u.lamp,p.lamp);g.uniform4fv(u.postA,p.postA);g.uniform4fv(u.postB,p.postB);
+      u.uploaded=true;
+    }
+    g.uniform1i(u.mask,cityForecourtLegacyMask);
+  }
+
   const blenderWorldDetails = new MeshData(true);
   const qingArt = new MeshData(true);
   const qingMarket = new MeshData(true);
@@ -6836,7 +7062,7 @@ function cityCreateGpu(g,state,payload,vSrc,fSrc,names){
   if(!cityCapable(g)||g.getError()!==g.NO_ERROR||g.getParameter(g.PIXEL_UNPACK_BUFFER_BINDING)!==null||
     g.getParameter(g.UNPACK_ALIGNMENT)!==4||g.getParameter(g.UNPACK_ROW_LENGTH)!==0||g.getParameter(g.UNPACK_SKIP_ROWS)!==0||g.getParameter(g.UNPACK_SKIP_PIXELS)!==0)throw Error('city unpack admission');
   q=cityCapture(g);
-  const fragment=cityFragment(fSrc),linked=cityFixtureOptionalProgram(g,vSrc,fragment,Boolean(worldLightingProgram.fixture),()=>cityLink(g,vSrc,fragment,resources));
+  const fragment=cityFragment(fSrc),linked=cityForecourtOptionalWorld(g,vSrc,fragment,Boolean(worldLightingProgram.fixture?.forecourt!=null),()=>cityFixtureOptionalProgram(g,vSrc,fragment,Boolean(worldLightingProgram.fixture),()=>cityLink(g,vSrc,fragment,resources)));
   const p=linked.program,u=Object.fromEntries((names+' CityBaseHeight CityNormalRM').split(' ').map(k=>[k,g.getUniformLocation(p,'u'+k)])),L=g.getUniformLocation(p,'uLanterns[0]');
   resources.program=p;u.CityFixture=linked.fixture;
   if(u.CityBaseHeight===null||u.CityNormalRM===null||u.ViewProj===null||u.Model===null||u.Mode===null||L===null)throw Error('city uniform admission');
@@ -42920,7 +43146,8 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     }
   }
 
-  const characterProgram=program(characterVertex,characterFragment);
+  const characterForecourtProgram=cityForecourtOptionalCharacter(gl,characterVertex,characterFragment,Boolean(worldLightingProgram.fixture?.forecourt!=null),()=>program(characterVertex,characterFragment));
+  const characterProgram=characterForecourtProgram.program;
   const cu=uniforms(characterProgram,'ViewProj Model Eye Sun Night ScenicMood Rain RiverDusk ArtFog ArtLight ArtFinish WetResponse WovenTraveler LinearOutput Clip Base Normal MetalRough Occlusion Emissive CoatMask CoatRough CoatNormal Coat CoatNormalScale HasCoatNormal LegacyFinish SurfaceId EmissiveFactor EnvironmentShadow EnvironmentShadowMatrix EnvironmentShadowReady BaseFactor Metallic Roughness NormalScale OcclusionStrength Legacy HasColor HasNormalMap HasTangent Skinned Skin Hit Tint AlphaMode AlphaCutoff DoubleSided FlipFace Blink');
   let characterDepthProgram, characterDepthUniforms;
   let characterDepthOnly=false, depthMaterial=null;
@@ -42994,6 +43221,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
     gl.uniform1f(cu.Rain,rainAmount);
     gl.uniform1i(cu.LegacyFinish,4);
     gl.uniform4fv(characterLightsUniform,lanternLocations.subarray(0,16));
+    cityForecourtUploadCharacter(gl,characterForecourtProgram.forecourt);
     gl.uniform4fv(cu.HandheldLantern,handheldLanternLight);
     gl.uniform1i(cu.LinearOutput,Number(linear));
     gl.uniform1i(cu.Clip,Number(mirrored));
@@ -44749,6 +44977,8 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
   lanternLocations.set(lanterns.slice(0, 12).flat());
   const cityFixturePacked=cityFixturePack();
   let cityFixtureLegacyMask=cityFixtureMask(lanterns.slice(0,12),cityFixturePacked),cityFixtureLampFocus=null;
+  const cityForecourtPacked=cityForecourtPack(waystones,cityFixturePacked,cityFixtureAuthor);
+  let cityForecourtLegacyMask=cityForecourtMask(lanterns.slice(0,4),cityForecourtPacked);
   const emptyTexture = firstTexture();
   const leafAtlas = buildLeafAtlas();
   const signage = buildSignAtlas();
@@ -44943,6 +45173,7 @@ bindGuideTouchRecovery(byId('guideBtn'),guideDialog,hasObservedNativePromptTouch
       syncHarborVowLights();syncBambooSignalLights();
       const nearest=nearestActiveLanterns(lanterns,player.x,player.z,12);
       cityFixtureLampFocus=[player.x,player.z];cityFixtureLegacyMask=cityFixtureMask(nearest,cityFixturePacked);
+      cityForecourtLegacyMask=cityForecourtMask(nearest,cityForecourtPacked);
       if(nearest.length<12)lanternLocations.fill(0);
       for(let i=0;i<nearest.length;i++)lanternLocations.set(nearest[i],i*4);
     }
